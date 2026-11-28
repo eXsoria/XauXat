@@ -71,7 +71,13 @@ struct ContentView: View {
             return chatModel.ctrlInitInProgress || chatModel.onboardingStage == nil
         }
         #endif
-        return !tor.hasVerifiedStartupRoute || chatModel.ctrlInitInProgress || chatModel.onboardingStage == nil
+        guard !chatModel.ctrlInitInProgress, let stage = chatModel.onboardingStage else { return true }
+        if stage == .step1_SimpleXInfo, chatModel.chatInitialized, chatModel.currentUser == nil,
+           !prefPerformLA, UserDefaults.standard.bool(forKey: DEFAULT_XAUXAT_EMPTY_SETUP) {
+            // This local setup screen can be shown while finishOnboarding waits for verified Tor.
+            return false
+        }
+        return !tor.hasVerifiedStartupRoute
     }
 
     private var contentAuthenticationReady: Bool {
