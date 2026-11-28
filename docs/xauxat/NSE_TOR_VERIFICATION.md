@@ -41,7 +41,8 @@ addresses and never falls back to a direct SMP or XFTP connection. Tor has an
 18-second bootstrap budget so notification processing retains part of iOS's
 approximately 30-second extension window. A timeout, stopped Tor thread,
 authentication failure or invalid listener delivers only the opaque best
-attempt notification. It does not start the core.
+attempt notification. It does not start the core. Once its Tor thread has finished, that extension
+process rejects new retrievals. A new extension process can start its own Tor.
 
 Logs may contain lifecycle states, counts and Tor bootstrap percentage. They
 must not contain message bodies, contact names, invite secrets, relay
