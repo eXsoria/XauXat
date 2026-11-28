@@ -54,6 +54,18 @@ defaults = declaration(welcome, 'private func applySimpleXOnboardingDefaults()')
 assert defaults.index('try await acceptConditions(') < defaults.index('applySelectedNotificationMode {')
 assert defaults.index('applySelectedNotificationMode {') < defaults.index('onboardingStageDefault.set(.onboardingComplete)')
 
+settings = declaration(home, 'private struct XauXatNotificationsView: View')
+settings_harness = """
+@MainActor struct SettingsHarness {
+    let chatModel = ChatModel.shared
+    @State var mode = ChatModel.shared.notificationMode
+    @State var proposedMode: NotificationsMode?
+    @State var errorMessage: String?
+"""
+settings_harness += '\n'.join(declaration(settings, marker).replace('private func ', 'func ', 1) for marker in (
+    'private func select(', 'private func enable('))
+settings_harness += '\n}'
+
 adapters = r'''
 import Foundation
 
@@ -129,17 +141,6 @@ actions = '\n'.join(declaration(welcome, marker).replace('private func ', 'func 
 ))
 shared = '@MainActor\n' + declaration(api, 'func xauXatApplyNotificationMode(')
 assert 'NtfManager.shared.requestAuthorization(' in shared
-settings = declaration(home, 'private struct XauXatNotificationsView: View')
-settings_harness = """
-@MainActor struct SettingsHarness {
-    let chatModel = ChatModel.shared
-    @State var mode = ChatModel.shared.notificationMode
-    @State var proposedMode: NotificationsMode?
-    @State var errorMessage: String?
-"""
-settings_harness += '\n'.join(declaration(settings, marker).replace('private func ', 'func ', 1) for marker in (
-    'private func select(', 'private func enable('))
-settings_harness += '\n}'
 tests = r'''
 }
 @main struct Runner {
