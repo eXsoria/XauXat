@@ -1129,9 +1129,20 @@ func xauXatMigrateNotificationModeIntentIfNeeded(_ actualMode: NotificationsMode
 }
 
 @MainActor
-func xauXatApplyNotificationMode(_ mode: NotificationsMode, completion: @escaping (Bool) -> Void = { _ in }) {
-    let applyMode = {
-        let m = ChatModel.shared
+func xauXatApplyNotificationMode(
+    _ mode: NotificationsMode, onSuperseded: @escaping () -> Void = {},
+    completion: @escaping (Bool) -> Void
+) {
+    let m = ChatModel.shared
+    let request = UUID()
+    m.notificationModeRequest = request
+    let finish: (Bool) -> Void = { authorized in
+        guard m.notificationModeRequest == request else {
+            onSuperseded()
+            return
+        }
+        m.notificationModeRequest = nil
+        guard authorized else { completion(false); return }
         xauXatSetNotificationModeIntent(mode)
         m.notificationMode = mode
         m.notificationRegistrationError = nil
@@ -1143,14 +1154,14 @@ func xauXatApplyNotificationMode(_ mode: NotificationsMode, completion: @escapin
     }
 
     if mode == .off {
-        applyMode()
+        finish(true)
     } else {
         NtfManager.shared.requestAuthorization(
             onDeny: {
-                DispatchQueue.main.async { completion(false) }
+                DispatchQueue.main.async { finish(false) }
             },
             onAuthorized: {
-                DispatchQueue.main.async { applyMode() }
+                DispatchQueue.main.async { finish(true) }
             }
         )
     }
