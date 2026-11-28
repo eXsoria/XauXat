@@ -71,7 +71,8 @@ func expect(_ condition: Bool, _ name: String) {
     checks += 1
 }
 enum DBStatus: Equatable { case ok, error }
-enum Onboarding: Equatable { case complete, createProfile }
+let DEFAULT_XAUXAT_EMPTY_SETUP = "synthetic-empty-opening-test"
+enum Onboarding: Equatable { case complete, createProfile, step1_SimpleXInfo }
 enum AppState: Equatable { case active, suspended, stopped }
 final class AppChatState {
     static let shared = AppChatState()
@@ -89,6 +90,7 @@ final class Model {
     var chatId: String? = "test"
     var contentViewAccessAuthenticated = false
     var chatInitialized = false
+    var currentUser: Int?
     var showCallView = false
     var activeCall: Int?
 }
@@ -169,6 +171,26 @@ checks_source = r'''
         authenticateContentWhenReady()
         expect(requests == 0, "normal auth waits for an initial screen")
         check(true, "missing initial screen stays covered")
+        chatModel.onboardingStage = .step1_SimpleXInfo
+        prefPerformLA = false
+        chatModel.chatInitialized = true
+        UserDefaults.standard.set(false, forKey: DEFAULT_XAUXAT_EMPTY_SETUP)
+        check(true, "an unmarked store must wait for verified Tor")
+        UserDefaults.standard.set(true, forKey: DEFAULT_XAUXAT_EMPTY_SETUP)
+        check(false, "a ready, known-empty local welcome screen is accessible while Tor starts")
+        chatModel.currentUser = 1
+        check(true, "a profile cannot use the empty welcome exception")
+        chatModel.currentUser = nil
+        chatModel.ctrlInitInProgress = true
+        check(true, "an unfinished local initialization stays covered")
+        chatModel.ctrlInitInProgress = false
+        chatModel.chatInitialized = false
+        check(true, "a failed local initialization stays covered")
+        chatModel.chatInitialized = true
+        prefPerformLA = true
+        check(true, "a locked installation waits for its normal startup boundary")
+        UserDefaults.standard.removeObject(forKey: DEFAULT_XAUXAT_EMPTY_SETUP)
+        chatModel.chatInitialized = false
         chatModel.onboardingStage = .complete
         check(true, "a prepared screen is covered until the first relay verification")
         expect(!contentAuthenticationReady, "prepared local data does not bypass first verification")
