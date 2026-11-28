@@ -1157,18 +1157,18 @@ func xauXatApplyNotificationMode(_ mode: NotificationsMode, completion: @escapin
 }
 
 func apiGetNtfToken() -> (DeviceToken?, NtfTknStatus?, NotificationsMode, String?) {
-    let r: APIResult<ChatResponse2> = chatApiSendCmdSync(.apiGetNtfToken)
+    let r: APIResult<ChatResponse2> = chatApiSendCmdSync(.apiGetNtfToken, log: false)
     switch r {
     case let .result(.ntfToken(token, status, ntfMode, ntfServer)): return (token, status, ntfMode, ntfServer)
     case .error(.errorAgent(.CMD(.PROHIBITED, _))): return (nil, nil, .off, nil)
     default:
-        logger.debug("apiGetNtfToken response: \(String(describing: r))")
+        logger.debug("apiGetNtfToken response: \(r.responseType)")
         return (nil, nil, .off, nil)
     }
 }
 
 func apiRegisterToken(token: DeviceToken, notificationMode: NotificationsMode) async throws -> NtfTknStatus {
-    let r: ChatResponse2 = try await chatSendCmd(.apiRegisterToken(token: token, notificationMode: notificationMode))
+    let r: ChatResponse2 = try await chatSendCmd(.apiRegisterToken(token: token, notificationMode: notificationMode), log: false)
     if case let .ntfTokenStatus(status) = r { return status }
     throw r.unexpected
 }
@@ -1187,7 +1187,11 @@ func reconcileXauXatNotificationRegistration(token: DeviceToken? = nil, retryAtt
             currentToken != nil && m.savedToken == nil
         }
 
-        if mode != .off && m.tokenRegistered && !tokenChanged { return }
+        if mode != .off, m.tokenRegistered, !tokenChanged, let currentToken {
+            let (registeredToken, status, registeredMode, _) = apiGetNtfToken()
+            if registeredMode == mode, status?.workingToken == true,
+               registeredToken?.cmdString == currentToken.cmdString { return }
+        }
         if mode != .off && currentToken == nil {
             m.notificationMode = mode
             m.notificationRegistrationError = nil
@@ -1217,21 +1221,19 @@ func reconcileXauXatNotificationRegistration(token: DeviceToken? = nil, retryAtt
                 status = nil
             }
 
-            let (savedToken, actualStatus, _, server) = apiGetNtfToken()
+            let (savedToken, actualStatus, actualMode, server) = apiGetNtfToken()
             m.savedToken = mode == .off ? nil : savedToken ?? currentToken
             m.tokenStatus = mode == .off ? .new : actualStatus ?? status
-            m.notificationMode = mode
+            let latestMode = xauXatNotificationModeIntent() ?? mode
+            m.notificationMode = latestMode
             m.notificationServer = server
-            m.tokenRegistered = mode != .off && (actualStatus ?? status)?.workingToken == true
+            m.tokenRegistered = mode != .off && actualMode == mode && actualStatus?.workingToken == true
+                && savedToken?.cmdString == currentToken?.cmdString
             m.reRegisterTknStatus = m.tokenRegistered ? nil : actualStatus ?? status
             m.notificationRegistrationInFlight = false
 
-            let latestTokenChanged = if let latestToken = m.deviceToken, let savedToken = m.savedToken {
-                latestToken.cmdString != savedToken.cmdString
-            } else {
-                m.deviceToken != nil && m.savedToken == nil
-            }
-            if xauXatNotificationModeIntent() != mode || latestTokenChanged {
+            let latestToken = m.deviceToken ?? m.savedToken
+            if latestMode != mode || (mode != .off && latestToken?.cmdString != currentToken?.cmdString) {
                 reconcileXauXatNotificationRegistration(token: m.deviceToken)
             } else if mode != .off,
                       m.tokenRegistered == false,
@@ -1240,13 +1242,15 @@ func reconcileXauXatNotificationRegistration(token: DeviceToken? = nil, retryAtt
             }
         } catch {
             let message = responseError(error)
-            logger.error("reconcileXauXatNotificationRegistration error: \(message)")
+            logger.error("Notification registration failed")
             m.tokenRegistered = false
             m.notificationRegistrationInFlight = false
             m.notificationRegistrationError = message
 
-            if xauXatNotificationModeIntent() == mode,
-               retryAttempt < maxXauXatNotificationRegistrationRetries {
+            let latestToken = m.deviceToken ?? m.savedToken
+            if (xauXatNotificationModeIntent() ?? mode) != mode || latestToken?.cmdString != currentToken?.cmdString {
+                reconcileXauXatNotificationRegistration()
+            } else if retryAttempt < maxXauXatNotificationRegistrationRetries {
                 scheduleXauXatNotificationRegistrationRetry(retryAttempt: retryAttempt + 1)
             }
         }
@@ -1289,7 +1293,7 @@ func reRegisterToken(token: DeviceToken) {
                 )
             }
         } catch let error {
-            logger.error("reRegisterToken apiRegisterToken error: \(responseError(error))")
+            logger.error("Notification re-registration failed")
             await MainActor.run {
                 showAlert(
                     NSLocalizedString("Error registering for notifications", comment: "alert title"),
@@ -1301,17 +1305,17 @@ func reRegisterToken(token: DeviceToken) {
 }
 
 func apiVerifyToken(token: DeviceToken, nonce: String, code: String) async throws {
-    try await sendCommandOkResp(.apiVerifyToken(token: token, nonce: nonce, code: code))
+    try await sendCommandOkResp(.apiVerifyToken(token: token, nonce: nonce, code: code), log: false)
 }
 
 func apiCheckToken(token: DeviceToken) async throws -> NtfTknStatus {
-    let r: ChatResponse2 = try await chatSendCmd(.apiCheckToken(token: token))
+    let r: ChatResponse2 = try await chatSendCmd(.apiCheckToken(token: token), log: false)
     if case let .ntfTokenStatus(status) = r { return status }
     throw r.unexpected
 }
 
 func apiDeleteToken(token: DeviceToken) async throws {
-    try await sendCommandOkResp(.apiDeleteToken(token: token))
+    try await sendCommandOkResp(.apiDeleteToken(token: token), log: false)
 }
 
 func testProtoServer(server: String) async throws -> Result<(), ProtocolTestFailure> {
@@ -2605,8 +2609,8 @@ func apiMarkChatItemsRead(_ im: ItemsModel, _ cInfo: ChatInfo, _ itemIds: [ChatI
     }
 }
 
-private func sendCommandOkResp(_ cmd: ChatCommand, ctrl: chat_ctrl? = nil) async throws {
-    let r: ChatResponse2 = try await chatSendCmd(cmd, ctrl: ctrl)
+private func sendCommandOkResp(_ cmd: ChatCommand, ctrl: chat_ctrl? = nil, log: Bool = true) async throws {
+    let r: ChatResponse2 = try await chatSendCmd(cmd, ctrl: ctrl, log: log)
     if case .cmdOk = r { return }
     throw r.unexpected
 }
