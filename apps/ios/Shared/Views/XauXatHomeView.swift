@@ -645,7 +645,7 @@ struct XauXatWelcomeView: View {
 
     private func applySelectedNotificationMode(_ completion: @escaping () -> Void) {
         guard let notificationMode else { return }
-        xauXatApplyNotificationMode(notificationMode) { enabled in
+        xauXatApplyNotificationMode(notificationMode, onSuperseded: completion) { enabled in
             if enabled {
                 completion()
             } else {
@@ -2464,16 +2464,14 @@ private struct XauXatNotificationsView: View {
                 onCancel: { proposedMode = nil },
                 onEnable: {
                     proposedMode = nil
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
-                        enable(candidate)
-                    }
+                    enable(candidate)
                 }
             )
         }
     }
 
     private func select(_ newMode: NotificationsMode) {
-        guard newMode != mode else { return }
+        guard newMode != mode || (newMode == .off && chatModel.notificationModeRequest != nil) else { return }
         if newMode == .off {
             xauXatApplyNotificationMode(.off) { _ in mode = .off }
         } else if !xauXatNotificationServerConfigured {
