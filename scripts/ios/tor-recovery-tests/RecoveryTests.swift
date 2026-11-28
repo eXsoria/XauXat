@@ -23,7 +23,8 @@ final class ChatModel {
     var commands: [Recovery.Scope] = []
     var forces: [Bool] = []
     var applyCount = 0
-    var summaryCount = 0
+    var summaryTimes: [TimeInterval] = []
+    var summaryCount: Int { summaryTimes.count }
     var invalidations = 0
     var clock: TimeInterval = 100
     var route = Recovery.Route(port: 19050, replaced: false)
@@ -54,7 +55,7 @@ final class ChatModel {
             return self.configurationReconnected
         },
         failedRelays: {
-            self.summaryCount += 1
+            self.summaryTimes.append(self.clock)
             if let summary = self.summary { return try await summary() }
             if let health = self.health {
                 return health.filter { $0.value.needsRecovery }.mapValues {
@@ -143,6 +144,7 @@ final class ChatModel {
         try await automaticRecoveryIsSelective()
         try await partialSessionFailureDoesNotHideBehindAConnectedSession()
         try await emptyAndHealthySnapshotsDoNotDisturbTor()
+        try await healthyRelaysStayConnectedWhileOutboundWorkRemainsPending()
         try await broaderRequestWaitsForNarrowerOperation()
         try await globalOperationCoversConcurrentAutomaticRequest()
         try await replacementEndpointWidensRecovery()
@@ -889,6 +891,32 @@ final class ChatModel {
         let f = RecoveryFixture()
         try await f.manager.reconnect(.automatic, reason: .pendingWork)
         require(f.commands.isEmpty && f.forces.isEmpty && f.applyCount == 0, "No failed sessions must leave healthy Tor/relays untouched")
+    }
+
+    static func healthyRelaysStayConnectedWhileOutboundWorkRemainsPending() async throws {
+        let f = RecoveryFixture()
+        f.clock = 0
+        let healthy = Recovery.RelayHealth(connected: 1, connecting: 0, errors: 0, pendingSubscriptions: 0)
+        f.health = [f.first: healthy, f.second: healthy]
+        let end: TimeInterval = 225
+        var windowFinished = false
+        f.sleep = { delay in
+            guard f.clock + delay <= end else {
+                f.clock = end
+                windowFinished = true
+                throw CancellationError()
+            }
+            f.clock += delay
+        }
+        f.manager.setOutboundPending(true)
+        try await until { windowFinished }
+        f.manager.setOutboundPending(false)
+        require(f.summaryTimes == [8, 28, 73, 163], "A pending outbox must continue checking relay health with bounded backoff")
+        require(f.commands.isEmpty && f.invalidations == 0, "Healthy relays and Tor must remain undisturbed for 225 seconds")
+
+        f.health?[f.second] = .init(connected: 0, connecting: 0, errors: 1, pendingSubscriptions: 0)
+        try await f.manager.reconnect(.automatic, reason: .pendingWork)
+        require(f.commands == [.relays([f.second])], "A subsequent failed session must reconnect only its relay")
     }
 
     static func broaderRequestWaitsForNarrowerOperation() async throws {
