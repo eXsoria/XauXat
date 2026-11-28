@@ -142,6 +142,7 @@ final class ChatModel {
         try await automaticRecoveryIsSelective()
         try await partialSessionFailureDoesNotHideBehindAConnectedSession()
         try await emptyAndHealthySnapshotsDoNotDisturbTor()
+        try await queuedForegroundRequestKeepsItsOriginalSession()
         try await broaderRequestWaitsForNarrowerOperation()
         try await globalOperationCoversConcurrentAutomaticRequest()
         try await replacementEndpointWidensRecovery()
@@ -842,6 +843,38 @@ final class ChatModel {
         let f = RecoveryFixture()
         try await f.manager.reconnect(.automatic, reason: .pendingWork)
         require(f.commands.isEmpty && f.forces.isEmpty && f.applyCount == 0, "No failed sessions must leave healthy Tor/relays untouched")
+    }
+
+    static func queuedForegroundRequestKeepsItsOriginalSession() async throws {
+        for change in 0..<3 {
+            let f = RecoveryFixture()
+            var held: CheckedContinuation<Void, Never>?
+            f.ensure = { if f.forces.count == 1 { await withCheckedContinuation { held = $0 } } }
+            let first = Task { try await f.manager.reconnect(.relays([f.first])) }
+            try await until { held != nil }
+            // This main-actor task runs once the foreground caller below awaits the narrower flight.
+            Task {
+                switch change {
+                case 0: f.context.alternateStore.toggle()
+                case 1: f.context.userId = 2
+                default: f.manager.pause(); f.manager.resume()
+                }
+                held!.resume()
+            }
+            var superseded = false
+            do {
+                try await f.manager.reconnect(.all, reason: .foreground)
+            } catch Recovery.RecoveryError.superseded {
+                superseded = true
+            }
+            await failed(first, "The superseded selective flight must stop")
+            require(f.commands.isEmpty, "Queued foreground recovery issued a native reconnect for the replacement session")
+            require(superseded && f.forces.count == 1 && f.applyCount == 0,
+                    "An old foreground request must stop before applying the route")
+            try await f.manager.reconnect(.all, reason: .foreground)
+            require(f.commands == [.all], "Fresh foreground recovery must work in the replacement session")
+            f.manager.pause()
+        }
     }
 
     static func broaderRequestWaitsForNarrowerOperation() async throws {
