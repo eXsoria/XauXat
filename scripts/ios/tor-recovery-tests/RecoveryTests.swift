@@ -23,7 +23,8 @@ final class ChatModel {
     var commands: [Recovery.Scope] = []
     var forces: [Bool] = []
     var applyCount = 0
-    var summaryCount = 0
+    var summaryTimes: [TimeInterval] = []
+    var summaryCount: Int { summaryTimes.count }
     var invalidations = 0
     var clock: TimeInterval = 100
     var route = Recovery.Route(port: 19050, replaced: false)
@@ -54,7 +55,7 @@ final class ChatModel {
             return self.configurationReconnected
         },
         failedRelays: {
-            self.summaryCount += 1
+            self.summaryTimes.append(self.clock)
             if let summary = self.summary { return try await summary() }
             if let health = self.health {
                 return health.filter { $0.value.needsRecovery }.mapValues {
@@ -108,6 +109,7 @@ final class ChatModel {
             print("Incoming-only recovery checks passed: \(checks)")
             return
         }
+        try await freshSubscriptionDoesNotWaitForOldOutboxBackoff()
         try await suspendedChatVerifiesTorBeforeResuming()
         try await suspendedChatCannotWidenStaleProfileTargets()
         try await blockedRequestsExplainWhy()
@@ -142,6 +144,7 @@ final class ChatModel {
         try await automaticRecoveryIsSelective()
         try await partialSessionFailureDoesNotHideBehindAConnectedSession()
         try await emptyAndHealthySnapshotsDoNotDisturbTor()
+        try await healthyRelaysStayConnectedWhileOutboundWorkRemainsPending()
         try await broaderRequestWaitsForNarrowerOperation()
         try await globalOperationCoversConcurrentAutomaticRequest()
         try await replacementEndpointWidensRecovery()
@@ -187,7 +190,7 @@ final class ChatModel {
     }
 
     static func blockedRequestsExplainWhy() async throws {
-        for blocker in [Recovery.Blocker.appInactive, .networkOffline, .noActiveProfile, .chatStopped, .unlockRequired, .chatUninitialized] {
+        for blocker in [Recovery.Blocker.appInactive, .networkOffline, .noActiveProfile, .chatStopped, .unlockRequired, .chatUninitialized, .torStopped] {
             let f = RecoveryFixture()
             switch blocker {
             case .appInactive: f.context.active = false
@@ -196,6 +199,11 @@ final class ChatModel {
             case .chatStopped: f.sessionState = .stopped
             case .unlockRequired: f.sessionState = .unlockRequired
             case .chatUninitialized: f.sessionState = .uninitialized
+            case .torStopped:
+                f.context.torRequiresRelaunch = true
+                f.manager.routeUnavailable()
+                f.manager.setOutboundPending(true)
+                require(!f.manager.diagnosticText.contains("routeRetry scheduled"), "A stopped runtime cannot recover by retrying in-process")
             default: fatalError("Unexpected fixture blocker")
             }
             do { try await f.manager.reconnect(); fatalError("Unavailable context must fail") }
@@ -423,6 +431,47 @@ final class ChatModel {
             try await Task.sleep(nanoseconds: 15_000_000)
             require(g.forces.isEmpty && g.commands.isEmpty, "Session retries cannot cross lifecycle/profile/network/store gates")
             g.manager.pause()
+        }
+    }
+
+    static func freshSubscriptionDoesNotWaitForOldOutboxBackoff() async throws {
+        for selectedChat in [false, true] {
+            let f = RecoveryFixture()
+            var waitingOnOldBackoff = false
+            var signaledAt: TimeInterval?
+            var firstNewCheck: TimeInterval?
+            var repairedAt: TimeInterval?
+            f.connectingGrace = 20
+            f.summary = {
+                if signaledAt != nil && firstNewCheck == nil { firstNewCheck = f.clock }
+                return Dictionary(uniqueKeysWithValues: f.failed.map { ($0, f.connectingGrace) })
+            }
+            f.onReconnect = { _ in
+                repairedAt = f.clock
+                f.failed = []
+            }
+            f.sleep = { delay in
+                if delay == 90 && !waitingOnOldBackoff {
+                    waitingOnOldBackoff = true
+                    try await Task.sleep(nanoseconds: 30_000_000_000)
+                }
+                f.clock += delay
+                try await Task.sleep(nanoseconds: 2_000_000)
+            }
+            f.manager.setOutboundPending(true)
+            try await until { waitingOnOldBackoff }
+            f.failed = [f.first]
+            signaledAt = f.clock
+            if selectedChat {
+                f.manager.setSubscriptionPending(true)
+            } else {
+                f.manager.subscriptionsNeedRecovery()
+            }
+            try await until({ repairedAt != nil }, message: "A new subscription stall was held behind an older 90-second outbox check")
+            require(firstNewCheck == signaledAt! + 8, "The new demand must get the first normal summary interval")
+            require(repairedAt == firstNewCheck! + 20 && f.commands == [.relays([f.first])],
+                    "Only the eligible relay is repaired after its full native connection budget")
+            f.manager.pause()
         }
     }
 
@@ -842,6 +891,32 @@ final class ChatModel {
         let f = RecoveryFixture()
         try await f.manager.reconnect(.automatic, reason: .pendingWork)
         require(f.commands.isEmpty && f.forces.isEmpty && f.applyCount == 0, "No failed sessions must leave healthy Tor/relays untouched")
+    }
+
+    static func healthyRelaysStayConnectedWhileOutboundWorkRemainsPending() async throws {
+        let f = RecoveryFixture()
+        f.clock = 0
+        let healthy = Recovery.RelayHealth(connected: 1, connecting: 0, errors: 0, pendingSubscriptions: 0)
+        f.health = [f.first: healthy, f.second: healthy]
+        let end: TimeInterval = 225
+        var windowFinished = false
+        f.sleep = { delay in
+            guard f.clock + delay <= end else {
+                f.clock = end
+                windowFinished = true
+                throw CancellationError()
+            }
+            f.clock += delay
+        }
+        f.manager.setOutboundPending(true)
+        try await until { windowFinished }
+        f.manager.setOutboundPending(false)
+        require(f.summaryTimes == [8, 28, 73, 163], "A pending outbox must continue checking relay health with bounded backoff")
+        require(f.commands.isEmpty && f.invalidations == 0, "Healthy relays and Tor must remain undisturbed for 225 seconds")
+
+        f.health?[f.second] = .init(connected: 0, connecting: 0, errors: 1, pendingSubscriptions: 0)
+        try await f.manager.reconnect(.automatic, reason: .pendingWork)
+        require(f.commands == [.relays([f.second])], "A subsequent failed session must reconnect only its relay")
     }
 
     static func broaderRequestWaitsForNarrowerOperation() async throws {
