@@ -1398,6 +1398,8 @@ private struct XauXatChatDestination: View {
     private var swipeableRow: some View {
         ZStack(alignment: .trailing) {
             swipeActions
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
                 .zIndex(0)
 
             rowButton
@@ -1523,7 +1525,8 @@ private struct XauXatChatDestination: View {
     }
 
     private var horizontalSwipeGesture: some Gesture {
-        DragGesture(minimumDistance: 10)
+        // Let the scroll view recognize a vertical pan before the row starts tracking.
+        DragGesture(minimumDistance: 24)
             .onChanged { value in
                 let horizontal = value.translation.width
                 let vertical = value.translation.height
