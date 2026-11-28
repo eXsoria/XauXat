@@ -1,0 +1,71 @@
+{-# LANGUAGE LambdaCase, NamedFieldPuns, ScopedTypeVariables #-}
+module RetryLock (tests) where
+
+import Control.Concurrent
+import Control.Concurrent.STM hiding (atomically, newTVarIO)
+import qualified Control.Concurrent.STM as STM
+import Control.Monad
+import Control.Monad.IO.Class
+import Data.Int
+import System.Timeout
+
+-- Match the MonadIO wrappers used by the agent using only GHC's boot libraries.
+atomically :: MonadIO m => STM a -> m a
+atomically = liftIO . STM.atomically
+
+newTVarIO :: MonadIO m => a -> m (TVar a)
+newTVarIO = liftIO . STM.newTVarIO
+
+threadDelay' :: Int64 -> IO ()
+threadDelay' = threadDelay . fromIntegral
+
+whenM :: Monad m => m Bool -> m () -> m ()
+whenM condition action = condition >>= flip when action
+
+-- RETRY_TYPES
+-- RETRY_LOCK
+
+tests :: IO ()
+tests = do
+  check "retry lock wakes fast backoff" $ wake RIFast
+  check "retry lock wakes slow quota backoff" $ wake RISlow
+  check "retry lock leaves an in-flight forwarding action waiting for its reply" inFlight
+  where
+    -- The control must finish well before the unassisted ten-second retry.
+    interval = RetryInterval 10000000 10000000 10000000
+    config = RetryInterval2 interval interval
+    check label action = do
+      result <- timeout 2000000 action
+      unless (result == Just ()) $ fail label
+      putStrLn $ "PASS " ++ label
+
+    wake mode = do
+      lock <- newEmptyTMVarIO
+      started <- newEmptyMVar
+      finished <- newEmptyMVar
+      _ <- forkIO $ do
+        withRetryLock2 config lock $ \_ again -> do
+          first <- tryPutMVar started ()
+          when first $ again mode
+        putMVar finished ()
+      readMVar started
+      early <- timeout 50000 (readMVar finished)
+      unless (early == Nothing) $ fail "backoff ended before wake"
+      atomically $ putTMVar lock ()
+      takeMVar finished
+
+    inFlight = do
+      lock <- newEmptyTMVarIO
+      entered <- newEmptyMVar
+      reply <- newEmptyMVar
+      finished <- newEmptyMVar
+      _ <- forkIO $ do
+        withRetryLock2 config lock $ \_ _ -> putMVar entered () >> takeMVar reply
+        putMVar finished ()
+      readMVar entered
+      atomically $ putTMVar lock ()
+      early <- timeout 50000 (readMVar finished)
+      pending <- atomically $ tryReadTMVar lock
+      unless (early == Nothing && pending == Just ()) $ fail "wake consumed during forwarding"
+      putMVar reply ()
+      takeMVar finished

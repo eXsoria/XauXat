@@ -11,6 +11,7 @@ import qualified Data.Map.Strict as M
 import Data.Maybe
 import qualified Data.Set as S
 import System.Exit
+import qualified RetryLock
 import qualified TM
 
 data Err = Timeout | Host | Denied | Other | ForwardError deriving (Eq,Show)
@@ -92,3 +93,4 @@ main = do
       test "PFWD failure never enters setup retry" auto Nothing servers [good] (Left ForwardError) (Left ForwardError) ["first"] 1,
       test "successful first attempt forwards once" auto Nothing servers [good] (Right ()) (Right ()) ["first"] 1]
   unless (and results) exitFailure
+  RetryLock.tests
