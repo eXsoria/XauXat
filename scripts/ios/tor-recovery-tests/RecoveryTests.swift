@@ -147,6 +147,7 @@ final class ChatModel {
         try await replacementEndpointWidensRecovery()
         try await changedConfigurationDoesNotReconnectTwice()
         try await newPathCannotReuseOldOperation()
+        try await queuedForegroundRequestKeepsItsOriginalSession()
         try await pathChangeStopsRemainingRelayCommands()
         try await offlineAndProfileChangesDiscardLateResults()
         try await pausePreventsLateReconnect()
@@ -908,6 +909,38 @@ final class ChatModel {
         try await until { f.commands.count == 1 }
         require(f.forces == [true, true] && f.commands == [.all] && f.applyCount == 1, "Latest path must force a fresh verification and exactly one reconnect")
         require(f.invalidations == 1, "Even same-type online paths must invalidate route freshness")
+    }
+
+    static func queuedForegroundRequestKeepsItsOriginalSession() async throws {
+        for change in 0..<3 {
+            let f = RecoveryFixture()
+            var held: CheckedContinuation<Void, Never>?
+            f.ensure = { if f.forces.count == 1 { await withCheckedContinuation { held = $0 } } }
+            let first = Task { try await f.manager.reconnect(.relays([f.first])) }
+            try await until { held != nil }
+            // This main-actor task runs once the foreground caller below awaits the narrower flight.
+            Task {
+                switch change {
+                case 0: f.context.alternateStore.toggle()
+                case 1: f.context.userId = 2
+                default: f.manager.pause(); f.manager.resume()
+                }
+                held!.resume()
+            }
+            var superseded = false
+            do {
+                try await f.manager.reconnect(.all, reason: .foreground)
+            } catch Recovery.RecoveryError.superseded {
+                superseded = true
+            }
+            await failed(first, "The superseded selective flight must stop")
+            require(f.commands.isEmpty, "Queued foreground recovery issued a native reconnect for the replacement session")
+            require(superseded && f.forces.count == 1 && f.applyCount == 0,
+                    "An old foreground request must stop before applying the route")
+            try await f.manager.reconnect(.all, reason: .foreground)
+            require(f.commands == [.all], "Fresh foreground recovery must work in the replacement session")
+            f.manager.pause()
+        }
     }
 
     static func pathChangeStopsRemainingRelayCommands() async throws {
