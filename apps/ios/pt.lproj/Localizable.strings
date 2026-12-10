@@ -54,3 +54,4 @@
 "All modes use Tor. This choice applies to messages for every profile on this installation. Changing it reconnects active messaging sessions." = "Todos os modos usam Tor. Esta escolha aplica-se às mensagens de todos os perfis desta instalação. Alterá-la volta a ligar as sessões de mensagens ativas.";
 "Message relay setting could not be saved" = "Não foi possível guardar a preferência de relay";
 "Check your private connection and try again." = "Verifique a ligação privada e tente novamente.";
+"reconnecting…" = "a restabelecer a ligação…";

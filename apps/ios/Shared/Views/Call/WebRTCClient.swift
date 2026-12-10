@@ -9,6 +9,62 @@ import LZString
 import SwiftUI
 import SimpleXChat
 
+/// In-call network recovery for one peer connection.
+///
+/// SimpleX signalling cannot renegotiate an established call: the core rejects a
+/// second offer/answer, so a WebRTC ICE restart is not available. Recovery
+/// instead relies on continual gathering. After a network change libwebrtc
+/// allocates a new TURN relay candidate, which is trickled as call extra info
+/// (accepted in the negotiated state), and ICE moves from `disconnected` back to
+/// `connected`. The call ends only on `failed`, which libwebrtc reports after
+/// `iceInactiveTimeout` without a working pair.
+struct XauXatIceRecovery {
+    struct Actions: Equatable {
+        var configureMedia = false
+        var reportConnected = false
+        var reconnecting = false
+        var recoveredAfter: TimeInterval? = nil
+        var end = false
+    }
+
+    private(set) var everConnected = false
+    private var mediaConfigured = false
+    private var reconnectingSince: TimeInterval?
+
+    var isReconnecting: Bool { reconnectingSince != nil }
+
+    mutating func handle(_ state: String, now: TimeInterval) -> Actions {
+        var actions = Actions()
+        switch state {
+        case "checking":
+            // ICE can re-enter checking while recovering. Configuring again
+            // would reset the user's speaker choice mid-call.
+            if !mediaConfigured {
+                mediaConfigured = true
+                actions.configureMedia = true
+            }
+        case "connected", "completed":
+            actions.reportConnected = state == "connected"
+            everConnected = true
+            if let since = reconnectingSince {
+                reconnectingSince = nil
+                actions.recoveredAfter = max(0, now - since)
+                actions.reportConnected = true
+            }
+        case "disconnected":
+            if everConnected, reconnectingSince == nil {
+                reconnectingSince = now
+                actions.reconnecting = true
+            }
+        case "failed":
+            actions.end = true
+        default:
+            break
+        }
+        return actions
+    }
+}
+
 // Spec: spec/services/calls.md#WebRTCClient
 final class WebRTCClient: NSObject, RTCVideoViewDelegate, RTCFrameEncryptorDelegate, RTCFrameDecryptorDelegate {
     private static let factory: RTCPeerConnectionFactory = {
@@ -28,6 +84,28 @@ final class WebRTCClient: NSObject, RTCVideoViewDelegate, RTCFrameEncryptorDeleg
     #if DEBUG
     private var audioTimingTask: Task<Void, Never>?
     #endif
+    // Delegate callbacks arrive on WebRTC's signalling thread.
+    private let iceRecoveryLock = NSLock()
+    private var iceRecovery = XauXatIceRecovery()
+    private weak var iceRecoveryConnection: RTCPeerConnection?
+
+    private func iceRecoveryActions(_ connection: RTCPeerConnection, _ state: String) -> XauXatIceRecovery.Actions {
+        iceRecoveryLock.lock()
+        defer { iceRecoveryLock.unlock() }
+        if iceRecoveryConnection !== connection {
+            iceRecovery = XauXatIceRecovery()
+            iceRecoveryConnection = connection
+        }
+        return iceRecovery.handle(state, now: ProcessInfo.processInfo.systemUptime)
+    }
+
+    private func publishReconnecting(_ reconnecting: Bool) {
+        Task { @MainActor in
+            guard let call = ChatModel.shared.activeCall, call.webRTCClient === self,
+                  call.reconnecting != reconnecting else { return }
+            call.reconnecting = reconnecting
+        }
+    }
 
     struct Call {
         var connection: RTCPeerConnection
@@ -848,6 +926,21 @@ extension WebRTCClient: RTCPeerConnectionDelegate {
         if XauXatCallTiming.enabled {
             XauXatCallTiming.mark("ice.\(connectionStateString)")
         }
+        // A closing connection is no longer active but its `closed` state must
+        // still reach the call view, so only recovery decisions are skipped.
+        let actions = activeCall?.connection === connection
+            ? iceRecoveryActions(connection, connectionStateString)
+            : XauXatIceRecovery.Actions()
+        if actions.reconnecting {
+            logger.notice("XauXat call: ICE disconnected, waiting for network recovery")
+            publishReconnecting(true)
+        }
+        if let recoveredAfter = actions.recoveredAfter {
+            let ms = Int(recoveredAfter * 1000)
+            logger.notice("XauXat call: ICE recovered after \(ms, privacy: .public) ms")
+            XauXatCallTiming.mark("ice.recovered.ms=\(ms)")
+            publishReconnecting(false)
+        }
         // WebRTC can recover from disconnected. The chat core treats that status as a final hangup.
         guard newState != .disconnected else { return }
         Task {
@@ -862,8 +955,7 @@ extension WebRTCClient: RTCPeerConnectionDelegate {
                 command: nil)
             )
 
-            switch newState {
-            case .checking:
+            if actions.configureMedia {
                 #if DEBUG
                 if XauXatCallTiming.enabled, audioTimingTask == nil {
                     audioTimingTask = Task { await Self.measureFirstAudio(connection) }
@@ -874,10 +966,10 @@ extension WebRTCClient: RTCPeerConnectionDelegate {
                 }
                 let enableSpeaker: Bool = ChatModel.shared.activeCall?.localMediaSources.hasVideo == true
                 setSpeakerEnabledAndConfigureSession(enableSpeaker)
-            case .connected: sendConnectedEvent(connection)
-            case .failed: endCall()
-            default: ()
             }
+            // After recovery this refreshes the relay shown in the call view.
+            if actions.reportConnected { sendConnectedEvent(connection) }
+            if actions.end { endCall() }
         }
     }
 
