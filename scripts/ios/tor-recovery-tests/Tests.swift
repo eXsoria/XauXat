@@ -63,6 +63,7 @@ import Tor
         try await slowControlPrecedesBootstrapWatch()
         try await slowRelayKeepsOutstandingRequest()
         try await warmCircuitDemandUsesOneStallBudget()
+        try await warmRouteCheckHandsSilentStreamToRepair()
         try await pathLossDuringEarlyDemandCannotPublishTheOldListener()
         try await dormantRuntimeWakesBeforeListenerRepair()
         try await previouslyVerifiedIdleRuntimeRequestsACircuitAfterRepair()

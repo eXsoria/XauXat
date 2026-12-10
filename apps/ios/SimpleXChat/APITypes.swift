@@ -289,7 +289,12 @@ public struct NetCfg: Codable, Equatable {
         tcpTimeout: NetworkTimeout(backgroundTimeout: 25_000_000, interactiveTimeout: 20_000_000),
         tcpTimeoutPerKb: 15_000,
         rcvConcurrency: 8,
-        smpPingInterval: 1200_000_000
+        // Over SOCKS, TCP keep-alive covers only the loopback hop to Tor, so
+        // SMP PING is the only check of the remote path. simplexmq efaad8e
+        // drops a session after 3 timed-out pings and 15 minutes without data:
+        // 20-minute pings left a dead session "active" for over an hour.
+        // Five minutes reaches the 15-minute floor with the fewest pings.
+        smpPingInterval: 300_000_000
     )
 
     public var withProxyTimeouts: NetCfg {

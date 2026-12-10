@@ -147,6 +147,7 @@ final class EmbeddedTorManager: ObservableObject {
     private let retryDelay: UInt64
     private let startupTimeout: UInt64
     private let bootstrapStallTimeout: UInt64
+    private let warmRouteCheckTimeout: TimeInterval
     private let bootstrapNow: @MainActor () -> TimeInterval
     private let bootstrapSleep: @MainActor (UInt64) async throws -> Void
     private let controlReplyTimeout: TimeInterval
@@ -160,6 +161,7 @@ final class EmbeddedTorManager: ObservableObject {
         retryDelay: UInt64 = 500_000_000,
         startupTimeout: UInt64 = 240_000_000_000,
         bootstrapStallTimeout: UInt64 = 25_000_000_000,
+        warmRouteCheckTimeout: TimeInterval = 12,
         bootstrapNow: @escaping @MainActor () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
         bootstrapSleep: @escaping @MainActor (UInt64) async throws -> Void = { try await Task.sleep(nanoseconds: $0) },
         controlReplyTimeout: TimeInterval = 5,
@@ -171,6 +173,7 @@ final class EmbeddedTorManager: ObservableObject {
         self.retryDelay = retryDelay
         self.startupTimeout = startupTimeout
         self.bootstrapStallTimeout = max(1, bootstrapStallTimeout)
+        self.warmRouteCheckTimeout = max(1, warmRouteCheckTimeout)
         self.bootstrapNow = bootstrapNow
         self.bootstrapSleep = bootstrapSleep
         self.controlReplyTimeout = controlReplyTimeout
@@ -799,8 +802,17 @@ final class EmbeddedTorManager: ObservableObject {
         // Keep a slow onion connection alive while retrying explicit failures within one deadline.
         // Before a repair, spend at most the existing stall window on one
         // stream. Failure immediately hands off to the normal repair.
-        let attempts = mode == .earlyDemand ? 1 : 3
-        let seconds = mode == .earlyDemand ? min(32, Double(bootstrapStallTimeout) / 1_000_000_000) : 32
+        // A runtime that already verified a route in this process re-checks it
+        // after resume or a path change. Its circuits and onion descriptors are
+        // warm, so a healthy path answers in about a second. A silent stream
+        // usually means its guard connection died while iOS suspended Tor or
+        // the interface changed; Tor would only notice after minutes. Hand
+        // off to the repair, which reconnects to the guard, instead of
+        // spending the full 32 seconds on that stream first.
+        let warmCheck = mode == .established && hasVerifiedStartupRoute && !recoveryAttempted
+        let attempts = mode == .earlyDemand || warmCheck ? 1 : 3
+        let seconds = mode == .earlyDemand ? min(32, Double(bootstrapStallTimeout) / 1_000_000_000)
+            : warmCheck ? min(32, warmRouteCheckTimeout) : 32
         let expires = ProcessInfo.processInfo.systemUptime + seconds
         for attemptNumber in 1...attempts {
             guard attempt == id else { return }

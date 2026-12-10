@@ -36,6 +36,37 @@ extension Tests {
         }
     }
 
+    /// After resume or a path change, a previously verified runtime keeps its
+    /// circuit flag even when its guard connection died silently. Spend one
+    /// short check on the warm route, then repair instead of 32 seconds.
+    static func warmRouteCheckHandsSilentStreamToRepair() async throws {
+        for healthy in [true, false] {
+            reset()
+            var resuming = false
+            var budgets: [TimeInterval] = []
+            let tor = EmbeddedTorManager(routeProbe: { _, budget in
+                guard resuming else { return true }
+                require(publishedTorPort == nil, "A re-checked route may never stay published while unverified")
+                budgets.append(budget)
+                if !healthy && budgets.count == 1 { throw TorSOCKSProbeError.timedOut(.destination) }
+                return true
+            }, retryDelay: 0, startupTimeout: 2_000_000_000, warmRouteCheckTimeout: 12)
+            let initialPort = try await tor.ensureReady()
+            tor.invalidateReadiness()
+            resuming = true
+            let port = try await tor.ensureReady()
+            let repairs = TorTestState.commands.filter { $0 == "SETCONF SocksPort=0" }.count
+            require(budgets[0] > 11 && budgets[0] <= 12, "A warm route gets one short check, not the cold 32-second window")
+            if healthy {
+                require(port == initialPort && budgets.count == 1 && repairs == 0, "A healthy warm route keeps its listener without repair")
+            } else {
+                require(budgets.count == 2 && repairs == 1, "A silent warm stream leads directly to one repair")
+                require(budgets[1] > 31 && budgets[1] <= 32, "The repaired route keeps the full verification window")
+                require(publishedTorPort == port, "Only the repaired, verified listener is published")
+            }
+        }
+    }
+
     static func pathLossDuringEarlyDemandCannotPublishTheOldListener() async throws {
         reset()
         let probe = ScriptedProbe(), tor = probe.manager()
