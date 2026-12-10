@@ -56,6 +56,43 @@ change.
 Returning from the background already reconnects all relays, so this mainly
 covers a session that dies while the app stays open.
 
+## IPv6-only networks (DNS64/NAT64)
+
+Tor clients default to `ClientUseIPv6 0`: guard and directory connections use
+the relays' IPv4 addresses from the consensus, dialled as literals. On an
+IPv6-only network, iOS translates IPv4 only for names it resolves, not for
+literals passed to BSD sockets, so these connections fail and bootstrap never
+completes. Tor Browser has the same stall
+([tor-browser#41742](https://gitlab.torproject.org/tpo/applications/tor-browser/-/issues/41742)).
+Some mobile carriers and NAT64 hotspots are IPv6-only, and App Review tests on
+NAT64.
+
+`NetworkObserver` now passes `path.supportsIPv6 && !path.supportsIPv4` with each
+online path change. `EmbeddedTorManager` starts Tor with `ClientUseIPv6 1`, and
+with `ClientUseIPv4 0` when the path is IPv6-only. On a later path change, the
+live runtime gets one `SETCONF ClientUseIPv4=… ClientUseIPv6=1` before
+networking is re-enabled for the route check, and only when the value changed.
+On dual-stack paths Tor keeps preferring IPv4 for entry connections
+(`ClientPreferIPv6ORPort auto`), so behaviour there is unchanged. Guard
+selection still follows Tor's own reachability filter.
+
+## Route probe across two operators
+
+The route check succeeded only if one of two SimpleX Chat relays (smp8, smp9)
+answered through Tor. Because routing is fail-closed, an outage of those two
+servers blocked all messaging, even to the user's other relays, while Tor itself
+worked. The check now also tries two Flux preset relays (`allPresetServers` in
+`Operators/Presets.hs`, same port policy) 3 seconds later, in the same time
+budget. A healthy first operator still answers before the second starts, so
+the usual cost is unchanged.
+
+## Network observer thread safety
+
+`NetworkObserver` read `ChatModel.chatInitialized`, main-thread state, from its
+own dispatch queue. The check now runs on the main thread together with the
+other model updates. The native `apiSetNetworkInfo` call still runs on the
+observer queue, in path order.
+
 ## Not changed: decisions for the product owner
 
 - **Onion endpoints for SMP relays** (`OnionHosts.prefer`). Each reconnect to an
@@ -75,6 +112,15 @@ covers a session that dies while the app stays open.
   listener without repair; a silent warm stream leads to exactly one repair with
   the full window, and only the verified listener is published). It fails when
   the warm check is removed.
+- `addressFamiliesFollowThePath`: an IPv6-only path starts Tor without IPv4
+  guards; a later dual-stack path changes the live runtime once before
+  networking resumes, and an unchanged path sends nothing. The network observer
+  test checks that an IPv6-only path reaches Tor. The SOCKS fixture test checks
+  that the second operator opens the route after its delay when the first never
+  replies. Each new check fails when its change is removed.
+- Physical check, IPv6-only: share a NAT64 network from a Mac (System Settings >
+  Sharing > Internet Sharing, "Create NAT64 Network") and launch XauXat cold on
+  it. Before this change, bootstrap is expected to stall.
 - Physical check: two iPhones on the same build. Background one for 10+ minutes
   on mobile data, reopen, and send to it. Compare the Tor diagnostics
   (`probe_failed`, `repair`, `ready` timestamps) and the time to first received

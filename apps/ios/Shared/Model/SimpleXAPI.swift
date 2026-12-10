@@ -149,6 +149,7 @@ extension XauXatConnectionRecoveryManager {
         ensureTor: { force in try await EmbeddedTorManager.shared.verifiedRecoveryRoute(force: force) },
         invalidateTor: { EmbeddedTorManager.shared.invalidateReadiness() },
         updateTorNetwork: { EmbeddedTorManager.shared.networkAvailabilityChanged(online: $0) },
+        updateTorAddressFamilies: { EmbeddedTorManager.shared.addressFamiliesChanged(ipv6Only: $0) },
         refreshStartup: { EmbeddedTorManager.shared.refreshPendingStartup() },
         applyTor: { try applyXauXatRecoveryConfiguration() },
         failedRelays: {

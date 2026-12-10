@@ -9,8 +9,11 @@ public struct NWPath: Equatable {
     public let status: Status
     public let interface: NWInterface.InterfaceType
     public let route: Int
-    public init(_ status: Status, _ interface: NWInterface.InterfaceType, route: Int) {
+    public let supportsIPv4: Bool
+    public let supportsIPv6: Bool
+    public init(_ status: Status, _ interface: NWInterface.InterfaceType, route: Int, ipv4: Bool = true, ipv6: Bool = true) {
         self.status = status; self.interface = interface; self.route = route
+        self.supportsIPv4 = ipv4; self.supportsIPv6 = ipv6
     }
     public func usesInterfaceType(_ type: NWInterface.InterfaceType) -> Bool { interface == type }
 }

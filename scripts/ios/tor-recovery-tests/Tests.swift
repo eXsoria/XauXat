@@ -64,6 +64,7 @@ import Tor
         try await slowRelayKeepsOutstandingRequest()
         try await warmCircuitDemandUsesOneStallBudget()
         try await warmRouteCheckHandsSilentStreamToRepair()
+        try await addressFamiliesFollowThePath()
         try await pathLossDuringEarlyDemandCannotPublishTheOldListener()
         try await dormantRuntimeWakesBeforeListenerRepair()
         try await previouslyVerifiedIdleRuntimeRequestsACircuitAfterRepair()
@@ -875,6 +876,12 @@ import Tor
         require(try await TorSOCKSProbe.firstReachable(["unavailable.invalid", SOCKSFixture.relay], port: 443, through: fragmented.port, timeout: 3),
                 "A reachable relay must win even when the other relay never replies")
         require(Date().timeIntervalSince(beganRace) < 2, "The winning probe must cancel the slow socket")
+        let beganFallback = Date()
+        require(try await TorSOCKSProbe.firstReachable(["unavailable.invalid"], port: 443, through: fragmented.port, timeout: 3,
+                                                       then: [SOCKSFixture.relay], after: 0.3),
+                "Another operator's relay must open the route when the first operator never replies")
+        let fallback = Date().timeIntervalSince(beganFallback)
+        require(fallback >= 0.3 && fallback < 2, "The other operator starts only after its delay and then wins")
         let rejected = try await SOCKSFixture.open(.rejectDestination)
         defer { rejected.close() }
         do { _ = try await TorSOCKSProbe.run(port: rejected.port, timeout: 3, host: SOCKSFixture.relay, relayPort: 443); fatalError("SOCKS refusal must fail") }

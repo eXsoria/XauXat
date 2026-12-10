@@ -24,6 +24,7 @@ let logger = Logger()
     var invalidations = 0
     var forces: [Bool] = []
     var commands = 0
+    var families: [Bool] = []
     var held: CheckedContinuation<Void, Never>?
     lazy var manager = XauXatConnectionRecoveryManager(dependencies: .init(
         context: { .init(userId: 1, online: ChatModel.shared.networkInfo.online, active: true) },
@@ -33,6 +34,7 @@ let logger = Logger()
             return .init(port: 19050, replaced: false)
         },
         invalidateTor: { self.invalidations += 1 },
+        updateTorAddressFamilies: { self.families.append($0) },
         applyTor: { false },
         failedRelays: { [:] },
         reconnect: { _ in self.commands += 1 }
@@ -83,6 +85,10 @@ let logger = Logger()
         monitor.emit(NWPath(.unsatisfied, .wifi, route: 3))
         try await until { !ChatModel.shared.networkInfo.online }
         require(f.invalidations == 4 && f.commands == 3, "Losing the network must invalidate readiness without reconnecting offline")
+        require(f.families == [false, false, false], "Dual-stack paths keep IPv4 enabled for Tor")
+        monitor.emit(NWPath(.satisfied, .cellular, route: 4, ipv4: false, ipv6: true))
+        try await until { f.families.count == 4 }
+        require(f.families.last == true, "An IPv6-only (NAT64) path must reach Tor before its route check")
         f.manager.pause()
         print("Production network observer regression checks passed: \(checks)")
     }

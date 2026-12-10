@@ -46,6 +46,7 @@ final class EmbeddedTorManager: ObservableObject {
         case bootstrapStalled, runtimeActivated, circuitDemand, controlAuthBackoff
         case controlPortWait, controlCookieWait, controlSocketWait, authenticating
         case circuitCheck, probe, probeFailed, repair, failed, ready, manualProbe, manualProbeFailed, manualVerified, manualRefresh
+        case addressFamily
     }
     private let startedAt = ProcessInfo.processInfo.systemUptime
     private var diagnosticEvents: [String] = []
@@ -132,6 +133,12 @@ final class EmbeddedTorManager: ObservableObject {
     private var requestingPort = false
     private var recoveryAttempted = false
     private var refreshNetworkRequested = false
+    // Tor's client default is IPv4-only guard and directory connections. It
+    // dials relay addresses as IPv4 literals, which iOS does not translate on
+    // an IPv6-only (DNS64/NAT64) network, so bootstrap never completes there.
+    // The applied value tracks the live runtime; nil means no runtime yet.
+    private var ipv6OnlyPath = false
+    private var appliedIPv6OnlyPath: Bool?
     private var readinessGeneration = UUID()
     // The listener can survive another route check or be rebuilt on the same port.
     private struct VerifiedListener: Equatable {
@@ -341,6 +348,28 @@ final class EmbeddedTorManager: ObservableObject {
         }
     }
 
+    /// Called before the path change reaches recovery. The next route check
+    /// applies it to the live runtime before re-enabling networking.
+    func addressFamiliesChanged(ipv6Only: Bool) {
+        guard ipv6OnlyPath != ipv6Only else { return }
+        ipv6OnlyPath = ipv6Only
+        record(.addressFamily, count: ipv6Only ? 6 : 46)
+    }
+
+    static func addressFamilyConfiguration(ipv6Only: Bool) -> [String] {
+        // Dual-stack keeps Tor's IPv4 preference for entry connections;
+        // ClientUseIPv6 only adds IPv6 relays as reachable. IPv6-only paths
+        // must not try IPv4 guards at all.
+        ["ClientUseIPv4=\(ipv6Only ? 0 : 1)", "ClientUseIPv6=1"]
+    }
+
+    private func applyAddressFamilies(_ control: TorController) async throws {
+        guard appliedIPv6OnlyPath != ipv6OnlyPath else { return }
+        let ipv6Only = ipv6OnlyPath
+        try await command(control, "SETCONF", Self.addressFamilyConfiguration(ipv6Only: ipv6Only))
+        appliedIPv6OnlyPath = ipv6Only
+    }
+
     func networkAvailabilityChanged(online: Bool) {
         waitingForNetwork = !online
         invalidateReadiness()
@@ -547,6 +576,11 @@ final class EmbeddedTorManager: ObservableObject {
                     "--SocksPort", "127.0.0.1:auto",
                     "--Log", "notice stdout"
                 ]
+                for option in Self.addressFamilyConfiguration(ipv6Only: ipv6OnlyPath) {
+                    let pair = option.split(separator: "=", maxSplits: 1).map(String.init)
+                    config.arguments.addObjects(from: ["--" + pair[0], pair[1]])
+                }
+                appliedIPv6OnlyPath = ipv6OnlyPath
 
                 // Both files belong to the old process. A new port can be
                 // written before the new cookie and must never use the old one.
@@ -570,6 +604,8 @@ final class EmbeddedTorManager: ObservableObject {
                 // Also repairs a previous recovery interrupted after disabling
                 // networking. This cannot enable a direct SimpleX connection.
                 do {
+                    try await applyAddressFamilies(controller)
+                    guard attempt == id else { return }
                     try await command(controller, "SETCONF", ["DisableNetwork=0"])
                     guard attempt == id else { return }
                     observeCircuit(controller, id: id)
@@ -661,6 +697,8 @@ final class EmbeddedTorManager: ObservableObject {
         authenticated = true
         hasAuthenticatedRuntime = true
         record(.authenticated)
+        try await applyAddressFamilies(control)
+        guard attempt == id else { return }
         // Restore networking after an interrupted repair before awaiting a circuit.
         try await command(control, "SETCONF", ["DisableNetwork=0"])
         guard attempt == id else { return }
@@ -1111,16 +1149,28 @@ enum TorSOCKSProbe {
             "beccx4yfxxbvyhqypaavemqurytl6hozr47wfc7uuecacjqdvwpw2xid.onion",
             "jssqzccmrcws6bhmn77vgmhfjmhwlyr3u7puw4erkyoosywgl67slqqd.onion"
         ]
+        // Flux preset relays (allPresetServers), a second operator and
+        // infrastructure. One operator's outage must not keep the fail-closed
+        // route shut while Tor itself works. They start later so a healthy
+        // first operator costs no extra onion circuits.
+        let otherOperatorRelays = [
+            "qb4yoanyl4p7o33yrknv4rs6qo7ugeb2tu2zo66sbebezs4cpyosarid.onion",
+            "yiqtuh3q4x7hgovkomafsod52wvfjucdljqbbipg5sdssnklgongxbqd.onion"
+        ]
         let relayPort: UInt16 = networkSMPWebPortServersDefault.get() == .off ? 5223 : 443
-        return try await firstReachable(relays, port: relayPort, through: port, timeout: timeoutInterval)
+        return try await firstReachable(relays, port: relayPort, through: port, timeout: timeoutInterval,
+                                        then: otherOperatorRelays, after: 3)
     }
 
-    static func firstReachable(_ hosts: [String], port: UInt16, through socksPort: UInt16, timeout: TimeInterval) async throws -> Bool {
+    static func firstReachable(_ hosts: [String], port: UInt16, through socksPort: UInt16, timeout: TimeInterval,
+                               then laterHosts: [String] = [], after delay: TimeInterval = 0) async throws -> Bool {
         try await withThrowingTaskGroup(of: Result<Bool, Error>.self) { group in
-            for host in hosts {
+            let staged = hosts.map { ($0, 0.0) } + (delay < timeout ? laterHosts.map { ($0, delay) } : [])
+            for (host, start) in staged {
                 group.addTask {
                     do {
-                        return .success(try await run(port: socksPort, timeout: timeout, host: host, relayPort: port))
+                        if start > 0 { try await Task.sleep(nanoseconds: UInt64(start * 1_000_000_000)) }
+                        return .success(try await run(port: socksPort, timeout: timeout - start, host: host, relayPort: port))
                     } catch {
                         return .failure(error)
                     }

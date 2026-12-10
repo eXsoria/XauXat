@@ -6,6 +6,7 @@ public enum TorTestState {
     public static var completedCommands: [String] = []
     public static var reusePortOnRepair = false
     public static var threadStarts = 0
+    public static var lastArguments: [String] = []
     public static var controllers = 0
     public static var port: UInt16 = 19050
     public static var failNextCommand = false
@@ -26,7 +27,7 @@ public enum TorTestState {
     public static var dropCommandContaining: String?
     public static func reset() {
         reusePortOnRepair = false
-        commands = []; completedCommands = []; threadStarts = 0; controllers = 0; port = 19050
+        commands = []; completedCommands = []; threadStarts = 0; lastArguments = []; controllers = 0; port = 19050
         failNextCommand = false; failCommandContaining = nil; networkDisabled = false; injectStatusBeforeReply = false; lastThread = nil
         dormant = false; enoughDirectory = true
         circuitEstablished = true; establishAfterRepair = false; statusObservers = [:]
@@ -47,7 +48,8 @@ public final class TorConfiguration {
     public var autoControlPort = false
     public var clientOnly = false
     public var avoidDiskWrites = false
-    public var arguments: [String] = []
+    // Same type as Tor.framework, so production code compiles unchanged.
+    public var arguments: NSMutableArray = []
     public var cookie: Data? { Data(repeating: 1, count: 32) }
     public let controlPortFile: URL? = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     public init() {}
@@ -56,6 +58,7 @@ public final class TorConfiguration {
 public final class TorThread {
     public var isFinished = false
     public init(configuration: TorConfiguration) {
+        TorTestState.lastArguments = configuration.arguments.compactMap { $0 as? String }
         try! "PORT=127.0.0.1:19051".write(to: configuration.controlPortFile!, atomically: true, encoding: .utf8)
     }
     public func start() { TorTestState.threadStarts += 1; TorTestState.lastThread = self }

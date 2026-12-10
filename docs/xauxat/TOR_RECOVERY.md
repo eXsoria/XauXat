@@ -27,7 +27,10 @@ authentication have their own timeouts. Once the authenticated controller
 starts observing the circuit, the bootstrap watchdog times progress. A
 startup verification round shares 32 seconds across up to three probes. A
 pending connection can use the remaining time, while explicit failures can
-retry. One controlled repair can start a new round within the overall deadline.
+retry. A re-check of a route this process already verified (after resume or a
+path change) gets one 12-second probe instead; see
+[TOR_FOREGROUND_READINESS.md](TOR_FOREGROUND_READINESS.md). One controlled
+repair can start a new round within the overall deadline.
 Expired and superseded probes cannot publish readiness. The manual diagnostic
 uses a 30-second probe by default.
 
@@ -215,7 +218,7 @@ reuse another caller's successful recovery during that backoff. Full bootstrap
 timeouts, backup protection failure and a terminated runtime reach the existing
 Retry UI directly; they do not multiply into repeated full bootstrap deadlines.
 
-Before a circuit is established, 60 seconds without an increasing bootstrap
+Before a circuit is established, 25 seconds without an increasing bootstrap
 percentage triggers the existing single controlled repair early. Actual progress
 renews this interval; repeated identical percentages do not. It stops once the
 SOCKS/route verification begins and cannot request a second repair in the same
