@@ -162,6 +162,7 @@ jobs:
       - run: bash scripts/ios/test-startup-readiness.sh
       - run: swiftc -swift-version 5 -typecheck scripts/ios/verify-onboarding-screenshot.swift
       - run: bash scripts/ios/test-onboarding-notifications.sh
+      - run: bash scripts/ios/test-notification-reconciliation.sh
       - run: bash scripts/ios/test-device-architectures.sh
 
   kill-switch:
