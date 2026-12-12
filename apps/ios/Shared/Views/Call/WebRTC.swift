@@ -99,6 +99,8 @@ class Call: ObservableObject, Equatable {
     @Published var speakerEnabled = false
     @Published var connectionInfo: ConnectionInfo?
     @Published var connectedAt: Date? = nil
+    /// ICE lost its pair after connecting and is waiting for a new relay path.
+    @Published var reconnecting = false
 
     init(
         direction: CallDirection,

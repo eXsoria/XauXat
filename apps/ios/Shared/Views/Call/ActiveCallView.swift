@@ -429,7 +429,7 @@ struct ActiveCallOverlay: View {
                 .font(.title)
                 .frame(maxWidth: .infinity, alignment: .center)
             Group {
-                Text(call.callState.text)
+                Text(call.reconnecting ? "reconnecting…" : call.callState.text)
                 HStack {
                     Text(call.encryptionStatus)
                     if let connInfo = call.connectionInfo {
@@ -458,7 +458,7 @@ struct ActiveCallOverlay: View {
                 }
             }
             Group {
-                Text(call.callState.text)
+                Text(call.reconnecting ? "reconnecting…" : call.callState.text)
                 HStack {
                     Text(call.encryptionStatus)
                     if let connInfo = call.connectionInfo {
