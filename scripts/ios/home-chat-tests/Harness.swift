@@ -72,6 +72,10 @@ final class XauXatPlusEntitlements: ObservableObject {
 }
 struct XauXatPlusView: View { var body: some View { Text("Plus") } }
 struct SomeAlert: Identifiable { var alert: Alert; var id: String }
+final class AlertManager {
+    static let shared = AlertManager()
+    func showAlertMsg(title: LocalizedStringKey, message: LocalizedStringKey? = nil) {}
+}
 struct SomeSheet<Content: View>: Identifiable {
     @ViewBuilder var content: Content
     var id: String
