@@ -236,7 +236,7 @@ jobs:
           docker build -f "$RUNNER_TEMP/simplexmq/Dockerfile.build" -t xauxat-smp-tests "$RUNNER_TEMP/simplexmq"
           docker run --rm -v "$RUNNER_TEMP/simplexmq:/project" xauxat-smp-tests sh -euc '
             git config --global --add safe.directory /project
-            cabal update
+            # The image bootstrap already updates the signed Hackage index.
             cabal test simplexmq-test --jobs=2 --test-show-details=direct --test-option=--match --test-option="Redundant receive queue"
           '
 
