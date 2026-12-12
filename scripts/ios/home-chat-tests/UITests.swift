@@ -29,7 +29,8 @@ final class HomeChatTests: XCTestCase {
         waitUntil { row.isHittable }
         let start = row.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5))
         let end = row.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5))
-        start.press(forDuration: 0.1, thenDragTo: end)
+        start.press(forDuration: 0.1, thenDragTo: end,
+                    withVelocity: .slow, thenHoldForDuration: 0.1)
         waitUntil { self.swipeAction("destructive", on: chatID).isHittable }
     }
 
