@@ -1,0 +1,59 @@
+name: Populate the TestFlight 361 native-core cache
+
+on:
+  push:
+    branches: [xauxat/main]
+    paths: ['.github/workflows/xauxat-testflight-361-cache.yml']
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  seed:
+    if: github.ref == 'refs/heads/xauxat/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Fetch and verify the previously compiled archive for these exact inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CORE_KEY: xauxat-ios-native-core-${{ hashFiles('src/**', 'simplex-chat.cabal', 'cabal.project', 'flake.nix', 'flake.lock', 'scripts/nix/**') }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$CORE_KEY" == 'xauxat-ios-native-core-413ee18035989a84efe35ed9e3f3c5787de384ea6b843b9cdf818f2dd93bb4c0' ]]
+          python3 - <<'PY'
+          import json, os, subprocess
+          repository = os.environ["GITHUB_REPOSITORY"]
+          def api(path):
+              return json.loads(subprocess.check_output(["gh", "api", f"repos/{repository}/{path}"], text=True))
+          run = api("actions/runs/46172756887")
+          assert run["head_sha"] == "0ffd8f5c929ee81d03b1a2f1bcf2a824f05d12bf"
+          assert run["path"] == ".github/workflows/xauxat-ios.yml"
+          assert run["head_repository"]["full_name"] == repository
+          jobs = api("actions/runs/46172756887/jobs?filter=all&per_page=100")["jobs"]
+          native = next(job for job in jobs if job["id"] == 150703551357)
+          assert native["name"] == "XauXat native core (arm64)" and native["conclusion"] == "success"
+          artifact = api("actions/artifacts/15280523036")
+          assert artifact["name"] == "XauXat-iOS-Native-Core-26aa2db02a6e9c5ae0d5f3bed6cd1f3edea9c10a"
+          assert artifact["workflow_run"]["id"] == run["id"] and not artifact["expired"]
+          assert artifact["digest"] == "sha256:a8a407d1f8c3af3596abea146b37213bbb745afd76dbaca457543e9a8c3e8dd6"
+          PY
+          zip="$RUNNER_TEMP/verified-native-core.zip"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15280523036/zip" > "$zip"
+          echo 'a8a407d1f8c3af3596abea146b37213bbb745afd76dbaca457543e9a8c3e8dd6  '"$zip" | sha256sum --check
+          mkdir -p .xauxat-cache/native-core
+          unzip -p "$zip" pkg-ios-aarch64-swift-json.zip > .xauxat-cache/native-core/pkg-ios-aarch64-swift-json.zip
+          unzip -tq .xauxat-cache/native-core/pkg-ios-aarch64-swift-json.zip
+
+      - name: Save archive to the existing native-core cache
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: .xauxat-cache/native-core
+          key: xauxat-ios-native-core-${{ hashFiles('src/**', 'simplex-chat.cabal', 'cabal.project', 'flake.nix', 'flake.lock', 'scripts/nix/**') }}
