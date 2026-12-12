@@ -5,20 +5,22 @@ import SwiftUI
 typealias ChatId = String
 enum ContactStatus { case active, deleted, deletedByUser }
 struct Contact {
-    let contactId: Int64 = 7
     var contactStatus: ContactStatus
+    var contactId: Int64 = 7
     var active: Bool { contactStatus == .active }
     var isContactCard = false
 }
 enum ChatInfo {
     case direct(contact: Contact), group, local, contactConnection
-    var id: String { contact == nil ? "#7" : "@7" }
-    var apiId: Int64 { 7 }
+    var id: String { contact.map { "@\($0.contactId)" } ?? "#7" }
+    var apiId: Int64 { contact?.contactId ?? 7 }
     var contact: Contact? {
         if case let .direct(contact) = self { return contact }
         return nil
     }
     var chatViewName: String { contact == nil ? "Test group" : "Test contact" }
+    var chatDeleted: Bool { false }
+    var contactCard: Bool { false }
     var shortDescr: String? { nil }
     var chatTs: Date { Date(timeIntervalSince1970: 1_800_000_000) }
     var nextNtfMode: NtfMode? { nil }
@@ -37,6 +39,7 @@ struct ChatItem {
 struct ChatStats { var unreadCount = 0 }
 final class Chat: ObservableObject, Identifiable {
     var id: String { chatInfo.id }
+    var viewId: String { id }
     @Published var chatInfo: ChatInfo
     @Published var chatItems = [ChatItem()]
     var chatStats = ChatStats()
@@ -98,6 +101,8 @@ func chatPreviewText(_ chat: Chat) -> String {
     return "Message preview"
 }
 func xauXatIsChatLocked(_ id: String) -> Bool { false }
+func xauXatIsChatHidden(_ id: String) -> Bool { false }
+func reconnectAllServers() async throws {}
 func xauXatSetChatLocked(_ id: String, locked: Bool) -> Bool { true }
 func toggleNotifications(_ chat: Chat, enableNtfs: NtfMode) {}
 func authenticate(title: String, reason: String, completion: (Result<Void, Error>) -> Void) {
@@ -147,7 +152,7 @@ func clearChat(_ chat: Chat) async {
     @StateObject private var model = ChatModel.shared
     @StateObject private var entitlements = XauXatPlusEntitlements()
     @State private var parentSheet: SomeSheet<AnyView>?
-    @State private var swiping = false
+    @State private var showNewChatSheet = false
 
     init() {
         let args = ProcessInfo.processInfo.arguments
@@ -157,7 +162,11 @@ func clearChat(_ chat: Chat) async {
             UserDefaults.standard.removeObject(forKey: "fixture.deleted")
         }
         let contact = Chat(chatInfo: .direct(contact: Contact(contactStatus: status)))
-        if args.contains("group-and-contact") {
+        if args.contains("many-chats") {
+            ChatModel.shared.chats = (1...40).map {
+                Chat(chatInfo: .direct(contact: Contact(contactStatus: .active, contactId: Int64($0))))
+            }
+        } else if args.contains("group-and-contact") {
             ChatModel.shared.chats = [Chat(chatInfo: .group), contact]
         } else {
             ChatModel.shared.chats = UserDefaults.standard.bool(forKey: "fixture.deleted") ? [] : [contact]
@@ -170,15 +179,8 @@ func clearChat(_ chat: Chat) async {
     var body: some Scene {
         WindowGroup {
             VStack {
-                Text("Chats").font(.largeTitle)
-                ScrollView {
-                    LazyVStack(spacing: 0) {
-                        ForEach(model.chats) { chat in
-                            XauXatChatDestination(chat: chat, palette: XauXatPalette(.light),
-                                parentSheet: $parentSheet, contactStyle: false, chatSwipeActive: $swiping)
-                        }
-                    }.padding(.horizontal, 22)
-                }
+                XauXatChatsView(palette: XauXatPalette(.light), parentSheet: $parentSheet,
+                    showNewChatSheet: $showNewChatSheet)
                 Text(model.result).accessibilityIdentifier("delete.result")
                 Text("Opened \(model.opens)").accessibilityIdentifier("open.result")
                 if ProcessInfo.processInfo.arguments.contains("group-and-contact") {
@@ -200,3 +202,4 @@ func clearChat(_ chat: Chat) async {
         }
     }
 }
+

@@ -1420,7 +1420,9 @@ private struct XauXatChatDestination: View {
                 .background(palette.background)
                 .offset(x: swipeOffset)
                 .contentShape(Rectangle())
-                .highPriorityGesture(horizontalSwipeGesture)
+                // Direction checks run after recognition. A high-priority drag
+                // therefore steals vertical pans before they can scroll the list.
+                .simultaneousGesture(horizontalSwipeGesture)
                 .accessibilityAction(named: Text("More")) { showMoreActions = true }
                 .zIndex(1)
         }
@@ -1538,7 +1540,8 @@ private struct XauXatChatDestination: View {
     }
 
     private var horizontalSwipeGesture: some Gesture {
-        DragGesture(minimumDistance: 10)
+        // Let the scroll view recognize a vertical pan before the row starts tracking.
+        DragGesture(minimumDistance: 24)
             .onChanged { value in
                 let horizontal = value.translation.width
                 let vertical = value.translation.height
