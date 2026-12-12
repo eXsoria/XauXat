@@ -1,11 +1,12 @@
-Build 359 improves incoming-message recovery after opening or unlocking XauXat. The app now checks receive subscriptions after every global reconnection and continues recovery for failed relays without needing an outgoing message. It retains the Tor, call-audio, Vault, Stealth and messaging updates from build 358.
+XauXat 0.0.1 (361)
 
-What to test on two iPhones:
-- Leave the receiving phone in the background, send several messages from the other phone, then open and unlock XauXat. Wait for the private connection to recover without sending anything from the receiving phone. Check that the queued messages arrive.
-- Repeat after locking the phone, after a longer background interval, and with app authentication enabled. Confirm the correct profile and existing conversation reopen.
-- Repeat in both directions on Wi-Fi and mobile data, including a network change or a brief airplane-mode interruption. Check incoming and outgoing messages, attachments, duplicates and delivery status.
-- Check notifications while XauXat is in the background and closed. Note whether notification delivery and message arrival after opening differ.
-- Place and answer audio calls in both directions, including with Stealth voice effects, and check audio after the call connects.
-- If reception stalls, copy Private connection > Copy connection diagnostics before sending from the affected phone. Record the build, time and network type, then compare with diagnostics after recovery.
+- Improves incoming-message recovery after backgrounding, notification registration, Tor reconnects, and connections on IPv6-only networks.
+- Shows progress after answering a call and tries to recover an active call when the network changes.
+- Preserves text and voice drafts when sending is interrupted and continues tracking delivery after temporary warnings.
+- Restores long conversation-list scrolling and improves conversation actions, VoiceOver labels, and localized PIN entry.
 
-Automated checks reproduce and cover the incoming-only recovery defect. Device-specific delivery latency and background Apple push notifications still require physical iPhone acceptance.
+What to test
+- On two iPhones, send messages while one phone is locked or the app is in the background. Reopen the receiver without sending a reply, and check that queued messages arrive without duplicates.
+- Place a call between two phones running build 361. Switch one phone between Wi-Fi and mobile data during the call, and check that audio returns and the selected audio output is preserved.
+- In a long conversation list, swipe vertically from a row in both directions. Check pull-to-reveal search and horizontal row actions. Verify the More action with VoiceOver.
+- Switch conversations while sending a voice note, and retry a failed send. Check that the right draft and delivery status are preserved.
