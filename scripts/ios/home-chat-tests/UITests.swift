@@ -12,9 +12,8 @@ final class HomeChatTests: XCTestCase {
     private var row: XCUIElement { app.buttons["xauxat.chat.@7"] }
     private var result: XCUIElement { app.staticTexts["delete.result"] }
 
-    private func action(_ title: String) -> XCUIElement {
-        let buttons = app.buttons.matching(identifier: title)
-        return buttons.allElementsBoundByIndex.first(where: { $0.isHittable }) ?? buttons.firstMatch
+    private func swipeAction(_ action: String, on chatID: String = "@7") -> XCUIElement {
+        app.buttons["xauxat.chatAction.\(action).\(chatID)"]
     }
 
     private func waitUntil(_ condition: @escaping () -> Bool,
@@ -23,25 +22,25 @@ final class HomeChatTests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 10), .completed, file: file, line: line)
     }
 
-    private func revealActions(for target: XCUIElement? = nil, expected: String = "Delete") {
+    private func revealActions(for chatID: String = "@7") {
         XCTAssertFalse(app.staticTexts["legacy.row"].exists, "Deleted contacts must use the ScrollView-compatible row")
-        let row = target ?? self.row
+        let row = app.buttons["xauxat.chat.\(chatID)"]
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         waitUntil { row.isHittable }
         let start = row.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5))
         let end = row.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5))
         start.press(forDuration: 0.1, thenDragTo: end)
-        waitUntil { self.action(expected).isHittable }
+        waitUntil { self.swipeAction("destructive", on: chatID).isHittable }
     }
 
     private func requestDeletion() {
         revealActions()
-        action("Delete").tap()
-        XCTAssertTrue(app.buttons["Delete chat"].waitForExistence(timeout: 3))
+        swipeAction("destructive").tap()
+        XCTAssertTrue(app.alerts["Delete chat?"].waitForExistence(timeout: 5))
     }
 
     private func assertResult(_ expected: String) {
-        XCTAssertTrue(app.staticTexts[expected].waitForExistence(timeout: 5))
+        waitUntil { self.result.label == expected }
         XCTAssertEqual(result.label, expected)
     }
 
@@ -57,20 +56,12 @@ final class HomeChatTests: XCTestCase {
         requestDeletion()
         XCTAssertTrue(app.staticTexts["This contact and its conversation will be permanently deleted."].exists)
         proof("deleted-contact-confirmation")
-        if app.buttons["Cancel"].exists {
-            app.buttons["Cancel"].tap()
-        } else {
-            // iOS can present confirmationDialog as a popover: its system
-            // dismissal region replaces the explicit Cancel button.
-            let dismissRegion = app.otherElements["PopoverDismissRegion"]
-            XCTAssertTrue(dismissRegion.waitForExistence(timeout: 3))
-            dismissRegion.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.9)).tap()
-        }
-        waitUntil { !self.app.buttons["Delete chat"].exists }
+        app.alerts.buttons["Cancel"].tap()
+        waitUntil { !self.app.alerts["Delete chat?"].exists }
         XCTAssertTrue(row.exists)
         XCTAssertEqual(result.label, "No deletion")
         requestDeletion()
-        app.buttons["Delete chat"].tap()
+        app.alerts["Delete chat?"].buttons["Delete chat"].tap()
         assertResult("Full deletion notify=false")
         XCTAssertFalse(row.exists)
         proof("deleted-contact-removed")
@@ -84,15 +75,15 @@ final class HomeChatTests: XCTestCase {
         app.launchArguments.append("group-and-contact")
         app.launch()
         let group = app.buttons["xauxat.chat.#7"]
-        revealActions(for: group, expected: "Clear")
-        action("More").tap()
+        revealActions(for: "#7")
+        swipeAction("more", on: "#7").tap()
         XCTAssertTrue(app.buttons["Clear conversation"].waitForExistence(timeout: 3))
         XCTAssertFalse(app.buttons["Delete contact"].exists)
         app.buttons["Clear conversation"].tap()
         XCTAssertTrue(app.staticTexts["Clear conversation?"].waitForExistence(timeout: 3))
         XCTAssertTrue(app.staticTexts["All messages will be deleted - this cannot be undone! The messages will be deleted ONLY for you."].exists)
         proof("clear-group-history-confirmation")
-        action("Clear").doubleTap()
+        app.alerts["Clear conversation?"].buttons["Clear"].tap()
         assertResult("Cleared #7 1 time(s)")
         XCTAssertTrue(group.exists)
         XCTAssertTrue(row.exists)
@@ -111,7 +102,7 @@ final class HomeChatTests: XCTestCase {
         app.launchArguments.append("deleted-by-user")
         app.launch()
         requestDeletion()
-        app.buttons["Delete chat"].tap()
+        app.alerts["Delete chat?"].buttons["Delete chat"].tap()
         assertResult("Full deletion notify=false")
         XCTAssertFalse(row.exists)
     }
@@ -120,7 +111,7 @@ final class HomeChatTests: XCTestCase {
         app.launchArguments.append("fail-once")
         app.launch()
         requestDeletion()
-        app.buttons["Delete chat"].tap()
+        app.alerts["Delete chat?"].buttons["Delete chat"].tap()
         XCTAssertTrue(app.alerts["Error deleting chat!"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Error: Local store unavailable"].exists)
         proof("deletion-error-retains-contact")
@@ -129,7 +120,7 @@ final class HomeChatTests: XCTestCase {
         XCTAssertTrue(row.exists)
         XCTAssertEqual(result.label, "No deletion")
         requestDeletion()
-        app.buttons["Delete chat"].tap()
+        app.alerts["Delete chat?"].buttons["Delete chat"].tap()
         assertResult("Full deletion notify=false")
     }
 
@@ -138,18 +129,18 @@ final class HomeChatTests: XCTestCase {
         app.launch()
         requestDeletion()
         XCTAssertTrue(app.staticTexts["The conversation will be deleted. The contact will remain in Contacts."].exists)
-        app.buttons["Delete chat"].tap()
+        app.alerts["Delete chat?"].buttons["Delete chat"].tap()
         assertResult("Messages deleted; contact retained")
     }
 
     func testMoreMenuRemovesInactiveContactWithoutNotification() {
         app.launch()
         revealActions()
-        action("More").tap()
+        swipeAction("more").tap()
         XCTAssertTrue(app.buttons["Delete contact"].waitForExistence(timeout: 3))
         app.buttons["Delete contact"].tap()
         XCTAssertTrue(app.staticTexts["This contact and its conversation will be permanently deleted."].waitForExistence(timeout: 5))
-        app.buttons["Delete contact"].tap()
+        app.alerts["Delete contact?"].buttons["Delete contact"].tap()
         assertResult("Full deletion notify=false")
     }
 
@@ -157,11 +148,11 @@ final class HomeChatTests: XCTestCase {
         app.launchArguments.append("active")
         app.launch()
         revealActions()
-        action("More").tap()
+        swipeAction("more").tap()
         XCTAssertTrue(app.buttons["Delete contact"].waitForExistence(timeout: 3))
         app.buttons["Delete contact"].tap()
         XCTAssertTrue(app.staticTexts["This contact and its conversation will be permanently deleted."].waitForExistence(timeout: 5))
-        app.buttons["Delete contact"].tap()
+        app.alerts["Delete contact?"].buttons["Delete contact"].tap()
         assertResult("Full deletion notify=true")
     }
 
@@ -172,7 +163,7 @@ final class HomeChatTests: XCTestCase {
         app.buttons["Receive deletion event"].tap()
         XCTAssertEqual(result.label, "No deletion")
         requestDeletion()
-        app.buttons["Delete chat"].tap()
+        app.alerts["Delete chat?"].buttons["Delete chat"].tap()
         assertResult("Full deletion notify=false")
     }
 
@@ -213,9 +204,9 @@ final class HomeChatTests: XCTestCase {
         start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -260)),
                     withVelocity: .slow, thenHoldForDuration: 0.1)
         waitUntil { sixth.frame.minY < originalY - 150 && sixth.isHittable }
-        revealActions(for: sixth)
+        revealActions(for: "@6")
         XCTAssertEqual(app.staticTexts["open.result"].label, "Opened 0")
-        action("More").tap()
+        swipeAction("more", on: "@6").tap()
         XCTAssertTrue(app.buttons["Delete contact"].waitForExistence(timeout: 3))
         proof("horizontal-actions-after-vertical-scroll")
     }

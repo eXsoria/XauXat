@@ -1301,10 +1301,9 @@ private struct XauXatChatDestination: View {
             rowButton
         } else {
             swipeableRow
-                .confirmationDialog(
+                .alert(
                     chat.chatInfo.contact == nil ? "Clear conversation?" : "Delete chat?",
-                    isPresented: $showDeleteConfirmation,
-                    titleVisibility: .visible
+                    isPresented: $showDeleteConfirmation
                 ) {
                     Button(chat.chatInfo.contact == nil ? "Clear" : "Delete chat", role: .destructive) {
                         closeSwipe()
@@ -1325,10 +1324,9 @@ private struct XauXatChatDestination: View {
                         Text("The conversation will be deleted. The contact will remain in Contacts.")
                     }
                 }
-                .confirmationDialog(
+                .alert(
                     "Delete contact?",
-                    isPresented: $showDeleteContactConfirmation,
-                    titleVisibility: .visible
+                    isPresented: $showDeleteContactConfirmation
                 ) {
                     Button("Delete contact", role: .destructive) {
                         closeSwipe()
@@ -1410,32 +1408,23 @@ private struct XauXatChatDestination: View {
     }
 
     private var swipeableRow: some View {
-        ZStack(alignment: .trailing) {
-            swipeActions
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-                .zIndex(0)
-
-            rowButton
-                .background(palette.background)
-                .offset(x: swipeOffset)
-                .contentShape(Rectangle())
-                // Direction checks run after recognition. A high-priority drag
-                // therefore steals vertical pans before they can scroll the list.
-                .simultaneousGesture(horizontalSwipeGesture)
-                .accessibilityAction(named: Text("More")) { showMoreActions = true }
-                .zIndex(1)
-        }
-        .overlay(alignment: .trailing) {
-            if swipeOffset < -1 {
-                swipeActions
-                    .frame(width: min(actionsWidth, abs(swipeOffset)))
-                    .clipped()
-                    .allowsHitTesting(swipeOffset <= -(actionsWidth * 0.85))
-                    .zIndex(2)
+        rowButton
+            .background(palette.background)
+            .offset(x: swipeOffset)
+            .contentShape(Rectangle())
+            // Direction checks run after recognition. A high-priority drag
+            // therefore steals vertical pans before they can scroll the list.
+            .simultaneousGesture(horizontalSwipeGesture)
+            .accessibilityAction(named: Text("More")) { showMoreActions = true }
+            .overlay(alignment: .trailing) {
+                if swipeOffset < -1 {
+                    swipeActions
+                        .frame(width: min(actionsWidth, abs(swipeOffset)))
+                        .clipped()
+                        .allowsHitTesting(swipeOffset <= -(actionsWidth * 0.85))
+                }
             }
-        }
-        .clipped()
+            .clipped()
     }
 
     private var rowButton: some View {
@@ -1488,6 +1477,7 @@ private struct XauXatChatDestination: View {
                 showMoreActions = true
                 closeSwipe()
             }
+            .accessibilityIdentifier("xauxat.chatAction.more.\(chat.id)")
 
             swipeAction(
                 title: locked ? "Unlock" : "Lock",
@@ -1508,6 +1498,7 @@ private struct XauXatChatDestination: View {
                 showDeleteConfirmation = true
                 closeSwipe()
             }
+            .accessibilityIdentifier("xauxat.chatAction.destructive.\(chat.id)")
         }
         .frame(width: actionsWidth)
         .frame(maxHeight: .infinity)
