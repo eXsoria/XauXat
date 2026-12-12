@@ -60,3 +60,11 @@
 "Message relay setting could not be saved" = "Message relay setting could not be saved";
 "Check your private connection and try again." = "Check your private connection and try again.";
 "reconnecting…" = "reconnecting…";
+
+/* Call setup feedback after answering. */
+"Preparing audio…" = "Preparing audio…";
+"Connecting to the other device…" = "Connecting to the other device…";
+"Connecting audio…" = "Connecting audio…";
+"Connecting for %lld seconds" = "Connecting for %lld seconds";
+"The call has been answered. Connecting both devices." = "The call has been answered. Connecting both devices.";
+"Still connecting. You can wait or end the call." = "Still connecting. You can wait or end the call.";
