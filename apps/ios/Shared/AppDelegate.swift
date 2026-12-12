@@ -15,6 +15,7 @@ import SwiftUI
 class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey : Any]? = nil) -> Bool {
         logger.debug("AppDelegate: didFinishLaunchingWithOptions")
+        _ = CallController.shared // Register PushKit even when iOS launches without a scene.
         removeStaleXauXatProtectedFiles()
         removePasscodesIfReinstalled()
         prepareForLaunch()
@@ -45,7 +46,7 @@ class AppDelegate: NSObject, UIApplicationDelegate {
             if let verification = ntfData["verification"] as? String,
                let nonce = ntfData["nonce"] as? String {
                 if let token = m.deviceToken {
-                    logger.debug("AppDelegate: didReceiveRemoteNotification: verification, confirming \(verification)")
+                    logger.debug("AppDelegate: didReceiveRemoteNotification: confirming notification registration")
                     Task {
                         do {
                             if case .active = m.tokenStatus {} else { m.tokenStatus = .confirmed }
@@ -55,7 +56,7 @@ class AppDelegate: NSObject, UIApplicationDelegate {
                             if let cr = error as? ChatError, case .errorAgent(.NTF(.AUTH)) = cr {
                                 m.tokenStatus = .expired
                             }
-                            logger.error("AppDelegate: didReceiveRemoteNotification: apiVerifyToken or apiIntervalNofication error: \(responseError(error))")
+                            logger.error("AppDelegate: didReceiveRemoteNotification: notification verification failed")
                         }
                         completionHandler(.newData)
                     }

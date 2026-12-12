@@ -1,0 +1,35 @@
+name: XauXat incoming recovery
+on:
+  pull_request:
+    paths:
+      - apps/ios/Shared/Model/XauXatConnectionRecoveryManager.swift
+      - scripts/ios/tor-recovery-tests/**
+      - scripts/ios/test-incoming-only-recovery.sh
+      - .github/workflows/xauxat-incoming-recovery.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: xauxat-incoming-recovery-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  incoming-only:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+      - name: Reproduce the pre-359 stall with its matching regression harness
+        if: runner.os == 'Linux'
+        run: |
+          fixture="$RUNNER_TEMP/incoming-recovery-359"
+          git worktree add --detach "$fixture" 02794be9d6ccecccbc78d3074137e180d8fd66d4
+          INCOMING_RECOVERY_BASE_SHA="$(git -C "$fixture" rev-parse HEAD^)" \
+            bash "$fixture/scripts/ios/test-incoming-only-recovery.sh"
+      - name: Verify incoming-only recovery on this revision
+        run: bash scripts/ios/test-incoming-only-recovery.sh

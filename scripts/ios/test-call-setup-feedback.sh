@@ -21,6 +21,9 @@ import AppKit
 // Only external model boundaries are adapted; Call, its state observer,
 // timeline and the feedback view below are extracted unchanged from the app.
 struct Contact { let apiId: Int64 }
+struct WebRTCCommandProcessor {}
+final class WebRTCClient {}
+enum CallController { static func useCallKit() -> Bool { false } }
 enum CallMediaType { case audio, video }
 struct CallCapabilities { let encryption: Bool }
 struct ConnectionInfo { var text: LocalizedStringKey { "relay" } }
@@ -116,8 +119,10 @@ MainActor.assumeIsolated {
     render(previewCall, "delayed-large-text", .accessibility3)
     previewCall.callState = .connected
     render(previewCall, "connected")
+    previewCall.reconnecting = true
+    render(previewCall, "reconnecting")
 }
-print("Call setup timing, state integration, privacy and four feedback renders passed")
+print("Call setup timing, state integration, privacy and five feedback renders passed")
 ''', encoding='utf-8')
 PY
 xcrun swiftc -swift-version 5 -target "$(uname -m)-apple-macosx14.0" "$temp/main.swift" -o "$temp/feedback"

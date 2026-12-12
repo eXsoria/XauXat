@@ -55,6 +55,7 @@ class NetworkObserver {
         )
         let infoChanged = prevInfo != info
         let pathChanged = prevPath != path
+        let ipv6Only = path.supportsIPv6 && !path.supportsIPv4
         prevInfo = info
         prevPath = path
         // Compare the complete path, not only Wi-Fi/cellular availability: a
@@ -70,14 +71,17 @@ class NetworkObserver {
             default: network = .other
             }
             if pathChanged {
-                XauXatConnectionRecoveryManager.shared.networkChanged(online: info.online, network: network)
+                XauXatConnectionRecoveryManager.shared.networkChanged(online: info.online, network: network, ipv6Only: ipv6Only)
             } else {
                 XauXatConnectionRecoveryManager.shared.networkUnchanged()
             }
-        }
-        if infoChanged, hasChatCtrl(), ChatModel.shared.chatInitialized {
-            do { try apiSetNetworkInfo(info) }
-            catch { logger.error("XauXat could not update core network availability") }
+            // ChatModel is main-thread state; the core call stays on the
+            // observer queue, in path order.
+            guard infoChanged, hasChatCtrl(), ChatModel.shared.chatInitialized else { return }
+            self.queue.async {
+                do { try apiSetNetworkInfo(info) }
+                catch { logger.error("XauXat could not update core network availability") }
+            }
         }
     }
 

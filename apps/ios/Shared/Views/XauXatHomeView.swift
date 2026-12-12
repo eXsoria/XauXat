@@ -401,18 +401,12 @@ struct XauXatWelcomeView: View {
                 }
                 .accessibilityHidden(true)
 
-                TextField("", text: $pin)
+                SecureField("", text: Binding(get: { pin }, set: { pin = Self.onboardingPIN($0) }))
                     .keyboardType(.numberPad)
-                    .textContentType(.oneTimeCode)
                     .focused($focusedField, equals: .pin)
-                    .frame(width: 1, height: 1)
-                    .opacity(0.01)
-                    .onChange(of: pin) { newValue in
-                        let sanitized = String(newValue.filter(\.isNumber).prefix(6))
-                        if pin != sanitized {
-                            pin = sanitized
-                        }
-                    }
+                    .foregroundColor(.clear)
+                    .tint(.clear)
+                    .frame(height: 44)
                     .accessibilityLabel("Six digit PIN")
             }
             .contentShape(Rectangle())
@@ -508,6 +502,15 @@ struct XauXatWelcomeView: View {
             .padding(.top, geometry.size.height < 700 ? 24 : 48)
             .padding(.bottom, 32)
         }
+    }
+
+    private static func onboardingPIN(_ input: String) -> String {
+        // The unlock keypad emits ASCII even when the setup keyboard uses local digits.
+        input.unicodeScalars.lazy.compactMap { scalar -> String? in
+            guard scalar.properties.numericType == .decimal,
+                  let digit = scalar.properties.numericValue else { return nil }
+            return String(Int(digit))
+        }.prefix(6).joined()
     }
 
     private func advanceToNotifications() {
@@ -645,7 +648,7 @@ struct XauXatWelcomeView: View {
 
     private func applySelectedNotificationMode(_ completion: @escaping () -> Void) {
         guard let notificationMode else { return }
-        xauXatApplyNotificationMode(notificationMode) { enabled in
+        xauXatApplyNotificationMode(notificationMode, onSuperseded: completion) { enabled in
             if enabled {
                 completion()
             } else {
@@ -963,7 +966,12 @@ private struct XauXatChatsView: View {
                 }
                 .simultaneousGesture(pullGesture)
                 .refreshable {
-                    try? await reconnectAllServers()
+                    do {
+                        try await reconnectAllServers()
+                    } catch {
+                        let message = (error as? LocalizedError)?.errorDescription ?? responseError(error)
+                        AlertManager.shared.showAlertMsg(title: "Error reconnecting servers", message: "\(message)")
+                    }
                 }
             }
         }
@@ -1294,18 +1302,24 @@ private struct XauXatChatDestination: View {
         } else {
             swipeableRow
                 .confirmationDialog(
-                    "Delete chat?",
+                    chat.chatInfo.contact == nil ? "Clear conversation?" : "Delete chat?",
                     isPresented: $showDeleteConfirmation,
                     titleVisibility: .visible
                 ) {
-                    Button("Delete chat", role: .destructive) {
+                    Button(chat.chatInfo.contact == nil ? "Clear" : "Delete chat", role: .destructive) {
                         closeSwipe()
-                        deleteConversation()
+                        if chat.chatInfo.contact == nil {
+                            Task { await clearChat(chat) }
+                        } else {
+                            deleteConversation()
+                        }
                     }
 
                     Button("Cancel", role: .cancel) {}
                 } message: {
-                    if inactiveContact {
+                    if chat.chatInfo.contact == nil {
+                        Text("All messages will be deleted - this cannot be undone! The messages will be deleted ONLY for you.")
+                    } else if inactiveContact {
                         Text("This contact and its conversation will be permanently deleted.")
                     } else {
                         Text("The conversation will be deleted. The contact will remain in Contacts.")
@@ -1398,6 +1412,8 @@ private struct XauXatChatDestination: View {
     private var swipeableRow: some View {
         ZStack(alignment: .trailing) {
             swipeActions
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
                 .zIndex(0)
 
             rowButton
@@ -1405,6 +1421,7 @@ private struct XauXatChatDestination: View {
                 .offset(x: swipeOffset)
                 .contentShape(Rectangle())
                 .highPriorityGesture(horizontalSwipeGesture)
+                .accessibilityAction(named: Text("More")) { showMoreActions = true }
                 .zIndex(1)
         }
         .overlay(alignment: .trailing) {
@@ -1481,7 +1498,7 @@ private struct XauXatChatDestination: View {
             }
 
             swipeAction(
-                title: "Delete",
+                title: chat.chatInfo.contact == nil ? "Clear" : "Delete",
                 systemImage: "trash.fill",
                 foreground: .white,
                 background: .red
@@ -1700,25 +1717,27 @@ private struct XauXatChatMoreSheet: View {
                 onDeleteChat()
             } label: {
                 moreRow(
-                    title: "Delete chat",
+                    title: chat.chatInfo.contact == nil ? "Clear conversation" : "Delete chat",
                     systemImage: "bubble.left",
                     destructive: true
                 )
             }
             .buttonStyle(.plain)
 
-            insetDivider
+            if chat.chatInfo.contact != nil {
+                insetDivider
 
-            Button {
-                onDeleteContact()
-            } label: {
-                moreRow(
-                    title: "Delete contact",
-                    systemImage: "person.crop.circle.badge.xmark",
-                    destructive: true
-                )
+                Button {
+                    onDeleteContact()
+                } label: {
+                    moreRow(
+                        title: "Delete contact",
+                        systemImage: "person.crop.circle.badge.xmark",
+                        destructive: true
+                    )
+                }
+                .buttonStyle(.plain)
             }
-            .buttonStyle(.plain)
 
             Spacer(minLength: 8)
 
@@ -2464,16 +2483,14 @@ private struct XauXatNotificationsView: View {
                 onCancel: { proposedMode = nil },
                 onEnable: {
                     proposedMode = nil
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
-                        enable(candidate)
-                    }
+                    enable(candidate)
                 }
             )
         }
     }
 
     private func select(_ newMode: NotificationsMode) {
-        guard newMode != mode else { return }
+        guard newMode != mode || (newMode == .off && chatModel.notificationModeRequest != nil) else { return }
         if newMode == .off {
             xauXatApplyNotificationMode(.off) { _ in mode = .off }
         } else if !xauXatNotificationServerConfigured {
@@ -3344,6 +3361,8 @@ struct XauXatTorDiagnosticsView: View {
     @ObservedObject private var recovery = XauXatConnectionRecoveryManager.shared
     @Environment(\.colorScheme) private var colorScheme
     @State private var verification: Verification = .idle
+    @State private var relayMode = networkSMPProxyModeGroupDefault.get()
+    @State private var relayChangeFailed = false
 
     private enum Verification: Equatable {
         case idle
@@ -3358,15 +3377,15 @@ struct XauXatTorDiagnosticsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                Text("Tor is built into XauXat. Messages stay disabled until its local route is ready.")
+                Text("XauXat uses its built-in Tor connection to reach messaging servers. When chat is running, this check also requests a reconnection.")
                     .font(.system(size: 15, weight: .regular, design: .default))
                     .foregroundStyle(palette.muted)
                     .fixedSize(horizontal: false, vertical: true)
 
                 XauXatSettingsCard(palette: palette) {
                     statusRow("Embedded Tor", value: torState)
-                    statusRow("Messaging route", value: routeState)
-                    statusRow("Tor route probe", value: verificationState)
+                    statusRow("Messaging configuration", value: routeState)
+                    statusRow("Last connection check", value: verificationState)
                 }
 
                 Button {
@@ -3376,7 +3395,7 @@ struct XauXatTorDiagnosticsView: View {
                         if verification == .checking {
                             ProgressView().tint(palette.ivoryInk)
                         }
-                            Text(verification == .checking ? "Checking through Tor" : (isXauXatManagedTorConfig(getNetCfg()) ? "Verify Tor route" : "Retry private connection"))
+                        Text(checkButtonTitle)
                             .font(.system(size: 14, weight: .bold, design: .default))
                     }
                     .foregroundStyle(palette.ivoryInk)
@@ -3393,7 +3412,42 @@ struct XauXatTorDiagnosticsView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
-                Text("This check sends no chat data. It opens a fresh SOCKS5 tunnel through the same local Tor endpoint and confirms that Tor Project is reachable through it. It does not request, display or store an exit IP. A passed check does not confirm a messaging relay connection or message delivery.")
+                XauXatSettingsCard(palette: palette) {
+                    Menu {
+                        ForEach(SMPProxyMode.values, id: \.self) { mode in
+                            Button {
+                                do {
+                                    try setXauXatMessageRelayMode(mode)
+                                    relayMode = networkSMPProxyModeGroupDefault.get()
+                                } catch {
+                                    relayMode = networkSMPProxyModeGroupDefault.get()
+                                    relayChangeFailed = true
+                                }
+                            } label: {
+                                if relayMode == mode {
+                                    Label(mode.messageRelayTitle, systemImage: "checkmark")
+                                } else {
+                                    Text(verbatim: mode.messageRelayTitle)
+                                }
+                            }
+                            .accessibilityAddTraits(relayMode == mode ? .isSelected : [])
+                            .accessibilityIdentifier("privateConnection.smpRelay." + mode.rawValue)
+                        }
+                    } label: {
+                        XauXatSettingsRow(palette: palette, symbol: "point.3.connected.trianglepath.dotted",
+                                         title: "Intermediate message relay", value: relayMode.messageRelayTitle,
+                                         showSeparator: false)
+                    }
+                    .accessibilityLabel(Text("Intermediate message relay"))
+                    .accessibilityValue(Text(verbatim: relayMode.messageRelayTitle))
+                    .accessibilityIdentifier("privateConnection.smpRelay")
+                }
+                Text("All modes use Tor. This choice applies to messages for every profile on this installation. Changing it reconnects active messaging sessions.")
+                    .font(.system(size: 12, weight: .regular, design: .default))
+                    .foregroundStyle(palette.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                Text("The probe uses Tor to connect to two preset messaging relays at their onion addresses. The first successful connection completes the probe. It sends no chat content and does not look up an exit IP. Message delivery and call audio require separate tests.")
                     .font(.system(size: 12, weight: .regular, design: .default))
                     .foregroundStyle(palette.muted)
                     .fixedSize(horizontal: false, vertical: true)
@@ -3418,6 +3472,12 @@ struct XauXatTorDiagnosticsView: View {
             .padding(22)
         }
         .background(palette.background.ignoresSafeArea())
+        .onAppear { relayMode = networkSMPProxyModeGroupDefault.get() }
+        .alert("Message relay setting could not be saved", isPresented: $relayChangeFailed) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Check your private connection and try again.")
+        }
         .navigationTitle("Private connection")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -3428,15 +3488,20 @@ struct XauXatTorDiagnosticsView: View {
                 .font(.system(size: 14, weight: .regular, design: .default))
                 .foregroundStyle(palette.ink)
             Spacer()
-            Text(value)
+            Text(LocalizedStringKey(value))
                 .font(.system(size: 12, weight: .bold, design: .default))
-                .foregroundStyle(value == "Ready" || value == "Forced through Tor" || value == "Passed" ? palette.success : palette.muted)
+                .foregroundStyle(value == "Ready" || value == "Tor proxy configured" || value == "Passed" ? palette.success : palette.muted)
         }
         .padding(.horizontal, 16)
         .frame(minHeight: 59)
         .overlay(alignment: .bottom) {
             Rectangle().fill(palette.line).frame(height: 1).padding(.leading, 16)
         }
+    }
+
+    private var checkButtonTitle: LocalizedStringKey {
+        if verification == .checking { return "Checking connection" }
+        return isXauXatManagedTorConfig(getNetCfg()) ? "Check private connection" : "Retry private connection"
     }
 
     private var torState: String {
@@ -3451,7 +3516,7 @@ struct XauXatTorDiagnosticsView: View {
     }
 
     private var routeState: String {
-        isXauXatManagedTorConfig(getNetCfg()) ? "Forced through Tor" : "Not ready"
+        isXauXatManagedTorConfig(getNetCfg()) ? "Tor proxy configured" : "Not ready"
     }
 
     private var verificationState: String {
@@ -3488,6 +3553,17 @@ struct XauXatTorDiagnosticsView: View {
             else { verification = .failed(error.localizedDescription) }
         } catch {
             verification = .failed(error.localizedDescription)
+        }
+    }
+}
+
+private extension SMPProxyMode {
+    var messageRelayTitle: String {
+        switch self {
+        case .always: return String(localized: "Always use an intermediate relay")
+        case .unknown: return String(localized: "For unknown servers")
+        case .unprotected: return String(localized: "For unknown servers when the IP address is exposed")
+        case .never: return String(localized: "Never use an intermediate relay")
         }
     }
 }

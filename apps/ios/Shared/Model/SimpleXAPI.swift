@@ -143,17 +143,13 @@ extension XauXatConnectionRecoveryManager {
             Context(userId: ChatModel.shared.currentUser?.userId,
                     online: ChatModel.shared.networkInfo.online,
                     active: UIApplication.shared.applicationState == .active && AppSheetState.shared.scenePhaseActive,
-                    alternateStore: xauXatStorageScope() == .decoy)
+                    alternateStore: xauXatStorageScope() == .decoy,
+                    torRequiresRelaunch: EmbeddedTorManager.shared.requiresRelaunch)
         },
-        ensureTor: { force in
-            let previousPort: UInt16?
-            if case let .ready(port) = EmbeddedTorManager.shared.state { previousPort = port }
-            else { previousPort = nil }
-            let port = try await EmbeddedTorManager.shared.ensureReady(maxAge: force ? 0 : 15)
-            return Route(port: port, replaced: previousPort != port)
-        },
+        ensureTor: { force in try await EmbeddedTorManager.shared.verifiedRecoveryRoute(force: force) },
         invalidateTor: { EmbeddedTorManager.shared.invalidateReadiness() },
         updateTorNetwork: { EmbeddedTorManager.shared.networkAvailabilityChanged(online: $0) },
+        updateTorAddressFamilies: { EmbeddedTorManager.shared.addressFamiliesChanged(ipv6Only: $0) },
         refreshStartup: { EmbeddedTorManager.shared.refreshPendingStartup() },
         applyTor: { try applyXauXatRecoveryConfiguration() },
         failedRelays: {
@@ -449,7 +445,7 @@ func chatApiSendCmdWithRetry<R: ChatAPIResult>(_ cmd: ChatCommand, bgTask: Bool 
         return await withCheckedContinuation { cont in
             showRetryAlert(
                 alert,
-                onCancel: { _ in
+                onCancel: {
                     cont.resume(returning: nil)
                 },
                 onRetry: {
@@ -464,8 +460,10 @@ func chatApiSendCmdWithRetry<R: ChatAPIResult>(_ cmd: ChatCommand, bgTask: Bool 
 }
 
 @inline(__always)
-func showRetryAlert(_ alert: (title: String, message: String), onCancel: @escaping (UIAlertAction) -> Void, onRetry: @escaping () async -> Void) {
+func showRetryAlert(_ alert: (title: String, message: String), onCancel: @escaping () -> Void, onRetry: @escaping () async -> Void) {
     DispatchQueue.main.async {
+        // A network error can arrive after the app backgrounds, leaving no button to resume the caller.
+        guard getTopViewController() != nil else { onCancel(); return }
         showAlert(
             alert.title,
             message: alert.message,
@@ -473,7 +471,7 @@ func showRetryAlert(_ alert: (title: String, message: String), onCancel: @escapi
                 UIAlertAction(
                     title: NSLocalizedString("Cancel", comment: "alert action"),
                     style: .cancel,
-                    handler: onCancel
+                    handler: { _ in onCancel() }
                 ),
                 UIAlertAction(
                     title: NSLocalizedString("Retry", comment: "alert action"),
@@ -1129,9 +1127,20 @@ func xauXatMigrateNotificationModeIntentIfNeeded(_ actualMode: NotificationsMode
 }
 
 @MainActor
-func xauXatApplyNotificationMode(_ mode: NotificationsMode, completion: @escaping (Bool) -> Void = { _ in }) {
-    let applyMode = {
-        let m = ChatModel.shared
+func xauXatApplyNotificationMode(
+    _ mode: NotificationsMode, onSuperseded: @escaping () -> Void = {},
+    completion: @escaping (Bool) -> Void
+) {
+    let m = ChatModel.shared
+    let request = UUID()
+    m.notificationModeRequest = request
+    let finish: (Bool) -> Void = { authorized in
+        guard m.notificationModeRequest == request else {
+            onSuperseded()
+            return
+        }
+        m.notificationModeRequest = nil
+        guard authorized else { completion(false); return }
         xauXatSetNotificationModeIntent(mode)
         m.notificationMode = mode
         m.notificationRegistrationError = nil
@@ -1143,32 +1152,32 @@ func xauXatApplyNotificationMode(_ mode: NotificationsMode, completion: @escapin
     }
 
     if mode == .off {
-        applyMode()
+        finish(true)
     } else {
         NtfManager.shared.requestAuthorization(
             onDeny: {
-                DispatchQueue.main.async { completion(false) }
+                DispatchQueue.main.async { finish(false) }
             },
             onAuthorized: {
-                DispatchQueue.main.async { applyMode() }
+                DispatchQueue.main.async { finish(true) }
             }
         )
     }
 }
 
 func apiGetNtfToken() -> (DeviceToken?, NtfTknStatus?, NotificationsMode, String?) {
-    let r: APIResult<ChatResponse2> = chatApiSendCmdSync(.apiGetNtfToken)
+    let r: APIResult<ChatResponse2> = chatApiSendCmdSync(.apiGetNtfToken, log: false)
     switch r {
     case let .result(.ntfToken(token, status, ntfMode, ntfServer)): return (token, status, ntfMode, ntfServer)
     case .error(.errorAgent(.CMD(.PROHIBITED, _))): return (nil, nil, .off, nil)
     default:
-        logger.debug("apiGetNtfToken response: \(String(describing: r))")
+        logger.debug("apiGetNtfToken response: \(r.responseType)")
         return (nil, nil, .off, nil)
     }
 }
 
 func apiRegisterToken(token: DeviceToken, notificationMode: NotificationsMode) async throws -> NtfTknStatus {
-    let r: ChatResponse2 = try await chatSendCmd(.apiRegisterToken(token: token, notificationMode: notificationMode))
+    let r: ChatResponse2 = try await chatSendCmd(.apiRegisterToken(token: token, notificationMode: notificationMode), log: false)
     if case let .ntfTokenStatus(status) = r { return status }
     throw r.unexpected
 }
@@ -1187,7 +1196,11 @@ func reconcileXauXatNotificationRegistration(token: DeviceToken? = nil, retryAtt
             currentToken != nil && m.savedToken == nil
         }
 
-        if mode != .off && m.tokenRegistered && !tokenChanged { return }
+        if mode != .off, m.tokenRegistered, !tokenChanged, let currentToken {
+            let (registeredToken, status, registeredMode, _) = apiGetNtfToken()
+            if registeredMode == mode, status?.workingToken == true,
+               registeredToken?.cmdString == currentToken.cmdString { return }
+        }
         if mode != .off && currentToken == nil {
             m.notificationMode = mode
             m.notificationRegistrationError = nil
@@ -1217,21 +1230,19 @@ func reconcileXauXatNotificationRegistration(token: DeviceToken? = nil, retryAtt
                 status = nil
             }
 
-            let (savedToken, actualStatus, _, server) = apiGetNtfToken()
+            let (savedToken, actualStatus, actualMode, server) = apiGetNtfToken()
             m.savedToken = mode == .off ? nil : savedToken ?? currentToken
             m.tokenStatus = mode == .off ? .new : actualStatus ?? status
-            m.notificationMode = mode
+            let latestMode = xauXatNotificationModeIntent() ?? mode
+            m.notificationMode = latestMode
             m.notificationServer = server
-            m.tokenRegistered = mode != .off && (actualStatus ?? status)?.workingToken == true
+            m.tokenRegistered = mode != .off && actualMode == mode && actualStatus?.workingToken == true
+                && savedToken?.cmdString == currentToken?.cmdString
             m.reRegisterTknStatus = m.tokenRegistered ? nil : actualStatus ?? status
             m.notificationRegistrationInFlight = false
 
-            let latestTokenChanged = if let latestToken = m.deviceToken, let savedToken = m.savedToken {
-                latestToken.cmdString != savedToken.cmdString
-            } else {
-                m.deviceToken != nil && m.savedToken == nil
-            }
-            if xauXatNotificationModeIntent() != mode || latestTokenChanged {
+            let latestToken = m.deviceToken ?? m.savedToken
+            if latestMode != mode || (mode != .off && latestToken?.cmdString != currentToken?.cmdString) {
                 reconcileXauXatNotificationRegistration(token: m.deviceToken)
             } else if mode != .off,
                       m.tokenRegistered == false,
@@ -1240,13 +1251,15 @@ func reconcileXauXatNotificationRegistration(token: DeviceToken? = nil, retryAtt
             }
         } catch {
             let message = responseError(error)
-            logger.error("reconcileXauXatNotificationRegistration error: \(message)")
+            logger.error("Notification registration failed")
             m.tokenRegistered = false
             m.notificationRegistrationInFlight = false
             m.notificationRegistrationError = message
 
-            if xauXatNotificationModeIntent() == mode,
-               retryAttempt < maxXauXatNotificationRegistrationRetries {
+            let latestToken = m.deviceToken ?? m.savedToken
+            if (xauXatNotificationModeIntent() ?? mode) != mode || latestToken?.cmdString != currentToken?.cmdString {
+                reconcileXauXatNotificationRegistration()
+            } else if retryAttempt < maxXauXatNotificationRegistrationRetries {
                 scheduleXauXatNotificationRegistrationRetry(retryAttempt: retryAttempt + 1)
             }
         }
@@ -1289,7 +1302,7 @@ func reRegisterToken(token: DeviceToken) {
                 )
             }
         } catch let error {
-            logger.error("reRegisterToken apiRegisterToken error: \(responseError(error))")
+            logger.error("Notification re-registration failed")
             await MainActor.run {
                 showAlert(
                     NSLocalizedString("Error registering for notifications", comment: "alert title"),
@@ -1301,17 +1314,17 @@ func reRegisterToken(token: DeviceToken) {
 }
 
 func apiVerifyToken(token: DeviceToken, nonce: String, code: String) async throws {
-    try await sendCommandOkResp(.apiVerifyToken(token: token, nonce: nonce, code: code))
+    try await sendCommandOkResp(.apiVerifyToken(token: token, nonce: nonce, code: code), log: false)
 }
 
 func apiCheckToken(token: DeviceToken) async throws -> NtfTknStatus {
-    let r: ChatResponse2 = try await chatSendCmd(.apiCheckToken(token: token))
+    let r: ChatResponse2 = try await chatSendCmd(.apiCheckToken(token: token), log: false)
     if case let .ntfTokenStatus(status) = r { return status }
     throw r.unexpected
 }
 
 func apiDeleteToken(token: DeviceToken) async throws {
-    try await sendCommandOkResp(.apiDeleteToken(token: token))
+    try await sendCommandOkResp(.apiDeleteToken(token: token), log: false)
 }
 
 func testProtoServer(server: String) async throws -> Result<(), ProtocolTestFailure> {
@@ -1446,6 +1459,43 @@ func setNetworkConfig(_ cfg: NetCfg, ctrl: chat_ctrl? = nil) throws {
     let r: ChatResponse2 = try chatSendCmdSync(.apiSetNetworkConfig(networkConfig: managedCfg), ctrl: ctrl)
     if case .cmdOk = r { return }
     throw r.unexpected
+}
+
+@MainActor
+func setXauXatMessageRelayMode(_ mode: SMPProxyMode) throws {
+    guard mode != networkSMPProxyModeGroupDefault.get() else { return }
+    switch xauXatRecoverySessionState() {
+    case .running:
+        func currentConfig() throws -> NetCfg {
+            let response: ChatResponse0 = try chatSendCmdSync(.apiGetNetworkConfig, log: false)
+            guard case let .networkConfig(config) = response else { throw response.unexpected }
+            return config
+        }
+        let current = try currentConfig()
+        // Only the relay preference may change. Recovery owns route and port changes.
+        guard isXauXatManagedTorConfig(current), xauXatManagedTorConfig(current) == current else {
+            throw RuntimeError("The current private connection is not ready.")
+        }
+        if current.smpProxyMode != mode {
+            var next = current
+            next.smpProxyMode = mode
+            do {
+                try setNetworkConfig(next)
+            } catch {
+                // A lost acknowledgement can follow an applied command.
+                if let observed = try? currentConfig(), observed == next,
+                   isXauXatManagedTorConfig(observed), xauXatManagedTorConfig(observed) == observed {
+                    try setNetworkConfig(current)
+                }
+                throw error
+            }
+        }
+    case .unlockRequired:
+        throw RuntimeError("Unlock the app to change message routing.")
+    case .suspended, .stopped, .uninitialized:
+        break // Startup and foreground recovery read this preference when applying Tor.
+    }
+    networkSMPProxyModeGroupDefault.set(mode)
 }
 
 func apiSetNetworkInfo(_ networkInfo: UserNetworkInfo) throws {
@@ -1857,10 +1907,14 @@ func apiConnectPreparedContact(contactId: Int64, incognito: Bool, msg: MsgConten
     }
     guard let (userId, storageScope) = context else { return nil }
     let r: APIResult<ChatResponse1>? = await chatApiSendCmdWithRetry(.apiConnectPreparedContact(contactId: contactId, incognito: incognito, msg: msg))
+    guard await MainActor.run(body: {
+        ChatModel.shared.currentUser?.userId == userId && xauXatStorageScope() == storageScope
+    }) else { return nil }
+    if case let .result(.contactAlreadyExists(_, contact)) = r {
+        await contactAlreadyExistsAlert(contact)
+        return nil // The core did not send the optional introduction. Keep the draft.
+    }
     if case let .result(.startedConnectionToContact(_, contact)) = r {
-        guard await MainActor.run(body: {
-            ChatModel.shared.currentUser?.userId == userId && xauXatStorageScope() == storageScope
-        }) else { return nil }
         // The core emits startedConnectionToContact only after joining a new
         // or prepared connection. Already-connected contacts return a different
         // response. A retry after a failed join needs the same initialization,
@@ -1939,7 +1993,10 @@ func deleteChat(_ chat: Chat, chatDeleteMode: ChatDeleteMode = .full(notify: tru
 func deleteContactChat(_ chat: Chat, chatDeleteMode: ChatDeleteMode = .full(notify: true)) async -> Alert? {
     do {
         let cInfo = chat.chatInfo
-        let ct = try await apiDeleteContact(id: cInfo.apiId, chatDeleteMode: chatDeleteMode)
+        guard let contact = cInfo.contact else {
+            return mkAlert(title: "Error deleting chat!", message: "This chat is not a contact.")
+        }
+        let ct = try await apiDeleteContact(id: contact.contactId, chatDeleteMode: chatDeleteMode)
         await MainActor.run {
             switch chatDeleteMode {
             case .full:
@@ -1982,6 +2039,7 @@ func clearChat(_ chat: Chat) async {
         DispatchQueue.main.async { ChatModel.shared.clearChat(updatedChatInfo) }
     } catch {
         logger.error("clearChat apiClearChat error: \(responseError(error))")
+        AlertManager.shared.showAlertMsg(title: "Error clearing conversation", message: "\(responseError(error))")
     }
 }
 
@@ -2605,8 +2663,8 @@ func apiMarkChatItemsRead(_ im: ItemsModel, _ cInfo: ChatInfo, _ itemIds: [ChatI
     }
 }
 
-private func sendCommandOkResp(_ cmd: ChatCommand, ctrl: chat_ctrl? = nil) async throws {
-    let r: ChatResponse2 = try await chatSendCmd(cmd, ctrl: ctrl)
+private func sendCommandOkResp(_ cmd: ChatCommand, ctrl: chat_ctrl? = nil, log: Bool = true) async throws {
+    let r: ChatResponse2 = try await chatSendCmd(cmd, ctrl: ctrl, log: log)
     if case .cmdOk = r { return }
     throw r.unexpected
 }
@@ -3382,8 +3440,9 @@ func processReceivedMsg(_ res: ChatEvent) async {
                 _ = await MainActor.run { m.upsertChatItem(cInfo, cItem) }
             }
             switch cItem.meta.itemStatus {
-            case .sndNew: ()
-            case .sndSent, .sndRcvd, .sndErrorAuth, .sndError, .sndWarning:
+            // MWARN is retried by the agent. Success or a final send error ends tracking.
+            case .sndNew, .sndWarning: ()
+            case .sndSent, .sndRcvd, .sndErrorAuth, .sndError:
                 OutboundDeliveryManager.shared.statusReachedTerminalState(itemId: cItem.id)
             case .rcvNew, .rcvRead, .invalid: ()
             }
@@ -3671,7 +3730,7 @@ func processReceivedMsg(_ res: ChatEvent) async {
             let iceServers = getIceServers()
             logger.debug(".callOffer useRelay \(useRelay)")
             logger.debug(".callOffer iceServers \(String(describing: iceServers))")
-            await m.callCommand.processCommand(.offer(
+            await call.callCommand.processCommand(.offer(
                 offer: offer.rtcSession,
                 iceCandidates: offer.rtcIceCandidates,
                 media: callType.media, aesKey: sharedKey,
@@ -3685,11 +3744,11 @@ func processReceivedMsg(_ res: ChatEvent) async {
             await MainActor.run {
                 call.callState = .answerReceived
             }
-            await m.callCommand.processCommand(.answer(answer: answer.rtcSession, iceCandidates: answer.rtcIceCandidates))
+            await call.callCommand.processCommand(.answer(answer: answer.rtcSession, iceCandidates: answer.rtcIceCandidates))
         }
     case let .callExtraInfo(_, contact, extraInfo):
-        await withCall(contact) { _ in
-            await m.callCommand.processCommand(.ice(iceCandidates: extraInfo.rtcIceCandidates))
+        await withCall(contact) { call in
+            await call.callCommand.processCommand(.ice(iceCandidates: extraInfo.rtcIceCandidates))
         }
     case let .callEnded(_, contact):
         XauXatCallTiming.mark("end.received")
@@ -4012,7 +4071,7 @@ func refreshCallInvitations() async throws {
            let invitation = m.callInvitations[chatId] {
             m.ntfCallInvitationAction = nil
             CallController.shared.callAction(invitation: invitation, action: ntfAction)
-        } else if let invitation = callInvitations.last(where: { $0.user.showNotifications }) {
+        } else if let invitation = m.callInvitations.values.filter({ $0.user.showNotifications }).max(by: { $0.callTs < $1.callTs }) {
             activateCall(invitation)
         }
     }
@@ -4038,11 +4097,21 @@ private func callsByChat(_ callInvitations: [RcvCallInvitation]) -> [ChatId: Rcv
 func activateCall(_ callInvitation: RcvCallInvitation) {
     let m = ChatModel.shared
     logger.debug("reportNewIncomingCall activeCallUUID \(String(describing: m.activeCall?.callUUID)) invitationUUID \(String(describing: callInvitation.callUUID))")
-    if !callInvitation.user.showNotifications || m.activeCall?.callUUID == callInvitation.callUUID { return }
+    guard callInvitation.user.showNotifications, xauXatContactInvitePermissions(callInvitation.contact).calls,
+          m.callInvitations[callInvitation.contact.id]?.matches(callInvitation) == true else { return }
+    if let active = m.activeCall, active.callUUID == callInvitation.callUUID,
+       active.callUUID != nil || active.contact.id == callInvitation.contact.id { return }
     CallController.shared.reportNewIncomingCall(invitation: callInvitation) { error in
         if let error = error {
-            DispatchQueue.main.async {
-                m.callInvitations[callInvitation.contact.id]?.callUUID = nil
+            if CallController.allowsInAppFallback(after: error) {
+                DispatchQueue.main.async {
+                    let id = callInvitation.contact.id
+                    guard m.callInvitations[id]?.matches(callInvitation) == true else { return }
+                    var fallback = callInvitation
+                    fallback.callUUID = nil
+                    m.callInvitations[id] = fallback
+                    CallController.shared.presentIncomingCallInApp(fallback)
+                }
             }
             logger.error("reportNewIncomingCall error: \(error.localizedDescription)")
         } else {

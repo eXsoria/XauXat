@@ -1,0 +1,30 @@
+import Foundation
+import WebRTC
+struct BaselineLog { func debug(_ message: String) {} }
+let logger = BaselineLog()
+final class IceCandidates {
+    struct Call {
+        let iceCandidates = Native.IceCandidates()
+        var connection: RTCPeerConnection
+    }
+    final class Native {
+        var activeCall: Call?
+        var send: (([RTCIceCandidate]) async -> Void)?
+        func sendIceCandidates(_ candidates: [RTCIceCandidate]) async { await send?(candidates) }
+
+// BASELINE: actor IceCandidates
+// BASELINE: func getInitialIceCandidates
+// BASELINE: func waitForMoreIceCandidates
+// BASELINE: func untilIceComplete
+    }
+    let native = Native()
+    func bind(_ connection: RTCPeerConnection) { native.activeCall = Call(connection: connection) }
+    func append(_ candidate: RTCIceCandidate) { Task { await native.activeCall?.iceCandidates.append(candidate) } }
+    func signal() {}
+    func finish() { native.activeCall = nil }
+    func initial() async -> [RTCIceCandidate] { await native.getInitialIceCandidates() }
+    func sendRemaining(_ send: @escaping ([RTCIceCandidate]) async -> Void) async {
+        native.send = send
+        native.waitForMoreIceCandidates()
+    }
+}

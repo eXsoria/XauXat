@@ -83,10 +83,8 @@ final class NSEEmbeddedTorManager {
     }
 
     private func startThreadIfNeeded() throws {
-        if thread == nil || thread?.isFinished == true {
-            authenticated = false
-            controller = nil
-
+        // C-Tor can start once in this extension process, even if its thread has since exited.
+        if thread == nil {
             let directory = getGroupContainerDirectory()
                 .appendingPathComponent("TorNSE", isDirectory: true)
             try FileManager.default.createDirectory(
@@ -195,6 +193,10 @@ final class NSEEmbeddedTorManager {
         control.getInfoForKeys(["net/listeners/socks"]) { [weak self] values in
             self?.queue.async {
                 guard let self, self.attempt == id else { return }
+                guard self.thread?.isFinished == false else {
+                    self.finish(.failure(NSEEmbeddedTorError.processStopped), id: id)
+                    return
+                }
                 guard values.count == 1, let port = Self.loopbackPort(values[0]) else {
                     self.finish(.failure(NSEEmbeddedTorError.invalidSocksPort), id: id)
                     return
