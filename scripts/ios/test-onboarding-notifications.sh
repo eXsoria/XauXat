@@ -37,6 +37,7 @@ assert '@State private var notificationMode: NotificationsMode?' in welcome
 assert 'ForEach(0..<4' in welcome and 'of 4' in welcome
 assert 'notificationsStep(geometry)' in welcome
 assert 'action: advanceToNotifications' in welcome
+assert 'SecureField("", text: Binding(get: { pin }, set: { pin = Self.onboardingPIN($0) }))' in welcome
 assert 'enabled: notificationMode != nil && !isCompleting' in welcome
 assert 'guard validName, validPIN, notificationMode != nil, !isCompleting' in welcome
 assert '.sheet(item: $proposedNotificationMode)' in welcome
@@ -54,6 +55,18 @@ defaults = declaration(welcome, 'private func applySimpleXOnboardingDefaults()')
 assert defaults.index('try await acceptConditions(') < defaults.index('applySelectedNotificationMode {')
 assert defaults.index('applySelectedNotificationMode {') < defaults.index('onboardingStageDefault.set(.onboardingComplete)')
 
+settings = declaration(home, 'private struct XauXatNotificationsView: View')
+settings_harness = """
+@MainActor struct SettingsHarness {
+    let chatModel = ChatModel.shared
+    @State var mode = ChatModel.shared.notificationMode
+    @State var proposedMode: NotificationsMode?
+    @State var errorMessage: String?
+"""
+settings_harness += '\n'.join(declaration(settings, marker).replace('private func ', 'func ', 1) for marker in (
+    'private func select(', 'private func enable('))
+settings_harness += '\n}'
+
 adapters = r'''
 import Foundation
 
@@ -66,6 +79,7 @@ final class ChatModel {
     static let shared = ChatModel()
     var notificationMode: NotificationsMode = .off
     var notificationRegistrationError: String?
+    var notificationModeRequest: UUID?
     var deviceToken: String? = "synthetic-token"
 }
 final class UIApplication {
@@ -87,6 +101,7 @@ final class NtfManager {
 var xauXatNotificationServerConfigured = true
 var persistedIntent: NotificationsMode = .off
 var reconciliations = 0
+func xauXatNotificationModeIntent() -> NotificationsMode? { persistedIntent }
 func xauXatSetNotificationModeIntent(_ mode: NotificationsMode) { persistedIntent = mode }
 func reconcileXauXatNotificationRegistration(token: String?) { reconciliations += 1 }
 var checks = 0
@@ -95,7 +110,9 @@ func expect(_ condition: Bool, _ message: String) {
     checks += 1
 }
 func reset() {
+    xauXatNotificationServerConfigured = true
     ChatModel.shared.notificationMode = .off
+    ChatModel.shared.notificationModeRequest = nil
     UIApplication.shared.registrations = 0
     NtfManager.shared.requests = 0
     NtfManager.shared.allowed = nil
@@ -123,12 +140,17 @@ actions = '\n'.join(declaration(welcome, marker).replace('private func ', 'func 
     'private func acceptNotificationMode(',
     'private func applySelectedNotificationMode(',
 ))
+actions += '\n' + declaration(welcome, 'private static func onboardingPIN(').replace('private static', 'static', 1)
 shared = '@MainActor\n' + declaration(api, 'func xauXatApplyNotificationMode(')
 assert 'NtfManager.shared.requestAuthorization(' in shared
 tests = r'''
 }
 @main struct Runner {
     @MainActor static func main() async {
+        expect(Harness.onboardingPIN("012345") == "012345", "Existing ASCII input keeps leading zeros")
+        expect(Harness.onboardingPIN("٠१２৩۴٥") == "012345", "Localized decimal keyboards produce a PIN the unlock keypad can enter")
+        expect(Harness.onboardingPIN("Ⅳ²½*9") == "9", "Other numeric characters cannot become PIN digits")
+        expect(Harness.onboardingPIN("a012345678") == "012345", "Pasted input stays limited to six digits")
         let h = Harness()
         expect(h.notificationMode == nil, "No onboarding mode is preselected")
         var completions = 0
@@ -203,11 +225,59 @@ tests = r'''
         unconfigured.selectNotificationMode(.off)
         unconfigured.applySelectedNotificationMode { completions += 1 }
         expect(unconfigured.notificationMode == .off && NtfManager.shared.requests == 0, "Unconfigured builds can finish with Off")
-        print("\(checks) production onboarding notification consent checks passed.")
+        reset()
+        persistedIntent = .periodic
+        ChatModel.shared.notificationMode = .periodic
+        let settings = SettingsHarness()
+        settings.select(.instant)
+        settings.enable(settings.proposedMode!) // Tap the notice's enable button.
+        let oldGrant = NtfManager.shared.allowed!
+        settings.select(.off)
+        oldGrant()
+        await drainMainQueue()
+        expect(persistedIntent == .off && settings.mode == .off && UIApplication.shared.registrations == 0,
+               "A delayed authorization in Settings cannot override a newer Off choice")
+
+        settings.select(.instant)
+        settings.enable(settings.proposedMode!)
+        let firstDenial = NtfManager.shared.denied!
+        settings.select(.periodic)
+        settings.enable(settings.proposedMode!)
+        NtfManager.shared.allowed?()
+        await drainMainQueue()
+        firstDenial()
+        await drainMainQueue()
+        expect(persistedIntent == .periodic && settings.mode == .periodic && settings.errorMessage == nil,
+               "An obsolete denial cannot replace the newer settings result")
+
+        reset()
+        let disabled = SettingsHarness()
+        disabled.select(.instant)
+        disabled.enable(disabled.proposedMode!)
+        disabled.select(.off)
+        NtfManager.shared.allowed?()
+        await drainMainQueue()
+        expect(persistedIntent == .off && UIApplication.shared.registrations == 0,
+               "Selecting the displayed Off mode cancels pending enablement")
+
+        reset()
+        let onboarding = Harness()
+        onboarding.selectNotificationMode(.instant)
+        onboarding.acceptNotificationMode(.instant)
+        completions = 0
+        onboarding.applySelectedNotificationMode { completions += 1 }
+        let previousDenial = NtfManager.shared.denied!
+        xauXatApplyNotificationMode(.periodic) { _ in }
+        NtfManager.shared.allowed?()
+        await drainMainQueue()
+        previousDenial()
+        await drainMainQueue()
+        expect(completions == 1 && persistedIntent == .periodic, "Superseded onboarding finishes without changing the new choice")
+        print("\(checks) production notification consent checks passed.")
     }
 }
 '''
-(temp / 'main.swift').write_text(adapters + actions + tests + '\n' + shared)
+(temp / 'main.swift').write_text(adapters + actions + tests + '\n' + shared + '\n' + settings_harness)
 print('Onboarding wiring: four steps, mandatory choice, shared notice, permission after profile/PIN/conditions.')
 PY
 

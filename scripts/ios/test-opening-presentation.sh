@@ -26,7 +26,12 @@ def declaration(source, marker):
         end += 1
     return source[start:end]
 
-assert 'else if showsInitializationView {' in content
+layers = declaration(content, 'func allViews()')
+assert 'let isInitializing = showsInitializationView' in layers and 'else if isInitializing {' in layers
+base = declaration(layers, 'if !isInitializing || hasPresentedBaseScreen {')
+assert 'contentView()' in base and 'lockButton()' in base and '.onAppear { hasPresentedBaseScreen = true }' in base
+assert all(modifier in base for modifier in ['.disabled(isInitializing)', '.accessibilityHidden(isInitializing)',
+                                            '.allowsHitTesting(!isInitializing)'])
 assert '.modifier(XauXatAppSwitcherProtection(showsOpeningAnimation: true))' in content
 assert 'if !prefPerformLA || accessAuthenticated {' in content
 assert '.accessibilityHidden(!appSheetState.scenePhaseActive)' in sheet
@@ -71,7 +76,8 @@ func expect(_ condition: Bool, _ name: String) {
     checks += 1
 }
 enum DBStatus: Equatable { case ok, error }
-enum Onboarding: Equatable { case complete, createProfile }
+let DEFAULT_XAUXAT_EMPTY_SETUP = "synthetic-empty-opening-test"
+enum Onboarding: Equatable { case complete, createProfile, step1_SimpleXInfo }
 enum AppState: Equatable { case active, suspended, stopped }
 final class AppChatState {
     static let shared = AppChatState()
@@ -79,6 +85,7 @@ final class AppChatState {
 }
 struct Migration { var startChat = true }
 struct NetworkInfo { var online = true }
+struct TestCall { let usesCallKit: Bool }
 final class Model {
     var networkInfo = NetworkInfo()
     var migrationState: Int?
@@ -89,8 +96,9 @@ final class Model {
     var chatId: String? = "test"
     var contentViewAccessAuthenticated = false
     var chatInitialized = false
+    var currentUser: Int?
     var showCallView = false
-    var activeCall: Int?
+    var activeCall: TestCall?
 }
 var activeModel: Model?
 var initializations = 0
@@ -101,9 +109,6 @@ func initChatAndMigrate() {
     precondition(activeModel?.contentViewAccessAuthenticated == true)
     initializations += 1
     activeModel?.chatInitialized = true
-}
-struct CallController {
-    static func useCallKit() -> Bool { true }
 }
 enum LAResult { case success, failed, unavailable }
 enum Mode: Equatable { case system, passcode }
@@ -169,6 +174,26 @@ checks_source = r'''
         authenticateContentWhenReady()
         expect(requests == 0, "normal auth waits for an initial screen")
         check(true, "missing initial screen stays covered")
+        chatModel.onboardingStage = .step1_SimpleXInfo
+        prefPerformLA = false
+        chatModel.chatInitialized = true
+        UserDefaults.standard.set(false, forKey: DEFAULT_XAUXAT_EMPTY_SETUP)
+        check(true, "an unmarked store must wait for verified Tor")
+        UserDefaults.standard.set(true, forKey: DEFAULT_XAUXAT_EMPTY_SETUP)
+        check(false, "a ready, known-empty local welcome screen is accessible while Tor starts")
+        chatModel.currentUser = 1
+        check(true, "a profile cannot use the empty welcome exception")
+        chatModel.currentUser = nil
+        chatModel.ctrlInitInProgress = true
+        check(true, "an unfinished local initialization stays covered")
+        chatModel.ctrlInitInProgress = false
+        chatModel.chatInitialized = false
+        check(true, "a failed local initialization stays covered")
+        chatModel.chatInitialized = true
+        prefPerformLA = true
+        check(true, "a locked installation waits for its normal startup boundary")
+        UserDefaults.standard.removeObject(forKey: DEFAULT_XAUXAT_EMPTY_SETUP)
+        chatModel.chatInitialized = false
         chatModel.onboardingStage = .complete
         check(true, "a prepared screen is covered until the first relay verification")
         expect(!contentAuthenticationReady, "prepared local data does not bypass first verification")
@@ -262,7 +287,7 @@ checks_source = r'''
         expect(requests == busyRequests, "restart initialization also delays auth")
         chatModel.ctrlInitInProgress = false
         chatModel.showCallView = true
-        chatModel.activeCall = 1
+        chatModel.activeCall = TestCall(usesCallKit: true)
         authenticateContentWhenReady()
         expect(requests == busyRequests, "CallKit view retains authentication exception")
         chatModel.showCallView = false
@@ -280,10 +305,20 @@ checks_source = r'''
         result = .unavailable
         authenticateContentViewAccess()
         expect(!prefPerformLA && AlertManager.shared.alerts.last == "unavailable", "existing unavailable fallback is preserved")
+        prefPerformLA = true
+        contentAccessAuthenticationExtended = false
+        chatModel.contentViewAccessAuthenticated = false
+        automaticAuthenticationAttempted = false
+        chatModel.showCallView = true
+        chatModel.activeCall = TestCall(usesCallKit: false)
+        result = nil
+        let inAppRequests = requests
+        authenticateContentWhenReady()
+        expect(requests == inAppRequests + 1, "in-app call still prompts for authentication")
     }
 }
 '''
-(temp / 'main.swift').write_text(adapters + predicate + '\n' + readiness + '\n' + automatic + '\n' + callback + '\n' + checks_source + '\n' + selection + '\nHarness().run()\nprint("\(checks) opening/authentication transition checks passed.")\n')
+(temp / 'main.swift').write_text(adapters + predicate + '\n' + readiness + '\n' + automatic + '\n' + callback + '\n' + checks_source + '\n' + selection + '\nHarness().run()\nprint("\\(checks) opening/authentication transition checks passed.")\n')
 ui = 'import SwiftUI\n' + declaration(sheet, 'class AppSheetState: ObservableObject')
 ui += '''
 @MainActor final class EmbeddedTorManager: ObservableObject {

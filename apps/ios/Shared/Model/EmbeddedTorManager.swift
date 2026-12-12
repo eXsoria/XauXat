@@ -31,11 +31,22 @@ final class EmbeddedTorManager: ObservableObject {
     @Published private(set) var hasVerifiedStartupRoute = false
     @Published private(set) var refreshingConnection = false
 
+    @Published var presentsStartupAuthenticationRetry = false
+    private var startupAuthenticationCancelled = false
+    private var startupRetryID: UUID?
+    private var startupCompletions: [(Result<UInt16, Error>) -> Void] = []
+    private var authenticationRecovery: (id: UUID, task: Task<UInt16, Error>)?
+    private var authenticationBackoff: Task<Void, Error>?
+    private let authenticationSleep: @MainActor (UInt64) async throws -> Void
+
+    private enum ProbeMode { case established, demand, earlyDemand }
+
     private enum DiagnosticStage: String {
         case start, joined, invalidated, superseded, waiterCancelled, startupRetry, controlReopened, authenticated, bootstrap
-        case bootstrapStalled
+        case bootstrapStalled, runtimeActivated, circuitDemand, controlAuthBackoff
         case controlPortWait, controlCookieWait, controlSocketWait, authenticating
         case circuitCheck, probe, probeFailed, repair, failed, ready, manualProbe, manualProbeFailed, manualVerified, manualRefresh
+        case addressFamily
     }
     private let startedAt = ProcessInfo.processInfo.systemUptime
     private var diagnosticEvents: [String] = []
@@ -104,6 +115,7 @@ final class EmbeddedTorManager: ObservableObject {
         return "other"
     }
 
+    private(set) var requiresRelaunch = false
     private var thread: TorThread?
     private var controller: TorController?
     private var configuration: TorConfiguration?
@@ -121,7 +133,20 @@ final class EmbeddedTorManager: ObservableObject {
     private var requestingPort = false
     private var recoveryAttempted = false
     private var refreshNetworkRequested = false
+    // Tor's client default is IPv4-only guard and directory connections. It
+    // dials relay addresses as IPv4 literals, which iOS does not translate on
+    // an IPv6-only (DNS64/NAT64) network, so bootstrap never completes there.
+    // The applied value tracks the live runtime; nil means no runtime yet.
+    private var ipv6OnlyPath = false
+    private var appliedIPv6OnlyPath: Bool?
     private var readinessGeneration = UUID()
+    // The listener can survive another route check or be rebuilt on the same port.
+    private struct VerifiedListener: Equatable {
+        let port: UInt16
+        let generation: UUID
+    }
+    private var listenerGeneration = UUID()
+    private var lastVerifiedListener: VerifiedListener?
     private var verifiedAt: TimeInterval?
     private var routeRevision = 0
     private var attemptRevision = 0
@@ -129,6 +154,7 @@ final class EmbeddedTorManager: ObservableObject {
     private let retryDelay: UInt64
     private let startupTimeout: UInt64
     private let bootstrapStallTimeout: UInt64
+    private let warmRouteCheckTimeout: TimeInterval
     private let bootstrapNow: @MainActor () -> TimeInterval
     private let bootstrapSleep: @MainActor (UInt64) async throws -> Void
     private let controlReplyTimeout: TimeInterval
@@ -142,21 +168,25 @@ final class EmbeddedTorManager: ObservableObject {
         retryDelay: UInt64 = 500_000_000,
         startupTimeout: UInt64 = 240_000_000_000,
         bootstrapStallTimeout: UInt64 = 25_000_000_000,
+        warmRouteCheckTimeout: TimeInterval = 12,
         bootstrapNow: @escaping @MainActor () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
         bootstrapSleep: @escaping @MainActor (UInt64) async throws -> Void = { try await Task.sleep(nanoseconds: $0) },
         controlReplyTimeout: TimeInterval = 5,
         initialAuthenticationTimeout: TimeInterval = 22,
-        controlPollDelay: UInt64 = 100_000_000
+        controlPollDelay: UInt64 = 100_000_000,
+        authenticationSleep: @escaping @MainActor (UInt64) async throws -> Void = { try await Task.sleep(nanoseconds: $0) }
     ) {
         self.routeProbe = routeProbe
         self.retryDelay = retryDelay
         self.startupTimeout = startupTimeout
         self.bootstrapStallTimeout = max(1, bootstrapStallTimeout)
+        self.warmRouteCheckTimeout = max(1, warmRouteCheckTimeout)
         self.bootstrapNow = bootstrapNow
         self.bootstrapSleep = bootstrapSleep
         self.controlReplyTimeout = controlReplyTimeout
         self.initialAuthenticationTimeout = initialAuthenticationTimeout
         self.controlPollDelay = controlPollDelay
+        self.authenticationSleep = authenticationSleep
     }
 
     func start(_ completion: @escaping (Result<UInt16, Error>) -> Void) {
@@ -168,6 +198,14 @@ final class EmbeddedTorManager: ObservableObject {
     /// timeout or a stopped runtime still reaches the existing Retry UI.
     func startRetrying(whileAvailable: @escaping @MainActor () -> Bool,
                        _ completion: @escaping (Result<UInt16, Error>) -> Void) {
+        guard !startupAuthenticationCancelled || hasVerifiedStartupRoute else {
+            completion(.failure(CancellationError()))
+            return
+        }
+        startupCompletions.append(completion)
+        guard startupRetryID == nil else { return }
+        let id = UUID()
+        startupRetryID = id
         Task {
             let expires = ProcessInfo.processInfo.systemUptime + Double(startupTimeout) / 1_000_000_000
             for retry in 0...2 {
@@ -175,32 +213,119 @@ final class EmbeddedTorManager: ObservableObject {
                     // Another foreground caller may have recovered the same
                     // path during backoff. Reuse only its explicit short lease.
                     let port = try await readyBefore(expires, maxAge: 15)
-                    completion(.success(port))
+                    finishStartup(.success(port), id: id)
                     return
                 } catch {
+                    if error as? EmbeddedTorError == .controlAuthenticationTimeout, !hasVerifiedStartupRoute {
+                        guard !startupAuthenticationCancelled, whileAvailable() else {
+                            finishStartup(.failure(CancellationError()), id: id)
+                            return
+                        }
+                        if retry == 2 {
+                            do { finishStartup(.success(try await recoverStartupAuthentication(whileAvailable)), id: id) }
+                            catch { finishStartup(.failure(error), id: id) }
+                            return
+                        }
+                    }
                     let terminal: Bool
                     if let failure = error as? EmbeddedTorError {
                         switch failure {
-                        case .backupProtection, .processStopped, .timeout: terminal = true
+                        case .authentication, .backupProtection, .processStopped, .timeout: terminal = true
                         default: terminal = false
                         }
                     } else { terminal = error is CancellationError }
                     guard retry < 2, !terminal, whileAvailable() else {
-                        completion(.failure(error))
+                        finishStartup(.failure(error), id: id)
                         return
                     }
                     record(.startupRetry, count: retry + 1)
                     let remaining = max(0, expires - ProcessInfo.processInfo.systemUptime)
                     let delay = min(retryDelay * UInt64(retry + 1), UInt64(remaining * 1_000_000_000))
                     do { try await Task.sleep(nanoseconds: delay) }
-                    catch { completion(.failure(error)); return }
-                    guard whileAvailable() else { completion(.failure(error)); return }
+                    catch { finishStartup(.failure(error), id: id); return }
+                    guard whileAvailable() else { finishStartup(.failure(error), id: id); return }
                 }
             }
         }
     }
 
-    private func readyBefore(_ expires: TimeInterval, maxAge: TimeInterval) async throws -> UInt16 {
+    private func finishStartup(_ result: Result<UInt16, Error>, id: UUID) {
+        guard startupRetryID == id else { return }
+        startupRetryID = nil
+        let pending = startupCompletions
+        startupCompletions.removeAll()
+        pending.forEach { $0(result) }
+    }
+
+    // All cold-start callers share one foreground recovery. Only a missing
+    // AUTHENTICATE reply may schedule another socket; a rejection is terminal.
+    private func recoverStartupAuthentication(_ whileAvailable: @escaping @MainActor () -> Bool) async throws -> UInt16 {
+        let id = UUID()
+        let task = Task<UInt16, Error> {
+            defer {
+                if authenticationRecovery?.id == id {
+                    authenticationRecovery = nil
+                    authenticationBackoff = nil
+                    presentsStartupAuthenticationRetry = false
+                }
+            }
+            let delays: [UInt64] = [5, 15, 30, 60, 90]
+            var index = 0
+            while true {
+                try Task.checkCancellation()
+                guard whileAvailable() else { throw CancellationError() }
+                let delay = delays[index]
+                record(.controlAuthBackoff, count: Int(delay))
+                let sleep = Task { try await authenticationSleep(delay * 1_000_000_000) }
+                authenticationBackoff = sleep
+                if !presentsStartupAuthenticationRetry { presentsStartupAuthenticationRetry = true }
+                // Retry on the alert interrupts only this delay.
+                do { try await sleep.value } catch { try Task.checkCancellation() }
+                try Task.checkCancellation()
+                guard whileAvailable() else { throw CancellationError() }
+                authenticationBackoff = nil
+                do {
+                    let port = try await ensureReady(maxAge: 15)
+                    try Task.checkCancellation()
+                    guard whileAvailable() else { throw CancellationError() }
+                    return port
+                }
+                catch EmbeddedTorError.controlAuthenticationTimeout {
+                    index = min(index + 1, delays.count - 1)
+                }
+            }
+        }
+        authenticationRecovery = (id, task)
+        return try await task.value
+    }
+
+    func retryStartupAuthenticationNow() {
+        presentsStartupAuthenticationRetry = false
+        authenticationBackoff?.cancel()
+    }
+
+    func cancelStartupAuthentication() {
+        guard authenticationRecovery != nil else { return }
+        startupAuthenticationCancelled = true
+        pauseStartupAuthenticationRecovery()
+    }
+
+    func allowStartupAuthentication() { startupAuthenticationCancelled = false }
+
+    func pauseStartupAuthenticationRecovery() {
+        guard let recovery = authenticationRecovery else { return }
+        recovery.task.cancel()
+        authenticationBackoff?.cancel()
+        authenticationRecovery = nil
+        authenticationBackoff = nil
+        presentsStartupAuthenticationRetry = false
+        if !hasVerifiedStartupRoute, let attempt {
+            finish(.failure(CancellationError()), id: attempt, allowRecovery: false)
+        }
+        if let id = startupRetryID { finishStartup(.failure(CancellationError()), id: id) }
+    }
+
+    func readyBefore(_ expires: TimeInterval, maxAge: TimeInterval) async throws -> UInt16 {
         let remaining = expires - ProcessInfo.processInfo.systemUptime
         guard remaining > 0 else { throw EmbeddedTorError.timeout }
         return try await withThrowingTaskGroup(of: UInt16.self) { group in
@@ -223,10 +348,33 @@ final class EmbeddedTorManager: ObservableObject {
         }
     }
 
+    /// Called before the path change reaches recovery. The next route check
+    /// applies it to the live runtime before re-enabling networking.
+    func addressFamiliesChanged(ipv6Only: Bool) {
+        guard ipv6OnlyPath != ipv6Only else { return }
+        ipv6OnlyPath = ipv6Only
+        record(.addressFamily, count: ipv6Only ? 6 : 46)
+    }
+
+    static func addressFamilyConfiguration(ipv6Only: Bool) -> [String] {
+        // Dual-stack keeps Tor's IPv4 preference for entry connections;
+        // ClientUseIPv6 only adds IPv6 relays as reachable. IPv6-only paths
+        // must not try IPv4 guards at all.
+        ["ClientUseIPv4=\(ipv6Only ? 0 : 1)", "ClientUseIPv6=1"]
+    }
+
+    private func applyAddressFamilies(_ control: TorController) async throws {
+        guard appliedIPv6OnlyPath != ipv6OnlyPath else { return }
+        let ipv6Only = ipv6OnlyPath
+        try await command(control, "SETCONF", Self.addressFamilyConfiguration(ipv6Only: ipv6Only))
+        appliedIPv6OnlyPath = ipv6Only
+    }
+
     func networkAvailabilityChanged(online: Bool) {
         waitingForNetwork = !online
         invalidateReadiness()
         guard !online else { return }
+        pauseStartupAuthenticationRecovery()
         setXauXatTorSocksPort(nil)
         attempt = nil
         deadline?.cancel()
@@ -245,6 +393,7 @@ final class EmbeddedTorManager: ObservableObject {
     /// never shut down/re-enter Tor or publish an unverified SOCKS endpoint.
     func refreshConnection() async throws -> UInt16 {
         try Task.checkCancellation()
+        allowStartupAuthentication()
         if refreshingConnection { return try await ensureReady() }
         refreshingConnection = true
         defer { refreshingConnection = false }
@@ -308,6 +457,14 @@ final class EmbeddedTorManager: ObservableObject {
         }
     }
 
+    func verifiedRecoveryRoute(force: Bool) async throws -> XauXatConnectionRecoveryManager.Route {
+        let previous = lastVerifiedListener
+        let port = try await ensureReady(maxAge: force ? 0 : 15)
+        guard case .ready(port) = state, let listener = lastVerifiedListener,
+              listener.port == port else { throw EmbeddedTorError.routeNotReady }
+        return .init(port: port, replaced: previous != listener)
+    }
+
     func invalidateReadiness() {
         record(.invalidated)
         routeRevision += 1
@@ -358,7 +515,6 @@ final class EmbeddedTorManager: ObservableObject {
         state = .starting
         lastBootstrapBucket = nil
         bootstrapProgress = 0
-        bootstrapProgressAt = bootstrapNow()
         record(.start)
         routeTask?.cancel()
         routeTask = nil
@@ -378,23 +534,6 @@ final class EmbeddedTorManager: ObservableObject {
         }
 
         bootstrapWatch?.cancel()
-        bootstrapWatch = Task { [weak self] in
-            guard let self else { return }
-            while self.attempt == id {
-                let elapsed = self.bootstrapNow() - self.bootstrapProgressAt
-                let remaining = max(0, Double(self.bootstrapStallTimeout) / 1_000_000_000 - elapsed)
-                do { try await self.bootstrapSleep(max(1, UInt64(remaining * 1_000_000_000))) }
-                catch { return }
-                guard self.attempt == id, !Task.isCancelled,
-                      !self.requestingPort, !self.recoveryAttempted else { return }
-                if self.bootstrapNow() - self.bootstrapProgressAt >= Double(self.bootstrapStallTimeout) / 1_000_000_000 {
-                    self.record(.bootstrapStalled)
-                    self.finish(.failure(EmbeddedTorError.bootstrapStalled), id: id)
-                    return
-                }
-            }
-        }
-
         Task { await startTor(id: id) }
     }
 
@@ -437,6 +576,11 @@ final class EmbeddedTorManager: ObservableObject {
                     "--SocksPort", "127.0.0.1:auto",
                     "--Log", "notice stdout"
                 ]
+                for option in Self.addressFamilyConfiguration(ipv6Only: ipv6OnlyPath) {
+                    let pair = option.split(separator: "=", maxSplits: 1).map(String.init)
+                    config.arguments.addObjects(from: ["--" + pair[0], pair[1]])
+                }
+                appliedIPv6OnlyPath = ipv6OnlyPath
 
                 // Both files belong to the old process. A new port can be
                 // written before the new cookie and must never use the old one.
@@ -460,6 +604,8 @@ final class EmbeddedTorManager: ObservableObject {
                 // Also repairs a previous recovery interrupted after disabling
                 // networking. This cannot enable a direct SimpleX connection.
                 do {
+                    try await applyAddressFamilies(controller)
+                    guard attempt == id else { return }
                     try await command(controller, "SETCONF", ["DisableNetwork=0"])
                     guard attempt == id else { return }
                     observeCircuit(controller, id: id)
@@ -551,6 +697,8 @@ final class EmbeddedTorManager: ObservableObject {
         authenticated = true
         hasAuthenticatedRuntime = true
         record(.authenticated)
+        try await applyAddressFamilies(control)
+        guard attempt == id else { return }
         // Restore networking after an interrupted repair before awaiting a circuit.
         try await command(control, "SETCONF", ["DisableNetwork=0"])
         guard attempt == id else { return }
@@ -566,8 +714,33 @@ final class EmbeddedTorManager: ObservableObject {
         }
     }
 
+    private func watchBootstrap(id: UUID) {
+        guard !recoveryAttempted else { return }
+        bootstrapProgressAt = bootstrapNow()
+        bootstrapWatch = Task { [weak self] in
+            guard let self else { return }
+            while self.attempt == id {
+                let elapsed = self.bootstrapNow() - self.bootstrapProgressAt
+                let remaining = max(0, Double(self.bootstrapStallTimeout) / 1_000_000_000 - elapsed)
+                do { try await self.bootstrapSleep(max(1, UInt64(remaining * 1_000_000_000))) }
+                catch { return }
+                guard self.attempt == id, !Task.isCancelled,
+                      !self.requestingPort, !self.recoveryAttempted else { return }
+                if self.bootstrapNow() - self.bootstrapProgressAt >= Double(self.bootstrapStallTimeout) / 1_000_000_000 {
+                    self.record(.bootstrapStalled)
+                    self.finish(.failure(EmbeddedTorError.bootstrapStalled), id: id)
+                    return
+                }
+            }
+        }
+    }
+
     private func observeCircuit(_ control: TorController, id: UUID) {
+        // Local authentication and control commands do not verify a network path.
+        // Bind the circuit check and subsequent relay probe to the current path.
+        attemptRevision = routeRevision
         record(.circuitCheck)
+        watchBootstrap(id: id)
         removeObservers()
         statusObserver = control.addObserver(forStatusEvents: { [weak self] type, _, action, arguments in
             guard type == "STATUS_CLIENT" else { return false }
@@ -604,6 +777,31 @@ final class EmbeddedTorManager: ObservableObject {
                 if established == "1" {
                     requestingPort = true
                     requestSocksPort(control, id: id)
+                } else if established == "0" {
+                    // Dormancy can survive a process restart. After a repair, a
+                    // circuit may also need demand even if Tor reports active.
+                    var mode = ProbeMode.demand
+                    if !recoveryAttempted {
+                        let dormant = try await info(control, "dormant")
+                        guard attempt == id, !requestingPort else { return }
+                        if dormant != "1" {
+                            // A recently used Tor can report dormant=0 even with no
+                            // circuits. Keep its listener if one private stream works.
+                            guard dormant == "0", hasVerifiedStartupRoute,
+                                  try await info(control, "status/enough-dir-info") == "1" else { return }
+                            guard attempt == id, !requestingPort else { return }
+                            mode = .earlyDemand
+                        }
+                    }
+                    try await command(control, "SIGNAL", ["ACTIVE"])
+                    guard attempt == id, !requestingPort else { return }
+                    record(.runtimeActivated)
+                    // ACTIVE can be acknowledged without producing a circuit
+                    // event. Request a real private relay stream, then confirm
+                    // the circuit on this controller before publishing its port.
+                    requestingPort = true
+                    record(.circuitDemand)
+                    requestSocksPort(control, id: id, mode: mode)
                 }
             } catch {
                 // An established-circuit event may already have advanced this
@@ -614,7 +812,7 @@ final class EmbeddedTorManager: ObservableObject {
         }
     }
 
-    private func requestSocksPort(_ control: TorController, id: UUID) {
+    private func requestSocksPort(_ control: TorController, id: UUID, mode: ProbeMode = .established) {
         Task {
             do {
                 let value = try await info(control, "net/listeners/socks")
@@ -626,28 +824,49 @@ final class EmbeddedTorManager: ObservableObject {
                 guard attemptRevision == routeRevision else { begin(); return }
                 guard let port = Self.loopbackPort(value) else { throw EmbeddedTorError.invalidSocksPort }
                 state = .verifying
-                routeTask = Task { await self.verifyStartupRoute(port: port, id: id) }
+                routeTask = Task { await self.verifyStartupRoute(port: port, id: id, control: control, mode: mode) }
             } catch {
                 finish(.failure(error), id: id)
             }
         }
     }
 
-    private func verifyStartupRoute(port: UInt16, id: UUID) async {
+    private func verifyStartupRoute(port: UInt16, id: UUID, control: TorController, mode: ProbeMode) async {
         var lastError: Error = EmbeddedTorError.checkFailed
 
         // A Tor circuit event only proves that the embedded process built a
         // circuit. Verify that it can reach a messaging relay before allowing
         // the core to negotiate its authenticated SMP sessions.
-        let budgets: [TimeInterval] = [6, 10, 16]
-        for (index, budget) in budgets.enumerated() {
+        // Keep a slow onion connection alive while retrying explicit failures within one deadline.
+        // Before a repair, spend at most the existing stall window on one
+        // stream. Failure immediately hands off to the normal repair.
+        // A runtime that already verified a route in this process re-checks it
+        // after resume or a path change. Its circuits and onion descriptors are
+        // warm, so a healthy path answers in about a second. A silent stream
+        // usually means its guard connection died while iOS suspended Tor or
+        // the interface changed; Tor would only notice after minutes. Hand
+        // off to the repair, which reconnects to the guard, instead of
+        // spending the full 32 seconds on that stream first.
+        let warmCheck = mode == .established && hasVerifiedStartupRoute && !recoveryAttempted
+        let attempts = mode == .earlyDemand || warmCheck ? 1 : 3
+        let seconds = mode == .earlyDemand ? min(32, Double(bootstrapStallTimeout) / 1_000_000_000)
+            : warmCheck ? min(32, warmRouteCheckTimeout) : 32
+        let expires = ProcessInfo.processInfo.systemUptime + seconds
+        for attemptNumber in 1...attempts {
             guard attempt == id else { return }
             guard attemptRevision == routeRevision else { begin(); return }
-            let attemptNumber = index + 1
+            let budget = expires - ProcessInfo.processInfo.systemUptime
+            guard budget > 0 else { break }
             record(.probe, count: attemptNumber)
             do {
                 guard try await routeProbe(port, budget) else {
                     throw EmbeddedTorError.checkFailed
+                }
+                if mode != .established {
+                    guard attempt == id else { return }
+                    guard try await info(control, "status/circuit-established") == "1" else {
+                        throw EmbeddedTorError.circuitReset
+                    }
                 }
                 finish(.success(port), id: id)
                 return
@@ -659,7 +878,7 @@ final class EmbeddedTorManager: ObservableObject {
                 logger.error("XauXat Tor: startup route probe \(attemptNumber, privacy: .public) failed: \(Self.diagnosticFailure(error), privacy: .public)")
             }
 
-            if attemptNumber < budgets.count {
+            if attemptNumber < attempts {
                 do {
                     try await Task.sleep(nanoseconds: retryDelay)
                 } catch {
@@ -715,10 +934,14 @@ final class EmbeddedTorManager: ObservableObject {
             record(.ready)
             if attemptRevision == routeRevision { verifiedAt = ProcessInfo.processInfo.systemUptime }
             setXauXatTorSocksPort(port)
+            lastVerifiedListener = VerifiedListener(port: port, generation: listenerGeneration)
             state = .ready(port)
             hasVerifiedStartupRoute = true
+            authenticationBackoff?.cancel()
             logger.notice("XauXat Tor: embedded client is ready")
         case let .failure(error):
+            lastVerifiedListener = nil
+            if let failure = error as? EmbeddedTorError, failure == .processStopped { requiresRelaunch = true }
             record(.failed, error: error)
             setXauXatTorSocksPort(nil)
             controller?.xauxatCloseControlSocket()
@@ -734,6 +957,8 @@ final class EmbeddedTorManager: ObservableObject {
     }
 
     private func recover(_ control: TorController, id: UUID) async {
+        guard attempt == id else { return }
+        listenerGeneration = UUID()
         record(.repair)
         do {
             logger.notice("XauXat Tor: rebuilding private connection after failed route check")
@@ -924,16 +1149,28 @@ enum TorSOCKSProbe {
             "beccx4yfxxbvyhqypaavemqurytl6hozr47wfc7uuecacjqdvwpw2xid.onion",
             "jssqzccmrcws6bhmn77vgmhfjmhwlyr3u7puw4erkyoosywgl67slqqd.onion"
         ]
+        // Flux preset relays (allPresetServers), a second operator and
+        // infrastructure. One operator's outage must not keep the fail-closed
+        // route shut while Tor itself works. They start later so a healthy
+        // first operator costs no extra onion circuits.
+        let otherOperatorRelays = [
+            "qb4yoanyl4p7o33yrknv4rs6qo7ugeb2tu2zo66sbebezs4cpyosarid.onion",
+            "yiqtuh3q4x7hgovkomafsod52wvfjucdljqbbipg5sdssnklgongxbqd.onion"
+        ]
         let relayPort: UInt16 = networkSMPWebPortServersDefault.get() == .off ? 5223 : 443
-        return try await firstReachable(relays, port: relayPort, through: port, timeout: timeoutInterval)
+        return try await firstReachable(relays, port: relayPort, through: port, timeout: timeoutInterval,
+                                        then: otherOperatorRelays, after: 3)
     }
 
-    static func firstReachable(_ hosts: [String], port: UInt16, through socksPort: UInt16, timeout: TimeInterval) async throws -> Bool {
+    static func firstReachable(_ hosts: [String], port: UInt16, through socksPort: UInt16, timeout: TimeInterval,
+                               then laterHosts: [String] = [], after delay: TimeInterval = 0) async throws -> Bool {
         try await withThrowingTaskGroup(of: Result<Bool, Error>.self) { group in
-            for host in hosts {
+            let staged = hosts.map { ($0, 0.0) } + (delay < timeout ? laterHosts.map { ($0, delay) } : [])
+            for (host, start) in staged {
                 group.addTask {
                     do {
-                        return .success(try await run(port: socksPort, timeout: timeout, host: host, relayPort: port))
+                        if start > 0 { try await Task.sleep(nanoseconds: UInt64(start * 1_000_000_000)) }
+                        return .success(try await run(port: socksPort, timeout: timeout - start, host: host, relayPort: port))
                     } catch {
                         return .failure(error)
                     }

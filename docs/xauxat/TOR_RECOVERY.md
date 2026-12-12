@@ -22,26 +22,27 @@ progress. Releasing a stale control socket deliberately avoids the framework's
 also recoverable: after reauthentication, networking is re-enabled before
 waiting for a circuit again.
 
-Each attempt has a four-minute overall deadline, covering bootstrap, control
-commands, probes and repair. Each probe has a 30-second deadline and each control
-command a five-second deadline. Probe retries allow three checks before and three
-after the single repair; the overall deadline takes precedence. Late callbacks
-cannot publish readiness for an expired or superseded attempt. Outstanding probes
-are cancelled when their attempt expires. Manual failures
-withdraw readiness without invalidating a newer successful check.
+Startup has a four-minute overall deadline. Local control setup and initial
+authentication have their own timeouts. Once the authenticated controller
+starts observing the circuit, the bootstrap watchdog times progress. A
+startup verification round shares 32 seconds across up to three probes. A
+pending connection can use the remaining time, while explicit failures can
+retry. A re-check of a route this process already verified (after resume or a
+path change) gets one 12-second probe instead; see
+[TOR_FOREGROUND_READINESS.md](TOR_FOREGROUND_READINESS.md). One controlled
+repair can start a new round within the overall deadline.
+Expired and superseded probes cannot publish readiness. The manual diagnostic
+uses a 30-second probe by default.
 
 The chat core receives the current verified configuration before app resume and
 relay reconnect. Active Wi-Fi/mobile connectivity changes trigger revalidation
 through the existing network observer. The diagnostics button remains usable
 when the route is unhealthy, so it can retry/recover instead of being disabled.
 
-The route probe uses only the local SOCKS endpoint and sends the destination
-hostname through SOCKS. It reads a complete bounded HTTP status line, including
-fragmented replies. It requests `HEAD /` from Tor Project, not the exit-IP API,
-and does not log message data, contact identifiers, destinations of chats or an
-exit IP. Errors distinguish the local socket, SOCKS handshake, destination reply
-code, response and timeout stage. HTTP reachability is a diagnostic, not a proof
-that every messaging relay is reachable or an independent anonymity audit.
+The route probe opens parallel SOCKS connections through the local Tor listener
+to two preset messaging relay onion addresses. The first successful SOCKS
+connection completes the check. It sends no chat data. Authenticated SMP
+sessions and message delivery are separate steps.
 
 ## Regression checks
 
@@ -149,6 +150,19 @@ resuming the core does not by itself satisfy subscription recovery. That same
 event demand remains until a healthy native summary confirms convergence; this
 also covers a suspended incoming-only session with no further failure event.
 
+Every accepted global reconnect now requests a fresh receive-subscription scan,
+including foreground, post-unlock, manual and route/session retries. Previously
+only a network-change reconnect did this. The foreground scan could finish
+before its later asynchronous reconnect, and post-unlock recovery could have no
+scan at all. If that global command was accepted while receive subscriptions
+remained stalled, no outgoing message or new event meant no further recovery.
+The scan retains the existing native connection budget and selectively repairs
+failed relays until the native summary is healthy. A healthy summary stops it
+without another Tor check or reconnect. `test-incoming-only-recovery.sh` runs
+these empty-outbox cases against both the baseline and corrected coordinator.
+This demonstrates the code defect; it does not establish a particular physical
+iPhone incident's cause or validate APNs delivery.
+
 Foreground recovery may stop at the Decoy PIN/store-selection gate. Successful
 PIN/Face ID authorization and the existing authorization grace explicitly resume
 recovery for an already initialized session, including the same selected store.
@@ -204,7 +218,7 @@ reuse another caller's successful recovery during that backoff. Full bootstrap
 timeouts, backup protection failure and a terminated runtime reach the existing
 Retry UI directly; they do not multiply into repeated full bootstrap deadlines.
 
-Before a circuit is established, 60 seconds without an increasing bootstrap
+Before a circuit is established, 25 seconds without an increasing bootstrap
 percentage triggers the existing single controlled repair early. Actual progress
 renews this interval; repeated identical percentages do not. It stops once the
 SOCKS/route verification begins and cannot request a second repair in the same

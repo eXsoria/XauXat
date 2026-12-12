@@ -23,14 +23,15 @@ final class HomeChatTests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 10), .completed, file: file, line: line)
     }
 
-    private func revealActions() {
+    private func revealActions(for target: XCUIElement? = nil, expected: String = "Delete") {
         XCTAssertFalse(app.staticTexts["legacy.row"].exists, "Deleted contacts must use the ScrollView-compatible row")
+        let row = target ?? self.row
         XCTAssertTrue(row.waitForExistence(timeout: 5))
-        waitUntil { self.row.isHittable }
+        waitUntil { row.isHittable }
         let start = row.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5))
         let end = row.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5))
         start.press(forDuration: 0.1, thenDragTo: end)
-        waitUntil { self.action("Delete").isHittable }
+        waitUntil { self.action(expected).isHittable }
     }
 
     private func requestDeletion() {
@@ -79,6 +80,33 @@ final class HomeChatTests: XCTestCase {
         XCTAssertFalse(row.exists)
     }
 
+    func testGroupCanClearItsHistoryWithoutDeletingContactWithSameNumericID() {
+        app.launchArguments.append("group-and-contact")
+        app.launch()
+        let group = app.buttons["xauxat.chat.#7"]
+        revealActions(for: group, expected: "Clear")
+        action("More").tap()
+        XCTAssertTrue(app.buttons["Clear conversation"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.buttons["Delete contact"].exists)
+        app.buttons["Clear conversation"].tap()
+        XCTAssertTrue(app.staticTexts["Clear conversation?"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["All messages will be deleted - this cannot be undone! The messages will be deleted ONLY for you."].exists)
+        proof("clear-group-history-confirmation")
+        action("Clear").doubleTap()
+        assertResult("Cleared #7 1 time(s)")
+        XCTAssertTrue(group.exists)
+        XCTAssertTrue(row.exists)
+    }
+
+    func testContactOnlyDeletionRejectsGroupWithSameNumericID() {
+        app.launchArguments.append("group-and-contact")
+        app.launch()
+        app.buttons["Check contact-only API"].tap()
+        assertResult("Rejected group before 0 contact requests")
+        XCTAssertTrue(app.buttons["xauxat.chat.#7"].exists)
+        XCTAssertTrue(row.exists)
+    }
+
     func testLocallyDeletedContactCanBeRemoved() {
         app.launchArguments.append("deleted-by-user")
         app.launch()
@@ -94,7 +122,7 @@ final class HomeChatTests: XCTestCase {
         requestDeletion()
         app.buttons["Delete chat"].tap()
         XCTAssertTrue(app.alerts["Error deleting chat!"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Local store unavailable"].exists)
+        XCTAssertTrue(app.staticTexts["Error: Local store unavailable"].exists)
         proof("deletion-error-retains-contact")
         app.alerts.buttons.firstMatch.tap()
         waitUntil { !self.app.alerts.firstMatch.exists }
@@ -157,14 +185,16 @@ final class HomeChatTests: XCTestCase {
         waitUntil { sixth.isHittable }
         let originalY = sixth.frame.minY
         let start = sixth.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -260)))
+        start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -260)),
+                    withVelocity: .slow, thenHoldForDuration: 0.1)
         waitUntil { sixth.frame.minY < originalY - 150 && !first.isHittable }
         XCTAssertEqual(app.staticTexts["open.result"].label, "Opened 0")
         proof("long-chat-list-scrolled-down")
 
         let scrolledY = sixth.frame.minY
         let back = sixth.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        back.press(forDuration: 0.1, thenDragTo: back.withOffset(CGVector(dx: 0, dy: 300)))
+        back.press(forDuration: 0.1, thenDragTo: back.withOffset(CGVector(dx: 0, dy: 300)),
+                   withVelocity: .slow, thenHoldForDuration: 0.1)
         waitUntil { first.isHittable && sixth.frame.minY > scrolledY + 150 }
         XCTAssertTrue(app.textFields["Search conversations"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.staticTexts["open.result"].label, "Opened 0")
@@ -180,9 +210,10 @@ final class HomeChatTests: XCTestCase {
         XCTAssertTrue(sixth.waitForExistence(timeout: 5))
         let originalY = sixth.frame.minY
         let start = sixth.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -260)))
-        waitUntil { sixth.frame.minY < originalY - 150 }
-        revealActions()
+        start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -260)),
+                    withVelocity: .slow, thenHoldForDuration: 0.1)
+        waitUntil { sixth.frame.minY < originalY - 150 && sixth.isHittable }
+        revealActions(for: sixth)
         XCTAssertEqual(app.staticTexts["open.result"].label, "Opened 0")
         action("More").tap()
         XCTAssertTrue(app.buttons["Delete contact"].waitForExistence(timeout: 3))

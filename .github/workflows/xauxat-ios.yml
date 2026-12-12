@@ -158,10 +158,12 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - run: bash scripts/ios/test-nse-tor-lifecycle.sh
       - run: bash scripts/ios/test-opening-presentation.sh
       - run: bash scripts/ios/test-startup-readiness.sh
       - run: swiftc -swift-version 5 -typecheck scripts/ios/verify-onboarding-screenshot.swift
       - run: bash scripts/ios/test-onboarding-notifications.sh
+      - run: bash scripts/ios/test-notification-reconciliation.sh
       - run: bash scripts/ios/test-device-architectures.sh
 
   kill-switch:
@@ -171,6 +173,14 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - run: bash scripts/ios/test-kill-switch.sh
+
+  call-ice-recovery:
+    name: Calls survive a network change without ending
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - run: python3 scripts/ios/test-call-ice-recovery.py
 
   notification-configuration:
     name: Notification configuration and signing guards
@@ -229,14 +239,17 @@ jobs:
           git clone --filter=blob:none --no-checkout https://github.com/simplex-chat/simplexmq.git "$RUNNER_TEMP/simplexmq"
           git -C "$RUNNER_TEMP/simplexmq" checkout --detach "$ref"
           git -C "$RUNNER_TEMP/simplexmq" submodule update --init --recursive
-          git -C "$RUNNER_TEMP/simplexmq" apply "$GITHUB_WORKSPACE/scripts/nix/simplexmq-smp-proxy-failover.patch" "$GITHUB_WORKSPACE/scripts/nix/simplexmq-redundant-contact-relays.patch"
+          git -C "$RUNNER_TEMP/simplexmq" apply \
+            "$GITHUB_WORKSPACE/scripts/nix/simplexmq-smp-proxy-failover.patch" \
+            "$GITHUB_WORKSPACE/scripts/nix/simplexmq-smp-proxy-setup-result.patch" \
+            "$GITHUB_WORKSPACE/scripts/nix/simplexmq-redundant-contact-relays.patch"
       - name: Run relay outage and deduplication tests
         run: |
           set -euo pipefail
           docker build -f "$RUNNER_TEMP/simplexmq/Dockerfile.build" -t xauxat-smp-tests "$RUNNER_TEMP/simplexmq"
           docker run --rm -v "$RUNNER_TEMP/simplexmq:/project" xauxat-smp-tests sh -euc '
             git config --global --add safe.directory /project
-            cabal update
+            # The image bootstrap already updates the signed Hackage index.
             cabal test simplexmq-test --jobs=2 --test-show-details=direct --test-option=--match --test-option="Redundant receive queue"
           '
 
