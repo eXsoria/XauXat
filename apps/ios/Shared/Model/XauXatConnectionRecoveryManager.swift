@@ -100,6 +100,8 @@ final class XauXatConnectionRecoveryManager: ObservableObject {
         var ensureTor: (_ force: Bool) async throws -> Route
         var invalidateTor: () -> Void
         var updateTorNetwork: ((Bool) -> Void)? = nil
+        /// true when the path routes IPv6 but not IPv4 (DNS64/NAT64).
+        var updateTorAddressFamilies: ((Bool) -> Void)? = nil
         var refreshStartup: () -> Void = { }
         // The pinned core reconnects all sessions itself when config changes.
         var applyTor: () throws -> Bool
@@ -625,8 +627,9 @@ final class XauXatConnectionRecoveryManager: ObservableObject {
 
     /// Every distinct path matters, including Wi-Fi -> Wi-Fi. Only the latest
     /// settled generation may reconfigure/reconnect the core.
-    func networkChanged(online: Bool, network: Network = .unknown) {
+    func networkChanged(online: Bool, network: Network = .unknown, ipv6Only: Bool = false) {
         epoch += 1
+        if online { dependencies.updateTorAddressFamilies?(ipv6Only) }
         nextRelayCheck = nil
         subscriptionScan = nil
         self.network = network

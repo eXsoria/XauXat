@@ -36,6 +36,61 @@ extension Tests {
         }
     }
 
+    /// After resume or a path change, a previously verified runtime keeps its
+    /// circuit flag even when its guard connection died silently. Spend one
+    /// short check on the warm route, then repair instead of 32 seconds.
+    static func warmRouteCheckHandsSilentStreamToRepair() async throws {
+        for healthy in [true, false] {
+            reset()
+            var resuming = false
+            var budgets: [TimeInterval] = []
+            let tor = EmbeddedTorManager(routeProbe: { _, budget in
+                guard resuming else { return true }
+                require(publishedTorPort == nil, "A re-checked route may never stay published while unverified")
+                budgets.append(budget)
+                if !healthy && budgets.count == 1 { throw TorSOCKSProbeError.timedOut(.destination) }
+                return true
+            }, retryDelay: 0, startupTimeout: 2_000_000_000, warmRouteCheckTimeout: 12)
+            let initialPort = try await tor.ensureReady()
+            tor.invalidateReadiness()
+            resuming = true
+            let port = try await tor.ensureReady()
+            let repairs = TorTestState.commands.filter { $0 == "SETCONF SocksPort=0" }.count
+            require(budgets[0] > 11 && budgets[0] <= 12, "A warm route gets one short check, not the cold 32-second window")
+            if healthy {
+                require(port == initialPort && budgets.count == 1 && repairs == 0, "A healthy warm route keeps its listener without repair")
+            } else {
+                require(budgets.count == 2 && repairs == 1, "A silent warm stream leads directly to one repair")
+                require(budgets[1] > 31 && budgets[1] <= 32, "The repaired route keeps the full verification window")
+                require(publishedTorPort == port, "Only the repaired, verified listener is published")
+            }
+        }
+    }
+
+    /// IPv6-only (NAT64) paths cannot reach IPv4 relay literals. A new runtime
+    /// starts with the current families; a live one changes them once, before
+    /// networking is re-enabled for the route check.
+    static func addressFamiliesFollowThePath() async throws {
+        reset()
+        let probe = ScriptedProbe(), tor = probe.manager()
+        let familyCommands = { TorTestState.commands.filter { $0.hasPrefix("SETCONF ClientUseIPv4=") } }
+        tor.addressFamiliesChanged(ipv6Only: true)
+        _ = try await tor.ensureReady()
+        let args = TorTestState.lastArguments
+        require(args.contains("--ClientUseIPv4") && args[args.firstIndex(of: "--ClientUseIPv4")! + 1] == "0", "An IPv6-only path must start Tor without IPv4 guards")
+        require(args.contains("--ClientUseIPv6") && args[args.firstIndex(of: "--ClientUseIPv6")! + 1] == "1", "Tor must be allowed to use IPv6 relays")
+        require(familyCommands().isEmpty, "A fresh runtime already has the path's families")
+        tor.addressFamiliesChanged(ipv6Only: false)
+        tor.invalidateReadiness()
+        _ = try await tor.ensureReady()
+        let family = TorTestState.commands.firstIndex(of: "SETCONF ClientUseIPv4=1 ClientUseIPv6=1")
+        let enable = TorTestState.commands.lastIndex(of: "SETCONF DisableNetwork=0")
+        require(family != nil && enable != nil && family! < enable!, "A dual-stack path must re-enable IPv4 before the route check")
+        tor.invalidateReadiness()
+        _ = try await tor.ensureReady()
+        require(familyCommands().count == 1 && TorTestState.threadStarts == 1, "Unchanged families send no command and keep the same Tor process")
+    }
+
     static func pathLossDuringEarlyDemandCannotPublishTheOldListener() async throws {
         reset()
         let probe = ScriptedProbe(), tor = probe.manager()
