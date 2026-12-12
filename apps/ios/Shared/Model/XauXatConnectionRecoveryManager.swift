@@ -180,8 +180,9 @@ final class XauXatConnectionRecoveryManager: ObservableObject {
             if let current = flight {
                 let covered = current.epoch == epoch && current.context == context
                     && current.scope.covers(scope) && (!force || current.force)
+                let waitingEpoch = epoch
                 let result = await current.task.result
-                try Task.checkCancellation()
+                try requireCurrent(context, waitingEpoch, reason: reason)
                 if covered { return try result.get() }
                 continue
             }
