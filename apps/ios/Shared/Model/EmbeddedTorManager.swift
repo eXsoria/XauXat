@@ -183,6 +183,7 @@ final class EmbeddedTorManager: ObservableObject {
     private let routeProbe: @MainActor (UInt16, TimeInterval) async throws -> Bool
     private let retryDelay: UInt64
     private let startupTimeout: UInt64
+    private let startupSleep: @MainActor (UInt64) async throws -> Void
     private let bootstrapStallTimeout: UInt64
     private let warmRouteCheckTimeout: TimeInterval
     private let routeCheckWindow: TimeInterval
@@ -210,11 +211,13 @@ final class EmbeddedTorManager: ObservableObject {
         controlReplyTimeout: TimeInterval = 5,
         initialAuthenticationTimeout: TimeInterval = 22,
         controlPollDelay: UInt64 = 100_000_000,
-        authenticationSleep: @escaping @MainActor (UInt64) async throws -> Void = { try await Task.sleep(nanoseconds: $0) }
+        authenticationSleep: @escaping @MainActor (UInt64) async throws -> Void = { try await Task.sleep(nanoseconds: $0) },
+        startupSleep: @escaping @MainActor (UInt64) async throws -> Void = { try await Task.sleep(nanoseconds: $0) }
     ) {
         self.routeProbe = routeProbe
         self.retryDelay = retryDelay
         self.startupTimeout = startupTimeout
+        self.startupSleep = startupSleep
         self.bootstrapStallTimeout = max(1, bootstrapStallTimeout)
         self.warmRouteCheckTimeout = max(1, warmRouteCheckTimeout)
         self.routeCheckWindow = max(0.01, routeCheckWindow)
@@ -580,9 +583,9 @@ final class EmbeddedTorManager: ObservableObject {
         logger.notice("XauXat Tor: starting embedded client")
 
         deadline?.cancel()
-        deadline = Task { [weak self] in
+        deadline = Task { [weak self, startupSleep, startupTimeout] in
             do {
-                try await Task.sleep(nanoseconds: self?.startupTimeout ?? 240_000_000_000)
+                try await startupSleep(startupTimeout)
             } catch {
                 return
             }

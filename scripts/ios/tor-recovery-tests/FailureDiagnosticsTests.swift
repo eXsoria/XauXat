@@ -3,12 +3,34 @@ import Tor
 
 // Tor's own reasons for a failing start. Host details, fingerprints and free
 // text from Tor must never reach the exported journal.
+/// The startup deadline of a manager under test. It expires when the test
+/// says so: a real timer can fire first when the host stalls the process.
+@MainActor final class StartupDeadline {
+    private var expired = false
+    /// Ends the running attempt's wait, or the next attempt's if none waits.
+    func expire() { expired = true }
+    func sleep(_: UInt64) async throws {
+        while !expired { try await Task.sleep(nanoseconds: 2_000_000) }
+        expired = false
+    }
+}
+
 extension Tests {
+    static var deadlines: [ObjectIdentifier: StartupDeadline] = [:]
+
     static func pendingStartup(_ probe: ScriptedProbe? = nil,
-                               timeout: UInt64 = 3_000_000_000) async throws -> (EmbeddedTorManager, Task<UInt16, Error>) {
+                               deadline: StartupDeadline? = nil) async throws -> (EmbeddedTorManager, Task<UInt16, Error>) {
         reset()
         TorTestState.circuitEstablished = false
-        let manager = (probe ?? ScriptedProbe()).manager(timeout: timeout)
+        let probe = probe ?? ScriptedProbe()
+        let manager: EmbeddedTorManager
+        if let deadline {
+            manager = EmbeddedTorManager(routeProbe: { port, _ in try await probe.run(port) }, retryDelay: 0,
+                                         bootstrapStallTimeout: 60_000_000_000, startupSleep: { try await deadline.sleep($0) })
+            deadlines[ObjectIdentifier(manager)] = deadline
+        } else {
+            manager = probe.manager()
+        }
         let task = Task { try await manager.ensureReady() }
         try await until { !TorTestState.statusObservers.isEmpty && TorTestState.completedCommands.contains("GETINFO status/circuit-established") }
         return (manager, task)
@@ -143,13 +165,22 @@ extension Tests {
 
     /// Runs one attempt that ends at the startup deadline after `events`.
     static func failedStartup(_ events: () -> Void, expecting lineCount: Int) async throws -> (EmbeddedTorManager, Error) {
-        let (manager, task) = try await pendingStartup(timeout: 300_000_000)
+        let deadline = StartupDeadline()
+        let (manager, task) = try await pendingStartup(deadline: deadline)
         events()
         try await until {
             manager.diagnosticText.split(separator: "\n").filter { $0.contains("clockSkew") || $0.contains("bootstrapWarn") }.count >= lineCount
         }
+        deadline.expire()
         do { _ = try await task.value; fatalError("An attempt without a circuit must reach its deadline") }
         catch { return (manager, error) }
+    }
+
+    /// Runs one more attempt on a manager from failedStartup to its deadline.
+    static func failAgain(_ manager: EmbeddedTorManager) async throws {
+        guard let deadline = deadlines[ObjectIdentifier(manager)] else { fatalError("failAgain needs a manager from failedStartup") }
+        deadline.expire()
+        do { _ = try await manager.ensureReady(); fatalError("An attempt without a circuit must reach its deadline") } catch { }
     }
 
     static func clockHintFailure() async throws -> (EmbeddedTorManager, Error) {
@@ -232,7 +263,7 @@ extension Tests {
         for events in causes {
             let (manager, _) = try await failedStartup(events, expecting: 1)
             guard let hint = manager.failureHint else { fatalError("Precondition: a hint is set") }
-            do { _ = try await manager.ensureReady(); fatalError("An attempt without a circuit must reach its deadline") } catch { }
+            try await failAgain(manager)
             require(manager.failureHint == hint && manager.state == .failed(hint.message),
                     "A later failure with no new event must keep the hint")
         }
@@ -243,7 +274,7 @@ extension Tests {
         require(blocked.failureHint == .networkBlocksTor, "Precondition: the network hint is set")
         blocked.networkAvailabilityChanged(online: true)
         require(blocked.failureHint == nil, "A new network must not inherit the blocked-network hint")
-        do { _ = try await blocked.ensureReady(); fatalError("An attempt without a circuit must reach its deadline") } catch { }
+        try await failAgain(blocked)
         require(blocked.failureHint == nil, "A failure on the new network needs its own warning before it is blamed")
 
         let (skewed, _) = try await clockHintFailure()
