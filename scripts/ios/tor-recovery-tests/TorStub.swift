@@ -42,6 +42,15 @@ public enum TorTestState {
     public static func emitProgress(_ progress: Int) {
         for observer in Array(statusObservers.values) { _ = observer("STATUS_CLIENT", "NOTICE", "BOOTSTRAP", ["PROGRESS": String(progress)]) }
     }
+    /// Same shape as TORController's addObserverForStatusEvents: quotes are
+    /// stripped, a value containing "=" is dropped, and no arguments is nil.
+    public static func emitStatus(_ type: String, _ severity: String, _ action: String, _ arguments: [String: String]) {
+        var parsed: [String: String] = [:]
+        for (key, value) in arguments where !key.contains("=") && !value.contains("=") {
+            parsed[key] = value.replacingOccurrences(of: "\"", with: "")
+        }
+        for observer in Array(statusObservers.values) { _ = observer(type, severity, action, parsed.isEmpty ? nil : parsed) }
+    }
     public static func emitCircuit() {
         for observer in Array(statusObservers.values) { _ = observer("STATUS_CLIENT", "NOTICE", "CIRCUIT_ESTABLISHED", [:]) }
     }
