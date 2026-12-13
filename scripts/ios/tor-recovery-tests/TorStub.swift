@@ -62,8 +62,9 @@ public final class TorConfiguration {
     public var autoControlPort = false
     public var clientOnly = false
     public var avoidDiskWrites = false
-    // Same type as Tor.framework, so production code compiles unchanged.
-    public var arguments: NSMutableArray = []
+    // Match the framework's Objective-C copy setter as well as its type.
+    // Assigning an array must not silently preserve mutability in tests.
+    @NSCopying public var arguments: NSMutableArray = []
     public var cookie: Data? { Data(repeating: 1, count: 32) }
     public let controlPortFile: URL? = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     public init() {}
