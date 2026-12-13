@@ -84,7 +84,8 @@ servers blocked all messaging, even to the user's other relays, while Tor itself
 worked. The check now also tries two Flux preset relays (`allPresetServers` in
 `Operators/Presets.hs`, same port policy) 3 seconds later, in the same time
 budget. A healthy first operator still answers before the second starts, so
-the usual cost is unchanged.
+the usual cost is unchanged. In CI, `scripts/ios/verify-tor-probe-relays.py`
+checks the probe's addresses against `Presets.hs`.
 
 ## Network observer thread safety
 
