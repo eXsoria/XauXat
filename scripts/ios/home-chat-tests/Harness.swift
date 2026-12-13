@@ -119,6 +119,7 @@ extension String {
 struct FixtureLog { func error(_ message: String) {} }
 let logger = FixtureLog()
 func responseError(_ error: Error) -> String { error.localizedDescription }
+func xauXatConnectionErrorMessage(_ error: Error) async -> String { responseError(error) }
 func mkAlert(title: LocalizedStringKey, message: LocalizedStringKey) -> Alert {
     Alert(title: Text(title), message: Text(message))
 }
