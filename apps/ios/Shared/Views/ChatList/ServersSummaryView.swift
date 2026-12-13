@@ -226,10 +226,11 @@ struct ServersSummaryView: View {
                             do {
                                 try await reconnectAllServers()
                             } catch let error {
+                                let message = await xauXatConnectionErrorMessage(error)
                                 alert = SomeAlert(
                                     alert: mkAlert(
                                         title: "Error reconnecting servers",
-                                        message: "\(responseError(error))"
+                                        message: "\(message)"
                                     ),
                                     id: "error reconnecting servers"
                                 )
@@ -531,10 +532,11 @@ struct SMPServerSummaryView: View {
                             do {
                                 try await reconnectServer(smpServer: summary.smpServer)
                             } catch let error {
+                                let message = await xauXatConnectionErrorMessage(error)
                                 alert = SomeAlert(
                                     alert: mkAlert(
                                         title: "Error reconnecting server",
-                                        message: "\(responseError(error))"
+                                        message: "\(message)"
                                     ),
                                     id: "error reconnecting server"
                                 )

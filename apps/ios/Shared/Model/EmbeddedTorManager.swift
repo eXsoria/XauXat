@@ -47,11 +47,40 @@ final class EmbeddedTorManager: ObservableObject {
         case controlPortWait, controlCookieWait, controlSocketWait, authenticating
         case circuitCheck, probe, probeFailed, repair, failed, ready, manualProbe, manualProbeFailed, manualVerified, manualRefresh
         case addressFamily
+        case routeSilent, routeLive
+        case bootstrapWarn, clockSkew
     }
     private let startedAt = ProcessInfo.processInfo.systemUptime
     private var diagnosticEvents: [String] = []
     private var lastFailureCode: String?
     private var lastBootstrapBucket: Int?
+    // Tor's reported reasons within the current attempt, reset in begin().
+    // Only fixed-list reasons and bounded numbers are kept, never host data.
+    private var attemptClockSkewSeconds: Int?
+    private var attemptBlockedWarning = false
+    private var attemptClockWarning = false
+    private var attemptWarningReasons: Set<String> = []
+
+    /// A cause the user can fix, decided when an attempt fails. It changes
+    /// only the text shown, never the error passed to callbacks.
+    enum FailureHint: Equatable {
+        case clockSkew, networkBlocksTor
+
+        var message: String {
+            switch self {
+            case .clockSkew: "Your device's date and time look wrong, so the private connection can't start. Turn on Set Automatically in Settings, then try again."
+            case .networkBlocksTor: "This network appears to block the private connection. Try another Wi-Fi network or mobile data."
+            }
+        }
+
+        var diagnosticCode: String {
+            switch self {
+            case .clockSkew: "clock_skew"
+            case .networkBlocksTor: "network_blocked"
+            }
+        }
+    }
+    @Published private(set) var failureHint: FailureHint?
 
     // Only enum stages, boolean state and aggregate numbers are exported.
     // Never export a port, configuration, raw error, control reply or cookie.
@@ -66,15 +95,15 @@ final class EmbeddedTorManager: ObservableObject {
         case .failed: status = "failed"
         }
         return "Embedded Tor (current app process)\n"
-            + "state=\(status) runtime_started=\(thread != nil) runtime_finished=\(thread?.isFinished == true) last_failure=\(lastFailureCode ?? "none")\n"
+            + "state=\(status) runtime_started=\(thread != nil) runtime_finished=\(thread?.isFinished == true) last_failure=\(lastFailureCode ?? "none") hint=\(failureHint?.diagnosticCode ?? "none")\n"
             + diagnosticEvents.joined(separator: "\n")
     }
 
-    private func record(_ stage: DiagnosticStage, error: Error? = nil, count: Int? = nil) {
+    private func record(_ stage: DiagnosticStage, error: Error? = nil, count: Int? = nil, detail: String? = nil) {
         let elapsed = Int(max(0, ProcessInfo.processInfo.systemUptime - startedAt))
         let failure = error.map(Self.diagnosticFailure)
         if let failure { lastFailureCode = failure }
-        diagnosticEvents.append("+\(elapsed)s tor \(stage.rawValue)"
+        diagnosticEvents.append("+\(elapsed)s tor \(stage.rawValue)" + (detail.map { " \($0)" } ?? "")
             + (failure.map { " failure=\($0)" } ?? "") + (count.map { " count=\($0)" } ?? ""))
         if diagnosticEvents.count > 80 { diagnosticEvents.removeFirst(diagnosticEvents.count - 80) }
     }
@@ -110,6 +139,7 @@ final class EmbeddedTorManager: ObservableObject {
             case .routeNotReady: return "route_not_ready"
             case .checkFailed: return "route_check_failed"
             case .circuitReset: return "circuit_reset"
+            case .routeSilent: return "route_silent"
             }
         }
         return "other"
@@ -153,8 +183,12 @@ final class EmbeddedTorManager: ObservableObject {
     private let routeProbe: @MainActor (UInt16, TimeInterval) async throws -> Bool
     private let retryDelay: UInt64
     private let startupTimeout: UInt64
+    private let startupSleep: @MainActor (UInt64) async throws -> Void
     private let bootstrapStallTimeout: UInt64
     private let warmRouteCheckTimeout: TimeInterval
+    private let routeCheckWindow: TimeInterval
+    private let routeSilenceTimeout: TimeInterval
+    private let trafficPollInterval: TimeInterval
     private let bootstrapNow: @MainActor () -> TimeInterval
     private let bootstrapSleep: @MainActor (UInt64) async throws -> Void
     private let controlReplyTimeout: TimeInterval
@@ -169,24 +203,37 @@ final class EmbeddedTorManager: ObservableObject {
         startupTimeout: UInt64 = 240_000_000_000,
         bootstrapStallTimeout: UInt64 = 25_000_000_000,
         warmRouteCheckTimeout: TimeInterval = 12,
+        routeCheckWindow: TimeInterval = 32,
+        routeSilenceTimeout: TimeInterval = 5,
+        trafficPollInterval: TimeInterval = 1,
         bootstrapNow: @escaping @MainActor () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
         bootstrapSleep: @escaping @MainActor (UInt64) async throws -> Void = { try await Task.sleep(nanoseconds: $0) },
         controlReplyTimeout: TimeInterval = 5,
         initialAuthenticationTimeout: TimeInterval = 22,
         controlPollDelay: UInt64 = 100_000_000,
-        authenticationSleep: @escaping @MainActor (UInt64) async throws -> Void = { try await Task.sleep(nanoseconds: $0) }
+        authenticationSleep: @escaping @MainActor (UInt64) async throws -> Void = { try await Task.sleep(nanoseconds: $0) },
+        startupSleep: @escaping @MainActor (UInt64) async throws -> Void = { try await Task.sleep(nanoseconds: $0) }
     ) {
         self.routeProbe = routeProbe
         self.retryDelay = retryDelay
         self.startupTimeout = startupTimeout
+        self.startupSleep = startupSleep
         self.bootstrapStallTimeout = max(1, bootstrapStallTimeout)
         self.warmRouteCheckTimeout = max(1, warmRouteCheckTimeout)
+        self.routeCheckWindow = max(0.01, routeCheckWindow)
+        self.routeSilenceTimeout = max(0.01, routeSilenceTimeout)
+        self.trafficPollInterval = max(0.01, trafficPollInterval)
         self.bootstrapNow = bootstrapNow
         self.bootstrapSleep = bootstrapSleep
         self.controlReplyTimeout = controlReplyTimeout
         self.initialAuthenticationTimeout = initialAuthenticationTimeout
         self.controlPollDelay = controlPollDelay
         self.authenticationSleep = authenticationSleep
+        // The shared manager lives as long as the process, so the observer
+        // is never removed.
+        _ = NotificationCenter.default.addObserver(forName: .NSSystemClockDidChange, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.systemClockChanged() }
+        }
     }
 
     func start(_ completion: @escaping (Result<UInt16, Error>) -> Void) {
@@ -379,6 +426,8 @@ final class EmbeddedTorManager: ObservableObject {
     func networkAvailabilityChanged(online: Bool) {
         waitingForNetwork = !online
         invalidateReadiness()
+        // A hint about the last network says nothing about this one.
+        if failureHint != nil, !online || failureHint == .networkBlocksTor { failureHint = nil }
         guard !online else { return }
         pauseStartupAuthenticationRecovery()
         setXauXatTorSocksPort(nil)
@@ -505,7 +554,7 @@ final class EmbeddedTorManager: ObservableObject {
                attempt == nil, readinessGeneration == generation, routeRevision == revision {
                 invalidateReadiness()
                 setXauXatTorSocksPort(nil)
-                state = .failed(error.localizedDescription)
+                state = .failed(failureMessage(for: error))
             }
             throw error
         }
@@ -520,6 +569,10 @@ final class EmbeddedTorManager: ObservableObject {
         verifiedAt = nil
         state = .starting
         lastBootstrapBucket = nil
+        attemptClockSkewSeconds = nil
+        attemptBlockedWarning = false
+        attemptClockWarning = false
+        attemptWarningReasons = []
         bootstrapProgress = 0
         record(.start)
         routeTask?.cancel()
@@ -530,9 +583,9 @@ final class EmbeddedTorManager: ObservableObject {
         logger.notice("XauXat Tor: starting embedded client")
 
         deadline?.cancel()
-        deadline = Task { [weak self] in
+        deadline = Task { [weak self, startupSleep, startupTimeout] in
             do {
-                try await Task.sleep(nanoseconds: self?.startupTimeout ?? 240_000_000_000)
+                try await startupSleep(startupTimeout)
             } catch {
                 return
             }
@@ -728,14 +781,38 @@ final class EmbeddedTorManager: ObservableObject {
         bootstrapProgressAt = bootstrapNow()
         bootstrapWatch = Task { [weak self] in
             guard let self else { return }
+            // On a slow link the percentage can stand still while Tor downloads
+            // directory information. Received data counts as progress then;
+            // the baseline is the total when progress was last accepted.
+            let stall = Double(self.bootstrapStallTimeout) / 1_000_000_000
+            var baselineAt = self.bootstrapProgressAt
+            var baseline = await self.bootstrapTraffic()
             while self.attempt == id {
+                guard !Task.isCancelled, !self.requestingPort, !self.recoveryAttempted else { return }
+                if self.bootstrapProgressAt != baselineAt {
+                    // The percentage advanced: measure traffic from here on.
+                    baselineAt = self.bootstrapProgressAt
+                    baseline = await self.bootstrapTraffic()
+                    continue
+                }
                 let elapsed = self.bootstrapNow() - self.bootstrapProgressAt
-                let remaining = max(0, Double(self.bootstrapStallTimeout) / 1_000_000_000 - elapsed)
+                let remaining = max(0, stall - elapsed)
                 do { try await self.bootstrapSleep(max(1, UInt64(remaining * 1_000_000_000))) }
                 catch { return }
                 guard self.attempt == id, !Task.isCancelled,
                       !self.requestingPort, !self.recoveryAttempted else { return }
-                if self.bootstrapNow() - self.bootstrapProgressAt >= Double(self.bootstrapStallTimeout) / 1_000_000_000 {
+                if self.bootstrapNow() - self.bootstrapProgressAt >= stall {
+                    let total = await self.bootstrapTraffic()
+                    guard self.attempt == id, !Task.isCancelled,
+                          !self.requestingPort, !self.recoveryAttempted else { return }
+                    // The percentage may have advanced during the query.
+                    guard self.bootstrapNow() - self.bootstrapProgressAt >= stall else { continue }
+                    if let start = baseline, let total, total >= start, total - start >= Self.liveTrafficThreshold {
+                        self.bootstrapProgressAt = self.bootstrapNow()
+                        baselineAt = self.bootstrapProgressAt
+                        baseline = total
+                        continue
+                    }
                     self.record(.bootstrapStalled)
                     self.finish(.failure(EmbeddedTorError.bootstrapStalled), id: id)
                     return
@@ -752,9 +829,12 @@ final class EmbeddedTorManager: ObservableObject {
         watchBootstrap(id: id)
         removeObservers()
         statusObserver = control.addObserver(forStatusEvents: { [weak self] type, _, action, arguments in
-            guard type == "STATUS_CLIENT" else { return false }
+            guard type == "STATUS_CLIENT" || type == "STATUS_GENERAL" else { return false }
             Task { @MainActor in
-                guard let self, self.attempt == id, !self.requestingPort else { return }
+                guard let self, self.attempt == id else { return }
+                // A clock event can arrive while the route is being verified.
+                self.observeReportedCause(type: type, action: action, arguments: arguments)
+                guard type == "STATUS_CLIENT", !self.requestingPort else { return }
                 if action == "BOOTSTRAP", let value = arguments?["PROGRESS"], let progress = Int(value) {
                     self.state = .bootstrapping(progress)
                     let bounded = max(0, min(100, progress))
@@ -779,7 +859,7 @@ final class EmbeddedTorManager: ObservableObject {
         })
         Task {
             do {
-                try await command(control, "SETEVENTS", ["STATUS_CLIENT"])
+                try await command(control, "SETEVENTS", ["STATUS_CLIENT", "STATUS_GENERAL"])
                 guard attempt == id else { return }
                 let established = try await info(control, "status/circuit-established")
                 guard attempt == id, !requestingPort else { return }
@@ -853,13 +933,15 @@ final class EmbeddedTorManager: ObservableObject {
         // after resume or a path change. Its circuits and onion descriptors are
         // warm, so a healthy path answers in about a second. A silent stream
         // usually means its guard connection died while iOS suspended Tor or
-        // the interface changed; Tor would only notice after minutes. Hand
-        // off to the repair, which reconnects to the guard, instead of
-        // spending the full 32 seconds on that stream first.
-        let warmCheck = mode == .established && hasVerifiedStartupRoute && !recoveryAttempted
-        let attempts = mode == .earlyDemand || warmCheck ? 1 : 3
-        let seconds = mode == .earlyDemand ? min(32, Double(bootstrapStallTimeout) / 1_000_000_000)
-            : warmCheck ? min(32, warmRouteCheckTimeout) : 32
+        // the interface changed; Tor would only notice after minutes. Received
+        // bytes tell a dead guard from a slow path; see verifyWarmRoute.
+        if mode == .established && hasVerifiedStartupRoute && !recoveryAttempted {
+            await verifyWarmRoute(port: port, id: id, control: control)
+            return
+        }
+        let attempts = mode == .earlyDemand ? 1 : 3
+        let seconds = mode == .earlyDemand ? min(routeCheckWindow, Double(bootstrapStallTimeout) / 1_000_000_000)
+            : routeCheckWindow
         let expires = ProcessInfo.processInfo.systemUptime + seconds
         for attemptNumber in 1...attempts {
             guard attempt == id else { return }
@@ -946,6 +1028,7 @@ final class EmbeddedTorManager: ObservableObject {
             lastVerifiedListener = VerifiedListener(port: port, generation: listenerGeneration)
             state = .ready(port)
             hasVerifiedStartupRoute = true
+            if failureHint != nil { failureHint = nil }
             authenticationBackoff?.cancel()
             logger.notice("XauXat Tor: embedded client is ready")
         case let .failure(error):
@@ -956,7 +1039,8 @@ final class EmbeddedTorManager: ObservableObject {
             controller?.xauxatCloseControlSocket()
             controller = nil
             authenticated = false
-            state = .failed(error.localizedDescription)
+            decideFailureHint(for: error)
+            state = .failed(failureMessage(for: error))
             logger.error("XauXat Tor: startup failed: \(Self.diagnosticFailure(error), privacy: .public)")
         }
 
@@ -985,6 +1069,138 @@ final class EmbeddedTorManager: ObservableObject {
         }
     }
 
+    /// Growth of Tor's received-bytes total that proves first contact with the
+    /// guard. One cell is 514 bytes; the margin also covers loopback control
+    /// and SOCKS bytes in case Tor counts them.
+    private static let liveTrafficThreshold: UInt64 = 512
+
+    private enum WarmRouteOutcome {
+        case answered(Bool), failed(Error), silent, expired, abandoned
+    }
+
+    /// The first outcome wins. Later ones, such as an abandoned probe that
+    /// answers after a repair started, are dropped.
+    @MainActor private final class WarmRouteGate {
+        private(set) var outcome: WarmRouteOutcome?
+        private var continuation: CheckedContinuation<WarmRouteOutcome, Never>?
+
+        func resolve(_ value: WarmRouteOutcome) {
+            guard outcome == nil else { return }
+            outcome = value
+            continuation?.resume(returning: value)
+            continuation = nil
+        }
+
+        func wait() async -> WarmRouteOutcome {
+            await withCheckedContinuation { continuation in
+                if let outcome { continuation.resume(returning: outcome) } else { self.continuation = continuation }
+            }
+        }
+    }
+
+    /// One probe on a warm route, raced against the received-bytes total.
+    /// Under one cell within routeSilenceTimeout means a dead guard: repair
+    /// now. First contact means a slow path: wait up to routeCheckWindow.
+    /// Unknown traffic keeps the timed limit, warmRouteCheckTimeout.
+    private func verifyWarmRoute(port: UInt16, id: UUID, control: TorController) async {
+        record(.probe, count: 1)
+        let outcome = await warmRouteOutcome(port: port, id: id, control: control)
+        if case .abandoned = outcome { return }
+        guard attempt == id else { return }
+        guard attemptRevision == routeRevision else { begin(); return }
+        let failure: Error
+        switch outcome {
+        case .answered(true):
+            finish(.success(port), id: id)
+            return
+        case .silent:
+            record(.routeSilent, error: EmbeddedTorError.routeSilent)
+            logger.error("XauXat Tor: warm route received nothing; repairing")
+            finish(.failure(EmbeddedTorError.routeSilent), id: id)
+            return
+        case .abandoned: return
+        case .answered(false): failure = EmbeddedTorError.checkFailed
+        case let .failed(error): failure = error
+        case .expired: failure = TorSOCKSProbeError.timedOut(.destination)
+        }
+        record(.probeFailed, error: failure)
+        logger.error("XauXat Tor: startup route probe 1 failed: \(Self.diagnosticFailure(failure), privacy: .public)")
+        finish(.failure(failure), id: id)
+    }
+
+    /// Never awaits an abandoned probe: test probes and stuck sockets may
+    /// ignore cancellation. The caller decides as soon as one outcome exists.
+    private func warmRouteOutcome(port: UInt16, id: UUID, control: TorController) async -> WarmRouteOutcome {
+        let started = ProcessInfo.processInfo.systemUptime
+        let baseline = await trafficRead(control)
+        guard attempt == id, !Task.isCancelled else { return .abandoned }
+        let gate = WarmRouteGate()
+        let window = routeCheckWindow
+        let probe = Task { [routeProbe] in
+            do { gate.resolve(.answered(try await routeProbe(port, window))) }
+            catch { gate.resolve(.failed(error)) }
+        }
+        let monitor = Task {
+            await self.watchWarmTraffic(baseline: baseline, started: started, id: id, control: control, gate: gate)
+        }
+        let outcome = await withTaskCancellationHandler {
+            await gate.wait()
+        } onCancel: {
+            Task { @MainActor in gate.resolve(.abandoned) }
+        }
+        probe.cancel()
+        monitor.cancel()
+        return outcome
+    }
+
+    private func watchWarmTraffic(baseline: UInt64?, started: TimeInterval, id: UUID,
+                                  control: TorController, gate: WarmRouteGate) async {
+        func current() -> Bool { attempt == id && gate.outcome == nil && !Task.isCancelled }
+        func sleep(until deadline: TimeInterval) async -> Bool {
+            let delay = deadline - ProcessInfo.processInfo.systemUptime
+            if delay > 0 {
+                do { try await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000)) } catch { return false }
+            }
+            return current()
+        }
+        var limit = min(routeCheckWindow, warmRouteCheckTimeout)
+        if let baseline {
+            let silentAt = started + min(routeSilenceTimeout, routeCheckWindow)
+            while true {
+                let next = min(ProcessInfo.processInfo.systemUptime + trafficPollInterval, silentAt)
+                guard await sleep(until: next) else { return }
+                let total = await trafficRead(control)
+                guard current() else { return }
+                // A missing or shrinking total is unknown, not silence.
+                guard let total, total >= baseline else { break }
+                if total - baseline >= Self.liveTrafficThreshold {
+                    record(.routeLive)
+                    limit = routeCheckWindow
+                    break
+                }
+                if ProcessInfo.processInfo.systemUptime >= silentAt {
+                    gate.resolve(.silent)
+                    return
+                }
+            }
+        }
+        guard await sleep(until: started + limit) else { return }
+        gate.resolve(.expired)
+    }
+
+    private func bootstrapTraffic() async -> UInt64? {
+        guard authenticated, let controller else { return nil }
+        return await trafficRead(controller)
+    }
+
+    /// Tor's running total of bytes read, or nil when it is unknown. A failed
+    /// query never closes the control channel or fails the attempt.
+    private func trafficRead(_ control: TorController) async -> UInt64? {
+        guard control.isConnected,
+              let value = try? await info(control, "traffic/read", closeOnFailure: false) else { return nil }
+        return UInt64(value.trimmingCharacters(in: .whitespaces))
+    }
+
     private func command(_ control: TorController, _ name: String, _ arguments: [String]) async throws {
         let accepted: Bool? = await withCheckedContinuation { continuation in
             let completion = ControlCompletion<Bool?>(continuation)
@@ -1007,7 +1223,7 @@ final class EmbeddedTorManager: ObservableObject {
         }
     }
 
-    private func info(_ control: TorController, _ key: String) async throws -> String {
+    private func info(_ control: TorController, _ key: String, closeOnFailure: Bool = true) async throws -> String {
         let value: Result<String, EmbeddedTorError> = await withCheckedContinuation { continuation in
             let completion = ControlCompletion<Result<String, EmbeddedTorError>>(continuation)
             let timeout = DispatchWorkItem { completion.resume(.failure(.controlInfoTimeout)) }
@@ -1019,6 +1235,10 @@ final class EmbeddedTorManager: ObservableObject {
                 let prefix = key + "="
                 let result = lines.compactMap { String(data: $0, encoding: .utf8) }.first { $0.hasPrefix(prefix) }
                 if code == 250 && result == nil { return false }
+                // A query allowed to fail quietly claims only a rejection that
+                // names its key, so it cannot take another command's reply.
+                if !closeOnFailure, result == nil,
+                   !lines.contains(where: { String(data: $0, encoding: .utf8)?.contains(key) == true }) { return false }
                 stop.pointee = true
                 timeout.cancel()
                 if codes.allSatisfy({ $0.intValue == 250 }), let result {
@@ -1031,9 +1251,89 @@ final class EmbeddedTorManager: ObservableObject {
         }
         do { return try value.get() }
         catch {
-            control.xauxatCloseControlSocket()
+            if closeOnFailure { control.xauxatCloseControlSocket() }
             throw error
         }
+    }
+
+    private static let reportedReasons: Set<String> = [
+        "CONNECTREFUSED", "CONNECTRESET", "TIMEOUT", "NOROUTE", "IOERROR", "RESOURCELIMIT",
+        "TLS_ERROR", "IDENTITY", "PT_MISSING", "MISC", "DONE", "CLOCK_SKEW"
+    ]
+    private static let blockedReasons: Set<String> = ["CONNECTREFUSED", "CONNECTRESET", "TIMEOUT", "NOROUTE"]
+    private static let clockSkewHintSeconds: UInt = 1800
+
+    /// Reads only SKEW, REASON, RECOMMENDATION, PROGRESS and COUNT. HOSTID,
+    /// HOSTADDR, WARNING, SOURCE, SUMMARY and TAG carry host details or free
+    /// text and are never read.
+    private func observeReportedCause(type: String, action: String, arguments: [String: String]?) {
+        if type == "STATUS_GENERAL", action == "CLOCK_SKEW" {
+            guard let skew = arguments?["SKEW"].flatMap({ Int($0) }) else { return }
+            let previous = attemptClockSkewSeconds
+            if skew.magnitude > previous?.magnitude ?? 0 || previous == nil { attemptClockSkewSeconds = skew }
+            // Record the first skew of an attempt, and once more if a later
+            // one is the first to reach the hint threshold.
+            let crossed = skew.magnitude >= Self.clockSkewHintSeconds
+                && (previous?.magnitude ?? 0) < Self.clockSkewHintSeconds
+            guard previous == nil || crossed else { return }
+            record(.clockSkew, count: max(-100_000, min(100_000, skew / 60)))
+        } else if type == "STATUS_CLIENT", action == "BOOTSTRAP", let raw = arguments?["REASON"] {
+            let upper = raw.uppercased()
+            let reason = Self.reportedReasons.contains(upper) ? upper.lowercased() : "other"
+            let warns = arguments?["RECOMMENDATION"]?.uppercased() == "WARN"
+            let progress = arguments?["PROGRESS"].flatMap { Int($0) }
+            if warns, let progress, progress < 15, Self.blockedReasons.contains(upper) {
+                attemptBlockedWarning = true
+            }
+            // Tor raises this for a skew of about an hour or more seen on a
+            // relay connection, where no general CLOCK_SKEW event follows.
+            if warns, upper == "CLOCK_SKEW" { attemptClockWarning = true }
+            let warnKey = reason + "/warn"
+            guard !attemptWarningReasons.contains(reason) || (warns && !attemptWarningReasons.contains(warnKey)) else { return }
+            attemptWarningReasons.insert(reason)
+            if warns { attemptWarningReasons.insert(warnKey) }
+            let count = arguments?["COUNT"].flatMap { Int($0) } ?? 0
+            record(.bootstrapWarn, count: max(0, min(100_000, count)),
+                   detail: "reason=\(reason) progress=\(max(0, min(100, progress ?? 0)))")
+        }
+    }
+
+    private func decideFailureHint(for error: Error) {
+        guard !Self.keepsOwnMessage(error) else { return }
+        // Tor reports a cause when it meets it, not once per attempt, so an
+        // attempt without new evidence keeps the hint. A success, going
+        // offline, a new network or a clock change withdraws it.
+        if attemptClockWarning || (attemptClockSkewSeconds?.magnitude ?? 0) >= Self.clockSkewHintSeconds {
+            if failureHint != .clockSkew { failureHint = .clockSkew }
+        } else if attemptBlockedWarning, failureHint == nil {
+            failureHint = .networkBlocksTor
+        }
+    }
+
+    /// The user set the clock. Tor reports the skew again if it is still wrong.
+    func systemClockChanged() {
+        if failureHint == .clockSkew { failureHint = nil }
+    }
+
+    /// The text shown for a Tor startup or route failure.
+    func failureMessage(for error: Error) -> String {
+        guard let failureHint, !Self.keepsOwnMessage(error) else { return error.localizedDescription }
+        return failureHint.message
+    }
+
+    /// The text for an error raised by the Tor layer, with any hint applied;
+    /// nil for any other error, which keeps the caller's own wording.
+    func torFailureMessage(for error: Error) -> String? {
+        guard error is EmbeddedTorError || error is TorSOCKSProbeError else { return nil }
+        return failureMessage(for: error)
+    }
+
+    // A cancellation, a stopped runtime and backup protection have their own,
+    // more specific outcome that a hint must never replace.
+    private static func keepsOwnMessage(_ error: Error) -> Bool {
+        if error is CancellationError { return true }
+        guard let error = error as? EmbeddedTorError else { return false }
+        return error == .processStopped || error == .backupProtection
     }
 
     private func removeObservers() {
@@ -1093,6 +1393,7 @@ private enum EmbeddedTorError: LocalizedError {
     case routeNotReady
     case checkFailed
     case circuitReset
+    case routeSilent
 
     var errorDescription: String? {
         switch self {
@@ -1116,6 +1417,7 @@ private enum EmbeddedTorError: LocalizedError {
         case .routeNotReady: "The managed Tor route is not ready."
         case .checkFailed: "The Tor SOCKS route could not reach a messaging relay."
         case .circuitReset: "Tor could not create a fresh circuit."
+        case .routeSilent: "The private connection stopped responding."
         }
     }
 }

@@ -606,7 +606,7 @@ struct XauXatWelcomeView: View {
                 applySimpleXOnboardingDefaults()
             } catch {
                 isCompleting = false
-                errorMessage = responseError(error)
+                errorMessage = await xauXatConnectionErrorMessage(error)
             }
         }
     }
@@ -969,7 +969,7 @@ private struct XauXatChatsView: View {
                     do {
                         try await reconnectAllServers()
                     } catch {
-                        let message = (error as? LocalizedError)?.errorDescription ?? responseError(error)
+                        let message = await xauXatConnectionErrorMessage(error)
                         AlertManager.shared.showAlertMsg(title: "Error reconnecting servers", message: "\(message)")
                     }
                 }
@@ -3546,7 +3546,7 @@ struct XauXatTorDiagnosticsView: View {
             if case .blocked = error { verification = .blocked(error.localizedDescription) }
             else { verification = .failed(error.localizedDescription) }
         } catch {
-            verification = .failed(error.localizedDescription)
+            verification = .failed(EmbeddedTorManager.shared.failureMessage(for: error))
         }
     }
 }

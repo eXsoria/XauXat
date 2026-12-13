@@ -24,12 +24,17 @@ waiting for a circuit again.
 
 Startup has a four-minute overall deadline. Local control setup and initial
 authentication have their own timeouts. Once the authenticated controller
-starts observing the circuit, the bootstrap watchdog times progress. A
+starts observing the circuit, the bootstrap watchdog times progress. Received
+data counts as progress: when the percentage has not risen for 25 seconds, the
+watchdog declares a stall only if Tor's received-bytes total
+(`GETINFO traffic/read`) has also grown by less than 512 bytes, or is unknown. A
 startup verification round shares 32 seconds across up to three probes. A
 pending connection can use the remaining time, while explicit failures can
 retry. A re-check of a route this process already verified (after resume or a
-path change) gets one 12-second probe instead; see
-[TOR_FOREGROUND_READINESS.md](TOR_FOREGROUND_READINESS.md). One controlled
+path change) gets one probe instead, ended by silence rather than by a fixed
+12 seconds: under 512 bytes received within 5 seconds starts the repair, first
+contact lets the probe use the 32-second window, and an unknown total keeps the
+12-second limit; see [TOR_FOREGROUND_READINESS.md](TOR_FOREGROUND_READINESS.md). One controlled
 repair can start a new round within the overall deadline.
 Expired and superseded probes cannot publish readiness. The manual diagnostic
 uses a 30-second probe by default.
@@ -255,3 +260,63 @@ configuration/route failures and diagnostic redaction. Physical validation must
 add a healthy relay alongside a failing relay and verify that recovery does not
 interrupt the healthy conversation, while messages and receipts recover in both
 directions after Wi-Fi/mobile/offline/foreground transitions.
+
+## Reported causes
+
+When a start fails, `EmbeddedTorManager` keeps the reasons Tor reported for
+that attempt. It subscribes with `SETEVENTS STATUS_CLIENT STATUS_GENERAL` and
+reads two events:
+
+- `STATUS_CLIENT BOOTSTRAP` with a `REASON`. The reason is mapped through a
+  fixed list (`CONNECTREFUSED`, `CONNECTRESET`, `TIMEOUT`, `NOROUTE`,
+  `IOERROR`, `RESOURCELIMIT`, `TLS_ERROR`, `IDENTITY`, `PT_MISSING`, `MISC`,
+  `DONE`, `CLOCK_SKEW`; anything else is `other`) and recorded with `PROGRESS` and `COUNT`
+  as bounded integers, once per reason per attempt and once more when Tor
+  first recommends a warning: `tor bootstrapWarn reason=timeout progress=10 count=5`.
+- `STATUS_GENERAL CLOCK_SKEW`. `SKEW` is recorded in minutes, bounded to
+  ±100000: `tor clockSkew count=-185`.
+
+`HOSTID`, `HOSTADDR`, `WARNING`, `SOURCE`, `SUMMARY` and `TAG` are never
+read, so no address, fingerprint or free text from Tor reaches diagnostics or
+logs.
+
+When an attempt finally fails, one hint may be set. It changes only the text
+shown; the error passed to callers, and every retry, repair and deadline
+decision, are unchanged.
+
+| Hint | Condition within the failed attempt | Shown text |
+| --- | --- | --- |
+| `clock_skew` | a `STATUS_GENERAL CLOCK_SKEW` of 30 minutes or more, or a `BOOTSTRAP` warning with `REASON=CLOCK_SKEW` and `RECOMMENDATION=warn` | Your device's date and time look wrong, so the private connection can't start. Turn on Set Automatically in Settings, then try again. |
+| `network_blocked` | a `BOOTSTRAP` warning with its own `PROGRESS` below 15, `RECOMMENDATION=warn` and `REASON` in `CONNECTREFUSED`, `CONNECTRESET`, `TIMEOUT`, `NOROUTE` | This network appears to block the private connection. Try another Wi-Fi network or mobile data. |
+
+Tor sends the general `CLOCK_SKEW` event only for a skew seen from a
+directory authority. A skew seen on an ordinary relay connection arrives as a
+bootstrap problem with `REASON=CLOCK_SKEW`. This reading comes from the
+pinned binary, where the two event strings sit together in
+`clock_skew_warning`; the Tor source was not consulted.
+
+The clock hint wins when both hold. Tor reports a cause when it meets it, not
+once per attempt, so a later failure without new evidence keeps the hint. A
+hint is withdrawn by:
+
+- a success, or the device going offline (either hint);
+- a network change (`network_blocked` only: the next network gets its own
+  verdict);
+- a system clock change, `NSSystemClockDidChange` (`clock_skew` only: Tor
+  reports the skew again if the clock is still wrong).
+
+A cancellation, a stopped runtime and backup protection keep their own text.
+
+Screens whose action can fail for other reasons too (finishing setup, pull to
+refresh, the reconnect buttons) call `xauXatConnectionErrorMessage`. It applies
+the hint only to an error raised by the Tor layer
+(`torFailureMessage(for:)`); a refusal keeps its own sentence and a chat error
+its raw description.
+
+The diagnostics header ends with `hint=clock_skew`, `hint=network_blocked` or
+`hint=none`.
+
+Neither hint has been confirmed on a device. The thresholds are judgement
+calls, and which events Tor 0.4.9.17 emits for a wrong clock or a blocking
+network, and at which bootstrap percentages, still needs a device run with the
+clock set a day back and one on a network that allows only ports 80 and 443.

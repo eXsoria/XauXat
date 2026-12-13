@@ -193,6 +193,8 @@ jobs:
       - run: ./scripts/ios/verify-notification-privacy-policy.sh
       - run: ./scripts/ios/verify-nse-tor-policy.sh
       - run: ./scripts/ios/validate-notification-matrix.sh --allow-pending docs/xauxat/ios-notification-test-matrix.json
+      - run: python3 scripts/ios/verify-tor-probe-relays.py --self-test
+      - run: python3 scripts/ios/verify-tor-probe-relays.py
 
   qr-images:
     name: QR images and photo library

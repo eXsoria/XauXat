@@ -20,10 +20,14 @@ enum DBMigrationResult { case ok, error }
 struct Migration { var startChat = true }
 struct NetworkInfo { var online = true }
 struct Profile { let displayName: String; let fullName: String }
-struct RuntimeError: LocalizedError {
+// As in production: not a LocalizedError, so only its own property has the text.
+struct RuntimeError: Error {
     let message: String
     init(_ message: String) { self.message = message }
-    var errorDescription: String? { message }
+    var localizedDescription: String { message }
+}
+struct TorRouteFailure: LocalizedError {
+    var errorDescription: String? { "Tor took too long to start." }
 }
 final class Setting<T> {
     var value: T
@@ -171,20 +175,24 @@ func activateChat() -> Bool {
     if activationSucceeds { AppChatState.shared.set(.active) }
     return activationSucceeds
 }
-func responseError(_ error: Error) -> String { error.localizedDescription }
+func responseError(_ error: Error) -> String { String(describing: error) }
 
 @MainActor final class EmbeddedTorManager {
     static let shared = EmbeddedTorManager()
     var waiter: CheckedContinuation<UInt16, Error>?
+    var hint: String?
     func ensureReady(maxAge: TimeInterval) async throws -> UInt16 {
         try await withCheckedThrowingContinuation { waiter = $0 }
+    }
+    func torFailureMessage(for error: Error) -> String? {
+        error is TorRouteFailure ? hint ?? error.localizedDescription : nil
     }
     func resolve(_ success: Bool) {
         let pending = waiter!
         waiter = nil
         torReady = success
         if success { pending.resume(returning: 12345) }
-        else { pending.resume(throwing: RuntimeError("route failure")) }
+        else { pending.resume(throwing: TorRouteFailure()) }
     }
 }
 
@@ -289,7 +297,14 @@ func responseError(_ error: Error) -> String { error.localizedDescription }
         setup.finishOnboarding()
         EmbeddedTorManager.shared.resolve(false)
         await until { !setup.isCompleting }
-        expect(setup.errorMessage != nil && profileCreates == 0, "Route failure shows an error and permits retry")
+        expect(setup.errorMessage == "Tor took too long to start." && profileCreates == 0, "Route failure shows the Tor error and permits retry")
+        EmbeddedTorManager.shared.hint = "Synthetic hint"
+        setup.finishOnboarding()
+        await until { EmbeddedTorManager.shared.waiter != nil }
+        EmbeddedTorManager.shared.resolve(false)
+        await until { !setup.isCompleting }
+        EmbeddedTorManager.shared.hint = nil
+        expect(setup.errorMessage == "Synthetic hint" && profileCreates == 0, "A Tor failure with a known cause shows that cause")
         expect(UserDefaults.standard.bool(forKey: DEFAULT_XAUXAT_EMPTY_SETUP), "Route failure preserves empty setup for the next launch")
         setup.finishOnboarding()
         await until { EmbeddedTorManager.shared.waiter != nil }
@@ -314,6 +329,9 @@ func responseError(_ error: Error) -> String { error.localizedDescription }
             EmbeddedTorManager.shared.resolve(true)
             await until { !setup.isCompleting }
             expect(setup.errorMessage != nil && setup.completions == 0 && kcAppPassword.writes == 0, "Unavailable setup cannot save a PIN or complete")
+            if failure < 3 {
+                expect(setup.errorMessage == "Open XauXat with a network connection to finish setup.", "A refused setup shows its sentence, not an internal description")
+            }
             if failure < 4 { expect(profileCreates == 0, "Unavailable foreground/store creates no profile") }
         }
 

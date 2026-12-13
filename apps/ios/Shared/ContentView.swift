@@ -889,7 +889,7 @@ struct XauXatOpeningView: View {
             do { try await refreshConnection() }
             catch {
                 guard !Task.isCancelled, scenePhase == .active else { return }
-                refreshError = error.localizedDescription
+                refreshError = EmbeddedTorManager.shared.failureMessage(for: error)
                 showRefreshError = true
             }
         }

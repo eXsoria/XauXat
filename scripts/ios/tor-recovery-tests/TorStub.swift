@@ -25,6 +25,10 @@ public enum TorTestState {
     public static var holdAuthentication = false
     public static var pendingAuthentication: (() -> Void)?
     public static var dropCommandContaining: String?
+    // GETINFO traffic/read: Tor's running total of bytes read from the network.
+    public static var bytesRead: UInt64 = 0
+    public static var trafficReply: String?
+    public static var failTrafficQuery = false
     public static func reset() {
         reusePortOnRepair = false
         commands = []; completedCommands = []; threadStarts = 0; lastArguments = []; controllers = 0; port = 19050
@@ -33,9 +37,19 @@ public enum TorTestState {
         circuitEstablished = true; establishAfterRepair = false; statusObservers = [:]
         lastController = nil; closedControllers = 0; refuseConnections = false
         holdAuthentication = false; pendingAuthentication = nil; dropCommandContaining = nil
+        bytesRead = 0; trafficReply = nil; failTrafficQuery = false
     }
     public static func emitProgress(_ progress: Int) {
         for observer in Array(statusObservers.values) { _ = observer("STATUS_CLIENT", "NOTICE", "BOOTSTRAP", ["PROGRESS": String(progress)]) }
+    }
+    /// Same shape as TORController's addObserverForStatusEvents: quotes are
+    /// stripped, a value containing "=" is dropped, and no arguments is nil.
+    public static func emitStatus(_ type: String, _ severity: String, _ action: String, _ arguments: [String: String]) {
+        var parsed: [String: String] = [:]
+        for (key, value) in arguments where !key.contains("=") && !value.contains("=") {
+            parsed[key] = value.replacingOccurrences(of: "\"", with: "")
+        }
+        for observer in Array(statusObservers.values) { _ = observer(type, severity, action, parsed.isEmpty ? nil : parsed) }
     }
     public static func emitCircuit() {
         for observer in Array(statusObservers.values) { _ = observer("STATUS_CLIENT", "NOTICE", "CIRCUIT_ESTABLISHED", [:]) }
@@ -125,12 +139,16 @@ public final class TorController {
             }
             let codes: [NSNumber]
             let lines: [Data]
-            if !fail, command == "GETINFO", let key = arguments?.first {
+            if !fail, command == "GETINFO", arguments?.first == "traffic/read", TorTestState.failTrafficQuery {
+                // Tor's reply for a key it does not know; it names the key.
+                codes = [552]; lines = [Data("Unrecognized key \"traffic/read\"".utf8)]
+            } else if !fail, command == "GETINFO", let key = arguments?.first {
                 let value: String
                 switch key {
                 case "status/circuit-established": value = TorTestState.networkDisabled || !TorTestState.circuitEstablished ? "0" : "1"
                 case "status/enough-dir-info": value = TorTestState.enoughDirectory ? "1" : "0"
                 case "dormant": value = TorTestState.dormant ? "1" : "0"
+                case "traffic/read": value = TorTestState.trafficReply ?? String(TorTestState.bytesRead)
                 default: value = "\"127.0.0.1:\(TorTestState.port)\""
                 }
                 codes = [250, 250]; lines = [Data((key + "=" + value).utf8), Data("OK".utf8)]
