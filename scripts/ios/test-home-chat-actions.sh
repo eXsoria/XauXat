@@ -59,7 +59,7 @@ boot_simulator
 result=0
 run_tests || result=$?
 if (( result != 0 )) &&
-    grep -Fq 'Timed out waiting for AX loaded notification' "$out/tests.log" &&
+    grep -Eq 'Timed out waiting for AX loaded notification|Timed out while loading Accessibility' "$out/tests.log" &&
     ! grep -Fq "Test Case '-[" "$out/tests.log"; then
   # The XCTest daemon failed before running a test. Keep its diagnostics and retry once.
   mv "$out/boot.log" "$out/first-attempt-boot.log"

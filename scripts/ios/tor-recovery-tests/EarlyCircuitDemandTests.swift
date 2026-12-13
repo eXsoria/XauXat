@@ -91,6 +91,22 @@ extension Tests {
         require(familyCommands().count == 1 && TorTestState.threadStarts == 1, "Unchanged families send no command and keep the same Tor process")
     }
 
+    /// Dormancy survives a process restart in Tor's state file, and a dormant
+    /// Tor builds no circuit until it sees a request. The runtime is configured
+    /// so that neither a restart nor a long suspension can leave it dormant.
+    static func runtimeIsConfiguredNeverToBeDormant() async throws {
+        reset()
+        let probe = ScriptedProbe(), tor = probe.manager()
+        _ = try await tor.ensureReady()
+        let args = TorTestState.lastArguments
+        func value(_ name: String) -> String? {
+            guard let index = args.firstIndex(of: name), index + 1 < args.count else { return nil }
+            return args[index + 1]
+        }
+        require(value("--DormantCanceledByStartup") == "1", "Tor must never start dormant after an unused period")
+        require(value("--DormantTimeoutEnabled") == "0", "A long-suspended runtime must not become dormant on resume")
+    }
+
     static func pathLossDuringEarlyDemandCannotPublishTheOldListener() async throws {
         reset()
         let probe = ScriptedProbe(), tor = probe.manager()

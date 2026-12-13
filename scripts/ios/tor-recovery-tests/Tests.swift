@@ -65,6 +65,7 @@ import Tor
         try await warmCircuitDemandUsesOneStallBudget()
         try await warmRouteCheckHandsSilentStreamToRepair()
         try await addressFamiliesFollowThePath()
+        try await runtimeIsConfiguredNeverToBeDormant()
         try await pathLossDuringEarlyDemandCannotPublishTheOldListener()
         try await dormantRuntimeWakesBeforeListenerRepair()
         try await previouslyVerifiedIdleRuntimeRequestsACircuitAfterRepair()

@@ -22,7 +22,10 @@ python3 "$repo_root/scripts/ios/verify-tor-dependency.py"
 require_text "$manager" '"--SocksPort", "127.0.0.1:auto"'
 require_text "$manager" 'case .stopped, .ready, .failed:'
 require_text "$manager" 'if authenticated, let controller, controller.isConnected'
-require_text "$manager" 'control.addObserver(forCircuitEstablished:'
+require_text "$manager" '"status/circuit-established"'
+require_text "$manager" 'config.avoidDiskWrites = false'
+require_text "$manager" '"--DormantCanceledByStartup", "1", "--DormantTimeoutEnabled", "0"'
+require_text "$manager" 'cookie.count == 32'
 require_text "$service" 'socksProxy: "127.0.0.1:1"'
 require_text "$service" 'NSEEmbeddedTorManager.shared.start'
 require_text "$network" 'managed.socksMode = .always'
@@ -34,6 +37,13 @@ receive_line=$(grep -nF 'self.receiveNtfMessages(request)' "$service" | head -1 
 
 if (( closed_line >= start_line || start_line >= receive_line )); then
   echo "NSE Tor startup ordering is no longer fail closed." >&2
+  exit 1
+fi
+
+# The framework's GETINFO and circuit helpers lose their reply to a 650 status
+# event, and disconnect() sends SHUTDOWN to Tor.
+if grep -Eq '\.getInfoForKeys\(|\.addObserver\(forCircuitEstablished|\.disconnect\(\)' "$manager"; then
+  echo "The NSE Tor manager uses a framework helper that is not safe here." >&2
   exit 1
 fi
 
