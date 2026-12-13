@@ -1461,43 +1461,6 @@ func setNetworkConfig(_ cfg: NetCfg, ctrl: chat_ctrl? = nil) throws {
     throw r.unexpected
 }
 
-@MainActor
-func setXauXatMessageRelayMode(_ mode: SMPProxyMode) throws {
-    guard mode != networkSMPProxyModeGroupDefault.get() else { return }
-    switch xauXatRecoverySessionState() {
-    case .running:
-        func currentConfig() throws -> NetCfg {
-            let response: ChatResponse0 = try chatSendCmdSync(.apiGetNetworkConfig, log: false)
-            guard case let .networkConfig(config) = response else { throw response.unexpected }
-            return config
-        }
-        let current = try currentConfig()
-        // Only the relay preference may change. Recovery owns route and port changes.
-        guard isXauXatManagedTorConfig(current), xauXatManagedTorConfig(current) == current else {
-            throw RuntimeError("The current private connection is not ready.")
-        }
-        if current.smpProxyMode != mode {
-            var next = current
-            next.smpProxyMode = mode
-            do {
-                try setNetworkConfig(next)
-            } catch {
-                // A lost acknowledgement can follow an applied command.
-                if let observed = try? currentConfig(), observed == next,
-                   isXauXatManagedTorConfig(observed), xauXatManagedTorConfig(observed) == observed {
-                    try setNetworkConfig(current)
-                }
-                throw error
-            }
-        }
-    case .unlockRequired:
-        throw RuntimeError("Unlock the app to change message routing.")
-    case .suspended, .stopped, .uninitialized:
-        break // Startup and foreground recovery read this preference when applying Tor.
-    }
-    networkSMPProxyModeGroupDefault.set(mode)
-}
-
 func apiSetNetworkInfo(_ networkInfo: UserNetworkInfo) throws {
     let r: ChatResponse2 = try chatSendCmdSync(.apiSetNetworkInfo(networkInfo: networkInfo))
     if case .cmdOk = r { return }
