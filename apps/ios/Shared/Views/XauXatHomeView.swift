@@ -3546,7 +3546,7 @@ struct XauXatTorDiagnosticsView: View {
             if case .blocked = error { verification = .blocked(error.localizedDescription) }
             else { verification = .failed(error.localizedDescription) }
         } catch {
-            verification = .failed(error.localizedDescription)
+            verification = .failed(EmbeddedTorManager.shared.failureMessage(for: error))
         }
     }
 }

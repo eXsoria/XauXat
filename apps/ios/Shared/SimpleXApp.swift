@@ -201,7 +201,7 @@ struct SimpleXApp: App {
                 if showError {
                     AlertManager.shared.showAlert(Alert(
                         title: Text("Private connection unavailable"),
-                        message: Text("XauXat could not establish its private connection. No chat traffic was sent directly.\n\n\(error.localizedDescription)"),
+                        message: Text("XauXat could not establish its private connection. No chat traffic was sent directly.\n\n\(EmbeddedTorManager.shared.failureMessage(for: error))"),
                         primaryButton: .default(Text("Retry")) {
                             startEmbeddedTor(showError: true, completion)
                         },

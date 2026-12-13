@@ -326,6 +326,7 @@ ui += '''
     static let shared = EmbeddedTorManager()
     @Published var refreshingConnection = false
     @Published var state: State = .stopped
+    func failureMessage(for error: Error) -> String { error.localizedDescription }
 }
 struct NetworkInfo { var online = true }
 @MainActor final class ChatModel: ObservableObject {
