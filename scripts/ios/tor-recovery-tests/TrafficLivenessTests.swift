@@ -234,4 +234,63 @@ extension Tests {
         require(!check.tor.diagnosticText.contains("987654321"), "Diagnostics must not carry byte totals")
         check.held!.resume(returning: true)
     }
+
+    private static var trafficReads: Int { TorTestState.completedCommands.filter { $0 == "GETINFO traffic/read" }.count }
+
+    /// Starts a cold bootstrap that has no circuit yet and waits until the
+    /// watchdog holds its traffic baseline and sleeps.
+    private static func stalledBootstrap(_ clock: BootstrapClock) async throws -> (EmbeddedTorManager, Task<UInt16, Error>) {
+        TorTestState.circuitEstablished = false
+        let manager = clock.manager(ScriptedProbe())
+        let operation = Task { try await manager.ensureReady() }
+        try await until { !TorTestState.statusObservers.isEmpty && TorTestState.completedCommands.contains("GETINFO status/circuit-established") }
+        // Not fatal: before the watchdog read a baseline this simply moves on.
+        for _ in 0..<50 where !(trafficReads > 0 && clock.ticks > 0) { try await elapse(0.01) }
+        return (manager, operation)
+    }
+
+    static func bootstrapWithTrafficIsNotStalled() async throws {
+        reset()
+        let clock = BootstrapClock()
+        let (manager, operation) = try await stalledBootstrap(clock)
+        for round in 0..<3 {
+            let reads = trafficReads
+            TorTestState.bytesRead += 600
+            clock.time += 61
+            try await until { trafficReads > reads || repairs() > 0 }
+            require(repairs() == 0, "A bootstrap that receives data is not stalled (round \(round))")
+            let tick = clock.ticks
+            try await until { clock.ticks > tick }
+        }
+        TorTestState.circuitEstablished = true
+        TorTestState.emitCircuit()
+        _ = try await operation.value
+        require(repairs() == 0 && !manager.diagnosticText.contains("bootstrapStalled"),
+                "Received data counts as bootstrap progress; no repair discards the downloads")
+    }
+
+    static func bootstrapWithLessThanOneCellIsStalled() async throws {
+        reset()
+        TorTestState.establishAfterRepair = true
+        let clock = BootstrapClock()
+        let (manager, operation) = try await stalledBootstrap(clock)
+        TorTestState.bytesRead += 100
+        clock.time += 61
+        _ = try await operation.value
+        require(repairs() == 1 && manager.diagnosticText.contains("bootstrapStalled"),
+                "Less than one cell is no progress: one repair, as before")
+    }
+
+    static func bootstrapWithUnknownTrafficIsStalledAsBefore() async throws {
+        reset()
+        TorTestState.establishAfterRepair = true
+        TorTestState.failTrafficQuery = true
+        let clock = BootstrapClock()
+        let (manager, operation) = try await stalledBootstrap(clock)
+        let controllers = TorTestState.controllers
+        clock.time += 61
+        _ = try await operation.value
+        require(repairs() == 1 && manager.diagnosticText.contains("bootstrapStalled"), "An unknown traffic total keeps today's stall rule")
+        require(TorTestState.controllers == controllers, "The repair runs on the same control channel")
+    }
 }

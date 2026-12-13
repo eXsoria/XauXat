@@ -737,14 +737,38 @@ final class EmbeddedTorManager: ObservableObject {
         bootstrapProgressAt = bootstrapNow()
         bootstrapWatch = Task { [weak self] in
             guard let self else { return }
+            // On a slow link the percentage can stand still while Tor downloads
+            // directory information. Received data counts as progress then;
+            // the baseline is the total when progress was last accepted.
+            let stall = Double(self.bootstrapStallTimeout) / 1_000_000_000
+            var baselineAt = self.bootstrapProgressAt
+            var baseline = await self.bootstrapTraffic()
             while self.attempt == id {
+                guard !Task.isCancelled, !self.requestingPort, !self.recoveryAttempted else { return }
+                if self.bootstrapProgressAt != baselineAt {
+                    // The percentage advanced: measure traffic from here on.
+                    baselineAt = self.bootstrapProgressAt
+                    baseline = await self.bootstrapTraffic()
+                    continue
+                }
                 let elapsed = self.bootstrapNow() - self.bootstrapProgressAt
-                let remaining = max(0, Double(self.bootstrapStallTimeout) / 1_000_000_000 - elapsed)
+                let remaining = max(0, stall - elapsed)
                 do { try await self.bootstrapSleep(max(1, UInt64(remaining * 1_000_000_000))) }
                 catch { return }
                 guard self.attempt == id, !Task.isCancelled,
                       !self.requestingPort, !self.recoveryAttempted else { return }
-                if self.bootstrapNow() - self.bootstrapProgressAt >= Double(self.bootstrapStallTimeout) / 1_000_000_000 {
+                if self.bootstrapNow() - self.bootstrapProgressAt >= stall {
+                    let total = await self.bootstrapTraffic()
+                    guard self.attempt == id, !Task.isCancelled,
+                          !self.requestingPort, !self.recoveryAttempted else { return }
+                    // The percentage may have advanced during the query.
+                    guard self.bootstrapNow() - self.bootstrapProgressAt >= stall else { continue }
+                    if let start = baseline, let total, total >= start, total - start >= Self.liveTrafficThreshold {
+                        self.bootstrapProgressAt = self.bootstrapNow()
+                        baselineAt = self.bootstrapProgressAt
+                        baseline = total
+                        continue
+                    }
                     self.record(.bootstrapStalled)
                     self.finish(.failure(EmbeddedTorError.bootstrapStalled), id: id)
                     return
@@ -1113,6 +1137,11 @@ final class EmbeddedTorManager: ObservableObject {
         }
         guard await sleep(until: started + limit) else { return }
         gate.resolve(.expired)
+    }
+
+    private func bootstrapTraffic() async -> UInt64? {
+        guard authenticated, let controller else { return nil }
+        return await trafficRead(controller)
     }
 
     /// Tor's running total of bytes read, or nil when it is unknown. A failed

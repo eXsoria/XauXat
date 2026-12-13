@@ -19,19 +19,39 @@ keepalives and TCP retransmission, which can take minutes. The app waited
 listener, `DisableNetwork=0`). The repair reconnects to the guard and normally
 verifies in a few seconds. Messaging stayed blocked for the whole time.
 
-Now a warm re-check (previously verified runtime, established circuit, no repair
-yet in this attempt) gets one stream and 12 seconds. A failure goes straight to
-the same repair, which keeps the full 32-second window. Cold startup, early
-demand after dormancy, and post-repair checks are unchanged. The repair uses the
-same Tor process and guard, and the SOCKS listener stays unpublished until the
-new route is verified, so anonymity and the fail-closed route do not change.
+A warm re-check (previously verified runtime, established circuit, no repair
+yet in this attempt) gets one stream. Time alone cannot tell a dead guard from a
+slow route, so the manager also reads Tor's received-bytes total
+(`GETINFO traffic/read`) immediately before the stream starts and then once per
+second while it is pending. The route is live once the total has grown by at
+least 512 bytes (one Tor cell is 514 bytes; the margin also covers local
+control and SOCKS bytes in case Tor counts them).
 
-Measured reference (build 360, one sample): after 31 s in the background the
-route verified 0.457 s after the app became active. A healthy warm check is far
-below the 12-second limit.
+| Observed | Action |
+| --- | --- |
+| The stream answers | Ready, same listener |
+| Under 512 bytes received within 5 s | Abandon the stream, repair now |
+| At least 512 bytes received, stream still pending | Keep waiting, up to 32 s in total, then repair |
+| The traffic query fails or returns no usable number | Stop polling, repair at 12 s, as before |
 
-Expected effect when the guard connection is dead: about 12 s plus the repair
-instead of 32 s plus the repair.
+A failed traffic query never closes the control channel or fails the attempt.
+Diagnostics record `routeSilent` for an early repair and `routeLive` for the
+first contact, never byte totals. The repair keeps the full 32-second window.
+Cold startup, early demand after dormancy, and post-repair checks are
+unchanged. The repair uses the same Tor process and guard, and the SOCKS
+listener stays unpublished until the new route is verified, so anonymity and the
+fail-closed route do not change.
+
+The 5-second and 512-byte values have not been measured on a device. They need
+runs after 30 seconds, 5 minutes and 30 minutes in the background, on Wi-Fi and
+on mobile data, and a Wi-Fi to mobile handover.
+
+Measured reference (build 360, one sample, before the traffic check): after
+31 s in the background the route verified 0.457 s after the app became active.
+
+Expected effect when the guard connection is dead: about 5 s plus the repair
+instead of 12 s plus the repair. A slow route that is receiving data is no
+longer repaired at 12 s, so its relay sessions are not dropped.
 
 ## Sessions that look connected but are dead
 

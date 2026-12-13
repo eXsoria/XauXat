@@ -24,12 +24,17 @@ waiting for a circuit again.
 
 Startup has a four-minute overall deadline. Local control setup and initial
 authentication have their own timeouts. Once the authenticated controller
-starts observing the circuit, the bootstrap watchdog times progress. A
+starts observing the circuit, the bootstrap watchdog times progress. Received
+data counts as progress: when the percentage has not risen for 25 seconds, the
+watchdog declares a stall only if Tor's received-bytes total
+(`GETINFO traffic/read`) has also grown by less than 512 bytes, or is unknown. A
 startup verification round shares 32 seconds across up to three probes. A
 pending connection can use the remaining time, while explicit failures can
 retry. A re-check of a route this process already verified (after resume or a
-path change) gets one 12-second probe instead; see
-[TOR_FOREGROUND_READINESS.md](TOR_FOREGROUND_READINESS.md). One controlled
+path change) gets one probe instead, ended by silence rather than by a fixed
+12 seconds: under 512 bytes received within 5 seconds starts the repair, first
+contact lets the probe use the 32-second window, and an unknown total keeps the
+12-second limit; see [TOR_FOREGROUND_READINESS.md](TOR_FOREGROUND_READINESS.md). One controlled
 repair can start a new round within the overall deadline.
 Expired and superseded probes cannot publish readiness. The manual diagnostic
 uses a 30-second probe by default.
