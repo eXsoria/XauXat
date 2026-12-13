@@ -35,12 +35,14 @@ struct AdvancedNetworkSettings: View {
     @State private var enableKeepAlive = true
     @State private var keepAliveOpts = KeepAliveOpts.defaults
     @State private var showSettingsAlert: NetworkSettingsAlert?
-    @State private var onionHosts: OnionHosts = .no
     @State private var showSaveDialog = false
-    @State private var netProxy = networkProxyDefault.get()
-    @State private var currentNetProxy = networkProxyDefault.get()
-    @State private var useNetProxy = false
-    @State private var netProxyAuth = false
+
+    // XauXat owns the network route: the embedded Tor client is mandatory and
+    // its loopback SOCKS endpoint and .onion host preference are forced by
+    // xauXatManagedTorConfig on every setNetworkConfig call. The upstream SOCKS
+    // proxy and ".onion hosts" controls are therefore intentionally absent here:
+    // they could not change the route (the managed config overrode them) and
+    // only suggested, misleadingly, that Tor was optional.
 
     var body: some View {
         VStack {
@@ -107,93 +109,6 @@ struct AdvancedNetworkSettings: View {
                     .foregroundColor(theme.colors.secondary)
                 }
 
-                Section {
-                    Toggle("Use SOCKS proxy", isOn: $useNetProxy)
-                    Group {
-                        TextField("IP address", text: $netProxy.host)
-                        TextField(
-                            "Port",
-                            text: Binding(
-                                get: { netProxy.port > 0 ? "\(netProxy.port)" : "" },
-                                set: { s in
-                                    netProxy.port = if let port = Int(s), port > 0 {
-                                        port
-                                    } else {
-                                        0
-                                    }
-                                }
-                            )
-                        )
-                        Toggle("Proxy requires password", isOn: $netProxyAuth)
-                        if netProxyAuth {
-                            TextField("Username", text: $netProxy.username)
-                            PassphraseField(
-                                key: $netProxy.password,
-                                placeholder: "Password",
-                                valid: NetworkProxy.validCredential(netProxy.password)
-                            )
-                        }
-                    }
-                    .if(!useNetProxy) { $0.foregroundColor(theme.colors.secondary) }
-                    .disabled(!useNetProxy)
-                } header: {
-                    HStack {
-                        Text("SOCKS proxy").foregroundColor(theme.colors.secondary)
-                        if useNetProxy && !netProxy.valid {
-                            Spacer()
-                            Image(systemName: "exclamationmark.circle.fill").foregroundColor(.red)
-                        }
-                    }
-                } footer: {
-                    if netProxyAuth {
-                        Text("Your credentials may be sent unencrypted.")
-                            .foregroundColor(theme.colors.secondary)
-                    } else {
-                        Text("Do not use credentials with proxy.")
-                            .foregroundColor(theme.colors.secondary)
-                    }
-                }
-                .onChange(of: useNetProxy) { useNetProxy in
-                    netCfg.socksProxy = useNetProxy && currentNetProxy.valid
-                        ? currentNetProxy.toProxyString()
-                        : nil
-                    netProxy = currentNetProxy
-                    netProxyAuth = netProxy.username != "" || netProxy.password != ""
-                }
-                .onChange(of: netProxyAuth) { netProxyAuth in
-                    if netProxyAuth {
-                        netProxy.auth = currentNetProxy.auth
-                        netProxy.username = currentNetProxy.username
-                        netProxy.password = currentNetProxy.password
-                    } else {
-                        netProxy.auth = .username
-                        netProxy.username = ""
-                        netProxy.password = ""
-                    }
-                }
-                .onChange(of: netProxy) { netProxy in
-                    netCfg.socksProxy = useNetProxy && netProxy.valid
-                        ? netProxy.toProxyString()
-                        : nil
-                }
-
-                Section {
-                    Picker("Use .onion hosts", selection: $onionHosts) {
-                        ForEach(OnionHosts.values, id: \.self) { Text($0.text) }
-                    }
-                    .frame(height: 36)
-                } footer: {
-                    Text(onionHostsInfo(onionHosts))
-                        .foregroundColor(theme.colors.secondary)
-                }
-                .onChange(of: onionHosts) { hosts in
-                    if hosts != OnionHosts(netCfg: currentNetCfg) {
-                        let (hostMode, requiredHostMode) = hosts.hostMode
-                        netCfg.hostMode = hostMode
-                        netCfg.requiredHostMode = requiredHostMode
-                    }
-                }
-
                 if developerTools {
                     Section {
                         WrappedPicker("Transport isolation", selection: $netCfg.sessionMode) {
@@ -247,19 +162,19 @@ struct AdvancedNetworkSettings: View {
 
                 Section {
                     Button("Reset to defaults") {
-                        updateNetCfgView(NetCfg.defaults, NetworkProxy.def)
+                        updateNetCfgView(NetCfg.defaults)
                     }
                     .disabled(netCfg == NetCfg.defaults)
 
                     Button("Set timeouts for proxy/VPN") {
-                        updateNetCfgView(netCfg.withProxyTimeouts, netProxy)
+                        updateNetCfgView(netCfg.withProxyTimeouts)
                     }
                     .disabled(netCfg.hasProxyTimeouts)
 
                     Button("Save and reconnect") {
                         showSettingsAlert = .update
                     }
-                    .disabled(netCfg == currentNetCfg || (useNetProxy && !netProxy.valid))
+                    .disabled(netCfg == currentNetCfg)
                 }
             }
         }
@@ -273,8 +188,7 @@ struct AdvancedNetworkSettings: View {
             if cfgLoaded { return }
             cfgLoaded = true
             currentNetCfg = getNetCfg()
-            currentNetProxy = networkProxyDefault.get()
-            updateNetCfgView(currentNetCfg, currentNetProxy)
+            updateNetCfgView(currentNetCfg)
         }
         .alert(item: $showSettingsAlert) { a in
             switch a {
@@ -298,7 +212,7 @@ struct AdvancedNetworkSettings: View {
             if netCfg == currentNetCfg {
                 dismiss()
                 cfgLoaded = false
-            } else if !useNetProxy || netProxy.valid {
+            } else {
                 showSaveDialog = true
             }
         })
@@ -313,26 +227,17 @@ struct AdvancedNetworkSettings: View {
         }
     }
 
-    private func updateNetCfgView(_ cfg: NetCfg, _ proxy: NetworkProxy) {
+    private func updateNetCfgView(_ cfg: NetCfg) {
         netCfg = cfg
-        netProxy = proxy
-        onionHosts = OnionHosts(netCfg: netCfg)
         enableKeepAlive = netCfg.enableKeepAlive
         keepAliveOpts = netCfg.tcpKeepAlive ?? KeepAliveOpts.defaults
-        useNetProxy = netCfg.socksProxy != nil
-        netProxyAuth = switch netProxy.auth {
-        case .username: netProxy.username != "" || netProxy.password != ""
-        case .isolate: false
-        }
     }
 
     private func saveNetCfg() -> Bool {
         do {
             try setNetworkConfig(netCfg)
             currentNetCfg = netCfg
-            setNetCfg(netCfg, networkProxy: useNetProxy ? netProxy : nil)
-            currentNetProxy = netProxy
-            networkProxyDefault.set(netProxy)
+            setNetCfg(netCfg, networkProxy: nil)
             return true
         } catch let error {
             let err = responseError(error)
@@ -358,14 +263,6 @@ struct AdvancedNetworkSettings: View {
             ForEach(vs, id: \.self) { value in
                 Text("\(String(format: "%g", (Double(value) / 1000000))) \(secondsLabel)")
             }
-        }
-    }
-
-    private func onionHostsInfo(_ hosts: OnionHosts) -> LocalizedStringKey {
-        switch hosts {
-        case .no: return "Onion hosts will not be used."
-        case .prefer: return "Onion hosts will be used when available.\nRequires compatible VPN."
-        case .require: return "Onion hosts will be **required** for connection.\nRequires compatible VPN."
         }
     }
 
