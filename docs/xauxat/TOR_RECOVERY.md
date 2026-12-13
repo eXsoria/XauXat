@@ -306,6 +306,13 @@ hint is withdrawn by:
   reports the skew again if the clock is still wrong).
 
 A cancellation, a stopped runtime and backup protection keep their own text.
+
+Screens whose action can fail for other reasons too (finishing setup, pull to
+refresh, the reconnect buttons) call `xauXatConnectionErrorMessage`. It applies
+the hint only to an error raised by the Tor layer
+(`torFailureMessage(for:)`); a refusal keeps its own sentence and a chat error
+its raw description.
+
 The diagnostics header ends with `hint=clock_skew`, `hint=network_blocked` or
 `hint=none`.
 

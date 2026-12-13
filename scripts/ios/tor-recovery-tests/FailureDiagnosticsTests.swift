@@ -273,6 +273,20 @@ extension Tests {
         require(ignored.failureHint == nil, "A clock warning Tor asks to ignore must not set a hint")
     }
 
+    /// Screens that reconnect show errors of several kinds. Only an error
+    /// from the Tor layer may be replaced by the hint.
+    static func onlyTorErrorsTakeTheHint() async throws {
+        struct Unrelated: Error { }
+        let (manager, error) = try await clockHintFailure()
+        require(manager.torFailureMessage(for: error) == clockSentence, "A Tor startup error must take the hint")
+        require(manager.torFailureMessage(for: TorSOCKSProbeError.rejected(4)) == clockSentence, "A route probe error must take the hint")
+        require(manager.torFailureMessage(for: Unrelated()) == nil, "An error from outside Tor must keep its own text")
+        require(manager.torFailureMessage(for: CancellationError()) == nil, "A cancellation is not a Tor failure")
+
+        let (plain, timeout) = try await failedStartup({ skew("300") }, expecting: 1)
+        require(plain.torFailureMessage(for: timeout) == "Tor took too long to start.", "Without a hint a Tor error keeps its own description")
+    }
+
     static func callbackErrorIsUnchangedByAHint() async throws {
         let (manager, error) = try await clockHintFailure()
         require(manager.failureHint == .clockSkew, "Precondition: the clock hint is set")

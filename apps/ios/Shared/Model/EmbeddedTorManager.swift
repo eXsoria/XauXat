@@ -1318,6 +1318,13 @@ final class EmbeddedTorManager: ObservableObject {
         return failureHint.message
     }
 
+    /// The text for an error raised by the Tor layer, with any hint applied;
+    /// nil for any other error, which keeps the caller's own wording.
+    func torFailureMessage(for error: Error) -> String? {
+        guard error is EmbeddedTorError || error is TorSOCKSProbeError else { return nil }
+        return failureMessage(for: error)
+    }
+
     // A cancellation, a stopped runtime and backup protection have their own,
     // more specific outcome that a hint must never replace.
     private static func keepsOwnMessage(_ error: Error) -> Bool {

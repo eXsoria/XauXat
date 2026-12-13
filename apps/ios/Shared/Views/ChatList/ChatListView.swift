@@ -303,7 +303,8 @@ struct ChatListView: View {
                         do {
                             try await reconnectAllServers()
                         } catch let error {
-                            AlertManager.shared.showAlertMsg(title: "Error", message: "\(responseError(error))")
+                            let message = await xauXatConnectionErrorMessage(error)
+                            AlertManager.shared.showAlertMsg(title: "Error", message: "\(message)")
                         }
                     }
                 },

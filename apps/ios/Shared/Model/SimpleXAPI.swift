@@ -1529,6 +1529,16 @@ func reconnectServer(smpServer: String) async throws {
     ]), reason: .manual)
 }
 
+/// The text shown when setup or a reconnection fails. Those paths verify the
+/// Tor route first, so a Tor failure gets its hint; a refusal keeps its own
+/// sentence, and only a chat error falls back to its raw description.
+@MainActor func xauXatConnectionErrorMessage(_ error: Error) async -> String {
+    if let message = EmbeddedTorManager.shared.torFailureMessage(for: error) { return message }
+    if let error = error as? RuntimeError { return error.localizedDescription }
+    if let message = (error as? LocalizedError)?.errorDescription { return message }
+    return responseError(error)
+}
+
 func apiSetChatSettings(type: ChatType, id: Int64, chatSettings: ChatSettings) async throws {
     try await sendCommandOkResp(.apiSetChatSettings(type: type, id: id, chatSettings: chatSettings))
 }

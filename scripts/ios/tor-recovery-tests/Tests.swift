@@ -131,6 +131,7 @@ import Tor
         try await networkChangeClearsOnlyTheNetworkHint()
         try await systemClockChangeClearsOnlyTheClockHint()
         try await clockSkewBootstrapWarningSetsTheClockHint()
+        try await onlyTorErrorsTakeTheHint()
         try await callbackErrorIsUnchangedByAHint()
         try await cancelledStartupGetsNoHint()
         try await stoppedRuntimeKeepsItsOwnMessage()

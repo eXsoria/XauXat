@@ -25,6 +25,7 @@ text += declaration("apps/ios/Shared/Model/SimpleXAPI.swift", "func startChat(")
 text += "\n" + declaration("apps/ios/Shared/Model/SimpleXAPI.swift", "func initializeChat(").replace("func initializeChat(", "func initializeChatProduction(", 1)
 text += "\n" + declaration("apps/ios/Shared/Model/SimpleXAPI.swift", "private func chatInitialized(")
 text += "\n" + declaration("apps/ios/Shared/Model/SuspendChat.swift", "func initChatAndMigrate(")
+text += "\n" + declaration("apps/ios/Shared/Model/SimpleXAPI.swift", "@MainActor func xauXatConnectionErrorMessage(")
 text += "\n@MainActor final class StartupHarness {\n"
 text += "let chatModel = ChatModel.shared\nvar scenePhase: Phase = .active\n"
 text += declaration(app_path, "private func initializeNewInstallation()") + "\n}\n"
