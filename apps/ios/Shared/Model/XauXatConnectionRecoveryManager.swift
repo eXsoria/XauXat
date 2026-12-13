@@ -95,6 +95,14 @@ final class XauXatConnectionRecoveryManager: ObservableObject {
         let replaced: Bool
     }
 
+    /// Counts across the current profile's relays. Never an address or an ID.
+    struct RelayTotals: Equatable {
+        var connected = 0, connecting = 0, errors = 0
+        var activeSubscriptions = 0, pendingSubscriptions = 0
+    }
+
+    enum RelayStatus: String { case stable, connecting, unstable }
+
     struct Dependencies {
         var context: () -> Context
         var ensureTor: (_ force: Bool) async throws -> Route
@@ -108,6 +116,7 @@ final class XauXatConnectionRecoveryManager: ObservableObject {
         // Relay -> minimum observed stall duration. Explicit failed sessions
         // may use zero; still-connecting sessions need their native time budget.
         var failedRelays: () async throws -> [Relay: TimeInterval]
+        var relayTotals: (() -> RelayTotals?)? = nil
         var reconnect: (Scope) async throws -> Void
         var sessionState: () -> SessionState = { .running }
         var resumeChat: (_ isCurrent: @escaping () -> Bool) async throws -> Void = { _ in }
@@ -129,6 +138,7 @@ final class XauXatConnectionRecoveryManager: ObservableObject {
     }
 
     @Published private(set) var state: State = .idle
+    @Published private(set) var relayStatus: RelayStatus = .stable
     private let dependencies: Dependencies
     private let cooldown: TimeInterval
     private let networkSettleDelay: TimeInterval
@@ -158,13 +168,23 @@ final class XauXatConnectionRecoveryManager: ObservableObject {
     private var lastGlobal: (epoch: Int, context: Context, time: TimeInterval)?
     private var relayAttempts: [Relay: TimeInterval] = [:]
     private var firstObserved: [Relay: TimeInterval] = [:]
+    // The core opened this profile's sessions in this process at `time`.
+    // Unlike lastGlobal it does not compare the whole context: the core may
+    // start before the scene is active or the profile is unlocked.
+    private var sessionsStart: (epoch: Int, userId: Int64, alternateStore: Bool, time: TimeInterval)?
+    private var unstableSince: (userId: Int64, time: TimeInterval)?
+    private var recordedTotals: RelayTotals?
+    private let unstableAfter: TimeInterval
+    private static let statusRefresh: TimeInterval = 5
     private var nextRelayCheck: TimeInterval?
     private var events: [String] = []
     private let startedAt: TimeInterval
 
-    init(dependencies: Dependencies, cooldown: TimeInterval = 15, networkSettleDelay: TimeInterval = 0.5) {
+    init(dependencies: Dependencies, cooldown: TimeInterval = 15, networkSettleDelay: TimeInterval = 0.5,
+         unstableAfter: TimeInterval = 45) {
         self.dependencies = dependencies
         self.cooldown = cooldown
+        self.unstableAfter = unstableAfter
         self.networkSettleDelay = networkSettleDelay
         self.startedAt = dependencies.now()
     }
@@ -187,10 +207,14 @@ final class XauXatConnectionRecoveryManager: ObservableObject {
                 continue
             }
             if reason != .manual, dependencies.sessionState() == .running,
-               let lastGlobal, lastGlobal.epoch == epoch,
-               lastGlobal.context == context, dependencies.now() - lastGlobal.time < cooldown {
-                if scope == .automatic { nextRelayCheck = lastGlobal.time + cooldown }
+               let restarted = recentGlobalRestart(context, epoch) {
+                if scope == .automatic { nextRelayCheck = restarted + cooldown }
                 record(reason, "coalesced_recent_global")
+                // The sessions are kept, not trusted: a start behind the
+                // unlock screen could not schedule its own check.
+                if scope == .all, reason == .foreground, !needsSubscriptionScan {
+                    requestSubscriptionScan(reconnectStartedAt: restarted)
+                }
                 return
             }
             let id = UUID(), operationEpoch = epoch
@@ -292,9 +316,7 @@ final class XauXatConnectionRecoveryManager: ObservableObject {
                 do { failed = try await dependencies.failedRelays() }
                 catch { record(reason, "summary_failed"); throw error }
                 try requireCurrent(context, operationEpoch, reason: reason)
-                if !failed.keys.contains(where: { $0.userId == context.userId }), subscriptionScan?.id == subscriptionScanId {
-                    subscriptionScan = nil
-                }
+                noteRelaySummary(failed, scan: subscriptionScanId, context: context, reason: reason)
                 let now = dependencies.now()
                 firstObserved = firstObserved.filter { failed[$0.key] != nil }
                 var targets: Set<Relay> = []
@@ -377,9 +399,16 @@ final class XauXatConnectionRecoveryManager: ObservableObject {
             }
             state = .reconnectingRelays
             reconnectingAll = configurationReconnected || scope == .all
+            // Sessions the core opened or restarted seconds ago are still
+            // connecting. Restarting them again only delays the subscriptions.
+            let coalesced: TimeInterval? = scope == .all && !route.replaced && !configurationReconnected
+                && (reason == .manual || reason == .foreground)
+                ? recentGlobalRestart(context, operationEpoch) : nil
             if configurationReconnected {
                 scope = .all
                 record(reason, "configuration_reconnected_all")
+            } else if coalesced != nil {
+                record(reason, "coalesced_recent_global")
             } else if case let .relays(relays) = scope {
                 for relay in relays {
                     relayAttempts[relay] = dependencies.now()
@@ -391,9 +420,10 @@ final class XauXatConnectionRecoveryManager: ObservableObject {
             } else {
                 record(reason, "reconnect_all")
             }
-            if configurationReconnected {
+            if configurationReconnected || coalesced != nil {
                 // Do not immediately tear down the sessions the native config
-                // change just restarted (simplexmq efaad8e setNetworkConfig).
+                // change just restarted (simplexmq efaad8e setNetworkConfig),
+                // or the ones a recent start or global reconnect opened.
             } else if case let .relays(relays) = scope {
                 var failure: Error?
                 for relay in relays.sorted(by: { $0.server < $1.server }) {
@@ -410,7 +440,11 @@ final class XauXatConnectionRecoveryManager: ObservableObject {
             }
             try requireCurrent(context, operationEpoch, reason: reason)
             try requireResumed(reason: reason)
-            if scope == .all {
+            if let coalesced {
+                // Keep the earlier restart's time, so repeated requests cannot
+                // postpone a real reconnect forever.
+                requestSubscriptionScan(reconnectStartedAt: coalesced)
+            } else if scope == .all {
                 routeRetry = nil
                 sessionRetry = nil
                 // A global command/configuration acknowledgement is not proof
@@ -443,6 +477,65 @@ final class XauXatConnectionRecoveryManager: ObservableObject {
             }
             throw error
         }
+    }
+
+    /// When this profile's sessions were last opened or restarted globally,
+    /// if that was within the cooldown on this network path.
+    private func recentGlobalRestart(_ context: Context, _ operationEpoch: Int) -> TimeInterval? {
+        let now = dependencies.now()
+        if let lastGlobal, lastGlobal.epoch == operationEpoch, lastGlobal.context == context,
+           now - lastGlobal.time < cooldown { return lastGlobal.time }
+        if let sessionsStart, sessionsStart.epoch == operationEpoch, sessionsStart.userId == context.userId,
+           sessionsStart.alternateStore == context.alternateStore,
+           now - sessionsStart.time < cooldown { return sessionsStart.time }
+        return nil
+    }
+
+    /// The core has just opened its relay sessions in this process. A
+    /// foreground or manual recovery within the cooldown must not restart them.
+    func sessionsStarted() {
+        let context = dependencies.context()
+        guard let userId = context.userId else { return }
+        sessionsStart = (epoch, userId, context.alternateStore, dependencies.now())
+        record(.foreground, "sessions_started")
+        requestSubscriptionScan(reconnectStartedAt: sessionsStart?.time)
+    }
+
+    private func clearGlobalRestart() {
+        lastGlobal = nil
+        sessionsStart = nil
+    }
+
+    private func resetRelayStatus() {
+        unstableSince = nil
+        recordedTotals = nil
+        if relayStatus != .stable { relayStatus = .stable }
+    }
+
+    /// Called with each native summary. A healthy one satisfies the scan that
+    /// was pending when it was requested. Records the counts when they change
+    /// and tells the user's screens whether the relays have settled.
+    private func noteRelaySummary(_ failed: [Relay: TimeInterval], scan: UUID?, context: Context, reason: Reason) {
+        let unhealthy = failed.keys.filter { $0.userId == context.userId }.count
+        if unhealthy == 0, subscriptionScan?.id == scan { subscriptionScan = nil }
+        if let totals = dependencies.relayTotals?(), totals != recordedTotals {
+            recordedTotals = totals
+            // One line per change, so a slow connection cannot push the
+            // reconnect history out of the bounded journal.
+            record(reason, "relay_totals connected=\(totals.connected) connecting=\(totals.connecting) errors=\(totals.errors)"
+                   + " subs_active=\(totals.activeSubscriptions) subs_pending=\(totals.pendingSubscriptions)")
+        }
+        guard unhealthy > 0, let userId = context.userId else {
+            unstableSince = nil
+            if relayStatus != .stable { relayStatus = .stable }
+            return
+        }
+        let now = dependencies.now()
+        if unstableSince?.userId != userId { unstableSince = (userId, now) }
+        let status: RelayStatus = now - unstableSince!.time >= unstableAfter ? .unstable : .connecting
+        guard status != relayStatus else { return }
+        relayStatus = status
+        if status == .unstable { record(reason, "relays_unstable", count: unhealthy) }
     }
 
     func setOutboundPending(_ pending: Bool) { outboundPending = pending; updateLoop() }
@@ -519,7 +612,7 @@ final class XauXatConnectionRecoveryManager: ObservableObject {
         // this far before activation failed, continue as a session repair;
         // do not force a new Tor probe on every local activation attempt.
         routeRetry = nil
-        lastGlobal = nil
+        clearGlobalRestart()
         record(.sessionRetry, "scheduled")
         updateLoop()
     }
@@ -539,7 +632,7 @@ final class XauXatConnectionRecoveryManager: ObservableObject {
             loopId = nil
         }
         routeRetry = (epoch, context)
-        lastGlobal = nil
+        clearGlobalRestart()
         record(.routeRetry, "scheduled")
         updateLoop()
     }
@@ -591,7 +684,26 @@ final class XauXatConnectionRecoveryManager: ObservableObject {
                 if !retryingRoute && !retryingSession {
                     self.scheduledSummary = (id, self.dependencies.now() + delay)
                 }
-                do { try await self.dependencies.sleep(delay) }
+                do {
+                    // While the user is shown that relays are not ready, look
+                    // at the summary often enough for that to stay true. This
+                    // only reads; reconnects keep their own schedule.
+                    var remaining = delay
+                    while self.relayStatus != .stable, remaining > Self.statusRefresh {
+                        try await self.dependencies.sleep(Self.statusRefresh)
+                        remaining -= Self.statusRefresh
+                        guard self.epoch == operationEpoch, self.dependencies.context() == context,
+                              !self.networkSettling, self.flight == nil else { continue }
+                        let scan = self.subscriptionScan?.id
+                        if let failed = try? await self.dependencies.failedRelays(),
+                           self.epoch == operationEpoch, self.dependencies.context() == context {
+                            self.noteRelaySummary(failed, scan: scan, context: context, reason: .pendingWork)
+                        }
+                        // Nothing left to wait for: do not sit out the backoff.
+                        if !self.hasRecoveryWork { remaining = 0 }
+                    }
+                    if remaining > 0 { try await self.dependencies.sleep(remaining) }
+                }
                 catch { break }
                 if self.scheduledSummary?.loop == id { self.scheduledSummary = nil }
                 // The path, profile and pending work can change during backoff.
@@ -644,9 +756,10 @@ final class XauXatConnectionRecoveryManager: ObservableObject {
         // ensureReady detaches cancelled waiters without cancelling other Tor
         // clients. A new path can now check immediately after settling.
         flight?.task.cancel()
-        lastGlobal = nil
+        clearGlobalRestart()
         relayAttempts.removeAll()
         firstObserved.removeAll()
+        resetRelayStatus()
         networkTask?.cancel()
         networkSettling = online
         record(.networkChange, online ? "path_online_" + network.rawValue : "path_offline")
@@ -681,9 +794,10 @@ final class XauXatConnectionRecoveryManager: ObservableObject {
         networkSettling = false
         stopLoop()
         flight?.task.cancel()
-        lastGlobal = nil
+        clearGlobalRestart()
         relayAttempts.removeAll()
         firstObserved.removeAll()
+        resetRelayStatus()
         state = .idle
     }
 
@@ -719,7 +833,7 @@ final class XauXatConnectionRecoveryManager: ObservableObject {
             + "foreground=\(context.active) online=\(context.online) network=\(network.rawValue) profile_available=\(context.userId != nil) session=\(dependencies.sessionState().rawValue) recovery=\(state.rawValue) route_retry=\(needsRouteRetry)\n"
             + "outbound_pending=\(outboundPending) subscription_pending=\(subscriptionPending)\n"
             + "session_retry=\(needsSessionRetry) unchanged_path_updates=\(unchangedPathUpdates)\n"
-            + "subscription_scan=\(needsSubscriptionScan)\n"
+            + "subscription_scan=\(needsSubscriptionScan) relays=\(relayStatus.rawValue)\n"
             + events.joined(separator: "\n")
     }
 }

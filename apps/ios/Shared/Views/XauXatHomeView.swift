@@ -696,8 +696,17 @@ struct XauXatHomeView: View {
     @State private var parentSheet: SomeSheet<AnyView>?
     @State private var scrollToItemId: ChatItem.ID?
     @StateObject private var chatTagsModel = ChatTagsModel.shared
+    @ObservedObject private var connectionRecovery = XauXatConnectionRecoveryManager.shared
 
     private var palette: XauXatPalette { XauXatPalette(colorScheme) }
+
+    private var relayNotice: XauXatRelayNotice.Level? {
+        switch connectionRecovery.relayStatus {
+        case .stable: nil
+        case .connecting: .connecting
+        case .unstable: .unstable
+        }
+    }
 
     var body: some View {
         NavStackCompat(
@@ -724,7 +733,8 @@ struct XauXatHomeView: View {
                         XauXatChatsView(
                             palette: palette,
                             parentSheet: $parentSheet,
-                            showNewChatSheet: $showNewChatSheet
+                            showNewChatSheet: $showNewChatSheet,
+                            relayNotice: relayNotice
                         )
                     case .contacts:
                         XauXatContactsView(
@@ -778,6 +788,17 @@ struct XauXatHomeView: View {
             }
         }
         .environmentObject(chatTagsModel)
+        .onChange(of: connectionRecovery.relayStatus) { status in
+            // A status message has to reach VoiceOver without taking focus.
+            guard status == .unstable, tab == .chats, chatModel.chatId == nil else { return }
+            UIAccessibility.post(
+                notification: .announcement,
+                argument: NSLocalizedString(
+                    "Still connecting to relays. New messages may arrive late.",
+                    comment: "VoiceOver announcement on the chat list"
+                )
+            )
+        }
     }
 
     @ViewBuilder private func chatView() -> some View {
@@ -840,6 +861,7 @@ private struct XauXatChatsView: View {
     let palette: XauXatPalette
     @Binding var parentSheet: SomeSheet<AnyView>?
     @Binding var showNewChatSheet: Bool
+    var relayNotice: XauXatRelayNotice.Level? = nil
 
     @State private var searchText = ""
     @State private var searchRevealed = false
@@ -914,7 +936,14 @@ private struct XauXatChatsView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 22)
                 .padding(.top, 4)
-                .padding(.bottom, searchRevealed ? 18 : 6)
+                .padding(.bottom, searchRevealed || relayNotice != nil ? 18 : 6)
+
+            if let relayNotice {
+                XauXatRelayNotice(level: relayNotice, palette: palette)
+                    .padding(.horizontal, 22)
+                    .padding(.bottom, 12)
+                    .transition(.opacity)
+            }
 
             if searchRevealed {
                 searchBar
@@ -975,6 +1004,7 @@ private struct XauXatChatsView: View {
                 }
             }
         }
+        .animation(.easeOut(duration: 0.20), value: relayNotice)
     }
 
     private var pullGesture: some Gesture {
@@ -1014,6 +1044,57 @@ private struct XauXatChatsView: View {
             .onEnded { _ in
                 pullDistance = 0
             }
+    }
+}
+
+/// Explains a missing message before the user starts pulling to refresh:
+/// relay sessions are not ready yet, or have not become ready in a long time.
+private struct XauXatRelayNotice: View {
+    enum Level { case connecting, unstable }
+    let level: Level
+    let palette: XauXatPalette
+
+    var body: some View {
+        switch level {
+        case .connecting:
+            HStack(spacing: 8) {
+                ProgressView()
+                    .controlSize(.small)
+                    .tint(palette.muted)
+                Text("Connecting to relays…")
+                    .font(.system(size: 13, weight: .regular))
+                    .foregroundStyle(palette.muted)
+                Spacer(minLength: 0)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("xauxat.relayNotice.connecting")
+        case .unstable:
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: "exclamationmark.triangle")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(palette.ink)
+                    .padding(.top, 1)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Still connecting to relays")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(palette.ink)
+                    Text("New messages may arrive late. Keep XauXat open while it reconnects.")
+                        .font(.system(size: 13, weight: .regular))
+                        .foregroundStyle(palette.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
+            .background(
+                palette.surface,
+                in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+            )
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("xauxat.relayNotice.unstable")
+        }
     }
 }
 

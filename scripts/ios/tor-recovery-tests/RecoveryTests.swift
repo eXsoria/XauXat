@@ -38,6 +38,7 @@ final class ChatModel {
     var relayFailure: Recovery.Relay?
     var onReconnect: ((Recovery.Scope) async throws -> Void)?
     var summary: (() async throws -> [Recovery.Relay: TimeInterval])?
+    var totals: Recovery.RelayTotals?
     var sleep: (TimeInterval) async throws -> Void = {
         try await Task.sleep(nanoseconds: UInt64($0 * 1_000_000_000))
     }
@@ -64,6 +65,7 @@ final class ChatModel {
             }
             return Dictionary(uniqueKeysWithValues: self.failed.map { ($0, self.connectingGrace) })
         },
+        relayTotals: { self.totals },
         reconnect: { scope in
             self.commands.append(scope)
             try await self.onReconnect?(scope)
@@ -169,6 +171,12 @@ final class ChatModel {
         try await failedRouteInterruptsAnOlderOutboxBackoff()
         routeRetryTimingIsBounded()
         try await diagnosticJournalIsBounded()
+        try await relayTotalsEnterDiagnostics()
+        try await relayStatusFollowsTheSummaries()
+        try await relayStatusClearsSoonAfterRecovery()
+        try await manualReconnectsShareARecentGlobalRestart()
+        try await freshSessionsAreNotRestartedOnForeground()
+        try await freshSessionsStillRecoverWhenTheyMust()
         print("Coordinated recovery regression checks passed: \(checks)")
     }
 
@@ -1091,7 +1099,11 @@ final class ChatModel {
         try await f.manager.reconnect(.all, reason: .foreground)
         require(f.commands.count == 3, "Recent global recovery must cover a redundant foreground request")
         try await f.manager.reconnect(.all)
-        require(f.commands.count == 4, "Explicit manual retry must bypass the success cooldown")
+        require(f.commands.count == 3 && f.forces.last == true,
+                "A manual retry seconds after a global recovery re-verifies Tor but does not restart the sessions again")
+        f.clock += 16
+        try await f.manager.reconnect(.all)
+        require(f.commands.count == 4, "After the cooldown an explicit manual retry restarts the sessions")
     }
 
     static func connectingSessionsGetTheirNativeTimeBudget() async throws {
@@ -1257,6 +1269,204 @@ final class ChatModel {
         f.manager.setOutboundPending(false)
         oldSleep!.resume()
         f.manager.pause()
+    }
+
+    /// Blocks the scheduler until the test pauses the manager, so the test
+    /// owns the clock.
+    static let parked: (TimeInterval) async throws -> Void = { delay in
+        // The network settle delay is short and real; scheduler backoffs park.
+        try await Task.sleep(nanoseconds: delay < 1 ? UInt64(delay * 1_000_000_000) : 30_000_000_000)
+    }
+
+    static func relayTotalsEnterDiagnostics() async throws {
+        let f = RecoveryFixture()
+        f.sleep = { delay in f.clock += delay; try await Task.sleep(nanoseconds: 2_000_000) }
+        f.failed = [f.first]
+        f.connectingGrace = 1_000
+        f.totals = .init(connected: 1, connecting: 2, errors: 1, activeSubscriptions: 5, pendingSubscriptions: 3)
+        f.manager.subscriptionsNeedRecovery()
+        try await until { f.summaryCount >= 3 }
+        let text = f.manager.diagnosticText
+        require(text.contains("pendingWork relay_totals connected=1 connecting=2 errors=1 subs_active=5 subs_pending=3"),
+                "A relay summary must record its session and subscription counts")
+        require(text.components(separatedBy: "relay_totals").count == 2, "Unchanged counts are recorded once")
+        f.totals?.connecting = 0
+        let summaries = f.summaryCount
+        try await until { f.summaryCount > summaries + 1 }
+        require(f.manager.diagnosticText.contains("relay_totals connected=1 connecting=0 errors=1 subs_active=5 subs_pending=3"),
+                "Changed counts are recorded again")
+        require(!f.manager.diagnosticText.contains("private-relay"), "Counts must not bring relay addresses into diagnostics")
+        f.manager.pause()
+    }
+
+    static func relayStatusFollowsTheSummaries() async throws {
+        let f = RecoveryFixture()
+        var seen: [Recovery.RelayStatus] = []
+        f.failed = [f.first]
+        f.connectingGrace = 1_000
+        f.sleep = { delay in
+            seen.append(f.manager.relayStatus)
+            f.clock += delay
+            if f.clock >= 100 + 200 { f.failed = [] }
+            try await Task.sleep(nanoseconds: 2_000_000)
+        }
+        require(f.manager.relayStatus == .stable && f.manager.diagnosticText.contains("relays=stable"), "Relays start out as stable")
+        f.manager.subscriptionsNeedRecovery()
+        try await until { f.manager.state == .idle && f.summaryCount >= 3 }
+        let afterFirstScan = Array(seen.drop { $0 == .stable })
+        require(afterFirstScan.first == .connecting, "A relay that is not ready yet is connecting, not unstable")
+        require(afterFirstScan.contains(.unstable), "A relay still not ready after its budget makes the connection unstable")
+        require(afterFirstScan.firstIndex(of: .unstable)! > afterFirstScan.firstIndex(of: .connecting)!, "Unstable follows connecting")
+        require(f.manager.relayStatus == .stable && f.manager.diagnosticText.contains("relays=stable"), "A healthy summary makes the relays stable again")
+        require(f.manager.diagnosticText.contains("pendingWork relays_unstable"), "Becoming unstable is recorded")
+
+        let g = RecoveryFixture()
+        g.sleep = { delay in g.clock += delay; try await Task.sleep(nanoseconds: 2_000_000) }
+        g.failed = [g.first]
+        g.connectingGrace = 1_000
+        g.manager.subscriptionsNeedRecovery()
+        try await until { g.manager.relayStatus == .unstable }
+        g.manager.pause()
+        require(g.manager.relayStatus == .stable, "Leaving the foreground clears the status")
+    }
+
+    static func relayStatusClearsSoonAfterRecovery() async throws {
+        let f = RecoveryFixture()
+        f.failed = [f.first]
+        f.connectingGrace = 1_000
+        var recoveredAt: TimeInterval?
+        var lag: TimeInterval?
+        f.sleep = { delay in
+            if f.manager.relayStatus == .unstable, recoveredAt == nil {
+                // The relay settles at the start of a long scheduler backoff.
+                f.failed = []
+                recoveredAt = f.clock
+            }
+            if let recoveredAt, lag == nil, f.manager.relayStatus == .stable { lag = f.clock - recoveredAt }
+            f.clock += delay
+            try await Task.sleep(nanoseconds: 2_000_000)
+        }
+        f.manager.subscriptionsNeedRecovery()
+        try await until { recoveredAt != nil && f.manager.state == .idle }
+        require((lag ?? f.clock - recoveredAt!) <= 5, "The status must follow a recovered relay within seconds, not at the next backoff")
+        require(f.commands.isEmpty && f.forces.isEmpty, "Looking at the relay status never reconnects or re-verifies Tor")
+        f.manager.pause()
+    }
+
+    static func manualReconnectsShareARecentGlobalRestart() async throws {
+        let f = RecoveryFixture()
+        f.sleep = parked
+        try await f.manager.reconnect(.all, reason: .manual)
+        f.clock += 3
+        try await f.manager.reconnect(.all, reason: .manual)
+        require(f.commands == [.all], "A second manual reconnect seconds after the first must not restart the sessions again")
+        require(f.forces == [true, true], "A coalesced manual reconnect still verifies the Tor route")
+        require(f.manager.diagnosticText.contains("manual coalesced_recent_global"), "The coalesced reconnect is recorded")
+        require(f.manager.diagnosticText.contains("subscription_scan=true"), "A coalesced reconnect keeps watching the subscriptions")
+        f.clock += 15
+        try await f.manager.reconnect(.all, reason: .manual)
+        require(f.commands == [.all, .all], "After the cooldown a manual reconnect restarts the sessions")
+        f.clock += 3
+        f.route = .init(port: 19051, replaced: true)
+        try await f.manager.reconnect(.all, reason: .manual)
+        require(f.commands == [.all, .all, .all], "A replaced Tor endpoint always restarts the sessions")
+        f.manager.pause()
+
+        let single = RecoveryFixture()
+        single.sleep = parked
+        try await single.manager.reconnect(.all, reason: .manual)
+        single.clock += 3
+        try await single.manager.reconnect(.relays([single.first]), reason: .manual)
+        require(single.commands == [.all, .relays([single.first])], "Reconnecting one chosen relay is never coalesced")
+        single.manager.pause()
+    }
+
+    static func freshSessionsAreNotRestartedOnForeground() async throws {
+        let f = RecoveryFixture()
+        f.sleep = parked
+        f.manager.sessionsStarted()
+        f.clock += 4
+        try await f.manager.reconnect(.all, reason: .foreground)
+        require(f.commands.isEmpty, "Sessions the core opened seconds ago must not be restarted on foreground")
+        require(f.manager.diagnosticText.contains("foreground coalesced_recent_global"), "The skipped restart is recorded")
+        require(f.manager.diagnosticText.contains("subscription_scan=true"), "Fresh sessions are still watched")
+        f.manager.pause()
+
+        let suspended = RecoveryFixture()
+        suspended.sleep = parked
+        suspended.sessionState = .suspended
+        suspended.manager.sessionsStarted()
+        suspended.clock += 4
+        try await suspended.manager.reconnect(.all, reason: .foreground)
+        require(suspended.resumeCount == 1 && suspended.forces == [false] && suspended.applyCount == 1,
+                "A fresh but inactive core is still verified, configured and resumed")
+        require(suspended.commands.isEmpty, "Resuming a core that just started does not restart its sessions")
+        suspended.manager.pause()
+
+        // The core can start behind the unlock screen, where nothing may be
+        // scheduled yet. The request after unlocking must still watch it.
+        let locked = RecoveryFixture()
+        locked.sleep = parked
+        locked.sessionState = .unlockRequired
+        locked.manager.sessionsStarted()
+        require(locked.manager.diagnosticText.contains("subscription_scan=false"), "Nothing is scheduled behind the unlock screen")
+        locked.sessionState = .running
+        locked.clock += 4
+        try await locked.manager.reconnect(.all, reason: .foreground)
+        require(locked.commands.isEmpty, "Unlocking seconds after the core started does not restart its sessions")
+        require(locked.manager.diagnosticText.contains("subscription_scan=true"),
+                "Sessions kept after unlocking are watched until a summary shows them healthy")
+        try await until({ locked.manager.state == .waiting }, message: "The check after unlocking must be scheduled")
+        locked.manager.pause()
+
+        let manual = RecoveryFixture()
+        manual.sleep = parked
+        manual.manager.sessionsStarted()
+        manual.clock += 4
+        try await manual.manager.reconnect(.all, reason: .manual)
+        require(manual.commands.isEmpty && manual.forces == [true], "A manual reconnect right after start verifies Tor but keeps the fresh sessions")
+        manual.manager.pause()
+    }
+
+    static func freshSessionsStillRecoverWhenTheyMust() async throws {
+        let late = RecoveryFixture()
+        late.sleep = parked
+        late.manager.sessionsStarted()
+        late.clock += 16
+        try await late.manager.reconnect(.all, reason: .foreground)
+        require(late.commands == [.all], "After the cooldown a foreground recovery restarts the sessions")
+        late.manager.pause()
+
+        let background = RecoveryFixture()
+        background.sleep = parked
+        background.manager.sessionsStarted()
+        background.manager.pause()
+        try await background.manager.reconnect(.all, reason: .foreground)
+        require(background.commands == [.all], "Sessions that were in the background may be dead and are restarted")
+        background.manager.pause()
+
+        let path = RecoveryFixture()
+        path.sleep = parked
+        path.manager.sessionsStarted()
+        path.manager.networkChanged(online: true, network: .wifi)
+        try await until({ path.commands == [.all] }, message: "A new network path must restart fresh sessions")
+        path.manager.pause()
+
+        let profile = RecoveryFixture()
+        profile.sleep = parked
+        profile.manager.sessionsStarted()
+        profile.context.userId = 2
+        try await profile.manager.reconnect(.all, reason: .foreground)
+        require(profile.commands == [.all], "Another profile's fresh start does not cover this one")
+        profile.manager.pause()
+
+        let broken = RecoveryFixture()
+        broken.sleep = { delay in broken.clock += min(delay, 1); try await Task.sleep(nanoseconds: 2_000_000) }
+        broken.manager.sessionsStarted()
+        broken.manager.sessionUnavailable()
+        try await until({ broken.commands == [.all] }, message: "A session repair must restart fresh sessions")
+        require(broken.manager.diagnosticText.contains("sessionRetry reconnect_all"), "A session repair is never coalesced with a fresh start")
+        broken.manager.pause()
     }
 
     static func routeRetryTimingIsBounded() {

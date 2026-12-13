@@ -136,6 +136,9 @@ func recoverXauXatSessionAfterAuthentication() -> Task<Void, Never>? {
     }
 }
 
+/// Counts from the latest relay summary, for the diagnostics journal only.
+@MainActor private var xauXatRelayTotals: XauXatConnectionRecoveryManager.RelayTotals?
+
 @MainActor
 extension XauXatConnectionRecoveryManager {
     static let shared = XauXatConnectionRecoveryManager(dependencies: Dependencies(
@@ -157,6 +160,10 @@ extension XauXatConnectionRecoveryManager {
             let summary = try getAgentServersSummary()
             let cfg = getNetCfg()
             let totals = summary.currentUserSMP.smpTotals
+            xauXatRelayTotals = RelayTotals(
+                connected: totals.sessions.ssConnected, connecting: totals.sessions.ssConnecting,
+                errors: totals.sessions.ssErrors,
+                activeSubscriptions: totals.subs.ssActive, pendingSubscriptions: totals.subs.ssPending)
             #if DEBUG
             logger.notice("XauXat SMP: snapshot connecting=\(totals.sessions.ssConnecting, privacy: .public) errors=\(totals.sessions.ssErrors, privacy: .public) active=\(totals.subs.ssActive, privacy: .public) pending=\(totals.subs.ssPending, privacy: .public) sub_attempts=\(totals.stats._connSubAttempts, privacy: .public) sub_errors=\(totals.stats._connSubErrs, privacy: .public)")
             #endif
@@ -176,6 +183,7 @@ extension XauXatConnectionRecoveryManager {
             }
             return failed
         },
+        relayTotals: { xauXatRelayTotals },
         reconnect: { scope in
             switch scope {
             case .all:
@@ -3075,6 +3083,7 @@ func startChat(refreshInvitations: Bool = true, onboarding: Bool = false) throws
     let m = ChatModel.shared
     try setNetworkConfig(getNetCfg())
     let chatRunning = try apiCheckChatRunning()
+    var openedSessions = false
     m.users = try listUsers()
     // A core started by another app entry point may precede the first local
     // screen. Running networking alone must never leave onboardingStage nil.
@@ -3086,7 +3095,10 @@ func startChat(refreshInvitations: Bool = true, onboarding: Bool = false) throws
         }
         (m.savedToken, m.tokenStatus, m.notificationMode, m.notificationServer) = apiGetNtfToken()
         xauXatMigrateNotificationModeIntentIfNeeded(m.notificationMode)
-        if !chatRunning { _ = try apiStartChat() }
+        if !chatRunning {
+            _ = try apiStartChat()
+            openedSessions = true
+        }
         if !onboarding {
             withAnimation {
                 let savedOnboardingStage = onboardingStageDefault.get()
@@ -3101,6 +3113,15 @@ func startChat(refreshInvitations: Bool = true, onboarding: Bool = false) throws
     }
     ChatReceiver.shared.start()
     m.chatRunning = true
+    if openedSessions {
+        // The relay sessions are seconds old. Tell recovery, so the reconnect
+        // that follows unlocking does not tear them down mid-handshake.
+        if Thread.isMainThread {
+            MainActor.assumeIsolated { XauXatConnectionRecoveryManager.shared.sessionsStarted() }
+        } else {
+            Task { @MainActor in XauXatConnectionRecoveryManager.shared.sessionsStarted() }
+        }
+    }
     #if DEBUG
     XauXatCallTiming.exportTransportSnapshot()
     #endif

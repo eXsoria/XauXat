@@ -181,11 +181,16 @@ func clearChat(_ chat: Chat) async {
         ChatModel.shared.opens = 0
     }
 
+    private var relayNotice: XauXatRelayNotice.Level? {
+        let args = ProcessInfo.processInfo.arguments
+        return args.contains("relays-unstable") ? .unstable : args.contains("relays-connecting") ? .connecting : nil
+    }
+
     var body: some Scene {
         WindowGroup {
             VStack {
                 XauXatChatsView(palette: XauXatPalette(.light), parentSheet: $parentSheet,
-                    showNewChatSheet: $showNewChatSheet)
+                    showNewChatSheet: $showNewChatSheet, relayNotice: relayNotice)
                 Text(model.result).accessibilityIdentifier("delete.result")
                 Text("Opened \(model.opens)").accessibilityIdentifier("open.result")
                 if ProcessInfo.processInfo.arguments.contains("group-and-contact") {
