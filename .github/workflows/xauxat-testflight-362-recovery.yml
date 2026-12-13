@@ -1,0 +1,52 @@
+name: XauXat TestFlight 362 publication recovery
+
+on:
+  push:
+    branches: [xauxat/testflight-362-recovery]
+    paths: ['.github/workflows/xauxat-testflight-362-recovery.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: xauxat-testflight
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'eXsoria/XauXat'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 562d471077cfaecced92d3587ae11e48e5ce155d
+          persist-credentials: false
+
+      - name: Publish the already uploaded build to its existing internal group
+        env:
+          APP_STORE_CONNECT_KEY_P8: ${{ secrets.APP_STORE_CONNECT_KEY_P8 }}
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          export APP_STORE_CONNECT_KEY_PATH="$RUNNER_TEMP/xauxat-testflight-key.p8"
+          trap 'rm -f -- "$APP_STORE_CONNECT_KEY_PATH"' EXIT
+          printf '%s' "${APP_STORE_CONNECT_KEY_P8:?Missing existing App Store Connect key}" > "$APP_STORE_CONNECT_KEY_PATH"
+          unset APP_STORE_CONNECT_KEY_P8
+          cat > "$RUNNER_TEMP/testflight-notes.txt" <<'NOTES'
+          XauXat 0.0.1 (362)
+
+          - Improves Tor startup and recovery, including in the notification extension.
+          - Enforces onion-only routing for managed Tor and removes unused proxy controls.
+          - Routes messages through an intermediate relay and reports when relay setup does not settle.
+
+          What to test
+          - Upgrade from build 361 and open the app on Wi-Fi and mobile data. Check Tor startup and recovery after switching networks.
+          - Send messages between two iPhones while the receiver is locked or the app is in the background. Check notification and message delivery, including after relaunch.
+          NOTES
+          GITHUB_SHA=562d471077cfaecced92d3587ae11e48e5ce155d python3 scripts/ios/testflight-status.py publish \
+            --build 362 --notes "$RUNNER_TEMP/testflight-notes.txt" \
+            --output "$RUNNER_TEMP/testflight-ready.json"
