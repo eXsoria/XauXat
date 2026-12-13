@@ -56,7 +56,7 @@ extension Tests {
             resuming = true
             let port = try await tor.ensureReady()
             let repairs = TorTestState.commands.filter { $0 == "SETCONF SocksPort=0" }.count
-            require(budgets[0] > 11 && budgets[0] <= 12, "A warm route gets one short check, not the cold 32-second window")
+            require(budgets[0] > 31 && budgets[0] <= 32, "A warm route's probe may use the whole window; silence ends it early")
             if healthy {
                 require(port == initialPort && budgets.count == 1 && repairs == 0, "A healthy warm route keeps its listener without repair")
             } else {
