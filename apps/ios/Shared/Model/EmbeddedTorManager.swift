@@ -578,10 +578,12 @@ final class EmbeddedTorManager: ObservableObject {
                 // Keep Tor's directory and guard state in the existing
                 // backup-excluded data directory across force quits.
                 config.avoidDiskWrites = false
-                config.arguments = [
+                // The framework's copy setter turns an assigned array into
+                // an immutable NSArray. Append to its fresh mutable getter.
+                config.arguments.addObjects(from: [
                     "--SocksPort", "127.0.0.1:auto",
                     "--Log", "notice stdout"
-                ]
+                ])
                 for option in Self.addressFamilyConfiguration(ipv6Only: ipv6OnlyPath) {
                     let pair = option.split(separator: "=", maxSplits: 1).map(String.init)
                     config.arguments.addObjects(from: ["--" + pair[0], pair[1]])
