@@ -36,6 +36,32 @@ extension resets the SimpleX network configuration to the closed endpoint
 and SOCKS listener. Only an established circuit and a valid loopback listener
 allow the SimpleX core to start or resume.
 
+The extension matches its own control replies, as the main app does. The
+framework's `getInfoForKeys` stops at the first reply it is offered. If that is
+a 650 status event, which Tor sends while it bootstraps, the helper reports no
+value and `addObserver(forCircuitEstablished:)` stops observing, so the request
+could only time out. Before a new runtime starts, the extension deletes both the
+control-port file and the authentication cookie left by the previous process,
+and it sends a cookie only once the file holds all 32 bytes. A control socket
+that Tor does not accept yet is retried inside the same budget. After a failed
+request the control socket is closed, and the next notification opens a new one
+to the same runtime.
+
+Tor starts with `DormantCanceledByStartup 1` and `DormantTimeoutEnabled 0`. The
+extension waits for a circuit before its first SOCKS request, and a dormant Tor
+builds no circuit until it sees a request, so a dormant state would fail every
+push. The main app uses the same two options. `AvoidDiskWrites` is off, so the
+directory cache and guard state persist between the extension's short launches.
+The extension also follows the path's address families: on an IPv6-only
+(DNS64/NAT64) path Tor runs with `ClientUseIPv4 0`, set at start or with one
+`SETCONF` on a live runtime. Startup waits at most 0.3 seconds for the first
+path callback.
+
+The extension has no SOCKS route probe and no repair. A runtime whose guard
+connection died while the extension process was suspended can still report an
+established circuit. That case needs measurement on a device before a probe is
+added to the 18-second budget.
+
 The resulting SimpleX configuration always uses SOCKS, prefers onion relay
 addresses and never falls back to a direct SMP or XFTP connection. Tor has an
 18-second bootstrap budget so notification processing retains part of iOS's
@@ -59,6 +85,19 @@ Run from the repository root:
 The check guards the pinned Tor dependency, loopback-only listener, per-request
 circuit health check, closed startup ordering and mandatory SOCKS policy. It is
 a regression check, not network evidence.
+
+```sh
+bash scripts/ios/test-nse-tor.sh
+```
+
+This compiles the extension's actual manager on macOS against a model of the
+framework's reply dispatch (`scripts/ios/nse-tor-tests`). It covers a status
+event before a GETINFO reply, a stale or partial cookie, a refused control
+socket, the startup options, address families at start and on a live runtime, a
+finished runtime, coalesced requests, the budget deadline and a silent control
+channel. Its Tor stub reproduces the framework's copy setter on `arguments`: an
+assigned array is immutable there, and appending to it raises. It uses no
+Tor runtime and no network, so it does not replace the device checks below.
 
 ## Physical-device packet proof
 

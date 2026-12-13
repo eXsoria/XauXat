@@ -363,6 +363,12 @@ final class EmbeddedTorManager: ObservableObject {
         ["ClientUseIPv4=\(ipv6Only ? 0 : 1)", "ClientUseIPv6=1"]
     }
 
+    /// Tor never starts dormant and never becomes dormant. Dormancy persists
+    /// in Tor's state file across restarts, and a dormant Tor builds no
+    /// circuit until it sees a request. The SIGNAL ACTIVE path in
+    /// observeCircuit stays as a guard for a runtime that reports it anyway.
+    static let dormancyArguments = ["--DormantCanceledByStartup", "1", "--DormantTimeoutEnabled", "0"]
+
     private func applyAddressFamilies(_ control: TorController) async throws {
         guard appliedIPv6OnlyPath != ipv6OnlyPath else { return }
         let ipv6Only = ipv6OnlyPath
@@ -580,6 +586,7 @@ final class EmbeddedTorManager: ObservableObject {
                     let pair = option.split(separator: "=", maxSplits: 1).map(String.init)
                     config.arguments.addObjects(from: ["--" + pair[0], pair[1]])
                 }
+                config.arguments.addObjects(from: Self.dormancyArguments)
                 appliedIPv6OnlyPath = ipv6OnlyPath
 
                 // Both files belong to the old process. A new port can be
