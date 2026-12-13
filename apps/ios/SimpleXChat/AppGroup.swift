@@ -369,9 +369,10 @@ public class Default<T> {
 
 public func getNetCfg() -> NetCfg {
     let socksProxy = groupDefaults.string(forKey: GROUP_DEFAULT_XAUXAT_TOR_SOCKS_PROXY) ?? "127.0.0.1:1"
-    // Prefer onion endpoints when a server offers them. Public endpoints still
-    // use the same SOCKS route because NetCfg's SOCKS mode is always-on.
-    let (hostMode, requiredHostMode) = OnionHosts.prefer.hostMode
+    // Require onion endpoints: XauXat reaches relays only at their .onion
+    // addresses, so traffic stays inside Tor end-to-end (no exit node). The
+    // SOCKS route is always-on regardless.
+    let (hostMode, requiredHostMode) = OnionHosts.require.hostMode
     let sessionMode = networkSessionModeGroupDefault.get()
     let smpProxyMode = networkSMPProxyModeGroupDefault.get()
     let smpProxyFallback = networkSMPProxyFallbackGroupDefault.get()
@@ -444,7 +445,7 @@ public func isXauXatManagedTorConfig(_ cfg: NetCfg) -> Bool {
     }
     return cfg.socksMode == .always &&
         cfg.hostMode == .onionHost &&
-        !cfg.requiredHostMode
+        cfg.requiredHostMode
 }
 
 /// Retains every tunable network value supplied by upstream UI/code while
@@ -468,7 +469,7 @@ public func xauXatManagedTorConfig(_ cfg: NetCfg, socksProxy: String) -> NetCfg 
     managed.socksProxy = isValidLoopback ? socksProxy : "127.0.0.1:1"
     managed.socksMode = .always
     managed.hostMode = .onionHost
-    managed.requiredHostMode = false
+    managed.requiredHostMode = true
     return managed.withProxyTimeouts
 }
 
