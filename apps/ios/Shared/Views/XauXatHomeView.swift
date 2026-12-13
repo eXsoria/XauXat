@@ -3355,8 +3355,6 @@ struct XauXatTorDiagnosticsView: View {
     @ObservedObject private var recovery = XauXatConnectionRecoveryManager.shared
     @Environment(\.colorScheme) private var colorScheme
     @State private var verification: Verification = .idle
-    @State private var relayMode = networkSMPProxyModeGroupDefault.get()
-    @State private var relayChangeFailed = false
 
     private enum Verification: Equatable {
         case idle
@@ -3407,36 +3405,15 @@ struct XauXatTorDiagnosticsView: View {
                 }
 
                 XauXatSettingsCard(palette: palette) {
-                    Menu {
-                        ForEach(SMPProxyMode.values, id: \.self) { mode in
-                            Button {
-                                do {
-                                    try setXauXatMessageRelayMode(mode)
-                                    relayMode = networkSMPProxyModeGroupDefault.get()
-                                } catch {
-                                    relayMode = networkSMPProxyModeGroupDefault.get()
-                                    relayChangeFailed = true
-                                }
-                            } label: {
-                                if relayMode == mode {
-                                    Label(mode.messageRelayTitle, systemImage: "checkmark")
-                                } else {
-                                    Text(verbatim: mode.messageRelayTitle)
-                                }
-                            }
-                            .accessibilityAddTraits(relayMode == mode ? .isSelected : [])
-                            .accessibilityIdentifier("privateConnection.smpRelay." + mode.rawValue)
-                        }
-                    } label: {
-                        XauXatSettingsRow(palette: palette, symbol: "point.3.connected.trianglepath.dotted",
-                                         title: "Intermediate message relay", value: relayMode.messageRelayTitle,
-                                         showSeparator: false)
-                    }
-                    .accessibilityLabel(Text("Intermediate message relay"))
-                    .accessibilityValue(Text(verbatim: relayMode.messageRelayTitle))
-                    .accessibilityIdentifier("privateConnection.smpRelay")
+                    XauXatSettingsRow(palette: palette, symbol: "point.3.connected.trianglepath.dotted",
+                                     title: "Intermediate message relay", value: SMPProxyMode.always.messageRelayTitle,
+                                     showSeparator: false)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityLabel(Text("Intermediate message relay"))
+                        .accessibilityValue(Text(verbatim: SMPProxyMode.always.messageRelayTitle))
+                        .accessibilityIdentifier("privateConnection.smpRelay")
                 }
-                Text("All modes use Tor. This choice applies to messages for every profile on this installation. Changing it reconnects active messaging sessions.")
+                Text("Messages always use an intermediate relay, over Tor. This is fixed for every profile on this installation.")
                     .font(.system(size: 12, weight: .regular, design: .default))
                     .foregroundStyle(palette.muted)
                     .fixedSize(horizontal: false, vertical: true)
@@ -3466,12 +3443,6 @@ struct XauXatTorDiagnosticsView: View {
             .padding(22)
         }
         .background(palette.background.ignoresSafeArea())
-        .onAppear { relayMode = networkSMPProxyModeGroupDefault.get() }
-        .alert("Message relay setting could not be saved", isPresented: $relayChangeFailed) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text("Check your private connection and try again.")
-        }
         .navigationTitle("Private connection")
         .navigationBarTitleDisplayMode(.inline)
     }

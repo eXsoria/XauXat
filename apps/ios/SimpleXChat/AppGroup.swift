@@ -374,8 +374,12 @@ public func getNetCfg() -> NetCfg {
     // SOCKS route is always-on regardless.
     let (hostMode, requiredHostMode) = OnionHosts.require.hostMode
     let sessionMode = networkSessionModeGroupDefault.get()
-    let smpProxyMode = networkSMPProxyModeGroupDefault.get()
-    let smpProxyFallback = networkSMPProxyFallbackGroupDefault.get()
+    // XauXat owns message routing: messages always use an intermediate relay,
+    // over the mandatory Tor route. A destination server that cannot proxy
+    // falls back to a direct send that still goes through Tor (IP stays
+    // hidden); the IP is never exposed.
+    let smpProxyMode = SMPProxyMode.always
+    let smpProxyFallback = SMPProxyFallback.allowProtected
     let smpWebPortServers = networkSMPWebPortServersDefault.get()
     let tcpConnectTimeout = NetworkTimeout(
             backgroundTimeout: groupDefaults.integer(forKey: GROUP_DEFAULT_NETWORK_TCP_CONNECT_TIMEOUT_BACKGROUND),
@@ -445,7 +449,8 @@ public func isXauXatManagedTorConfig(_ cfg: NetCfg) -> Bool {
     }
     return cfg.socksMode == .always &&
         cfg.hostMode == .onionHost &&
-        cfg.requiredHostMode
+        cfg.requiredHostMode &&
+        cfg.smpProxyMode == .always
 }
 
 /// Retains every tunable network value supplied by upstream UI/code while
@@ -470,6 +475,8 @@ public func xauXatManagedTorConfig(_ cfg: NetCfg, socksProxy: String) -> NetCfg 
     managed.socksMode = .always
     managed.hostMode = .onionHost
     managed.requiredHostMode = true
+    managed.smpProxyMode = .always
+    managed.smpProxyFallback = .allowProtected
     return managed.withProxyTimeouts
 }
 
