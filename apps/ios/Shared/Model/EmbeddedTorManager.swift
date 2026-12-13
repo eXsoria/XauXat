@@ -59,6 +59,27 @@ final class EmbeddedTorManager: ObservableObject {
     private var attemptBlockedWarning = false
     private var attemptWarningReasons: Set<String> = []
 
+    /// A cause the user can fix, decided when an attempt fails. It changes
+    /// only the text shown, never the error passed to callbacks.
+    enum FailureHint: Equatable {
+        case clockSkew, networkBlocksTor
+
+        var message: String {
+            switch self {
+            case .clockSkew: "Your device's date and time look wrong, so the private connection can't start. Turn on Set Automatically in Settings, then try again."
+            case .networkBlocksTor: "This network appears to block the private connection. Try another Wi-Fi network or mobile data."
+            }
+        }
+
+        var diagnosticCode: String {
+            switch self {
+            case .clockSkew: "clock_skew"
+            case .networkBlocksTor: "network_blocked"
+            }
+        }
+    }
+    @Published private(set) var failureHint: FailureHint?
+
     // Only enum stages, boolean state and aggregate numbers are exported.
     // Never export a port, configuration, raw error, control reply or cookie.
     var diagnosticText: String {
@@ -72,7 +93,7 @@ final class EmbeddedTorManager: ObservableObject {
         case .failed: status = "failed"
         }
         return "Embedded Tor (current app process)\n"
-            + "state=\(status) runtime_started=\(thread != nil) runtime_finished=\(thread?.isFinished == true) last_failure=\(lastFailureCode ?? "none")\n"
+            + "state=\(status) runtime_started=\(thread != nil) runtime_finished=\(thread?.isFinished == true) last_failure=\(lastFailureCode ?? "none") hint=\(failureHint?.diagnosticCode ?? "none")\n"
             + diagnosticEvents.joined(separator: "\n")
     }
 
@@ -386,6 +407,7 @@ final class EmbeddedTorManager: ObservableObject {
         waitingForNetwork = !online
         invalidateReadiness()
         guard !online else { return }
+        if failureHint != nil { failureHint = nil }
         pauseStartupAuthenticationRecovery()
         setXauXatTorSocksPort(nil)
         attempt = nil
@@ -511,7 +533,7 @@ final class EmbeddedTorManager: ObservableObject {
                attempt == nil, readinessGeneration == generation, routeRevision == revision {
                 invalidateReadiness()
                 setXauXatTorSocksPort(nil)
-                state = .failed(error.localizedDescription)
+                state = .failed(failureMessage(for: error))
             }
             throw error
         }
@@ -956,6 +978,7 @@ final class EmbeddedTorManager: ObservableObject {
             lastVerifiedListener = VerifiedListener(port: port, generation: listenerGeneration)
             state = .ready(port)
             hasVerifiedStartupRoute = true
+            if failureHint != nil { failureHint = nil }
             authenticationBackoff?.cancel()
             logger.notice("XauXat Tor: embedded client is ready")
         case let .failure(error):
@@ -966,7 +989,8 @@ final class EmbeddedTorManager: ObservableObject {
             controller?.xauxatCloseControlSocket()
             controller = nil
             authenticated = false
-            state = .failed(error.localizedDescription)
+            decideFailureHint(for: error)
+            state = .failed(failureMessage(for: error))
             logger.error("XauXat Tor: startup failed: \(Self.diagnosticFailure(error), privacy: .public)")
         }
 
@@ -1083,6 +1107,33 @@ final class EmbeddedTorManager: ObservableObject {
             record(.bootstrapWarn, count: max(0, min(100_000, count)),
                    detail: "reason=\(reason) progress=\(max(0, min(100, progress ?? 0)))")
         }
+    }
+
+    private func decideFailureHint(for error: Error) {
+        guard !Self.keepsOwnMessage(error) else { return }
+        let hint: FailureHint?
+        if let skew = attemptClockSkewSeconds, skew.magnitude >= Self.clockSkewHintSeconds {
+            hint = .clockSkew
+        } else if attemptBlockedWarning {
+            hint = .networkBlocksTor
+        } else {
+            hint = nil
+        }
+        if failureHint != hint { failureHint = hint }
+    }
+
+    /// The text shown for a Tor startup or route failure.
+    func failureMessage(for error: Error) -> String {
+        guard let failureHint, !Self.keepsOwnMessage(error) else { return error.localizedDescription }
+        return failureHint.message
+    }
+
+    // A cancellation, a stopped runtime and backup protection have their own,
+    // more specific outcome that a hint must never replace.
+    private static func keepsOwnMessage(_ error: Error) -> Bool {
+        if error is CancellationError { return true }
+        guard let error = error as? EmbeddedTorError else { return false }
+        return error == .processStopped || error == .backupProtection
     }
 
     private func removeObservers() {

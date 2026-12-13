@@ -134,3 +134,137 @@ extension Tests {
         try await completeStartup(task)
     }
 }
+
+// The hint names a cause the user can fix. It changes only the text shown,
+// never the error delivered to callbacks or any retry decision.
+extension Tests {
+    static let clockSentence = "Your device's date and time look wrong, so the private connection can't start. Turn on Set Automatically in Settings, then try again."
+    static let networkSentence = "This network appears to block the private connection. Try another Wi-Fi network or mobile data."
+
+    /// Runs one attempt that ends at the startup deadline after `events`.
+    static func failedStartup(_ events: () -> Void, expecting lineCount: Int) async throws -> (EmbeddedTorManager, Error) {
+        let (manager, task) = try await pendingStartup(timeout: 300_000_000)
+        events()
+        try await until {
+            manager.diagnosticText.split(separator: "\n").filter { $0.contains("clockSkew") || $0.contains("bootstrapWarn") }.count >= lineCount
+        }
+        do { _ = try await task.value; fatalError("An attempt without a circuit must reach its deadline") }
+        catch { return (manager, error) }
+    }
+
+    static func clockHintFailure() async throws -> (EmbeddedTorManager, Error) {
+        try await failedStartup({ skew("10800") }, expecting: 1)
+    }
+
+    static func largeClockSkewSetsTheClockHint() async throws {
+        let (manager, error) = try await clockHintFailure()
+        require(manager.failureHint == .clockSkew, "A skew of three hours must set the clock hint")
+        require(manager.failureMessage(for: error) == clockSentence, "The clock hint must be shown instead of the generic failure")
+        require(manager.state == .failed(clockSentence), "The failed state must carry the hint's sentence")
+        require(manager.diagnosticText.contains("hint=clock_skew"), "Diagnostics must name the hint")
+    }
+
+    static func smallClockSkewSetsNoHint() async throws {
+        let (manager, _) = try await failedStartup({ skew("300") }, expecting: 1)
+        require(manager.failureHint == nil, "A skew of five minutes must not set a hint")
+        require(manager.state == .failed("Tor took too long to start."), "Without a hint the original failure text is shown")
+        require(manager.diagnosticText.contains("hint=none"), "Diagnostics must say that no hint was set")
+    }
+
+    static func refusedConnectionsBeforeAHandshakeSetTheNetworkHint() async throws {
+        let (manager, error) = try await failedStartup({ warn("CONNECTREFUSED", progress: "10", recommendation: "warn") }, expecting: 1)
+        require(manager.failureHint == .networkBlocksTor, "Refused relay connections before a handshake must set the network hint")
+        require(manager.failureMessage(for: error) == networkSentence && manager.state == .failed(networkSentence), "The network hint must be shown")
+        require(manager.diagnosticText.contains("hint=network_blocked"), "Diagnostics must name the network hint")
+    }
+
+    static func warningsAfterAHandshakeSetNoHint() async throws {
+        let (manager, _) = try await failedStartup({ warn("TIMEOUT", progress: "50", recommendation: "warn") }, expecting: 1)
+        require(manager.failureHint == nil, "A warning after a relay handshake must not blame the network")
+    }
+
+    static func ignoredRecommendationSetsNoHint() async throws {
+        let (manager, _) = try await failedStartup({ warn("TIMEOUT", progress: "10", recommendation: "ignore") }, expecting: 1)
+        require(manager.failureHint == nil, "A warning Tor asks to ignore must not set a hint")
+    }
+
+    static func clockHintWinsOverNetworkHint() async throws {
+        let (manager, _) = try await failedStartup({
+            skew("10800")
+            warn("CONNECTREFUSED", progress: "10", recommendation: "warn")
+        }, expecting: 2)
+        require(manager.failureHint == .clockSkew, "A wrong clock explains refused connections too, so its hint wins")
+    }
+
+    static func hintSurvivesTheNextAttemptAndClearsOnSuccess() async throws {
+        let (manager, _) = try await clockHintFailure()
+        let starts = lines(manager, containing: "tor start").count
+        let second = Task { try await manager.ensureReady() }
+        try await until { lines(manager, containing: "tor start").count > starts && !TorTestState.statusObservers.isEmpty }
+        require(manager.failureHint == .clockSkew, "The hint must not flicker away while the next attempt runs")
+        try await completeStartup(second)
+        require(manager.failureHint == nil && manager.diagnosticText.contains("hint=none"), "A successful attempt must clear the hint")
+    }
+
+    static func skewInASuccessfulAttemptDoesNotHintALaterFailure() async throws {
+        let probe = ScriptedProbe()
+        let (manager, task) = try await pendingStartup(probe)
+        skew("10800")
+        try await until { manager.diagnosticText.contains("clockSkew") }
+        try await completeStartup(task)
+        manager.invalidateReadiness()
+        probe.handler = { _ in throw TorSOCKSProbeError.rejected(4) }
+        do { _ = try await manager.ensureReady(); fatalError("A rejected route must fail") } catch { }
+        require(manager.failureHint == nil, "A skew seen in an earlier, successful attempt must not explain a later failure")
+    }
+
+    static func offlineClearsTheHint() async throws {
+        let (manager, _) = try await failedStartup({ warn("CONNECTREFUSED", progress: "10", recommendation: "warn") }, expecting: 1)
+        require(manager.failureHint == .networkBlocksTor, "Precondition: the network hint is set")
+        manager.networkAvailabilityChanged(online: false)
+        require(manager.failureHint == nil, "Going offline must clear the hint")
+    }
+
+    static func callbackErrorIsUnchangedByAHint() async throws {
+        let (manager, error) = try await clockHintFailure()
+        require(manager.failureHint == .clockSkew, "Precondition: the clock hint is set")
+        require(error.localizedDescription == "Tor took too long to start.", "The error delivered to callers must not change with a hint")
+    }
+
+    static func cancelledStartupGetsNoHint() async throws {
+        let (manager, task) = try await pendingStartup()
+        skew("10800")
+        try await until { manager.diagnosticText.contains("clockSkew") }
+        task.cancel()
+        do { _ = try await task.value; fatalError("A cancelled startup must not become ready") } catch { }
+        require(manager.failureHint == nil, "A cancelled startup must not set a hint")
+        require(manager.failureMessage(for: CancellationError()) == CancellationError().localizedDescription, "A cancellation keeps its own text")
+        TorTestState.circuitEstablished = true
+        TorTestState.emitCircuit()
+        try await until { if case .ready = manager.state { return true }; return false }
+
+        // With a hint set, a cancellation still keeps its own text.
+        let (hinted, _) = try await clockHintFailure()
+        require(hinted.failureHint == .clockSkew, "Precondition: the clock hint is set")
+        require(hinted.failureMessage(for: CancellationError()) == CancellationError().localizedDescription, "A hint must never replace a cancellation's text")
+    }
+
+    static func stoppedRuntimeKeepsItsOwnMessage() async throws {
+        let (manager, _) = try await clockHintFailure()
+        require(manager.failureHint == .clockSkew, "Precondition: the clock hint is set")
+        TorTestState.lastThread!.isFinished = true
+        do { _ = try await manager.ensureReady(); fatalError("A stopped runtime is not ready") }
+        catch {
+            require(manager.failureMessage(for: error).contains("Close XauXat completely and reopen it."), "A stopped runtime keeps its own, more specific message")
+            if case let .failed(text) = manager.state {
+                require(text.contains("Close XauXat completely and reopen it."), "The failed state keeps the stopped-runtime message")
+            } else { fatalError("A stopped runtime must leave the manager failed") }
+
+            // While another manager still holds a hint, the stopped-runtime
+            // error keeps its own text.
+            let (hinted, _) = try await clockHintFailure()
+            require(hinted.failureHint == .clockSkew, "Precondition: the clock hint is set")
+            require(hinted.failureMessage(for: error).contains("Close XauXat completely and reopen it."), "A hint must never replace the stopped-runtime message")
+        }
+    }
+}
