@@ -270,7 +270,7 @@ reads two events:
 - `STATUS_CLIENT BOOTSTRAP` with a `REASON`. The reason is mapped through a
   fixed list (`CONNECTREFUSED`, `CONNECTRESET`, `TIMEOUT`, `NOROUTE`,
   `IOERROR`, `RESOURCELIMIT`, `TLS_ERROR`, `IDENTITY`, `PT_MISSING`, `MISC`,
-  `DONE`; anything else is `other`) and recorded with `PROGRESS` and `COUNT`
+  `DONE`, `CLOCK_SKEW`; anything else is `other`) and recorded with `PROGRESS` and `COUNT`
   as bounded integers, once per reason per attempt and once more when Tor
   first recommends a warning: `tor bootstrapWarn reason=timeout progress=10 count=5`.
 - `STATUS_GENERAL CLOCK_SKEW`. `SKEW` is recorded in minutes, bounded to
@@ -286,13 +286,27 @@ decision, are unchanged.
 
 | Hint | Condition within the failed attempt | Shown text |
 | --- | --- | --- |
-| `clock_skew` | a `CLOCK_SKEW` of 30 minutes or more | Your device's date and time look wrong, so the private connection can't start. Turn on Set Automatically in Settings, then try again. |
+| `clock_skew` | a `STATUS_GENERAL CLOCK_SKEW` of 30 minutes or more, or a `BOOTSTRAP` warning with `REASON=CLOCK_SKEW` and `RECOMMENDATION=warn` | Your device's date and time look wrong, so the private connection can't start. Turn on Set Automatically in Settings, then try again. |
 | `network_blocked` | a `BOOTSTRAP` warning with its own `PROGRESS` below 15, `RECOMMENDATION=warn` and `REASON` in `CONNECTREFUSED`, `CONNECTRESET`, `TIMEOUT`, `NOROUTE` | This network appears to block the private connection. Try another Wi-Fi network or mobile data. |
 
-The clock hint wins when both hold. A hint survives the start of the next
-attempt, and is cleared by a success or when the device goes offline. A
-cancellation, a stopped runtime and backup protection keep their own text. The
-diagnostics header ends with `hint=clock_skew`, `hint=network_blocked` or
+Tor sends the general `CLOCK_SKEW` event only for a skew seen from a
+directory authority. A skew seen on an ordinary relay connection arrives as a
+bootstrap problem with `REASON=CLOCK_SKEW`. This reading comes from the
+pinned binary, where the two event strings sit together in
+`clock_skew_warning`; the Tor source was not consulted.
+
+The clock hint wins when both hold. Tor reports a cause when it meets it, not
+once per attempt, so a later failure without new evidence keeps the hint. A
+hint is withdrawn by:
+
+- a success, or the device going offline (either hint);
+- a network change (`network_blocked` only: the next network gets its own
+  verdict);
+- a system clock change, `NSSystemClockDidChange` (`clock_skew` only: Tor
+  reports the skew again if the clock is still wrong).
+
+A cancellation, a stopped runtime and backup protection keep their own text.
+The diagnostics header ends with `hint=clock_skew`, `hint=network_blocked` or
 `hint=none`.
 
 Neither hint has been confirmed on a device. The thresholds are judgement

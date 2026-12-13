@@ -225,6 +225,54 @@ extension Tests {
         require(manager.failureHint == nil, "Going offline must clear the hint")
     }
 
+    /// Tor reports a cause when it meets it, not once per attempt. A retry
+    /// that fails without a new event must keep the explanation.
+    static func hintSurvivesALaterFailureWithoutNewEvents() async throws {
+        let causes: [() -> Void] = [{ skew("10800") }, { warn("CONNECTREFUSED", progress: "10", recommendation: "warn") }]
+        for events in causes {
+            let (manager, _) = try await failedStartup(events, expecting: 1)
+            guard let hint = manager.failureHint else { fatalError("Precondition: a hint is set") }
+            do { _ = try await manager.ensureReady(); fatalError("An attempt without a circuit must reach its deadline") } catch { }
+            require(manager.failureHint == hint && manager.state == .failed(hint.message),
+                    "A later failure with no new event must keep the hint")
+        }
+    }
+
+    static func networkChangeClearsOnlyTheNetworkHint() async throws {
+        let (blocked, _) = try await failedStartup({ warn("CONNECTREFUSED", progress: "10", recommendation: "warn") }, expecting: 1)
+        require(blocked.failureHint == .networkBlocksTor, "Precondition: the network hint is set")
+        blocked.networkAvailabilityChanged(online: true)
+        require(blocked.failureHint == nil, "A new network must not inherit the blocked-network hint")
+        do { _ = try await blocked.ensureReady(); fatalError("An attempt without a circuit must reach its deadline") } catch { }
+        require(blocked.failureHint == nil, "A failure on the new network needs its own warning before it is blamed")
+
+        let (skewed, _) = try await clockHintFailure()
+        skewed.networkAvailabilityChanged(online: true)
+        require(skewed.failureHint == .clockSkew, "The device clock does not change with the network")
+    }
+
+    static func systemClockChangeClearsOnlyTheClockHint() async throws {
+        let (skewed, _) = try await clockHintFailure()
+        require(skewed.failureHint == .clockSkew, "Precondition: the clock hint is set")
+        NotificationCenter.default.post(name: .NSSystemClockDidChange, object: nil)
+        try await until { skewed.failureHint == nil }
+
+        let (blocked, _) = try await failedStartup({ warn("CONNECTREFUSED", progress: "10", recommendation: "warn") }, expecting: 1)
+        blocked.systemClockChanged()
+        require(blocked.failureHint == .networkBlocksTor, "Setting the clock does not unblock a network")
+    }
+
+    /// Tor reports a skew seen on a relay connection as a bootstrap problem;
+    /// the general CLOCK_SKEW event only comes from directory authorities.
+    static func clockSkewBootstrapWarningSetsTheClockHint() async throws {
+        let (manager, _) = try await failedStartup({ warn("CLOCK_SKEW", progress: "14", recommendation: "warn") }, expecting: 1)
+        require(manager.diagnosticText.contains("bootstrapWarn reason=clock_skew progress=14"), "The clock reason must be recorded by name")
+        require(manager.failureHint == .clockSkew && manager.state == .failed(clockSentence),
+                "A clock skew reported as a bootstrap problem must set the clock hint")
+        let (ignored, _) = try await failedStartup({ warn("CLOCK_SKEW", progress: "14", recommendation: "ignore") }, expecting: 1)
+        require(ignored.failureHint == nil, "A clock warning Tor asks to ignore must not set a hint")
+    }
+
     static func callbackErrorIsUnchangedByAHint() async throws {
         let (manager, error) = try await clockHintFailure()
         require(manager.failureHint == .clockSkew, "Precondition: the clock hint is set")

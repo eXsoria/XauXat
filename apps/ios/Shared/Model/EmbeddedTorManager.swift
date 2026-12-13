@@ -58,6 +58,7 @@ final class EmbeddedTorManager: ObservableObject {
     // Only fixed-list reasons and bounded numbers are kept, never host data.
     private var attemptClockSkewSeconds: Int?
     private var attemptBlockedWarning = false
+    private var attemptClockWarning = false
     private var attemptWarningReasons: Set<String> = []
 
     /// A cause the user can fix, decided when an attempt fails. It changes
@@ -225,6 +226,11 @@ final class EmbeddedTorManager: ObservableObject {
         self.initialAuthenticationTimeout = initialAuthenticationTimeout
         self.controlPollDelay = controlPollDelay
         self.authenticationSleep = authenticationSleep
+        // The shared manager lives as long as the process, so the observer
+        // is never removed.
+        _ = NotificationCenter.default.addObserver(forName: .NSSystemClockDidChange, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.systemClockChanged() }
+        }
     }
 
     func start(_ completion: @escaping (Result<UInt16, Error>) -> Void) {
@@ -417,8 +423,9 @@ final class EmbeddedTorManager: ObservableObject {
     func networkAvailabilityChanged(online: Bool) {
         waitingForNetwork = !online
         invalidateReadiness()
+        // A hint about the last network says nothing about this one.
+        if failureHint != nil, !online || failureHint == .networkBlocksTor { failureHint = nil }
         guard !online else { return }
-        if failureHint != nil { failureHint = nil }
         pauseStartupAuthenticationRecovery()
         setXauXatTorSocksPort(nil)
         attempt = nil
@@ -561,6 +568,7 @@ final class EmbeddedTorManager: ObservableObject {
         lastBootstrapBucket = nil
         attemptClockSkewSeconds = nil
         attemptBlockedWarning = false
+        attemptClockWarning = false
         attemptWarningReasons = []
         bootstrapProgress = 0
         record(.start)
@@ -1245,7 +1253,7 @@ final class EmbeddedTorManager: ObservableObject {
 
     private static let reportedReasons: Set<String> = [
         "CONNECTREFUSED", "CONNECTRESET", "TIMEOUT", "NOROUTE", "IOERROR", "RESOURCELIMIT",
-        "TLS_ERROR", "IDENTITY", "PT_MISSING", "MISC", "DONE"
+        "TLS_ERROR", "IDENTITY", "PT_MISSING", "MISC", "DONE", "CLOCK_SKEW"
     ]
     private static let blockedReasons: Set<String> = ["CONNECTREFUSED", "CONNECTRESET", "TIMEOUT", "NOROUTE"]
     private static let clockSkewHintSeconds: UInt = 1800
@@ -1272,6 +1280,9 @@ final class EmbeddedTorManager: ObservableObject {
             if warns, let progress, progress < 15, Self.blockedReasons.contains(upper) {
                 attemptBlockedWarning = true
             }
+            // Tor raises this for a skew of about an hour or more seen on a
+            // relay connection, where no general CLOCK_SKEW event follows.
+            if warns, upper == "CLOCK_SKEW" { attemptClockWarning = true }
             let warnKey = reason + "/warn"
             guard !attemptWarningReasons.contains(reason) || (warns && !attemptWarningReasons.contains(warnKey)) else { return }
             attemptWarningReasons.insert(reason)
@@ -1284,15 +1295,19 @@ final class EmbeddedTorManager: ObservableObject {
 
     private func decideFailureHint(for error: Error) {
         guard !Self.keepsOwnMessage(error) else { return }
-        let hint: FailureHint?
-        if let skew = attemptClockSkewSeconds, skew.magnitude >= Self.clockSkewHintSeconds {
-            hint = .clockSkew
-        } else if attemptBlockedWarning {
-            hint = .networkBlocksTor
-        } else {
-            hint = nil
+        // Tor reports a cause when it meets it, not once per attempt, so an
+        // attempt without new evidence keeps the hint. A success, going
+        // offline, a new network or a clock change withdraws it.
+        if attemptClockWarning || (attemptClockSkewSeconds?.magnitude ?? 0) >= Self.clockSkewHintSeconds {
+            if failureHint != .clockSkew { failureHint = .clockSkew }
+        } else if attemptBlockedWarning, failureHint == nil {
+            failureHint = .networkBlocksTor
         }
-        if failureHint != hint { failureHint = hint }
+    }
+
+    /// The user set the clock. Tor reports the skew again if it is still wrong.
+    func systemClockChanged() {
+        if failureHint == .clockSkew { failureHint = nil }
     }
 
     /// The text shown for a Tor startup or route failure.
