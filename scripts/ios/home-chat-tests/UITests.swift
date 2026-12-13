@@ -195,6 +195,39 @@ final class HomeChatTests: XCTestCase {
         XCTAssertEqual(app.staticTexts["open.result"].label, "Opened 1")
     }
 
+    func testRelayNoticeAppearsOnlyWhileRelaysAreNotReady() {
+        let unstable = app.descendants(matching: .any)["xauxat.relayNotice.unstable"]
+        let connecting = app.descendants(matching: .any)["xauxat.relayNotice.connecting"]
+        app.launchArguments.append("active")
+        app.launch()
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertFalse(unstable.exists || connecting.exists, "Settled relays show no notice")
+        let settledY = row.frame.minY
+        app.terminate()
+
+        app.launchArguments.append("relays-connecting")
+        app.launch()
+        XCTAssertTrue(connecting.waitForExistence(timeout: 5))
+        XCTAssertTrue(connecting.label.contains("Connecting to relays"))
+        XCTAssertFalse(unstable.exists)
+        app.terminate()
+
+        app.launchArguments[app.launchArguments.count - 1] = "relays-unstable"
+        app.launch()
+        XCTAssertTrue(unstable.waitForExistence(timeout: 5))
+        XCTAssertTrue(unstable.label.contains("Still connecting to relays"))
+        XCTAssertTrue(unstable.label.contains("New messages may arrive late. Keep XauXat open while it reconnects."),
+                      "The notice is read out as one message")
+        XCTAssertFalse(connecting.exists)
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertGreaterThanOrEqual(row.frame.minY, unstable.frame.maxY, "The notice sits above the conversations, never over them")
+        XCTAssertGreaterThan(row.frame.minY, settledY, "The notice takes its own space in the layout")
+        XCTAssertTrue(row.isHittable)
+        row.tap()
+        waitUntil { self.app.staticTexts["open.result"].label == "Opened 1" }
+        proof("relay-notice-unstable")
+    }
+
     func testHorizontalActionsStillWorkAfterScrollingLongChatList() {
         app.launchArguments.append("many-chats")
         app.launch()

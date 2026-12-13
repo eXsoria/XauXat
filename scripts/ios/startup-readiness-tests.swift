@@ -177,6 +177,12 @@ func activateChat() -> Bool {
 }
 func responseError(_ error: Error) -> String { String(describing: error) }
 
+@MainActor final class XauXatConnectionRecoveryManager {
+    static let shared = XauXatConnectionRecoveryManager()
+    var sessionStarts = 0
+    func sessionsStarted() { sessionStarts += 1 }
+}
+
 @MainActor final class EmbeddedTorManager {
     static let shared = EmbeddedTorManager()
     var waiter: CheckedContinuation<UInt16, Error>?
@@ -222,6 +228,7 @@ func responseError(_ error: Error) -> String { String(describing: error) }
         m.chatDbStatus = nil
         m.onboardingStage = nil; m.currentUser = nil; m.networkInfo.online = true
         m.chatRunning = nil; m.contentViewAccessAuthenticated = false
+        XauXatConnectionRecoveryManager.shared.sessionStarts = 0
         AppChatState.shared.value = .suspended
         onboardingStageDefault.value = .onboardingComplete
         UserDefaults.standard.set(false, forKey: DEFAULT_XAUXAT_EMPTY_SETUP)
@@ -279,6 +286,15 @@ func responseError(_ error: Error) -> String { String(describing: error) }
         expect(dataLoads == 1 && coreStarts == 0, "The first screen loads local data without restarting a running core")
         try startChat(refreshInvitations: false)
         expect(dataLoads == 1 && coreStarts == 0, "A prepared running screen is preserved")
+        expect(XauXatConnectionRecoveryManager.shared.sessionStarts == 0, "A core that was already running opened no new relay sessions")
+        reset(); torReady = true
+        try startChat(refreshInvitations: false)
+        expect(coreStarts == 1 && XauXatConnectionRecoveryManager.shared.sessionStarts == 1
+               && ChatModel.shared.chatRunning == true,
+               "Starting the core tells recovery that its relay sessions are new")
+        reset(); torReady = true; coreStartSucceeds = false
+        do { try startChat(refreshInvitations: false); fatalError("A failed core start must be reported") }
+        catch { expect(XauXatConnectionRecoveryManager.shared.sessionStarts == 0, "A core that failed to start opened no relay sessions") }
         reset(); torReady = true; coreRunning = true
         onboardingStageDefault.value = .step1_SimpleXInfo
         try startChat(refreshInvitations: false)

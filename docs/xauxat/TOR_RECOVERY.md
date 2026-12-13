@@ -187,6 +187,46 @@ awaits and before issuing relay commands. Entering background pauses the app's
 automatic recovery; it resumes with pending work when the app becomes active.
 This does not grant extra background execution or change the NSE's separate Tor.
 
+## Relay stability
+
+A global reconnect closes every relay session and restarts every subscription
+over Tor, so issuing one while sessions are still connecting delays incoming
+messages instead of recovering them. Two requests used to do that.
+
+Starting the core (`startChat`) opens the sessions; the reconnect that follows
+PIN/Face ID authorization then restarted them a few seconds later. `startChat`
+now calls `sessionsStarted()`, and a foreground or manual global reconnect
+within the 15-second cooldown of that start keeps the sessions. The route is
+still verified, the configuration is still applied and a suspended core is still
+resumed. A network change, a pause in the background, a replaced Tor endpoint, a
+changed configuration and a route or session retry all restart the sessions as
+before.
+
+A manual reconnect (pull to refresh, the reconnect buttons) used to bypass the
+cooldown, so pulling three times restarted the sessions three times. A manual
+global reconnect within 15 seconds of the previous global restart now verifies
+Tor again and requests a subscription scan, without a second restart. After the
+cooldown it restarts the sessions. Reconnecting one chosen relay is unchanged.
+Both cases record `coalesced_recent_global`.
+
+Each relay summary sets `relayStatus` for the current profile: `stable` when no
+relay needs recovery, `connecting` when one does, and `unstable` once relays
+have needed recovery for 45 seconds without a healthy summary in between. While
+the status is not `stable`, the scheduler reads the summary every 5 seconds
+between its backoff steps. That read never reconnects and never verifies Tor; a
+healthy one ends the pending scan. A network change or a pause resets the
+status. The chat list shows a line for `connecting` and a notice for `unstable`,
+and VoiceOver announces the notice.
+
+The journal records `relay_totals connected= connecting= errors= subs_active=
+subs_pending=` whenever those counts change, `relays_unstable count=N` when the
+status becomes `unstable`, and `sessions_started` for a core start. The header
+ends with `relays=stable|connecting|unstable`. These are counts for the current
+profile; no relay address is recorded.
+
+Not verified on a device: how often real relays need more than 45 seconds over
+Tor, and whether 5-second summary reads are noticeable in battery use.
+
 ## Mobile handovers and temporary route failures
 
 A new settled path cancels the coordinator's obsolete waiter. Cancellation of
