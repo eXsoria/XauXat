@@ -665,6 +665,12 @@ func apiDeleteUser(_ userId: Int64, _ delSMPQueues: Bool, viewPwd: String?) asyn
     try await sendCommandOkResp(.apiDeleteUser(userId: userId, delSMPQueues: delSMPQueues, viewPwd: viewPwd))
     try? FileManager.default.removeItem(at: expressions)
     xauXatRemoveExpressionLibraryKey(userID: userId, scope: scope)
+    do {
+        let vault = try XauXatVaultStorage(userID: userId, scope: scope)
+        try vault.replace(vault.read(), with: nil)
+    } catch {
+        logger.error("Could not remove deleted profile's vault PIN")
+    }
 }
 
 func apiStartChat(ctrl: chat_ctrl? = nil) throws -> Bool {
@@ -750,7 +756,9 @@ func apiImportArchive(config: ArchiveConfig) async throws -> [ArchiveError] {
 }
 
 func apiDeleteStorage() async throws {
+    let scope = xauXatStorageScope()
     try await sendCommandOkResp(.apiDeleteStorage)
+    xauXatRemoveVaultPINs(scope)
 }
 
 func apiStorageEncryption(currentKey: String = "", newKey: String = "") async throws {

@@ -136,6 +136,7 @@ public func deleteDecoyStorage() {
     removeExpressionLibraryKeys(.decoy)
     try? FileManager.default.removeItem(at: getAppDirectory(.decoy))
     _ = kcDecoyDatabasePassword.remove()
+    xauXatRemoveVaultPINs(.decoy)
     _ = xauXatRemoveConversationLocks(.decoy)
     _ = xauXatRemoveHiddenChats(.decoy)
     _ = xauXatRemoveProtectedProfiles(.decoy)
@@ -187,6 +188,7 @@ public func deleteAppDatabaseAndFiles() {
     try? fm.createDirectory(at: getWallpaperDirectory(), withIntermediateDirectories: true)
     deleteAppFiles()
     _ = kcDatabasePassword.remove()
+    if !hasDatabase() { xauXatRemoveVaultPINs(xauXatStorageScope()) }
     _ = xauXatRemoveContactInvitePolicies(xauXatStorageScope())
     storeDBPassphraseGroupDefault.set(true)
 }
@@ -298,6 +300,7 @@ public func destroyXauXatStorage(_ scope: XauXatStorageScope) -> Bool {
     }
     guard keyRemoved else { return false }
     removeExpressionLibraryKeys(scope)
+    xauXatRemoveVaultPINs(scope)
     _ = xauXatRemoveConversationLocks(scope)
     _ = xauXatRemoveHiddenChats(scope)
     _ = xauXatRemoveProtectedProfiles(scope)

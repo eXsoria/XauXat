@@ -157,6 +157,10 @@ struct ContentView: View {
                         // this flag is separate from accessAuthenticated to show initializationView while we wait for authentication
                         waitingForOrPassedAuth = accessAuthenticated
                     }
+            } else if let request = chatModel.vaultPINRequest, request.ready,
+                      !prefPerformLA || accessAuthenticated {
+                VaultPINView(request: request)
+                    .id(request.id)
             } else if showSetPasscode {
                 SetAppPasscodeView {
                     chatModel.contentViewAccessAuthenticated = true
@@ -195,6 +199,7 @@ struct ContentView: View {
             case .background:
                 // also see .onChange(of: scenePhase) in SimpleXApp: on entering background
                 // it remembers enteredBackgroundAuthenticated and sets chatModel.contentViewAccessAuthenticated to false
+                chatModel.lockVault()
                 automaticAuthenticationAttempted = false
                 canConnectViewCall = false
             case .active:
@@ -207,6 +212,9 @@ struct ContentView: View {
         .onAppear {
             reactOnDarkThemeChanges(systemInDarkThemeCurrently)
             authenticateContentWhenReady()
+        }
+        .onChange(of: chatModel.currentUser?.userId) { _ in
+            chatModel.lockVault()
         }
         .onChange(of: tor.state) { _ in
             authenticateContentWhenReady()

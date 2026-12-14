@@ -171,22 +171,16 @@ class ItemsModel: ObservableObject {
     }
 
     private func authorizeChatOpen(_ chatId: ChatId, open: @escaping () -> Void) {
-        let isPrivateNotes: Bool = {
-            guard let chat = ChatModel.shared.getChat(chatId) else {
-                return false
-            }
-
-            if case .local = chat.chatInfo {
-                return true
-            }
-
-            return false
-        }()
+        // The note folder can still be loading when a link is followed.
+        if chatId.hasPrefix(ChatType.local.rawValue) {
+            ChatModel.shared.requestVaultPIN(chatId, authorized: open)
+            return
+        }
 
         let isHidden = xauXatIsChatHidden(chatId)
         let isLocked = xauXatIsChatLocked(chatId)
 
-        guard isPrivateNotes || isLocked || isHidden else {
+        guard isLocked || isHidden else {
             open()
             return
         }
@@ -194,13 +188,7 @@ class ItemsModel: ObservableObject {
         let title: LocalizedStringKey
         let reason: String
 
-        if isPrivateNotes {
-            title = "Vault"
-            reason = NSLocalizedString(
-                "Authenticate to open your vault",
-                comment: "vault authentication"
-            )
-        } else if isHidden {
+        if isHidden {
             title = "Hidden conversation"
             reason = NSLocalizedString(
                 "Authenticate to open this conversation",
@@ -222,6 +210,20 @@ class ItemsModel: ObservableObject {
                 open()
             }
         }
+    }
+
+    func cancelVaultLoad() {
+        guard messageLoadChatId?.hasPrefix(ChatType.local.rawValue) == true else { return }
+        navigationTimeoutTask?.cancel()
+        loadChatTask?.cancel()
+        messageLoadId = UUID()
+        messageLoadChatId = nil
+        messageLoadInterrupted = nil
+        messageLoadError = nil
+        showLoadingProgress = nil
+        isLoading = false
+        reversedChatItems = []
+        chatState.clear()
     }
 
     public var contentTag: MsgContentTag? {
@@ -452,6 +454,7 @@ final class ChatModel: ObservableObject {
     // local authentication
     @Published var contentViewAccessAuthenticated: Bool = false
     @Published var laRequest: LocalAuthRequest?
+    @Published var vaultPINRequest: VaultPINRequest?
     // list of chat "previews"
     @Published private(set) var chats: [Chat] = []
     @Published var deletedChats: Set<String> = []

@@ -1100,6 +1100,7 @@ private struct XauXatRelayNotice: View {
 
 private struct XauXatNotesView: View {
     @EnvironmentObject private var chatModel: ChatModel
+    @State private var hasPIN = false
     let palette: XauXatPalette
 
     private var privateNotes: Chat? {
@@ -1156,6 +1157,21 @@ private struct XauXatNotesView: View {
                 .disabled(chatModel.chatRunning != true)
                 .padding(.horizontal, 22)
 
+                if hasPIN {
+                    Button {
+                        chatModel.requestVaultPIN(privateNotes.id, change: true) {}
+                    } label: {
+                        Label("Change vault PIN", systemImage: "key")
+                            .font(.subheadline)
+                            .foregroundStyle(palette.ink)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.vertical, 14)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(chatModel.chatRunning != true)
+                    .padding(.horizontal, 22)
+                }
                 Spacer()
             } else {
                 VStack(spacing: 10) {
@@ -1174,6 +1190,9 @@ private struct XauXatNotesView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+        .onAppear { hasPIN = chatModel.hasVaultPIN }
+        .onChange(of: chatModel.currentUser?.userId) { _ in hasPIN = chatModel.hasVaultPIN }
+        .onChange(of: chatModel.vaultPINRequest?.id) { _ in hasPIN = chatModel.hasVaultPIN }
     }
 }
 

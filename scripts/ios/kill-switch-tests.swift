@@ -6,6 +6,15 @@ import Foundation
 var secrets: [String: String] = [:]
 var failedWrites: Set<String> = []
 var failedDeletes: Set<String> = []
+var failedReads: Set<String> = []
+func readItemData(forKey key: String) throws -> Data? {
+    guard !failedReads.contains(key) else { throw RuntimeError("Keychain unavailable") }
+    return secrets[key]?.data(using: .utf8)
+}
+func setItemData(_ data: Data, forKey key: String) -> Bool {
+    guard let json = String(data: data, encoding: .utf8) else { return false }
+    return setItemString(json, forKey: key)
+}
 func getItemString(forKey key: String) -> String? { secrets[key] }
 func setItemString(_ value: String, forKey key: String) -> Bool {
     guard !failedWrites.contains(key) else { return false }
@@ -59,7 +68,7 @@ func populate(_ scope: XauXatStorageScope, name: String) throws {
     try write("expressions:" + name, to: getAppFilesDirectory().appendingPathComponent("expressions-7/library"))
     try write("wallpaper:" + name, to: getWallpaperDirectory().appendingPathComponent("wallpaper"))
     try write("invites:" + name, to: getAppDirectory(scope).appendingPathComponent("contact-invite-policies.recovery"))
-    for base in ["conversationLocks", "hiddenChats", "protectedProfiles", "protectedProfilePasswords",
+    for base in ["vaultPINs.v1", "conversationLocks", "hiddenChats", "protectedProfiles", "protectedProfilePasswords",
                  "contactInvitePolicies", "expiredContactInviteEnvelopes", "groupAccessPolicies", "oneTimeGroupInvites"] {
         expect(KeyChainItem(forKey: base + (scope == .decoy ? ".localProfile" : "")).set(name + ":" + base), "fixture policy")
     }
@@ -93,7 +102,7 @@ func assertPreserved(_ oldDecoyPath: URL) {
     expect(read(getAppFilesDirectory().appendingPathComponent("photo")) == "media:Decoy", "attachments follow promotion")
     expect(read(getWallpaperDirectory().appendingPathComponent("wallpaper")) == "wallpaper:Decoy", "wallpapers follow promotion")
     expect(read(getAppDirectory().appendingPathComponent("contact-invite-policies.recovery")) == "invites:Decoy", "invite recovery stays with its database")
-    for base in ["conversationLocks", "hiddenChats", "protectedProfiles", "protectedProfilePasswords",
+    for base in ["vaultPINs.v1", "conversationLocks", "hiddenChats", "protectedProfiles", "protectedProfilePasswords",
                  "contactInvitePolicies", "expiredContactInviteEnvelopes", "groupAccessPolicies", "oneTimeGroupInvites"] {
         expect(KeyChainItem(forKey: base).get() == "Decoy:" + base, "promoted policy: " + base)
         expect(KeyChainItem(forKey: base + ".localProfile").get() == nil, "new decoy policy must be empty: " + base)
@@ -214,9 +223,73 @@ func apiCreateActiveUser(_ profile: Profile, pastTimestamp: Bool) throws -> User
 }
 func startChat() throws { ChatModel.shared.chatRunning = true }
 
+func testVaultPINs() throws {
+    let reserved = ["111111", "222222", "333333"]
+    expect(VaultPINRecord.accepts("001234", excluding: reserved), "leading zeroes retained")
+    for invalid in reserved + ["12345", "1234567", "12a456", ""] {
+        expect(!VaultPINRecord.accepts(invalid, excluding: reserved), "invalid or reserved PIN")
+    }
+
+    let a = try XauXatVaultStorage(userID: 1, scope: .primary)
+    let b = try XauXatVaultStorage(userID: 2, scope: .primary)
+    let decoy = try XauXatVaultStorage(userID: 1, scope: .decoy)
+    var record = VaultPINRecord(salt: Data(repeating: 1, count: 16), verifier: Data(repeating: 2, count: 32))
+    let initial = try JSONEncoder().encode(record)
+    try a.replace(nil, with: initial)
+    let untouched = try b.read()
+    let alternate = try decoy.read()
+    expect(untouched == nil && alternate == nil, "profiles and storage scopes have separate PINs")
+    try b.replace(nil, with: initial)
+    try decoy.replace(nil, with: initial)
+
+    var previous = initial
+    let now = Date(timeIntervalSince1970: 12345)
+    for _ in 1...3 {
+        _ = record.attempts.recordFailure(policy: .lock, now: now, uptime: 100)
+        let updated = try JSONEncoder().encode(record)
+        try a.replace(previous, with: updated)
+        previous = updated
+    }
+    let reopened = try XauXatVaultStorage(userID: 1, scope: .primary)
+    var restored = try JSONDecoder().decode(VaultPINRecord.self, from: reopened.read()!)
+    expect(restored.attempts.lockRemaining(now: now, uptime: 101) == 3599, "vault lock survives reopening")
+    expect(restored.attempts.lockRemaining(now: now, uptime: 3701) == nil, "vault unlocks after cooldown")
+    do {
+        try a.replace(initial, with: initial)
+        fatalError("stale authorization replaced newer attempt state")
+    } catch {}
+    failedWrites = ["vaultPINs.v1"]
+    do {
+        try a.replace(previous, with: initial)
+        fatalError("failed write accepted")
+    } catch {}
+    failedWrites = []
+    for key in ["vaultPINs.v1", "localProfileStorageRoles"] {
+        failedReads = [key]
+        do {
+            _ = try a.read()
+            fatalError("failed read treated as setup")
+        } catch {}
+    }
+    failedReads = []
+    try a.replace(previous, with: nil)
+    let other = try b.read()
+    expect(other == initial, "deleting one profile keeps the other vault")
+    xauXatRemoveVaultPINs(.primary)
+    let removed = try b.read()
+    let kept = try decoy.read()
+    expect(removed == nil && kept == initial, "scope cleanup preserves the alternate vault")
+    secrets["vaultPINs.v1"] = "corrupt"
+    do {
+        _ = try b.read()
+        fatalError("corrupt vault treated as setup")
+    } catch {}
+}
+
 @main struct KillSwitchTests {
     @MainActor static func main() async throws {
         defer { try? FileManager.default.removeItem(at: testDirectory) }
+        try testVaultPINs()
         for documents in [false, true] {
             try newFixture(documents: documents)
             let oldMain = database(.primary), oldDecoy = database(.decoy)
@@ -234,6 +307,7 @@ func startChat() throws { ChatModel.shared.chatRunning = true }
             expect(!FileManager.default.fileExists(atPath: oldMain.path), "old main database deleted")
             expect(!FileManager.default.fileExists(atPath: oldMain.path + "-wal"), "old main WAL deleted")
             expect(secrets["databasePassword"] == nil, "old main encryption key erased")
+            expect(secrets["vaultPINs.v1"] == nil, "old main vault PIN erased")
             expect(secrets["expressionLibrary.primary.7"] == nil, "old expression key erased")
             expect(read(unrelated) == "preserve", "shared extension state not deleted")
             expect(!hasDecoyDatabase(), "replacement starts empty")

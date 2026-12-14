@@ -391,8 +391,12 @@ struct ChatItemInfoView: View {
             Button {
                 Task {
                     await MainActor.run {
-                        ItemsModel.shared.loadOpenChat(forwardedFromItem.chatInfo.id) {
+                        // The PIN prompt is presented at the root, below this sheet.
+                        if forwardedFromItem.chatInfo.chatType == .local {
                             dismiss()
+                            ItemsModel.shared.loadOpenChat(forwardedFromItem.chatInfo.id)
+                        } else {
+                            ItemsModel.shared.loadOpenChat(forwardedFromItem.chatInfo.id) { dismiss() }
                         }
                     }
                 }
