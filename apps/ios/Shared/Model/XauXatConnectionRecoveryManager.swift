@@ -120,6 +120,7 @@ final class XauXatConnectionRecoveryManager: ObservableObject {
         var reconnect: (Scope) async throws -> Void
         var sessionState: () -> SessionState = { .running }
         var resumeChat: (_ isCurrent: @escaping () -> Bool) async throws -> Void = { _ in }
+        var refreshChatList: () -> Void = {}
         var now: () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
         var retryJitter: () -> Double = { Double.random(in: 0.85...1.15) }
         var sleep: (TimeInterval) async throws -> Void = {
@@ -144,6 +145,13 @@ final class XauXatConnectionRecoveryManager: ObservableObject {
     private let networkSettleDelay: TimeInterval
     private var epoch = 0
     private var outboundPending = false
+    private struct DirectSend {
+        let context: Context
+        let started: TimeInterval
+        let deadline: TimeInterval
+        var attempted = false
+    }
+    private var directSends: [UUID: DirectSend] = [:]
     private var subscriptionPending = false
     private var subscriptionScan: (id: UUID, epoch: Int, userId: Int64, alternateStore: Bool, reconnectStartedAt: TimeInterval?)?
     private var loop: Task<Void, Never>?
@@ -301,6 +309,7 @@ final class XauXatConnectionRecoveryManager: ObservableObject {
                     throw RecoveryError.superseded
                 }
             }
+            var stalled: [UUID] = []
             var scope = requested
             var relayBudgets: [Relay: TimeInterval] = [:]
             if dependencies.sessionState() == .suspended {
@@ -342,13 +351,29 @@ final class XauXatConnectionRecoveryManager: ObservableObject {
                 record(reason, "relay_candidates", count: failed.keys.filter { $0.userId == context.userId }.count)
                 if waitingForBudget > 0 { record(reason, "relay_connect_budget", count: waitingForBudget) }
                 if coolingDown > 0 { record(reason, "relay_cooldown", count: coolingDown) }
-                guard !targets.isEmpty else {
-                    state = .monitoring
-                    record(reason, "no_eligible_failed_relays")
-                    return
+                if targets.isEmpty {
+                    // A connected receive session does not prove progress on
+                    // a direct send command. Never escalate an ordinary outbox
+                    // wait, a connecting relay, or a failed summary.
+                    if waitingForBudget == 0, coolingDown == 0,
+                       let totals = dependencies.relayTotals?(), totals.connected > 0,
+                       totals.connecting == 0, totals.errors == 0, totals.pendingSubscriptions == 0 {
+                        stalled = directSends.compactMap { id, send in
+                            send.context == context && !send.attempted && send.deadline <= now ? id : nil
+                        }
+                    }
+                    guard !stalled.isEmpty else {
+                        state = .monitoring
+                        record(reason, "no_eligible_failed_relays")
+                        return
+                    }
+                    for id in stalled { directSends[id]?.attempted = true }
+                    record(reason, "send_command_stalled", count: stalled.count)
+                    scope = .all
+                } else {
+                    relayBudgets = failed.filter { targets.contains($0.key) }
+                    scope = .relays(targets)
                 }
-                relayBudgets = failed.filter { targets.contains($0.key) }
-                scope = .relays(targets)
             }
             if case let .relays(relays) = scope {
                 guard !relays.isEmpty, relays.allSatisfy({ $0.userId == context.userId }) else {
@@ -358,7 +383,7 @@ final class XauXatConnectionRecoveryManager: ObservableObject {
             state = .verifyingTor
             record(reason, "verify_route")
             let route: Route
-            do { route = try await dependencies.ensureTor(force) }
+            do { route = try await dependencies.ensureTor(force || !stalled.isEmpty) }
             catch {
                 record(reason, "route_failed")
                 if !(error is CancellationError), epoch == operationEpoch, dependencies.context() == context {
@@ -368,6 +393,11 @@ final class XauXatConnectionRecoveryManager: ObservableObject {
             }
             try requireCurrent(context, operationEpoch, reason: reason)
             record(reason, "route_verified")
+            if !stalled.isEmpty, !route.replaced, !stalled.contains(where: { directSends[$0] != nil }) {
+                state = .monitoring
+                record(reason, "send_finished_during_probe")
+                return
+            }
             // A replaced listener invalidates every old core session. This is
             // a reason to widen a relay repair to all servers.
             if route.replaced { scope = .all; record(reason, "endpoint_replaced") }
@@ -396,6 +426,9 @@ final class XauXatConnectionRecoveryManager: ObservableObject {
                 do { try requireResumed(reason: reason) }
                 catch { sessionUnavailable(); throw error }
                 record(reason, "chat_resumed")
+                // Unlock or a retry can win the race with the scene callback.
+                // Messages already committed by the NSE need no live event.
+                dependencies.refreshChatList()
             }
             state = .reconnectingRelays
             reconnectingAll = configurationReconnected || scope == .all
@@ -538,6 +571,27 @@ final class XauXatConnectionRecoveryManager: ObservableObject {
         if status == .unstable { record(reason, "relays_unstable", count: unhealthy) }
     }
 
+    // Only the interval before the native command returns is eligible. A
+    // registered item waiting for sndSent or a receipt cannot arm this path.
+    func directSendStarted(_ token: UUID, timeout: TimeInterval) {
+        let context = dependencies.context()
+        guard context.userId != nil, context.active, context.online,
+              dependencies.sessionState() == .running else { return }
+        let now = dependencies.now()
+        directSends[token] = DirectSend(context: context, started: now, deadline: now + max(cooldown, timeout))
+        wakeForSubscriptionChange()
+        updateLoop()
+    }
+
+    func directSendFinished(_ token: UUID, accepted: Bool) {
+        guard let send = directSends.removeValue(forKey: token) else { return }
+        let elapsed = Int(max(0, dependencies.now() - send.started))
+        if elapsed > 0 || !accepted {
+            record(.pendingWork, accepted ? "send_command_returned_seconds" : "send_command_failed_seconds", count: elapsed)
+        }
+        updateLoop()
+    }
+
     func setOutboundPending(_ pending: Bool) { outboundPending = pending; updateLoop() }
     func setSubscriptionPending(_ pending: Bool) {
         if pending && !subscriptionPending { wakeForSubscriptionChange() }
@@ -555,7 +609,7 @@ final class XauXatConnectionRecoveryManager: ObservableObject {
         loopId = nil
         scheduledSummary = nil
     }
-    private var hasPendingWork: Bool { outboundPending || subscriptionPending || needsSubscriptionScan }
+    private var hasPendingWork: Bool { outboundPending || !directSends.isEmpty || subscriptionPending || needsSubscriptionScan }
     private var needsSubscriptionScan: Bool {
         guard let subscriptionScan else { return false }
         let context = dependencies.context()
@@ -678,6 +732,12 @@ final class XauXatConnectionRecoveryManager: ObservableObject {
                 if !retryingRoute, !retryingSession, let nextRelayCheck = self.nextRelayCheck {
                     // Respect the native connect budget without sleeping past its end.
                     delay = min(delay, max(1, nextRelayCheck - self.dependencies.now()))
+                }
+                if !retryingRoute && !retryingSession {
+                    let now = self.dependencies.now()
+                    for send in self.directSends.values where send.context == context && !send.attempted && send.deadline > now {
+                        delay = min(delay, send.deadline - now)
+                    }
                 }
                 if self.needsRouteRetry { self.record(.routeRetry, "backoff", count: Int(delay.rounded(.up))) }
                 else if retryingSession { self.record(.sessionRetry, "backoff", count: Int(delay.rounded(.up))) }
@@ -831,7 +891,7 @@ final class XauXatConnectionRecoveryManager: ObservableObject {
         let context = dependencies.context()
         return "Connection recovery (current app process)\n"
             + "foreground=\(context.active) online=\(context.online) network=\(network.rawValue) profile_available=\(context.userId != nil) session=\(dependencies.sessionState().rawValue) recovery=\(state.rawValue) route_retry=\(needsRouteRetry)\n"
-            + "outbound_pending=\(outboundPending) subscription_pending=\(subscriptionPending)\n"
+            + "outbound_pending=\(outboundPending) subscription_pending=\(subscriptionPending) direct_commands=\(directSends.count)\n"
             + "session_retry=\(needsSessionRetry) unchanged_path_updates=\(unchangedPathUpdates)\n"
             + "subscription_scan=\(needsSubscriptionScan) relays=\(relayStatus.rawValue)\n"
             + events.joined(separator: "\n")

@@ -286,6 +286,7 @@ struct SimpleXApp: App {
                 NtfManager.shared.processNotificationResponse(ntfResponse)
             }
             if appState.inactive {
+                Task { await updateChats() }
                 Task {
                     do {
                         if !configurationReconnected && !startedMessaging { try await reconnectAllServers(reason: .foreground) }
@@ -293,7 +294,6 @@ struct SimpleXApp: App {
                     } catch {
                         logger.error("XauXat foreground recovery failed: \(responseError(error), privacy: .public)")
                     }
-                    await updateChats()
                     if !chatModel.showCallView && !CallController.shared.hasActiveCalls() {
                         await updateCallInvitations()
                     }
@@ -344,25 +344,20 @@ struct SimpleXApp: App {
         }
     }
 
-    private func updateChats() async {
-        do {
-            let chats = try await apiGetChatsAsync()
-            await MainActor.run { chatModel.updateChats(chats) }
-            await expirePendingXauXatContactInvites()
-            await expirePendingXauXatGroupAccesses()
-            if let id = chatModel.chatId,
-               let chat = chatModel.getChat(id),
-               !NtfManager.shared.navigatingToChat {
-                Task { await loadChat(chat: chat, im: ItemsModel.shared, clearItems: false) }
+    @MainActor private func updateChats() async {
+        guard await refreshXauXatChatList() else { return }
+        await expirePendingXauXatContactInvites()
+        await expirePendingXauXatGroupAccesses()
+        if let id = chatModel.chatId,
+           let chat = chatModel.getChat(id),
+           !NtfManager.shared.navigatingToChat {
+            Task { await loadChat(chat: chat, im: ItemsModel.shared, clearItems: false) }
+        }
+        if let ncr = chatModel.ntfContactRequest {
+            await MainActor.run { chatModel.ntfContactRequest = nil }
+            if case let .contactRequest(contactRequest) = chatModel.getChat(ncr.chatId)?.chatInfo {
+                Task { await acceptContactRequest(incognito: false, contactRequestId: contactRequest.apiId) }
             }
-            if let ncr = chatModel.ntfContactRequest {
-                await MainActor.run { chatModel.ntfContactRequest = nil }
-                if case let .contactRequest(contactRequest) = chatModel.getChat(ncr.chatId)?.chatInfo {
-                    Task { await acceptContactRequest(incognito: false, contactRequestId: contactRequest.apiId) }
-                }
-            }
-        } catch let error {
-            logger.error("apiGetChats: cannot update chats \(responseError(error))")
         }
     }
 

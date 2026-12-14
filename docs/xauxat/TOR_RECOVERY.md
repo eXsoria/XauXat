@@ -92,8 +92,8 @@ selects only current-profile relays with pending subscriptions or connecting/err
 sessions and no connected session. Pending subscriptions are eligible even if
 other subscriptions to the same relay are active: the native reconnect command
 operates at relay granularity, not individual queues. A healthy/empty snapshot
-does not probe, reconnect or rotate Tor. Summary failure is surfaced without a
-global fallback. Each selected relay has a 15-second cooldown; a command failure
+alone does not trigger a probe or reconnect. Summary failure is surfaced without
+a global fallback. Each selected relay has a 15-second cooldown; a command failure
 does not prevent attempts for the other selected relays. There is no periodic
 NEWNYM based on elapsed retries. Core acknowledgements, queue management and
 ordinary reconnects remain owned by the native core. A still-connecting session
@@ -280,6 +280,33 @@ outbox changes, and lifecycle/profile/store/authentication cancellation. Physica
 acceptance must cover repeated Wi-Fi/mobile handovers, a brief airplane-mode
 interruption and a mobile-only period with the app open and no outbound messages.
 Carrier filtering and coverage loss remain possible; bridges are not included.
+
+### Direct sends and foreground previews
+
+The composer shows **Sending…** after one second. This timer covers the whole
+operation and does not indicate which cryptographic or network stage is running.
+For a non-live direct send without files, recovery separately watches the
+interval from native command submission to its result. If it exceeds the
+interactive command timeout (normally 20 seconds on Wi-Fi, 30 on cellular),
+a fresh summary showing connected sessions with no outstanding relay problems
+permits one forced Tor check and global reconnect for the stalled commands.
+An existing global cooldown or native connection budget still takes precedence.
+The app checks that the original command is still pending after the probe.
+It never resubmits the message. An already accepted send waiting for relay
+confirmation does not qualify. The journal includes an aggregate direct command
+count, a stall marker and elapsed seconds for slow command results.
+
+On returning from suspension, including after unlocking or retrying activation,
+read chat previews from the open store without waiting for relay reconnection.
+The notification extension may already have written the latest message without
+a corresponding live event in the app. Discard results after a store, profile,
+lock or session change. Retry once if the list changed during the read.
+
+On device, receive a message with the app suspended, then unlock from the app
+icon without tapping the notification. Verify the newest preview and unread
+count on the Chats screen before opening a conversation. Repeat while a second
+message arrives during unlock. For an affected direct send, check that only
+one message appears and compare command timing to relay status in diagnostics.
 
 The outbound tracker finishes at `sndSent` as well as a receipt/error status.
 Thus missing delivery receipts (`Sent to relay` versus `Delivered`) do not by

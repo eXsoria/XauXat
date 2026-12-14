@@ -131,6 +131,9 @@ func recoverXauXatSessionAfterAuthentication() -> Task<Void, Never>? {
     return Task {
         guard xauXatAppIsForeground(), model.contentViewAccessAuthenticated,
               model.currentUser?.userId == userId, xauXatStorageScope() == scope else { return }
+        if xauXatRecoverySessionState() == .running {
+            Task { await refreshXauXatChatList() }
+        }
         do { try await XauXatConnectionRecoveryManager.shared.reconnect(.all, reason: .foreground) }
         catch { logger.error("XauXat post-authentication session recovery could not complete") }
     }
@@ -210,7 +213,8 @@ extension XauXatConnectionRecoveryManager {
                         && xauXatRecoverySessionState() == .suspended
                 }) { continuation.resume() }
             }
-        }
+        },
+        refreshChatList: { Task { await refreshXauXatChatList() } }
     ))
 
     var connectionLabel: LocalizedStringKey {
@@ -767,8 +771,48 @@ func apiGetChats() throws -> [ChatData] {
 }
 
 func apiGetChatsAsync() async throws -> [ChatData] {
-    let userId = try currentUserId("apiGetChats")
-    return try apiChatsResponse(await chatSendCmd(.apiGetChats(userId: userId)))
+    try await apiGetChatsAsync(userId: currentUserId("apiGetChats"))
+}
+
+private func apiGetChatsAsync(userId: Int64) async throws -> [ChatData] {
+    let response: ChatResponse0 = try await chatSendCmd(.apiGetChats(userId: userId))
+    guard case let .apiChats(user, chats) = response, user.userId == userId else { throw response.unexpected }
+    return chats
+}
+
+/// Read previews already stored by the notification extension as soon as the
+/// selected store is available. Relay reconnection can continue independently.
+@MainActor @discardableResult
+func refreshXauXatChatList() async -> Bool {
+    let model = ChatModel.shared
+    guard let userId = model.currentUser?.userId else { return false }
+    let scope = xauXatStorageScope()
+    let request = UUID()
+    func available() -> Bool {
+        !Task.isCancelled && xauXatAppIsForeground() && model.currentUser?.userId == userId
+            && xauXatStorageScope() == scope && xauXatRecoverySessionState() == .running
+            && chatControllerMatchesCurrentStorage()
+    }
+    guard available() else { return false }
+    model.chatListRefreshID = request
+    for attempt in 0..<2 {
+        let revision = model.chatListRevision
+        do {
+            let chats = try await apiGetChatsAsync(userId: userId)
+            guard available(), model.chatListRefreshID == request else { return false }
+            // An incoming event or read may have changed the list while the
+            // query was in flight. Fetch again instead of undoing that event.
+            guard model.chatListRevision == revision else { continue }
+            model.applyForegroundChats(chats)
+            return true
+        } catch {
+            guard attempt == 0 else { break }
+            try? await Task.sleep(nanoseconds: 250_000_000)
+            guard available(), model.chatListRefreshID == request else { return false }
+        }
+    }
+    logger.error("XauXat could not refresh foreground chat previews")
+    return false
 }
 
 private func apiChatsResponse(_ r: ChatResponse0) throws -> [ChatData] {
@@ -1009,7 +1053,8 @@ func apiSendMessages(type: ChatType, id: Int64, scope: GroupChatScope?, sendAsGr
     let cmd: ChatCommand = .apiSendMessages(type: type, id: id, scope: scope, sendAsGroup: sendAsGroup, live: live, ttl: ttl, sign: sign, composedMessages: composedMessages)
     let hasAttachment = composedMessages.contains { $0.fileSource != nil }
     let start = ProcessInfo.processInfo.systemUptime
-    let items = await processSendMessageCmd(toChatType: type, cmd: cmd)
+    let items = await processSendMessageCmd(toChatType: type, cmd: cmd,
+                                            watchDirectSend: type == .direct && !live && !hasAttachment)
     if hasAttachment {
         let elapsed = Int((ProcessInfo.processInfo.systemUptime - start) * 1000)
         logger.info("Attachment send command completed in \(elapsed, privacy: .public) ms")
@@ -1017,15 +1062,25 @@ func apiSendMessages(type: ChatType, id: Int64, scope: GroupChatScope?, sendAsGr
     return items
 }
 
-private func processSendMessageCmd(toChatType: ChatType, cmd: ChatCommand) async -> [ChatItem]? {
+private func processSendMessageCmd(toChatType: ChatType, cmd: ChatCommand, watchDirectSend: Bool = false) async -> [ChatItem]? {
     let deliveryToken = OutboundDeliveryManager.shared.beginSend()
+    if watchDirectSend {
+        await MainActor.run {
+            let network = ChatModel.shared.networkInfo.networkType
+            let multiplier: TimeInterval = network == .cellular || network == .none ? 1.5 : 1
+            let timeout = TimeInterval(getNetCfg().tcpTimeout.interactiveTimeout) / 1_000_000 * multiplier
+            XauXatConnectionRecoveryManager.shared.directSendStarted(deliveryToken, timeout: timeout)
+        }
+    }
     let r: APIResult<ChatResponse1> = await chatApiSendCmd(cmd, bgTask: false)
     if case let .result(.newChatItems(_, aChatItems)) = r {
+        if watchDirectSend { await XauXatConnectionRecoveryManager.shared.directSendFinished(deliveryToken, accepted: true) }
         let cItems = aChatItems.map { $0.chatItem }
         OutboundDeliveryManager.shared.register(deliveryToken, itemIds: cItems.map(\.id))
         return cItems
     }
 
+    if watchDirectSend { await XauXatConnectionRecoveryManager.shared.directSendFinished(deliveryToken, accepted: false) }
     OutboundDeliveryManager.shared.commandFailed(deliveryToken)
     if toChatType == .direct, let networkErrorAlert = networkErrorAlert(r) {
         await MainActor.run { showAlert(networkErrorAlert) }
