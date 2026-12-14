@@ -18,6 +18,37 @@ func xauXatIsOneTimeVoice(_ item: ChatItem) -> Bool {
     item.content.msgContent?.isVoice == true && item.file?.fileName.hasPrefix(xauXatVoiceOncePrefix) == true
 }
 
+struct VoicePlaybackSpeedButton: View {
+    @Environment(\.colorScheme) private var colorScheme
+    @AppStorage(AudioPlayer.Speed.preferenceKey) private var speed = AudioPlayer.Speed.normal
+    let player: AudioPlayer
+
+    var body: some View {
+        let color = xauXatChampagne(colorScheme)
+        let label = speed.rate.formatted(.number.precision(.fractionLength(0...1))) + "\u{00D7}"
+        return Button {
+            let next = speed.next
+            speed = next
+            player.messageSpeed = next
+        } label: {
+            Text(verbatim: label)
+                .font(.system(size: 13, weight: .bold, design: .rounded).monospacedDigit())
+                .foregroundColor(color)
+                .frame(width: 44, height: 24)
+                .background(color.opacity(0.16), in: Capsule())
+                .frame(height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Playback speed")
+        .accessibilityValue(Text(verbatim: label))
+        .accessibilityHint("Cycles through normal, one and a half, and double speed.")
+        .accessibilityIdentifier("voice.playback.speed")
+        .onAppear { player.messageSpeed = speed }
+        .onChange(of: speed) { player.messageSpeed = $0 }
+    }
+}
+
 struct XauXatOneTimeVoiceView: View {
     @EnvironmentObject private var chatModel: ChatModel
     @EnvironmentObject private var theme: AppTheme
@@ -52,8 +83,9 @@ struct XauXatOneTimeVoiceView: View {
                 Image(systemName: "1.circle").accessibilityHidden(true)
                 if item.chatDir.sent {
                     Text("Listen once")
-                } else if player != nil {
+                } else if let player {
                     Button("Stop playback", action: stop)
+                    VoicePlaybackSpeedButton(player: player)
                 } else if consumed {
                     Text("Opened")
                 } else if let source = getLoadedFileSource(item.file) {
@@ -95,6 +127,7 @@ struct XauXatOneTimeVoiceView: View {
         do {
             let data = try getFileData(path, source.cryptoArgs)
             let audio = AudioPlayer(onTimer: { _ in }, onFinishPlayback: stop)
+            audio.messageSpeed = .preferred
             activeSource = path
             chatModel.stopPreviousRecPlay = path
             AudioPlayer.changeAudioSession(true)
@@ -144,8 +177,11 @@ struct CIVoiceView: View {
             if smallViewSize != nil {
                 HStack(spacing: 10) {
                     player()
-                    playerTime()
-                        .allowsHitTesting(false)
+                    if playbackState != .noPlayback, let audioPlayer {
+                        VoicePlaybackSpeedButton(player: audioPlayer)
+                    } else {
+                        playerTime().allowsHitTesting(false)
+                    }
                     if .playing == playbackState || (playbackTime ?? 0) > 0 || !allowMenu {
                         playbackSlider()
                     }
@@ -165,7 +201,14 @@ struct CIVoiceView: View {
         let source = getLoadedFileSource(recordingFile)
         let color = xauXatChampagne(colorScheme)
         return HStack(alignment: .top, spacing: 5) {
-            senderAvatar(color)
+            Group {
+                if playbackState != .noPlayback, let audioPlayer {
+                    VoicePlaybackSpeedButton(player: audioPlayer)
+                } else {
+                    senderAvatar(color)
+                }
+            }
+            .frame(width: 44, height: 44)
             player()
             VStack(alignment: .trailing, spacing: 0) {
                 VoiceMessageWaveform(
@@ -702,6 +745,7 @@ struct VoiceMessagePlayer: View {
                 notifyStateChange()
             }
         )
+        audioPlayer?.messageSpeed = .preferred
         let minimumDuration = AudioPlayer.minimumVoiceMessageDuration(recordingTime)
         guard audioPlayer?.start(fileSource: recordingSource, at: playbackTime, minimumDuration: minimumDuration) == true else {
             stopPlayback()

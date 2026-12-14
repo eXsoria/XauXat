@@ -63,3 +63,35 @@
 "Connecting for %lld seconds" = "A estabelecer ligação há %lld segundos";
 "The call has been answered. Connecting both devices." = "A chamada foi atendida. A estabelecer ligação entre os dois dispositivos.";
 "Still connecting. You can wait or end the call." = "Ainda a estabelecer ligação. Podes aguardar ou terminar a chamada.";
+
+/* Voice messages and local filter preview. */
+"Playback speed" = "Velocidade de reprodução";
+"Cycles through normal, one and a half, and double speed." = "Alterna entre velocidade normal, uma vez e meia e o dobro.";
+"Try voice filters" = "Testar filtros de voz";
+"Try your voice" = "Testa a tua voz";
+"Voice effects" = "Efeitos de voz";
+"Voice filter" = "Filtro de voz";
+"Background sound" = "Som de fundo";
+"Rain" = "Chuva";
+"Outside" = "Exterior";
+"Record a sample" = "Gravar amostra";
+"Record again" = "Gravar novamente";
+"Record up to 5 seconds to hear the filter. Your sample stays on this device and is deleted when you leave." = "Grava até 5 segundos para ouvires o filtro. A amostra fica neste dispositivo e é apagada ao sair.";
+"Stop and listen" = "Parar e ouvir";
+"Listen with filter" = "Ouvir com filtro";
+"Listen to original" = "Ouvir original";
+"Stop preview" = "Parar pré-escuta";
+"Unable to preview voice" = "Não foi possível ouvir a pré-escuta";
+"Allow microphone access in Settings to test your voice." = "Permite o acesso ao microfone nas Definições para testares a tua voz.";
+"Record a short phrase and try again." = "Grava uma frase curta e tenta novamente.";
+"Voice masking" = "Disfarçar a voz";
+"Mask voice" = "Disfarçar a voz";
+"Choose a voice" = "Escolhe uma voz";
+"Previews are rendered and played only on this device. Veil is included with Free." = "A pré-escuta é processada e reproduzida apenas neste dispositivo. O plano Free inclui o Veil.";
+"Use this preset next time" = "Usar este filtro da próxima vez";
+"Your choice is saved only when this is enabled. Audio previews are never kept." = "Ativa esta opção para guardar a tua escolha. As pré-escutas são eliminadas.";
+"Paused" = "Em pausa";
+"Apply" = "Aplicar";
+"Done" = "Concluído";
+"Cancel" = "Cancelar";
+"Off" = "Desativado";

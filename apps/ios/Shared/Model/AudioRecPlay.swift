@@ -100,11 +100,11 @@ struct XauXatVoiceMask {
         _ = excludeFromSystemBackup(recordingURL)
     }
 
-    static func previewData(from recordingURL: URL, preset: XauXatVoiceMaskPreset) throws -> Data {
+    static func previewData(from recordingURL: URL, preset: XauXatVoiceMaskPreset, ambience: XauXatCallAmbience = .off) throws -> Data {
         let previewURL = FileManager.default.temporaryDirectory
             .appendingPathComponent("xauxat-voice-preview-\(UUID().uuidString).m4a")
         defer { try? FileManager.default.removeItem(at: previewURL) }
-        try render(from: recordingURL, to: previewURL, preset: preset)
+        try render(from: recordingURL, to: previewURL, preset: preset, ambience: ambience)
         return try Data(contentsOf: previewURL, options: .mappedIfSafe)
     }
 
@@ -512,6 +512,36 @@ class AudioRecorder: NSObject, AVAudioRecorderDelegate {
 }
 
 class AudioPlayer: NSObject, AVAudioPlayerDelegate {
+    enum Speed: String {
+        case normal, fast, double
+        static let preferenceKey = "xauxat.voiceMessage.playbackSpeed"
+
+        static var preferred: Self {
+            Self(rawValue: UserDefaults.standard.string(forKey: preferenceKey) ?? "") ?? .normal
+        }
+
+        var rate: Float {
+            switch self {
+            case .normal: 1
+            case .fast: 1.5
+            case .double: 2
+            }
+        }
+
+        var next: Self {
+            switch self {
+            case .normal: .fast
+            case .fast: .double
+            case .double: .normal
+            }
+        }
+    }
+
+    // Only message players opt in. Effects and unsent recordings stay at 1x.
+    var messageSpeed: Speed? {
+        didSet { audioPlayer?.rate = messageSpeed?.rate ?? 1 }
+    }
+
     static func minimumVoiceMessageDuration(_ declaredDuration: TimeInterval) -> TimeInterval {
         // The duration stored with a message is rounded to seconds.
         declaredDuration > 0 ? max(0.1, declaredDuration - 1) : 0
@@ -567,6 +597,10 @@ class AudioPlayer: NSObject, AVAudioPlayerDelegate {
     private func start(_ player: AVAudioPlayer, at: TimeInterval?) -> Bool {
         stop()
         player.delegate = self
+        if let messageSpeed {
+            player.enableRate = true
+            player.rate = messageSpeed.rate
+        }
         if let at, at.isFinite, at >= 0, at < player.duration { player.currentTime = at }
         guard player.prepareToPlay(), activatePlayback(), player.play() else {
             Self.changeAudioSession(false)
