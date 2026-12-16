@@ -13,7 +13,8 @@ from unittest.mock import patch
 spec = importlib.util.spec_from_file_location("notification_configuration", Path(__file__).with_name("verify-notification-configuration.py"))
 config = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(config)
-ADDRESS = "ntf://Q__L3KOO1Oqe7_3Cgg0q6mwpVE6Rd2FAAGdGWZegmjQ=@nft.exsoria.pt:8443"
+ONION = "pu3uz3ghvhv2m4yonybzgstsxht4bvkw7gjga2waexfd2hcrpj6664id.onion"
+ADDRESS = f"ntf://Q__L3KOO1Oqe7_3Cgg0q6mwpVE6Rd2FAAGdGWZegmjQ=@{ONION}:8443"
 ENCODED = base64.b64encode(ADDRESS.encode()).decode()
 
 
@@ -52,8 +53,16 @@ class NotificationConfigurationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             config.verify_profile_settings(project)
 
-    def test_pinned_public_endpoint(self):
+    def test_pinned_onion_endpoint(self):
         self.assertEqual(config.validate_server(ENCODED), ADDRESS)
+        self.assertEqual(config.release_server(), ADDRESS)
+
+    def test_production_override_cannot_change_pinned_ca(self):
+        changed = base64.b64encode(ADDRESS.replace("Q__L", "A__L").encode()).decode()
+        with tempfile.TemporaryDirectory() as directory:
+            app = self.make_app(Path(directory), changed)
+            with self.assertRaisesRegex(ValueError, "differs from Release"):
+                config.verify_app(app, True, True, True)
 
     def test_invalid_endpoints(self):
         values = ("", "$(XAUXAT_NTF_SERVER_B64)", "!invalid!", None)
@@ -65,7 +74,13 @@ class NotificationConfigurationTests(unittest.TestCase):
             ADDRESS.replace(":8443", ":invalid"),
             ADDRESS + "/unexpected",
             ADDRESS + "?token=unexpected",
-            ADDRESS.replace("nft.exsoria.pt", "nft. exsoria.pt"),
+            ADDRESS.replace(ONION, "nft.exsoria.pt"),
+            ADDRESS.replace(ONION, "nft.exsoria.pt," + ONION),
+            ADDRESS.replace(ONION, "a" * 56 + ".onion"),
+            ADDRESS.replace(ONION, "a" + ONION[1:]),
+            ADDRESS.replace(ONION, ONION[:-7] + "a.onion"),
+            ADDRESS.replace(":8443", ""),
+            ADDRESS.replace(ONION, ONION + ".example.org"),
         )
         for value in (*values, *(base64.b64encode(address.encode()).decode() for address in addresses)):
             with self.subTest(value=value), self.assertRaises(ValueError):

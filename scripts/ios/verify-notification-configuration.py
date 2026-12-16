@@ -4,12 +4,12 @@
 import argparse
 import base64
 import binascii
+import hashlib
 from pathlib import Path
 import plistlib
 import re
 import subprocess
 import sys
-from urllib.parse import urlsplit
 
 FILTERING = "com.apple.developer.usernotifications.filtering"
 SERVER_KEY = "XauXatNotificationServerBase64"
@@ -26,26 +26,20 @@ def validate_server(encoded):
         raise ValueError("notification server setting is empty or unresolved")
     try:
         address = base64.b64decode(encoded, validate=True).decode("ascii")
-        parsed = urlsplit(address)
-        fingerprint, host = parsed.netloc.split("@")
-        digest = base64.b64decode(fingerprint, altchars=b"-_", validate=True)
-        if (
-            parsed.scheme != "ntf"
-            or len(digest) != 32
-            or parsed.path
-            or parsed.query
-            or parsed.fragment
-            or not host
-            or not parsed.hostname
-            or parsed.password is not None
-            or (":" in host and parsed.port is None)
-            or any(char.isspace() for char in address)
-        ):
-            raise ValueError("expected an NTF address with a SHA-256 CA fingerprint")
-        if parsed.port is not None and parsed.port == 0:
-            raise ValueError("notification server port must be between 1 and 65535")
+        # The managed iOS transport requires a v3 onion. Check the actual
+        # service identity encoding before archiving, including local overrides.
+        match = re.fullmatch(r"ntf://([A-Za-z0-9_-]{43}=)@([a-z2-7]{56})[.]onion:([1-9][0-9]{0,4})", address)
+        if not match or int(match[3]) > 65535:
+            raise ValueError("expected a single NTF onion v3 endpoint with a port")
+        fingerprint = base64.urlsafe_b64decode(match[1])
+        if base64.urlsafe_b64encode(fingerprint).decode() != match[1]:
+            raise ValueError("invalid CA fingerprint")
+        identity = base64.b32decode(match[2].upper())
+        checksum = hashlib.sha3_256(b".onion checksum" + identity[:32] + bytes([3])).digest()[:2]
+        if identity[34] != 3 or identity[32:34] != checksum:
+            raise ValueError("invalid onion v3 checksum or version")
     except (ValueError, UnicodeError, binascii.Error) as error:
-        raise ValueError("invalid notification server address") from error
+        raise ValueError("invalid NTF onion v3 address or CA fingerprint") from error
     return address
 
 
@@ -74,13 +68,17 @@ def verify_profile_settings(project):
         raise ValueError("Release manual signing settings must cover the app, NSE and share extension")
 
 
-def verify_source():
-    verify_profile_settings((ROOT / "apps/ios/SimpleX.xcodeproj/project.pbxproj").read_text())
+def release_server():
     config = (ROOT / "apps/ios/Release.xcconfig").read_text()
     setting = re.search(r"^XAUXAT_NTF_SERVER_B64\s*=\s*(\S+)", config, re.MULTILINE)
     if setting is None:
         raise ValueError("Release notification server is not configured")
-    address = validate_server(setting[1])
+    return validate_server(setting[1])
+
+
+def verify_source():
+    verify_profile_settings((ROOT / "apps/ios/SimpleX.xcodeproj/project.pbxproj").read_text())
+    address = release_server()
     entitlements = read_plist(ROOT / "apps/ios/SimpleX NSE/SimpleX NSE.entitlements")
     if entitlements.get(FILTERING) is not True:
         raise ValueError("NSE source entitlement must enable notification filtering")
@@ -106,7 +104,9 @@ def verify_app(app, require_configured, signed, production):
     if len(set(settings)) != 1:
         raise ValueError("main app, NSE and share extension use different notification servers")
     if require_configured or settings[0]:
-        validate_server(settings[0])
+        address = validate_server(settings[0])
+        if production and address != release_server():
+            raise ValueError("production notification endpoint differs from Release.xcconfig")
     if signed:
         main_entitlements = signed_entitlements(app)
         nse_entitlements = signed_entitlements(nse)

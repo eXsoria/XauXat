@@ -99,8 +99,9 @@ events. These uses follow Apple's
 `verify-first-party-privacy.py` checks each built bundle against its reviewed
 manifest in device/simulator CI and again in the exported IPA before upload.
 
-Release builds include `nft.exsoria.pt:8443` and its public pinned CA fingerprint
-by default. Remove any stale empty `XAUXAT_NTF_SERVER_B64` override from
+Release builds use the pinned XauXat NTF onion v3 service on port 8443.
+The production archive must match the endpoint in `Release.xcconfig`.
+Remove any stale `XAUXAT_NTF_SERVER_B64` override from
 `apps/ios/Local.xcconfig` before archiving. Never copy the server's APNs `.p8`
 key into the app or CI: that key cannot sign an iOS application.
 
