@@ -1369,7 +1369,7 @@ final class ChatModel {
             if f.clock >= 100 + 200 { f.failed = [] }
             try await Task.sleep(nanoseconds: 2_000_000)
         }
-        require(f.manager.relayStatus == .stable && f.manager.diagnosticText.contains("relays=stable"), "Relays start out as stable")
+        require(f.manager.relayStatus == .stable && f.manager.diagnosticText.contains("relays=unverified"), "No warning or health claim before the first summary")
         f.manager.subscriptionsNeedRecovery()
         try await until { f.manager.state == .idle && f.summaryCount >= 3 }
         let afterFirstScan = Array(seen.drop { $0 == .stable })
@@ -1378,6 +1378,8 @@ final class ChatModel {
         require(afterFirstScan.firstIndex(of: .unstable)! > afterFirstScan.firstIndex(of: .connecting)!, "Unstable follows connecting")
         require(f.manager.relayStatus == .stable && f.manager.diagnosticText.contains("relays=stable"), "A healthy summary makes the relays stable again")
         require(f.manager.diagnosticText.contains("pendingWork relays_unstable"), "Becoming unstable is recorded")
+        f.manager.pause()
+        require(f.manager.diagnosticText.contains("relays=unverified"), "Pausing invalidates the last summary")
 
         let g = RecoveryFixture()
         g.sleep = { delay in g.clock += delay; try await Task.sleep(nanoseconds: 2_000_000) }

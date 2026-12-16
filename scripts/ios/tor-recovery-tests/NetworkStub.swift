@@ -1,8 +1,10 @@
 import Foundation
 
 // Controlled monitor snapshots for the unmodified production NetworkObserver.
-public struct NWInterface {
+public struct NWInterface: Equatable {
     public enum InterfaceType { case wiredEthernet, wifi, cellular, other }
+    public let type: InterfaceType
+    public let index: Int
 }
 public struct NWPath: Equatable {
     public enum Status { case satisfied, unsatisfied }
@@ -11,9 +13,16 @@ public struct NWPath: Equatable {
     public let route: Int
     public let supportsIPv4: Bool
     public let supportsIPv6: Bool
-    public init(_ status: Status, _ interface: NWInterface.InterfaceType, route: Int, ipv4: Bool = true, ipv6: Bool = true) {
+    public let availableInterfaces: [NWInterface]
+    public let gateways: [Int]
+    public let revision: Int
+    public init(_ status: Status, _ interface: NWInterface.InterfaceType, route: Int, ipv4: Bool = true, ipv6: Bool = true,
+                revision: Int = 0, index: Int = 1, gateways: [Int]? = nil) {
         self.status = status; self.interface = interface; self.route = route
         self.supportsIPv4 = ipv4; self.supportsIPv6 = ipv6
+        self.availableInterfaces = [NWInterface(type: interface, index: index)]
+        self.gateways = gateways ?? [route]
+        self.revision = revision
     }
     public func usesInterfaceType(_ type: NWInterface.InterfaceType) -> Bool { interface == type }
 }

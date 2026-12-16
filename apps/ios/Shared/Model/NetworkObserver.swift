@@ -55,12 +55,11 @@ class NetworkObserver {
         )
         let infoChanged = prevInfo != info
         let pathChanged = prevPath != path
+        let wifiUpdate = pathChanged && !infoChanged && info.online && info.networkType == .wifi
+            && prevPath.map { sameWiFiRouteHints($0, path) } == true
         let ipv6Only = path.supportsIPv6 && !path.supportsIPv4
         prevInfo = info
         prevPath = path
-        // Compare the complete path, not only Wi-Fi/cellular availability: a
-        // real change on the same interface still invalidates old connections.
-        // Repeated equal snapshots must not cancel a working recovery attempt.
         DispatchQueue.main.async {
             ChatModel.shared.networkInfo = info
             let network: XauXatConnectionRecoveryManager.Network
@@ -71,7 +70,9 @@ class NetworkObserver {
             default: network = .other
             }
             if pathChanged {
-                XauXatConnectionRecoveryManager.shared.networkChanged(online: info.online, network: network, ipv6Only: ipv6Only)
+                XauXatConnectionRecoveryManager.shared.networkChanged(
+                    online: info.online, network: network, ipv6Only: ipv6Only, matchingWiFiRoute: wifiUpdate
+                )
             } else {
                 XauXatConnectionRecoveryManager.shared.networkUnchanged()
             }
@@ -83,6 +84,18 @@ class NetworkObserver {
                 catch { logger.error("XauXat could not update core network availability") }
             }
         }
+    }
+
+    // NWPath equality includes more than the route. An update with matching
+    // hints still merits a subscription check (two networks can share a
+    // gateway). Keep the endpoints local to this comparison.
+    private func sameWiFiRouteHints(_ old: NWPath, _ new: NWPath) -> Bool {
+        func interfaces(_ path: NWPath) -> Set<Int> {
+            Set(path.availableInterfaces.filter { path.usesInterfaceType($0.type) }.map(\.index))
+        }
+        return old.supportsIPv4 == new.supportsIPv4 && old.supportsIPv6 == new.supportsIPv6
+            && old.usesInterfaceType(.other) == new.usesInterfaceType(.other)
+            && interfaces(old) == interfaces(new) && Set(old.gateways) == Set(new.gateways)
     }
 
     private func networkTypeFromPath(_ path: NWPath) -> UserNetworkType {
