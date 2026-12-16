@@ -15,13 +15,33 @@ This deployment runs the SimpleX notification server pinned to the same protocol
    docker compose ps
    ```
 
-5. Export the generated server identity and iOS build setting:
+5. Publish the NTF listener as a dedicated Tor v3 onion service. On the host, check
+   `docker compose port ntf 443` and verify the NTF TLS listener is reachable
+   on loopback. Use the actual host port on the right. The sample Compose
+   file uses 443 and the existing XauXat deployment uses 8443.
 
-   ```bash
-   ./print-app-setting.sh
+   ```text
+   HiddenServiceDir /var/lib/tor/xauxat-ntf/
+   HiddenServiceVersion 3
+   HiddenServicePort 8443 127.0.0.1:443
    ```
 
-6. Put the printed `XAUXAT_NTF_SERVER_B64 = ...` line in the developer-local `apps/ios/Local.xcconfig`. In CI, store only the base64 endpoint as a protected variable and pass it as the `XAUXAT_NTF_SERVER_B64` Xcode build setting. The endpoint contains a public server fingerprint, not an APNs credential.
+   Verify the Tor configuration and reload the service. Back up the service
+   directory encrypted alongside the NTF state. Only the `hostname` file is
+   public. Keep the existing NTF CA, public hostname and APNs settings intact.
+   Check the onion through a separate Tor client using the pinned CA and
+   ALPN `ntf/1` before updating iOS.
+6. Generate the endpoint using the public onion hostname.
+
+   ```bash
+   ./print-app-setting.sh "$(sudo cat /var/lib/tor/xauxat-ntf/hostname)"
+   ```
+
+   Update `XAUXAT_NTF_SERVER_B64` in `apps/ios/Release.xcconfig` and the
+   pinned endpoint regression fixture. Verify with
+   `python3 scripts/ios/test-notification-configuration.py` from the repo root.
+   Confirm registration after upgrading a device with a pending registration
+   and after a clean install. Test Instant and Periodic separately.
 
 The app deliberately configures no notification server when that setting is absent or invalid. It does not fall back to the SimpleX-operated notification servers.
 
