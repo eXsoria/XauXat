@@ -1,12 +1,11 @@
-XauXat 0.0.1 (361)
+XauXat 0.0.1 (363)
 
-- Improves incoming-message recovery after backgrounding, notification registration, Tor reconnects, and connections on IPv6-only networks.
-- Shows progress after answering a call and tries to recover an active call when the network changes.
-- Preserves text and voice drafts when sending is interrupted and continues tracking delivery after temporary warnings.
-- Restores long conversation-list scrolling and improves conversation actions, VoiceOver labels, and localized PIN entry.
+- Improves recovery when a direct message stalls and refreshes conversation previews after unlock.
+- Keeps relay sessions connected when a Wi-Fi update leaves the route unchanged.
+- Adds a separate six-digit PIN for each profile's vault. Existing vaults require authentication before PIN setup.
+- Adds 1x, 1.5x and 2x voice message playback and local previews for voice effects.
 
 What to test
-- On two iPhones, send messages while one phone is locked or the app is in the background. Reopen the receiver without sending a reply, and check that queued messages arrive without duplicates.
-- Place a call between two phones running build 361. Switch one phone between Wi-Fi and mobile data during the call, and check that audio returns and the selected audio output is preserved.
-- In a long conversation list, swipe vertically from a row in both directions. Check pull-to-reveal search and horizontal row actions. Verify the More action with VoiceOver.
-- Switch conversations while sending a voice note, and retry a failed send. Check that the right draft and delivery status are preserved.
+- On two iPhones, send a message on Wi-Fi, then switch to mobile data. Check delivery on both phones and look for duplicates. Unlock the receiving phone and check the preview and unread count without replying.
+- Set different vault PINs in two profiles. Open a saved message, put the app in the background, then check that the vault locks again.
+- Change playback speed midway through a voice message. Compare the original and processed sound of a paused recording, close the preview and check that the draft is still there.
