@@ -98,6 +98,35 @@ final class StealthTests: XCTestCase {
         expect("fixture.call", "Call stealth / on / neural")
         expect("fixture.initialPath", "Initial path neural")
     }
+    func testMessagePlaybackSpeed() {
+        app.launchArguments.append("speed-check")
+        open("New player")
+        for value in ["1.0", "1.5", "2.0"] {
+            open("Check rate")
+            expect("fixture.result", "Rate " + value)
+            if value != "2.0" { choose("voice.playback.speed") }
+        }
+        open("New player")
+        open("Check rate")
+        expect("fixture.result", "Rate 2.0")
+        choose("voice.playback.speed")
+        open("Check rate")
+        expect("fixture.result", "Rate 1.0")
+    }
+
+    func testVoiceSampleCanBeComparedAndDiscarded() {
+        open("Voice note settings")
+        setToggle("xauxat voice mask", enabled: true)
+        choose("voice.test.record")
+        XCTAssertTrue(app.buttons["voice.test.filtered"].waitForExistence(timeout: 20))
+        choose("voice.test.original")
+        choose("voice.test.filtered")
+        app.buttons["Done"].tap()
+        open("Voice note settings")
+        XCTAssertTrue(app.buttons["voice.test.record"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["voice.test.original"].exists)
+    }
+
     func testNormalVoiceNotesOfferStealth() {
         open("Voice note settings")
         setToggle("xauxat voice mask", enabled: true)
@@ -116,6 +145,8 @@ final class StealthTests: XCTestCase {
     }
     func testRecordingStealthRendersWithBundledModel() {
         open("Recording effects")
+        choose("voice.recording.original")
+        choose("voice.recording.preview.veil")
         choose("voice.recording.preset.stealth")
         snapshot("recording-stealth-option")
         app.buttons["Apply"].tap()

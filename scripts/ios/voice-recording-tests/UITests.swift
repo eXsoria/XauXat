@@ -31,6 +31,7 @@ final class VoiceRecordingTests: XCTestCase {
                        "Preview did not finish: \(phase.label); \(recordingError.label)")
         if canResume {
             XCTAssertTrue(app.buttons["voice.resume"].isHittable)
+            XCTAssertTrue(app.buttons["voice.paused.filters"].isHittable)
         } else {
             XCTAssertFalse(app.buttons["voice.resume"].exists, "The completed recorder cannot resume past the limit")
         }

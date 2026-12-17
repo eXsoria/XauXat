@@ -1,6 +1,6 @@
 """Build the production effect menus and LLVC renderer without chat networking.
 
-Only call transport, entitlements, and preview playback are fixture adapters.
+Only call transport, entitlements, and chat services are fixture adapters.
 The model, voice-mask selection, effect menus, and file renderer are production.
 """
 from pathlib import Path
@@ -33,7 +33,9 @@ compose = root / "apps/ios/Shared/Views/Chat/ComposeMessage"
 audio = (root / "apps/ios/Shared/Model/AudioRecPlay.swift").read_text(encoding="utf-8")
 device = (call / "XauXatRealtimeAudioDevice.swift").read_text(encoding="utf-8")
 picker = (compose / "ComposeVoiceView.swift").read_text(encoding="utf-8")
-sources = ["import AVFoundation\nimport CoreML\nimport SwiftUI\nimport UIKit"]
+sources = ["import AVFoundation\nimport CoreML\nimport SwiftUI\nimport UIKit\nimport OSLog"]
+voice = (compose.parent / "ChatItem/CIVoiceView.swift").read_text(encoding="utf-8")
+sources += [declaration(audio, "class AudioPlayer:"), declaration(voice, "struct VoicePlaybackSpeedButton:")]
 sources += [declaration(audio, marker) for marker in (
     "enum XauXatVoiceMaskError:", "enum XauXatVoiceMaskPreset:",
     "func xauXatBoostMaskedVoice(", "struct XauXatVoiceMask {")]
@@ -42,6 +44,7 @@ sources += [declaration(device, marker) for marker in (
     "final class XauXatCallAmbienceMixer {")]
 sources += [(call / "XauXatLLVCCapture.swift").read_text(encoding="utf-8")]
 sources += [declaration((call / "ActiveCallView.swift").read_text(encoding="utf-8"), "private struct XauXatRealtimeVoiceMaskingView:").replace("private struct", "struct", 1)]
+sources += [(compose / "VoicePreview.swift").read_text(encoding="utf-8").replace("import SimpleXChat", "")]
 sources += [declaration(picker, "private struct XauXatVoiceMaskPickerView:").replace("private struct", "struct", 1)]
 settings = declaration((compose / "ComposeView.swift").read_text(encoding="utf-8"), "private var voiceNoteSettings:")
 sources += ["extension HarnessView {\n" + settings.replace("private var", "var", 1) + "\n}"]

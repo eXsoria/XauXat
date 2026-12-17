@@ -39,6 +39,7 @@ for variant in Release Debug Missing; do
   xcrun simctl bootstatus "$udid" -b
   xcrun simctl uninstall "$udid" pt.exsoria.voice-harness || true
   xcrun simctl install "$udid" "$app"
+  xcrun simctl privacy "$udid" grant microphone pt.exsoria.voice-harness
   set +e
   xcodebuild -project "$temp/$variant/project/VoiceHarness.xcodeproj" -scheme VoiceHarness \
     -configuration "$configuration" -destination "platform=iOS Simulator,id=$udid" \

@@ -52,6 +52,7 @@ struct FramedCIVoiceView: View {
             .frame(width: 50, alignment: .leading)
             if .playing == playbackState || (playbackTime ?? 0) > 0 || !allowMenu {
                 playbackSlider()
+                if let audioPlayer { VoicePlaybackSpeedButton(player: audioPlayer) }
             }
         }
         .padding(.top, 6)
@@ -183,6 +184,7 @@ private struct XauXatUnlockedVoiceView: View {
                                     seek: seek
                                 )
                                 .tint(theme.colors.primary)
+                                if let audioPlayer { VoicePlaybackSpeedButton(player: audioPlayer) }
                             }
                         }
                         if let caption = payload.caption, !caption.isEmpty {
@@ -258,8 +260,9 @@ private struct XauXatUnlockedVoiceView: View {
                         allowMenu = true
                     }
                 )
+                player.messageSpeed = .preferred
+                guard player.start(data: data) else { return }
                 audioPlayer = player
-                player.start(data: data)
                 playbackState = .playing
                 allowMenu = false
             case .playing:

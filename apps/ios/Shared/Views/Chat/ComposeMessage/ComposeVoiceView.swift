@@ -54,12 +54,19 @@ struct ComposeVoiceView: View {
                     .frame(height: 55)
             } else {
                 if resumeRecording != nil {
-                    Text("Paused")
-                        .font(.caption.weight(.semibold))
-                        .foregroundColor(theme.colors.secondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 14)
-                        .padding(.top, 4)
+                    HStack {
+                        Text("Paused").foregroundColor(theme.colors.secondary)
+                        Spacer()
+                        if maskingState == .available {
+                            Button(action: openMaskPicker) {
+                                Label("Try voice filters", systemImage: "waveform")
+                                    .frame(minHeight: 36)
+                            }
+                            .accessibilityIdentifier("voice.paused.filters")
+                        }
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .padding(.horizontal, 14)
                 }
                 playbackMode()
                 if resumeRecording == nil { maskingMode() }
@@ -79,12 +86,21 @@ struct ComposeVoiceView: View {
         }
     }
 
+    private func openMaskPicker() {
+        audioPlayer?.stop()
+        audioPlayer = nil
+        playbackTime = nil
+        playbackState = .noPlayback
+        chatModel.stopPreviousRecPlay = nil
+        showMaskPicker = true
+    }
+
     @ViewBuilder private func maskingMode() -> some View {
         switch maskingState {
         case .unavailable:
             EmptyView()
         case .available:
-            Button { showMaskPicker = true } label: {
+            Button(action: openMaskPicker) {
                 HStack(spacing: 8) {
                     Image(systemName: "waveform.badge.shield.lefthalf.filled")
                     Text("Mask voice")
@@ -338,12 +354,9 @@ private struct XauXatVoiceMaskPickerView: View {
 
     @State private var selected: XauXatVoiceMaskPreset
     @State private var rememberSelection = false
-    @State private var previewing: XauXatVoiceMaskPreset?
-    @State private var previewPlayer: AudioPlayer?
-    @State private var previewOperation = UUID()
-    @State private var previewRenderTask: Task<Result<Data, Error>, Never>?
+    @StateObject private var preview = XauXatVoicePreview()
+    @AppStorage("xauxatVoiceNoteAmbience") private var ambience = XauXatCallAmbience.off
     @State private var showPlus = false
-    @State private var errorMessage: String?
 
     init(
         recordingURL: URL,
@@ -358,6 +371,15 @@ private struct XauXatVoiceMaskPickerView: View {
     var body: some View {
         NavigationView {
             Form {
+                Section {
+                    Button {
+                        preview.toggle(recordingURL, effect: .original)
+                    } label: {
+                        Label(preview.active == .original ? "Stop preview" : "Listen to original",
+                              systemImage: preview.active == .original ? "stop.fill" : "play.fill")
+                    }
+                    .accessibilityIdentifier("voice.recording.original")
+                }
                 Section {
                     ForEach(XauXatVoiceMaskPreset.allCases) { preset in
                         presetRow(preset)
@@ -386,7 +408,7 @@ private struct XauXatVoiceMaskPickerView: View {
                             showPlus = true
                             return
                         }
-                        stopPreview()
+                        preview.stop()
                         onApply(selected, rememberSelection)
                         dismiss()
                     }
@@ -406,15 +428,8 @@ private struct XauXatVoiceMaskPickerView: View {
                     }
             }
         }
-        .alert("Unable to preview voice", isPresented: Binding(
-            get: { errorMessage != nil },
-            set: { if !$0 { errorMessage = nil } }
-        )) {
-            Button("OK") { errorMessage = nil }
-        } message: {
-            Text(errorMessage ?? "")
-        }
-        .onDisappear { stopPreview() }
+        .onChange(of: showPlus) { if $0 { preview.stop() } }
+        .modifier(VoicePreviewLifecycle(preview: preview))
     }
 
     private func presetRow(_ preset: XauXatVoiceMaskPreset) -> some View {
@@ -424,6 +439,7 @@ private struct XauXatVoiceMaskPickerView: View {
                     showPlus = true
                     return
                 }
+                preview.stop()
                 selected = preset
             } label: {
                 VStack(alignment: .leading, spacing: 3) {
@@ -455,13 +471,22 @@ private struct XauXatVoiceMaskPickerView: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Unlock \(preset.name) with XauXat Plus")
             } else {
-                Button { preview(preset) } label: {
-                    Image(systemName: previewing == preset ? "stop.fill" : "play.fill")
-                        .foregroundColor(xauXatChampagne(colorScheme))
-                        .frame(width: 44, height: 44)
+                let active = preview.active == .filtered(preset, ambience)
+                Button {
+                    selected = preset
+                    preview.toggle(recordingURL, effect: .filtered(preset, ambience))
+                } label: {
+                    Group {
+                        if active && preview.rendering { ProgressView() }
+                        else { Image(systemName: active ? "stop.fill" : "play.fill") }
+                    }
+                    .foregroundColor(xauXatChampagne(colorScheme))
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(previewing == preset ? "Stop preview" : "Preview \(preset.name)")
+                .accessibilityLabel(active ? "Stop preview" : "Preview \(preset.name)")
+                .accessibilityIdentifier("voice.recording.preview.\(preset.rawValue)")
             }
 
             Image(systemName: selected == preset ? "checkmark.circle.fill" : "circle")
@@ -473,50 +498,6 @@ private struct XauXatVoiceMaskPickerView: View {
 
     private func canUse(_ preset: XauXatVoiceMaskPreset) -> Bool {
         !preset.requiresPlus || plusEntitlements.isAuthorized(for: .advancedVoiceMasking)
-    }
-
-    private func preview(_ preset: XauXatVoiceMaskPreset) {
-        if previewing == preset {
-            stopPreview()
-            return
-        }
-        stopPreview()
-        selected = preset
-        let operation = UUID()
-        previewOperation = operation
-        previewing = preset
-        let rendering = Task.detached(priority: .userInitiated) {
-            Result { try XauXatVoiceMask.previewData(from: recordingURL, preset: preset) }
-        }
-        previewRenderTask = rendering
-        Task {
-            let result = await rendering.value
-            guard previewOperation == operation else { return }
-            previewRenderTask = nil
-            switch result {
-            case let .success(data):
-                let player = AudioPlayer(onTimer: { _ in }, onFinishPlayback: {
-                    if previewOperation == operation {
-                        previewing = nil
-                        previewPlayer = nil
-                    }
-                })
-                previewPlayer = player
-                player.start(data: data)
-            case let .failure(error):
-                previewing = nil
-                errorMessage = error.localizedDescription
-            }
-        }
-    }
-
-    private func stopPreview() {
-        previewOperation = UUID()
-        previewRenderTask?.cancel()
-        previewRenderTask = nil
-        previewPlayer?.stop()
-        previewPlayer = nil
-        previewing = nil
     }
 }
 

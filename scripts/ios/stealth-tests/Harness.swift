@@ -1,8 +1,16 @@
 import AVFoundation
+import OSLog
 import SwiftUI
 
 // Chat transport and billing are outside this local audio/UI fixture.
 final class Call { var startWithModifiedVoice = false }
+final class ChatModel: ObservableObject {
+    static let shared = ChatModel()
+    struct User { let userId: Int64 }
+    @Published var currentUser: User? = User(userId: 1)
+    @Published var activeCall: Call?
+    @Published var stopPreviousRecPlay: URL?
+}
 enum Feature { case advancedVoiceMasking, realTimeVoiceMasking }
 final class XauXatPlusEntitlements: ObservableObject {
     func isAuthorized(for feature: Feature) -> Bool { !CommandLine.arguments.contains("free") }
@@ -23,25 +31,18 @@ final class XauXatRealtimeAudioDevice {
     func suspendCapture() { mode = "off" }
 }
 
-// Actual rendering is production code. This small adapter plays its preview.
-final class AudioPlayer {
-    private var player: AVAudioPlayer?
-    init(onTimer: @escaping (TimeInterval) -> Void, onFinishPlayback: @escaping () -> Void) {}
-    @discardableResult func start(data: Data) -> Bool {
-        player = try? AVAudioPlayer(data: data)
-        return player?.play() ?? false
-    }
-    func stop() { player?.stop() }
-    static func hasPlayableVoiceMessage(at url: URL, declaredDuration: TimeInterval) -> Bool {
-        guard let player = try? AVAudioPlayer(contentsOf: url) else { return false }
-        return player.duration > 0 && player.duration >= declaredDuration - 0.128
-    }
+let logger = Logger(subsystem: "pt.exsoria.voice-harness", category: "playback")
+enum AppDelegate { static func keepScreenOn(_ on: Bool) {} }
+struct CryptoFile { let filePath: String; var cryptoArgs: Int? = nil }
+func getAppFilePath(_ path: String) -> URL { URL(fileURLWithPath: path) }
+func readCryptoFile(path: String, cryptoArgs: Int) throws -> Data {
+    try Data(contentsOf: getAppFilePath(path))
 }
 
 @main struct VoiceHarness: App {
     @StateObject var plusEntitlements = XauXatPlusEntitlements()
     var body: some Scene {
-        WindowGroup { HarnessView().environmentObject(plusEntitlements) }
+        WindowGroup { HarnessView().environmentObject(plusEntitlements).environmentObject(ChatModel.shared) }
     }
 }
 
@@ -62,9 +63,39 @@ struct HarnessView: View {
     @State var recordingDraft: RecordingDraft?
     @State var result = "Ready"
     @State var started = false
+    @State var speedPlayer: AudioPlayer?
+
+    private func startSpeedCheck() {
+        speedPlayer?.stop()
+        result = "Checking"
+        do {
+            let url = try AudioChecks.recording()
+            defer { try? FileManager.default.removeItem(at: url) }
+            let audio = AudioPlayer(onTimer: { _ in }, onFinishPlayback: {})
+            audio.messageSpeed = .preferred
+            guard audio.start(data: try Data(contentsOf: url), at: 0.25) else { return }
+            audio.pause()
+            speedPlayer = audio
+        } catch { result = error.localizedDescription }
+    }
 
     var body: some View {
         VStack(spacing: 20) {
+            if CommandLine.arguments.contains("speed-check") {
+                if let speedPlayer {
+                    VoicePlaybackSpeedButton(player: speedPlayer)
+                    Button("Check rate") {
+                        guard let player = speedPlayer.audioPlayer, player.enableRate,
+                              !player.isPlaying, player.currentTime >= 0.20,
+                              player.rate == AudioPlayer.Speed.preferred.rate else {
+                            result = "Speed or position lost"
+                            return
+                        }
+                        result = "Rate \(player.rate)"
+                    }
+                }
+                Button("New player") { startSpeedCheck() }
+            }
             Button("Call effects") { showCallEffects = true }
             Button("Voice note settings") { showVoiceSettings = true }
             Button("Recording effects") {
@@ -82,6 +113,9 @@ struct HarnessView: View {
         .padding()
         .onAppear {
             if !started {
+                if CommandLine.arguments.contains("speed-check") {
+                    UserDefaults.standard.removeObject(forKey: AudioPlayer.Speed.preferenceKey)
+                }
                 call.startWithModifiedVoice = CommandLine.arguments.contains("start-stealth")
                 voiceMasking.beginCall(call)
                 started = true
@@ -162,6 +196,9 @@ enum AudioChecks {
             }
             throw Failure(message: "Missing model silently fell back to unmasked audio")
         }
+        let preview = try XauXatVoiceMask.previewData(from: url, preset: preset, ambience: .rain)
+        try require(try AVAudioPlayer(data: preview).duration > 1, "Filtered preview cannot play")
+        try require(try Data(contentsOf: url) == original, "Preview modified the draft")
         try XauXatVoiceMask.apply(to: url, preset: preset, declaredDuration: duration)
         try require(try Data(contentsOf: url) != original, "Stealth did not render a new recording")
         let transformed = try samples(url)

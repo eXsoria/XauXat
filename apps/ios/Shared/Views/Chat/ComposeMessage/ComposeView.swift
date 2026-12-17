@@ -1535,12 +1535,15 @@ struct ComposeView: View {
                             Text(preset.name).tag(preset)
                         }
                     }
+                    .pickerStyle(.menu)
                     .accessibilityIdentifier("voice.note.preset")
                     Picker("Background sound", selection: $voiceNoteAmbience) {
                         Text("Off").tag(XauXatCallAmbience.off)
                         Text("Rain").tag(XauXatCallAmbience.rain)
                         Text("Outside").tag(XauXatCallAmbience.traffic)
                     }
+                    .pickerStyle(.menu)
+                    XauXatVoiceTestSection(preset: voiceNotePreset, ambience: voiceNoteAmbience)
                 }
             }
             .navigationTitle("Voice effects")
