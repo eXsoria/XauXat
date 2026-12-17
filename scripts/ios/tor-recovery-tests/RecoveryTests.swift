@@ -103,6 +103,64 @@ final class ChatModel {
         do { try await task.value; fatalError(message) } catch { require(true, message) }
     }
 
+    static func stalledDirectSendRecovery() async throws {
+        let f = RecoveryFixture()
+        f.totals = .init(connected: 1, activeSubscriptions: 1)
+        let token = UUID()
+        f.manager.setOutboundPending(true)
+        f.manager.directSendStarted(token, timeout: 20)
+        f.clock += 19
+        try await f.manager.reconnect(.automatic, reason: .pendingWork)
+        require(f.forces.isEmpty, "A fresh direct command gets its native interactive timeout")
+        f.clock += 1
+        try await f.manager.reconnect(.automatic, reason: .pendingWork)
+        require(f.forces == [true] && f.commands == [.all], "A stuck command with stable subscriptions needs a fresh check and a single reconnect")
+        f.clock += 100
+        try await f.manager.reconnect(.automatic, reason: .pendingWork)
+        require(f.commands == [.all] && f.forces == [true], "A command cannot repeatedly reset healthy sessions")
+        f.manager.directSendFinished(token, accepted: true)
+        try await f.manager.reconnect(.automatic, reason: .pendingWork)
+        require(f.forces == [true] && f.manager.diagnosticText.contains("direct_commands=0"), "Normal outbox waits do not qualify")
+        require(!f.manager.diagnosticText.contains(token.uuidString), "No send token belongs in diagnostics")
+        f.manager.pause()
+
+        for change in 0..<6 {
+            let g = RecoveryFixture()
+            let id = UUID()
+            g.totals = .init(connected: 1, activeSubscriptions: 1)
+            g.manager.setOutboundPending(true)
+            g.manager.directSendStarted(id, timeout: 20)
+            g.clock += 30
+            switch change {
+            case 0: g.manager.directSendFinished(id, accepted: true)
+            case 1: g.manager.directSendFinished(id, accepted: false)
+            case 2: g.context.alternateStore = true
+            case 3: g.context.userId = 2
+            case 4: g.failed = [g.first]; g.connectingGrace = 45
+            default: g.ensure = { g.manager.directSendFinished(id, accepted: true) }
+            }
+            try await g.manager.reconnect(.automatic, reason: .pendingWork)
+            require(g.commands.isEmpty && g.forces.count == (change == 5 ? 1 : 0),
+                    "Completion, identity changes and native connection budgets must prevent widening")
+            g.manager.pause()
+        }
+
+        let h = RecoveryFixture()
+        var waits: [TimeInterval] = []
+        h.totals = .init(connected: 1, activeSubscriptions: 1)
+        h.sleep = { seconds in
+            waits.append(seconds)
+            if waits.count <= 2 { h.clock += seconds }
+            else { try await Task.sleep(nanoseconds: 10_000_000_000) }
+        }
+        let pending = UUID()
+        h.manager.directSendStarted(pending, timeout: 20)
+        try await until { h.commands == [.all] }
+        require(Array(waits.prefix(2)) == [8, 12], "A stable summary at eight seconds cannot postpone the command deadline")
+        h.manager.directSendFinished(pending, accepted: true)
+        h.manager.pause()
+    }
+
     static func main() async throws {
         try await globalRecoveryChecksWithoutSending()
         try await preReconnectSnapshotCannotAcknowledgeForeground()
@@ -111,6 +169,7 @@ final class ChatModel {
             print("Incoming-only recovery checks passed: \(checks)")
             return
         }
+        try await stalledDirectSendRecovery()
         try await freshSubscriptionDoesNotWaitForOldOutboxBackoff()
         try await suspendedChatVerifiesTorBeforeResuming()
         try await suspendedChatCannotWidenStaleProfileTargets()

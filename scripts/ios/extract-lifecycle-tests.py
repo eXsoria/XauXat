@@ -52,6 +52,7 @@ Path(sys.argv[2]).write_text(text, encoding="utf-8")
 # Post-unlock integration uses the real success callback, coordinator, native
 # activation and store functions. The UI result adapter itself contains no policy.
 unlock = text
+unlock += "\n@MainActor @discardableResult\n" + function("apps/ios/Shared/Model/SimpleXAPI.swift", "refreshXauXatChatList")
 unlock += "\n@MainActor @discardableResult\n" + function("apps/ios/Shared/Model/SimpleXAPI.swift", "recoverXauXatSessionAfterAuthentication")
 success = function("apps/ios/Shared/ContentView.swift", "authenticateContentViewAccess").split("case .success:", 1)[1].split("case .failed:", 1)[0]
 unlock += "\n@MainActor final class AuthSuccessHarness {\nlet chatModel = ChatModel.shared\n"
@@ -59,6 +60,12 @@ unlock += "var waitingForOrPassedAuth = false, canConnectViewCall = false\nvar l
 unlock += "func complete() {\n" + success + "\n}\n}\n"
 Path(sys.argv[2]).with_name("PostAuth.swift").write_text(unlock, encoding="utf-8")
 adapters = (root / "scripts/ios/tor-recovery-tests/ActivationTests.swift").read_text(encoding="utf-8").split("@main @MainActor struct ActivationTests", 1)[0]
+adapters = adapters.replace("final class ChatModel {", """final class ChatModel {
+    var chatListRefreshID: UUID?
+    var chatListRevision: UInt64 = 0
+    var previews: [Int] = []
+    func applyForegroundChats(_ snapshot: [Int]) { previews = snapshot; chatListRevision &+= 1 }
+""")
 Path(sys.argv[2]).with_name("PostAuthAdapters.swift").write_text(adapters, encoding="utf-8")
 
 # Execute the real received-event branch with controlled UI/native adapters.

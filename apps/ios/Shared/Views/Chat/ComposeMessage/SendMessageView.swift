@@ -94,7 +94,7 @@ struct SendMessageView: View {
                 }
 
                 if composeState.progressByTimeout {
-                    Text("Encrypting…").font(.caption.weight(.medium)).foregroundColor(theme.colors.secondary)
+                    Text("Sending…").font(.caption.weight(.medium)).foregroundColor(theme.colors.secondary)
                         .padding(.horizontal, 12)
                 } else if voiceInteraction.active {
                     VoiceRecordingStatus(interaction: voiceInteraction, time: voiceRecordingTime, levels: voiceRecordingLevels, color: sendButtonColor, deleteRecording: discardVoiceMessageRecording, listenOnce: listenOnce)

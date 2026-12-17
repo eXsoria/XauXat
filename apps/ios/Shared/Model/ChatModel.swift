@@ -453,7 +453,11 @@ final class ChatModel: ObservableObject {
     @Published var contentViewAccessAuthenticated: Bool = false
     @Published var laRequest: LocalAuthRequest?
     // list of chat "previews"
-    @Published private(set) var chats: [Chat] = []
+    var chatListRefreshID: UUID?
+    private(set) var chatListRevision: UInt64 = 0
+    @Published private(set) var chats: [Chat] = [] {
+        didSet { chatListRevision &+= 1 }
+    }
     @Published var deletedChats: Set<String> = []
     // current chat
     @Published var chatId: String?
@@ -701,6 +705,13 @@ final class ChatModel: ObservableObject {
         }
     }
 
+    func applyForegroundChats(_ snapshot: [ChatData]) {
+        // The native unread totals already include changes buffered by the
+        // one-second UI debounce before this snapshot was requested.
+        unreadCollector.clear()
+        updateChats(snapshot)
+    }
+
     func updateChats(_ newChats: [ChatData], keepingChatId: String? = nil) {
         if let keepingChatId,
            let chatToKeep = getChat(keepingChatId),
@@ -719,6 +730,7 @@ final class ChatModel: ObservableObject {
 //    }
 
     func addChatItem(_ chatInfo: ChatInfo, _ cItem: ChatItem) {
+        chatListRevision &+= 1
         // updates membersRequireAttention
         let cInfo: ChatInfo
         if case let .direct(contact) = chatInfo, contact.chatDeleted {
@@ -734,6 +746,7 @@ final class ChatModel: ObservableObject {
         if let i = getChatIndex(cInfo.id) {
             // update preview
             if cInfo.groupChatScope() == nil || cInfo.groupInfo?.membership.memberPending ?? false {
+                let alreadyPreviewed = chats[i].chatItems.last?.id == cItem.id
                 chats[i].chatItems = switch cInfo {
                 case .group:
                     if let currentPreviewItem = chats[i].chatItems.first {
@@ -748,7 +761,7 @@ final class ChatModel: ObservableObject {
                 default:
                     [cItem]
                 }
-                if case .rcvNew = cItem.meta.itemStatus {
+                if case .rcvNew = cItem.meta.itemStatus, !alreadyPreviewed {
                     unreadCollector.changeUnreadCounter(cInfo.id, by: 1, unreadMentions: cItem.meta.userMention ? 1 : 0)
                 }
             }
@@ -791,6 +804,7 @@ final class ChatModel: ObservableObject {
     }
 
     func upsertChatItem(_ cInfo: ChatInfo, _ cItem: ChatItem) -> Bool {
+        chatListRevision &+= 1
         // update chat list
         var itemAdded: Bool = false
         if cInfo.groupChatScope() == nil {
@@ -863,6 +877,7 @@ final class ChatModel: ObservableObject {
     }
 
     func removeChatItem(_ cInfo: ChatInfo, _ cItem: ChatItem) {
+        chatListRevision &+= 1
         // update chat list
         if cInfo.groupChatScope() == nil {
             if cItem.isRcvNew {
@@ -1056,6 +1071,7 @@ final class ChatModel: ObservableObject {
     }
 
     func markChatItemsRead(_ chatIM: ItemsModel, _ cInfo: ChatInfo, _ itemIds: [ChatItem.ID], _ mentionsRead: Int) {
+        chatListRevision &+= 1
         if self.chatId == cInfo.id {
             var unreadItemIds: Set<ChatItem.ID> = []
             var i = 0
@@ -1095,6 +1111,8 @@ final class ChatModel: ObservableObject {
                 }
                 .store(in: &bag)
         }
+
+        func clear() { unreadCounts.removeAll() }
 
         func changeUnreadCounter(_ chatId: ChatId, by count: Int, unreadMentions: Int) {
             let (unread, mentions) = self.unreadCounts[chatId] ?? (0, 0)
