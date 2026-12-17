@@ -178,10 +178,19 @@ auto-started; deferred cold initialization retains its existing path. Integratio
 tests execute the real authentication success callback, coordinator, activation
 and storage functions across pre-/post-await invalidations.
 
-Every NWPathMonitor callback invalidates freshness, even if its coarse network
-type remains Wi-Fi. Availability changes are forwarded to the core immediately;
-global recovery waits for one second of path stability (two seconds on cellular
-to absorb handover bursts). Old monitor callbacks
+Equal NWPathMonitor snapshots leave recovery alone. On an online Wi-Fi path
+with a running core, a distinct snapshot with the same IPv4/IPv6 support,
+in-use interface indices, other-interface usage and gateway set increments
+`wifi_path_updates`. It requests a subscription check if one is needed, keeping
+the current Tor verification, session cooldown and pending repairs. Matching
+hints cannot identify a Wi-Fi network. Two access points may share the same
+gateway, and the gateway set can be empty. Normal native recovery, selective
+relay repair and the stalled-command deadline still apply. No addresses or
+interface identifiers are logged.
+
+Changed route hints, offline transitions and network type changes still
+invalidate freshness. Availability changes are forwarded to the core. Global
+recovery waits for the new path to settle. Old monitor callbacks
 are discarded. Profile/offline/epoch/cancellation checks are repeated after
 awaits and before issuing relay commands. Entering background pauses the app's
 automatic recovery; it resumes with pending work when the app becomes active.
@@ -221,7 +230,10 @@ and VoiceOver announces the notice.
 The journal records `relay_totals connected= connecting= errors= subs_active=
 subs_pending=` whenever those counts change, `relays_unstable count=N` when the
 status becomes `unstable`, and `sessions_started` for a core start. The header
-ends with `relays=stable|connecting|unstable`. These are counts for the current
+ends with `relays=unverified|stable|connecting|unstable`. Diagnostics show
+`unverified` before the current context has a summary and while an otherwise
+stable result awaits a new subscription scan. The chat list keeps its existing
+warning thresholds. These are counts for the current
 profile; no relay address is recorded.
 
 Not verified on a device: how often real relays need more than 45 seconds over

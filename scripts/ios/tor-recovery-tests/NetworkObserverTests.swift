@@ -24,6 +24,7 @@ let logger = Logger()
     var invalidations = 0
     var forces: [Bool] = []
     var commands = 0
+    var clock: TimeInterval = 0
     var families: [Bool] = []
     var held: CheckedContinuation<Void, Never>?
     lazy var manager = XauXatConnectionRecoveryManager(dependencies: .init(
@@ -37,7 +38,9 @@ let logger = Logger()
         updateTorAddressFamilies: { self.families.append($0) },
         applyTor: { false },
         failedRelays: { [:] },
-        reconnect: { _ in self.commands += 1 }
+        relayTotals: { .init(connected: 1, activeSubscriptions: 1) },
+        reconnect: { _ in self.commands += 1 },
+        now: { self.clock }
     ), networkSettleDelay: 0.002)
 }
 @MainActor extension XauXatConnectionRecoveryManager {
@@ -89,6 +92,50 @@ let logger = Logger()
         monitor.emit(NWPath(.satisfied, .cellular, route: 4, ipv4: false, ipv6: true))
         try await until { f.families.count == 4 }
         require(f.families.last == true, "An IPv6-only (NAT64) path must reach Tor before its route check")
+        try await until { f.commands == 4 }
+        monitor.emit(NWPath(.satisfied, .wifi, route: 5, gateways: [5, 6]))
+        try await until { f.commands == 5 && f.manager.diagnosticText.contains("subscription_scan=true") }
+        let invalidations = f.invalidations, probes = f.forces.count
+        f.manager.setOutboundPending(true)
+        // Build 362: distinct snapshots on stationary Wi-Fi straddle the
+        // cooldown. Pull to refresh at +9 must still keep the fresh sessions.
+        for (i, time) in [7, 17, 26, 36].enumerated() {
+            f.clock = TimeInterval(time)
+            monitor.emit(NWPath(.satisfied, .wifi, route: 5, revision: i + 1, gateways: [6, 5]))
+            try await until { f.manager.diagnosticText.contains("wifi_path_updates=\(i + 1)") }
+            if i == 0 {
+                f.clock = 9
+                try await f.manager.reconnect(.all, reason: .manual)
+            }
+        }
+        require(f.commands == 5 && f.invalidations == invalidations && f.forces.count == probes + 1,
+                "Only the manual probe may run and no Wi-Fi update may restart the sessions")
+        require(f.manager.diagnosticText.contains("outbound_pending=true") && f.manager.diagnosticText.contains("relays=unverified"),
+                "A pending delivery and an outstanding scan are not a healthy summary")
+        try await f.manager.reconnect(.automatic, reason: .pendingWork)
+        require(f.manager.diagnosticText.contains("relays=stable") && f.commands == 5, "A healthy scan preserves the outbox")
+        monitor.emit(NWPath(.satisfied, .wifi, route: 5, revision: 5, gateways: [5, 6]))
+        try await until { f.manager.diagnosticText.contains("subscription_scan=true") }
+        require(f.manager.diagnosticText.contains("wifi_path_updates=5"), "An ambiguous update must request a fresh summary")
+        let token = UUID()
+        f.manager.directSendStarted(token, timeout: 20)
+        for revision in 6...8 {
+            f.clock += 10
+            monitor.emit(NWPath(.satisfied, .wifi, route: 5, revision: revision, gateways: [5, 6]))
+            try await until { f.manager.diagnosticText.contains("wifi_path_updates=\(revision)") }
+            try await f.manager.reconnect(.automatic, reason: .pendingWork)
+            require(f.commands == (revision == 6 ? 5 : 6), "A stalled direct command keeps its deadline and gets exactly one repair")
+        }
+        f.manager.directSendFinished(token, accepted: true)
+        monitor.emit(NWPath(.satisfied, .wifi, route: 7))
+        try await until { f.commands == 7 }
+        require(f.invalidations == invalidations + 1, "A new gateway on Wi-Fi must still repair the pending send's route")
+        monitor.emit(NWPath(.satisfied, .wifi, route: 7, index: 2))
+        try await until { f.commands == 8 }
+        monitor.emit(NWPath(.satisfied, .wifi, route: 7, ipv4: false, index: 2))
+        try await until { f.commands == 9 }
+        require(f.invalidations == invalidations + 3 && f.families.last == true, "Interface and address family changes require recovery")
+        f.manager.setOutboundPending(false)
         f.manager.pause()
         print("Production network observer regression checks passed: \(checks)")
     }

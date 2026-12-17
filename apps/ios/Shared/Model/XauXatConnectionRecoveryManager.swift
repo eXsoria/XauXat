@@ -163,6 +163,7 @@ final class XauXatConnectionRecoveryManager: ObservableObject {
     private var routeRetry: (epoch: Int, context: Context)?
     private var sessionRetry: (epoch: Int, context: Context)?
     private var unchangedPathUpdates = 0
+    private var wifiPathUpdates = 0
 
     private struct Flight {
         let id: UUID
@@ -182,6 +183,7 @@ final class XauXatConnectionRecoveryManager: ObservableObject {
     private var sessionsStart: (epoch: Int, userId: Int64, alternateStore: Bool, time: TimeInterval)?
     private var unstableSince: (userId: Int64, time: TimeInterval)?
     private var recordedTotals: RelayTotals?
+    private var lastSummaryContext: Context?
     private let unstableAfter: TimeInterval
     private static let statusRefresh: TimeInterval = 5
     private var nextRelayCheck: TimeInterval?
@@ -542,6 +544,7 @@ final class XauXatConnectionRecoveryManager: ObservableObject {
     private func resetRelayStatus() {
         unstableSince = nil
         recordedTotals = nil
+        lastSummaryContext = nil
         if relayStatus != .stable { relayStatus = .stable }
     }
 
@@ -549,6 +552,7 @@ final class XauXatConnectionRecoveryManager: ObservableObject {
     /// was pending when it was requested. Records the counts when they change
     /// and tells the user's screens whether the relays have settled.
     private func noteRelaySummary(_ failed: [Relay: TimeInterval], scan: UUID?, context: Context, reason: Reason) {
+        lastSummaryContext = context
         let unhealthy = failed.keys.filter { $0.userId == context.userId }.count
         if unhealthy == 0, subscriptionScan?.id == scan { subscriptionScan = nil }
         if let totals = dependencies.relayTotals?(), totals != recordedTotals {
@@ -798,9 +802,20 @@ final class XauXatConnectionRecoveryManager: ObservableObject {
 
     func networkUnchanged() { unchangedPathUpdates += 1 }
 
-    /// Every distinct path matters, including Wi-Fi -> Wi-Fi. Only the latest
-    /// settled generation may reconfigure/reconnect the core.
-    func networkChanged(online: Bool, network: Network = .unknown, ipv6Only: Bool = false) {
+    /// Only the latest settled generation may reconfigure/reconnect the core.
+    func networkChanged(online: Bool, network: Network = .unknown, ipv6Only: Bool = false,
+                        matchingWiFiRoute: Bool = false) {
+        // Preserve the startup and resume paths. With a running core, avoid
+        // cancelling a probe, resetting send deadlines or replacing a scan
+        // that is already waiting for its native summary.
+        if matchingWiFiRoute, online, network == .wifi, self.network == .wifi,
+           dependencies.sessionState() == .running {
+            wifiPathUpdates += 1
+            if !networkSettling, !needsSubscriptionScan, !needsRouteRetry, !needsSessionRetry {
+                requestSubscriptionScan()
+            }
+            return
+        }
         epoch += 1
         if online { dependencies.updateTorAddressFamilies?(ipv6Only) }
         nextRelayCheck = nil
@@ -889,11 +904,12 @@ final class XauXatConnectionRecoveryManager: ObservableObject {
 
     var diagnosticText: String {
         let context = dependencies.context()
+        let unverified = lastSummaryContext != context || (relayStatus == .stable && needsSubscriptionScan)
         return "Connection recovery (current app process)\n"
             + "foreground=\(context.active) online=\(context.online) network=\(network.rawValue) profile_available=\(context.userId != nil) session=\(dependencies.sessionState().rawValue) recovery=\(state.rawValue) route_retry=\(needsRouteRetry)\n"
             + "outbound_pending=\(outboundPending) subscription_pending=\(subscriptionPending) direct_commands=\(directSends.count)\n"
-            + "session_retry=\(needsSessionRetry) unchanged_path_updates=\(unchangedPathUpdates)\n"
-            + "subscription_scan=\(needsSubscriptionScan) relays=\(relayStatus.rawValue)\n"
+            + "session_retry=\(needsSessionRetry) unchanged_path_updates=\(unchangedPathUpdates) wifi_path_updates=\(wifiPathUpdates)\n"
+            + "subscription_scan=\(needsSubscriptionScan) relays=\(unverified ? "unverified" : relayStatus.rawValue)\n"
             + events.joined(separator: "\n")
     }
 }
