@@ -82,3 +82,17 @@ struct XauXatPINAttemptState: Codable, Equatable {
         reset()
     }
 }
+
+// The verifier and its own failure state are updated together, independently
+// of app unlock, the alternate profile and the duress policy.
+struct VaultPINRecord: Codable {
+    let salt: Data
+    let verifier: Data
+    var attempts = XauXatPINAttemptState()
+
+    var valid: Bool { salt.count == 16 && verifier.count == 32 }
+
+    static func accepts(_ pin: String, excluding reserved: [String]) -> Bool {
+        pin.utf8.count == 6 && pin.utf8.allSatisfy { (48...57).contains($0) } && !reserved.contains(pin)
+    }
+}

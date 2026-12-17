@@ -113,6 +113,10 @@ class AppDelegate: NSObject, UIApplicationDelegate {
         // Deleting passcodes ensures that the user will not get stuck on "Opening app..." screen.
         if (kcAppPassword.get() != nil || kcSelfDestructPassword.get() != nil || kcDecoyPassword.get() != nil) &&
            !UserDefaults.standard.bool(forKey: DEFAULT_PERFORM_LA) && !hasDatabase() && !hasDecoyDatabase() {
+            if !hasLegacyDatabase() {
+                xauXatRemoveVaultPINs(.primary)
+                xauXatRemoveVaultPINs(.decoy)
+            }
             _ = kcAppPassword.remove()
             _ = kcSelfDestructPassword.remove()
             _ = kcDecoyPassword.remove()

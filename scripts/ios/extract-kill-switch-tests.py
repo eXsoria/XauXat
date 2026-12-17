@@ -32,8 +32,12 @@ parts.append("final class NSEHarness {\n" + declaration(nse, "func startChat()")
 parts.append(keychain[keychain.index("private let DATABASE_PASSWORD_ITEM"):
                       keychain.index("private var kcConversationLocks")])
 parts.append(declaration(keychain, "public struct KeyChainItem"))
+parts.append(declaration(keychain, "private enum VaultStorageError"))
+parts.append(declaration(keychain, "public struct XauXatVaultStorage"))
+parts.append((root / "apps/ios/Shared/Model/XauXatPINAttemptPolicy.swift").read_text())
 parts.append(declaration(keychain, "private func expressionLibraryKeyName"))
 for marker in [
+    "private func vaultPINItem(", "public func xauXatRemoveVaultPINs(",
     "public func xauXatRemoveExpressionLibraryKey(",
     "public func xauXatRemoveConversationLocks(", "public func xauXatRemoveHiddenChats(",
     "public func xauXatRemoveProtectedProfiles(", "public func xauXatRemoveProtectedProfilePasswords(",

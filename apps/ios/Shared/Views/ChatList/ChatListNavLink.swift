@@ -303,7 +303,7 @@ struct ChatListNavLink: View {
         NavLinkPlain(
             chatId: chat.chatInfo.id,
             selection: $chatModel.chatId,
-            label: { ChatPreviewView(chat: chat, progressByTimeout: Binding.constant(false)) },
+            label: { Label("Vault", systemImage: "lock.square.fill") },
             disabled: !noteFolder.ready
         )
         .frameCompat(height: dynamicRowHeight)
@@ -611,7 +611,9 @@ struct ChatListNavLink: View {
             title: Text("Clear vault?"),
             message: Text("All messages will be deleted - this cannot be undone!"),
             primaryButton: .destructive(Text("Clear")) {
-                Task { await clearChat(chat) }
+                chatModel.requestVaultPIN(chat.id) {
+                    Task { await clearChat(chat) }
+                }
             },
             secondaryButton: .cancel()
         )

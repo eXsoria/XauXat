@@ -19,6 +19,7 @@ private let APP_PASSWORD_ITEM: String = "appPassword"
 private let APP_PIN_ATTEMPT_STATE_ITEM: String = "appPINAttemptState"
 private let SELF_DESTRUCT_PASSWORD_ITEM: String = "selfDestructPassword"
 private let DECOY_PASSWORD_ITEM: String = "localProfilePassword"
+private let PRIMARY_VAULT_PINS_ITEM = "vaultPINs.v1"
 private let PRIMARY_CONVERSATION_LOCKS_ITEM: String = "conversationLocks"
 private let DECOY_CONVERSATION_LOCKS_ITEM: String = "conversationLocks.localProfile"
 private let PRIMARY_HIDDEN_CHATS_ITEM: String = "hiddenChats"
@@ -88,11 +89,12 @@ private struct XauXatStoragePromotion: Codable {
 }
 
 private func xauXatReadStorageRoles() -> XauXatStorageRoles? {
-    guard let value = getItemString(forKey: XAUXAT_STORAGE_ROLES) else {
-        return XauXatStorageRoles()
-    }
-    guard let data = value.data(using: .utf8),
-          let roles = try? JSONDecoder().decode(XauXatStorageRoles.self, from: data),
+    let data: Data
+    do {
+        guard let stored = try readItemData(forKey: XAUXAT_STORAGE_ROLES) else { return XauXatStorageRoles() }
+        data = stored
+    } catch { return nil }
+    guard let roles = try? JSONDecoder().decode(XauXatStorageRoles.self, from: data),
           roles.valid else { return nil }
     return roles
 }
@@ -110,7 +112,7 @@ private func xauXatResolvedKeychainName(_ key: String) -> String? {
         return roles.pinGeneration.map { "\(key).roles.\($0)" } ?? key
     }
     let scopedItems = [
-        DATABASE_PASSWORD_ITEM, PRIMARY_CONVERSATION_LOCKS_ITEM, PRIMARY_HIDDEN_CHATS_ITEM,
+        DATABASE_PASSWORD_ITEM, PRIMARY_VAULT_PINS_ITEM, PRIMARY_CONVERSATION_LOCKS_ITEM, PRIMARY_HIDDEN_CHATS_ITEM,
         PRIMARY_PROTECTED_PROFILES_ITEM, PRIMARY_PROTECTED_PROFILE_PASSWORDS_ITEM,
         PRIMARY_CONTACT_INVITE_POLICIES_ITEM, PRIMARY_EXPIRED_CONTACT_INVITE_ENVELOPES_ITEM,
         PRIMARY_GROUP_ACCESS_POLICIES_ITEM, PRIMARY_ONE_TIME_GROUP_INVITES_ITEM
@@ -1082,7 +1084,7 @@ private let XAUXAT_GROUP_ACCESS_VERSION = 2
 private let XAUXAT_GROUP_ACCESS_KDF = "pbkdf2-sha256"
 private let XAUXAT_GROUP_ACCESS_ITERATIONS = 310_000
 private let XAUXAT_GROUP_ACCESS_SALT_BYTES = 16
-private let XAUXAT_GROUP_ACCESS_KEY_BYTES = 32
+private let XAUXAT_DERIVED_KEY_BYTES = 32
 private let XAUXAT_GROUP_ACCESS_QUERY_ITEM = "xau_group"
 private let XAUXAT_GROUP_ACCESS_HOST = "xauxat.app"
 private let XAUXAT_GROUP_ACCESS_PATH = "/group-access"
@@ -1223,7 +1225,7 @@ public func xauXatProtectedGroupInviteLink(rawLink: String, accessCode: String, 
     guard !rawLink.isEmpty,
           let normalizedCode = xauXatNormalizedGroupAccessCode(accessCode),
           let salt = xauXatRandomData(count: XAUXAT_GROUP_ACCESS_SALT_BYTES),
-          let key = xauXatGroupAccessKey(code: normalizedCode, salt: salt, iterations: XAUXAT_GROUP_ACCESS_ITERATIONS) else { return nil }
+          let key = xauXatDerivedKey(code: normalizedCode, salt: salt, iterations: XAUXAT_GROUP_ACCESS_ITERATIONS) else { return nil }
     let header = xauXatGroupAccessHeader(version: XAUXAT_GROUP_ACCESS_VERSION)
     let payload = XauXatGroupAccessPayload(
         link: rawLink,
@@ -1272,7 +1274,7 @@ public func xauXatUnlockProtectedGroupInvite(
           envelope.salt.count == XAUXAT_GROUP_ACCESS_SALT_BYTES,
           let box = try? ChaChaPoly.SealedBox(combined: envelope.sealedLink) else { return .invalid }
     guard let normalizedCode = xauXatNormalizedGroupAccessCode(accessCode),
-          let key = xauXatGroupAccessKey(code: normalizedCode, salt: envelope.salt, iterations: envelope.iterations) else {
+          let key = xauXatDerivedKey(code: normalizedCode, salt: envelope.salt, iterations: envelope.iterations) else {
         return xauXatRecordGroupAccessFailure(attemptItem: attemptItem, now: now)
     }
     do {
@@ -1329,9 +1331,9 @@ private func xauXatRandomData(count: Int) -> Data? {
     return status == errSecSuccess ? data : nil
 }
 
-private func xauXatGroupAccessKey(code: String, salt: Data, iterations: Int) -> SymmetricKey? {
+private func xauXatDerivedKey(code: String, salt: Data, iterations: Int) -> SymmetricKey? {
     let password = Array(code.utf8)
-    var key = [UInt8](repeating: 0, count: XAUXAT_GROUP_ACCESS_KEY_BYTES)
+    var key = [UInt8](repeating: 0, count: XAUXAT_DERIVED_KEY_BYTES)
     let result = password.withUnsafeBytes { passwordBytes in
         salt.withUnsafeBytes { saltBytes in
             CCKeyDerivationPBKDF(
@@ -1348,6 +1350,76 @@ private func xauXatGroupAccessKey(code: String, salt: Data, iterations: Int) -> 
         }
     }
     return result == kCCSuccess ? SymmetricKey(data: key) : nil
+}
+
+private enum VaultStorageError: Error { case unavailable }
+
+private func vaultPINItem(_ scope: XauXatStorageScope) -> KeyChainItem {
+    KeyChainItem(forKey: PRIMARY_VAULT_PINS_ITEM + (scope == .primary ? "" : ".localProfile"))
+}
+
+public func xauXatRemoveVaultPINs(_ scope: XauXatStorageScope) {
+    _ = vaultPINItem(scope).remove()
+}
+
+// Store one map per physical database, so promotion moves PINs with the data
+// and erasure can remove every profile even when the database is closed.
+public struct XauXatVaultStorage {
+    private let key: String
+    private let userID: Int64
+    private let scope: XauXatStorageScope
+
+    public init(userID: Int64, scope: XauXatStorageScope) throws {
+        self.userID = userID
+        self.scope = scope
+        self.key = try Self.resolvedKey(scope)
+    }
+
+    private static func resolvedKey(_ scope: XauXatStorageScope) throws -> String {
+        xauXatStorageRolesLock.lock()
+        defer { xauXatStorageRolesLock.unlock() }
+        guard let key = xauXatResolvedKeychainName(vaultPINItem(scope).forKey) else {
+            throw VaultStorageError.unavailable
+        }
+        return key
+    }
+
+    private func records() throws -> [Int64: Data] {
+        guard try Self.resolvedKey(scope) == key else { throw VaultStorageError.unavailable }
+        guard let data = try readItemData(forKey: key) else { return [:] }
+        return try JSONDecoder().decode([Int64: Data].self, from: data)
+    }
+
+    public func read() throws -> Data? {
+        xauXatStorageRolesLock.lock()
+        defer { xauXatStorageRolesLock.unlock() }
+        return try records()[userID]
+    }
+
+    public func replace(_ previous: Data?, with value: Data?) throws {
+        xauXatStorageRolesLock.lock()
+        defer { xauXatStorageRolesLock.unlock() }
+        var values = try records()
+        guard values[userID] == previous else { throw VaultStorageError.unavailable }
+        if previous == value { return }
+        values[userID] = value
+        if values.isEmpty {
+            guard deleteItem(forKey: key) else { throw VaultStorageError.unavailable }
+        } else {
+            let data = try JSONEncoder().encode(values)
+            guard setItemData(data, forKey: key) else { throw VaultStorageError.unavailable }
+        }
+    }
+}
+
+extension XauXatVaultStorage {
+    public static func verifier(pin: String, salt: Data) throws -> Data {
+        guard salt.count == 16,
+              let key = xauXatDerivedKey(code: pin, salt: salt, iterations: 600_000) else {
+            throw VaultStorageError.unavailable
+        }
+        return key.withUnsafeBytes { Data($0) }
+    }
 }
 
 private func expressionLibraryKeyName(_ userID: Int64, _ scope: XauXatStorageScope) -> String {
@@ -1441,16 +1513,23 @@ public func xauXatDirectCallTestDatabaseKey() -> String? {
 #endif
 
 private func getItemData(forKey key: String) -> Data? {
+    try? readItemData(forKey: key)
+}
+
+// A locked or unavailable Keychain must never look like an unconfigured vault.
+private func readItemData(forKey key: String) throws -> Data? {
     var query = baseItemQuery(forKey: key)
     query[kSecMatchLimit] = kSecMatchLimitOne
     query[kSecReturnData] = true as AnyObject?
 
     var dataRef: CFTypeRef?
     let status = SecItemCopyMatching(query as CFDictionary, &dataRef)
-    if status != errSecSuccess && status != errSecItemNotFound {
-        logger.error("getItemData: error getting data for key '\(key)', error: \(status)")
+    if status == errSecItemNotFound { return nil }
+    guard status == errSecSuccess, let data = dataRef as? Data else {
+        logger.error("Keychain read failed: \(status)")
+        throw VaultStorageError.unavailable
     }
-    return dataRef as? Data
+    return data
 }
 
 private func getItemString(forKey key: String) -> String? {

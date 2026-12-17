@@ -5,6 +5,20 @@
 "Your vault is not ready yet." = "O teu cofre ainda não está pronto.";
 "Authenticate to open your vault" = "Autentica-te para abrir o cofre";
 "Clear vault?" = "Limpar o cofre?";
+"Change vault PIN" = "Alterar PIN do cofre";
+"Authenticate to set up your vault PIN" = "Autentica-te para definir o PIN do cofre";
+"Current vault PIN" = "PIN atual do cofre";
+"Enter vault PIN" = "Introduz o PIN do cofre";
+"New vault PIN" = "Novo PIN do cofre";
+"Confirm vault PIN" = "Confirma o PIN do cofre";
+"Choose a separate 6-digit PIN. It cannot be recovered." = "Escolhe um PIN próprio de 6 dígitos. Se o esqueceres, não o podes recuperar.";
+"Choose a different vault PIN." = "Escolhe um PIN diferente para o cofre.";
+"PINs do not match. Choose your vault PIN again." = "Os PINs não coincidem. Volta a escolher o PIN do cofre.";
+"Incorrect vault PIN. Attempts left: %d" = "PIN do cofre incorreto. Tentativas restantes: %d";
+"Vault locked" = "Cofre bloqueado";
+"Too many incorrect attempts. Try again in %@." = "Demasiadas tentativas incorretas. Volta a tentar daqui a %@.";
+"Vault PIN changed" = "PIN do cofre alterado";
+"Could not access the vault PIN. Try again." = "Não foi possível aceder ao PIN do cofre. Tenta novamente.";
 
 /* Preserve the development language's substitutions for untranslated strings. */
 "_italic_" = "\\_italic_";
