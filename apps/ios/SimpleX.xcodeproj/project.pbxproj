@@ -43,7 +43,7 @@
 		5C36027327F47AD5009F19D9 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C36027227F47AD5009F19D9 /* AppDelegate.swift */; };
 		5C3A88CE27DF50170060F1C2 /* DetermineWidth.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C3A88CD27DF50170060F1C2 /* DetermineWidth.swift */; };
 		5C3A88D127DF57800060F1C2 /* FramedItemView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C3A88D027DF57800060F1C2 /* FramedItemView.swift */; };
-		5C3CCFCC2AE6BD3100C3F0C3 /* ConnectDesktopView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C3CCFCB2AE6BD3100C3F0C3 /* ConnectDesktopView.swift */; };
+		5C3CCFCC2AE6BD3100C3F0C3 /* LegacyDesktopRevocation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C3CCFCB2AE6BD3100C3F0C3 /* LegacyDesktopRevocation.swift */; };
 		5C3F1D562842B68D00EC8A82 /* IntegrityErrorItemView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C3F1D552842B68D00EC8A82 /* IntegrityErrorItemView.swift */; };
 		5C3F1D58284363C400EC8A82 /* PrivacySettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C3F1D57284363C400EC8A82 /* PrivacySettings.swift */; };
 		5C4B3B0A285FB130003915F2 /* DatabaseView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C4B3B09285FB130003915F2 /* DatabaseView.swift */; };
@@ -417,7 +417,7 @@
 		5C371E502BA9AB6400100AD3 /* hu */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = hu; path = hu.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		5C3A88CD27DF50170060F1C2 /* DetermineWidth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DetermineWidth.swift; sourceTree = "<group>"; };
 		5C3A88D027DF57800060F1C2 /* FramedItemView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = FramedItemView.swift; sourceTree = "<group>"; };
-		5C3CCFCB2AE6BD3100C3F0C3 /* ConnectDesktopView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ConnectDesktopView.swift; sourceTree = "<group>"; };
+		5C3CCFCB2AE6BD3100C3F0C3 /* LegacyDesktopRevocation.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = LegacyDesktopRevocation.swift; sourceTree = "<group>"; };
 		5C3F1D552842B68D00EC8A82 /* IntegrityErrorItemView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IntegrityErrorItemView.swift; sourceTree = "<group>"; };
 		5C3F1D57284363C400EC8A82 /* PrivacySettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrivacySettings.swift; sourceTree = "<group>"; };
 		5C422A7C27A9A6FA0097A1E1 /* SimpleX (iOS).entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "SimpleX (iOS).entitlements"; sourceTree = "<group>"; };
@@ -1035,7 +1035,7 @@
 		5CA8D01B2AD9B076001FD661 /* RemoteAccess */ = {
 			isa = PBXGroup;
 			children = (
-				5C3CCFCB2AE6BD3100C3F0C3 /* ConnectDesktopView.swift */,
+				5C3CCFCB2AE6BD3100C3F0C3 /* LegacyDesktopRevocation.swift */,
 			);
 			path = RemoteAccess;
 			sourceTree = "<group>";
@@ -1827,7 +1827,7 @@
 				5C5DB70E289ABDD200730FFF /* AppearanceSettings.swift in Sources */,
 				5C5F2B6D27EBC3FE006A9D5F /* ImagePicker.swift in Sources */,
 				8C74C3EE2C1B942300039E77 /* ChatWallpaper.swift in Sources */,
-				5C3CCFCC2AE6BD3100C3F0C3 /* ConnectDesktopView.swift in Sources */,
+				5C3CCFCC2AE6BD3100C3F0C3 /* LegacyDesktopRevocation.swift in Sources */,
 				5C9C2DA92899DA6F00CC63B1 /* NetworkAndServers.swift in Sources */,
 				5C6BA667289BD954009B8ECC /* DismissSheets.swift in Sources */,
 				5C577F7D27C83AA10006112D /* MarkdownHelp.swift in Sources */,
@@ -2302,7 +2302,6 @@
 				INFOPLIST_KEY_CFBundleDisplayName = XauXat;
 				INFOPLIST_KEY_NSCameraUsageDescription = "XauXat needs camera access to scan QR codes and capture media.";
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "XauXat uses Face ID for local authentication.";
-				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "XauXat uses local network access when you connect your profile to the desktop app.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "XauXat needs microphone access for audio calls and voice messages.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "XauXat needs Photo Library access when you choose to save captured or received media.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -2359,7 +2358,6 @@
 				INFOPLIST_KEY_CFBundleDisplayName = XauXat;
 				INFOPLIST_KEY_NSCameraUsageDescription = "XauXat needs camera access to scan QR codes and capture media.";
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "XauXat uses Face ID for local authentication.";
-				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "XauXat uses local network access when you connect your profile to the desktop app.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "XauXat needs microphone access for audio calls and voice messages.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "XauXat needs Photo Library access when you choose to save captured or received media.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;

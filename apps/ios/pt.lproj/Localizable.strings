@@ -109,3 +109,8 @@
 "Done" = "Concluído";
 "Cancel" = "Cancelar";
 "Off" = "Desativado";
+"Forget previous desktop pairings" = "Esquecer emparelhamentos anteriores com computadores";
+"Forget all previous desktop pairings?" = "Esquecer todos os emparelhamentos anteriores com computadores?";
+"Forget" = "Esquecer";
+"Desktop access is disabled. This removes saved pairings from this iPhone. It cannot erase copies already on a computer." = "O acesso por computador está desativado. Esta ação remove os emparelhamentos guardados neste iPhone. As cópias que já estejam num computador não serão apagadas.";
+"Retry checking previous pairings" = "Voltar a verificar emparelhamentos anteriores";

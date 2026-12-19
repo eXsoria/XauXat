@@ -501,9 +501,6 @@ final class ChatModel: ObservableObject {
     @Published var activeCall: Call?
     @Published var showCallView = false
     @Published var activeCallViewIsCollapsed = false
-    // remote desktop
-    // Spec: spec/architecture.md#remoteCtrlSession
-    @Published var remoteCtrlSession: RemoteCtrlSession?
     // currently showing invitation
     @Published var showingInvitation: ShowingInvitation?
     @Published var migrationState: MigrationToState? = MigrationToDeviceState.makeMigrationState()
@@ -535,10 +532,6 @@ final class ChatModel: ObservableObject {
 
     var ntfEnablePeriodic: Bool {
         notificationMode != .off
-    }
-
-    var activeRemoteCtrl: Bool {
-        remoteCtrlSession?.active ?? false
     }
 
     var addressShortLinkDataSet: Bool {
@@ -1546,39 +1539,4 @@ final class GMember: ObservableObject, Identifiable {
     var displayName: String { wrapped.displayName }
     var viewId: String { get { "\(wrapped.id) \(created.timeIntervalSince1970)" } }
     static let sampleData = GMember(GroupMember.sampleData)
-}
-
-struct RemoteCtrlSession {
-    var ctrlAppInfo: CtrlAppInfo?
-    var appVersion: String
-    var sessionState: UIRemoteCtrlSessionState
-
-    func updateState(_ state: UIRemoteCtrlSessionState) -> RemoteCtrlSession {
-        RemoteCtrlSession(ctrlAppInfo: ctrlAppInfo, appVersion: appVersion, sessionState: state)
-    }
-
-    var active: Bool {
-        if case .connected = sessionState { true } else { false }
-    }
-
-    var discovery: Bool {
-        if case .searching = sessionState { true } else { false }
-    }
-
-    var sessionCode: String? {
-        switch sessionState {
-        case let .pendingConfirmation(_, sessionCode): sessionCode
-        case let .connected(_, sessionCode): sessionCode
-        default: nil
-        }
-    }
-}
-
-enum UIRemoteCtrlSessionState {
-    case starting
-    case searching
-    case found(remoteCtrl: RemoteCtrlInfo, compatible: Bool)
-    case connecting(remoteCtrl_: RemoteCtrlInfo?)
-    case pendingConfirmation(remoteCtrl_: RemoteCtrlInfo?, sessionCode: String)
-    case connected(remoteCtrl: RemoteCtrlInfo, sessionCode: String)
 }

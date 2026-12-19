@@ -2125,15 +2125,7 @@ private struct XauXatSettingsHome: View {
                     NavigationLink {
                         XauXatAppearanceView()
                     } label: {
-                        XauXatSettingsRow(palette: palette, symbol: "paintpalette", title: "Appearance")
-                    }
-                    Button { activeUserPickerSheet = .useFromDesktop } label: {
-                        XauXatSettingsRow(
-                            palette: palette,
-                            symbol: "desktopcomputer",
-                            title: "Devices",
-                            showSeparator: false
-                        )
+                        XauXatSettingsRow(palette: palette, symbol: "paintpalette", title: "Appearance", showSeparator: false)
                     }
                 }
 
@@ -2411,6 +2403,8 @@ private struct XauXatPrivacyView: View {
                         }
                     }
                 }
+
+                LegacyDesktopRevocation()
 
                 Text("XauXat always hides its content in the App Switcher. Your security settings stay on this device.")
                     .font(.system(size: 11, weight: .regular, design: .default))
