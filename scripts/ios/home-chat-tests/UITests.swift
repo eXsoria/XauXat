@@ -27,11 +27,15 @@ final class HomeChatTests: XCTestCase {
         let row = app.buttons["xauxat.chat.\(chatID)"]
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         waitUntil { row.isHittable }
-        let start = row.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5))
-        let end = row.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5))
-        start.press(forDuration: 0.1, thenDragTo: end,
-                    withVelocity: .slow, thenHoldForDuration: 0.1)
-        waitUntil { self.swipeAction("destructive", on: chatID).isHittable }
+        // The row moves under the finger. Anchor both points to the window.
+        let frame = row.frame
+        let start = app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: frame.minX + 0.9 * frame.width, dy: frame.midY))
+        let end = start.withOffset(CGVector(dx: -0.8 * frame.width, dy: 0))
+        start.press(forDuration: 0.2, thenDragTo: end,
+                    withVelocity: .slow, thenHoldForDuration: 0.3)
+        let action = swipeAction("destructive", on: chatID)
+        waitUntil { action.exists && action.isHittable }
     }
 
     private func requestDeletion() {
@@ -71,8 +75,13 @@ final class HomeChatTests: XCTestCase {
             app.launchArguments.append(appearance)
             app.launch()
             XCTAssertTrue(app.staticTexts["page.chats"].waitForExistence(timeout: 5))
-            for tab in ["groups", "contacts", "notes", "settings", "chats"] {
-                let item = app.buttons["xauxat.tab.\(tab)"]
+            // The native tab bar can expose only the accessible label after
+            // changing appearance. Check the destination after every tap.
+            let pages = [("groups", "Groups"), ("contacts", "Contacts"), ("notes", "Vault"),
+                         ("settings", "Settings"), ("chats", "Chats")]
+            for (tab, label) in pages {
+                let match = NSPredicate(format: "identifier == %@ OR label == %@", "xauxat.tab.\(tab)", label)
+                let item = app.buttons.matching(match).firstMatch
                 XCTAssertTrue(item.waitForExistence(timeout: 5))
                 item.tap()
                 XCTAssertTrue(app.staticTexts["page.\(tab)"].waitForExistence(timeout: 5))
@@ -284,8 +293,9 @@ final class HomeChatTests: XCTestCase {
         waitUntil { sixth.isHittable }
         let originalY = sixth.frame.minY
         let start = sixth.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -260)),
-                    withVelocity: .slow, thenHoldForDuration: 0.1)
+        // Let scroll velocity settle before lifting so the sixth row stays visible.
+        start.press(forDuration: 0.2, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -240)),
+                    withVelocity: .slow, thenHoldForDuration: 0.5)
         waitUntil { sixth.frame.minY < originalY - 150 && !first.isHittable }
         XCTAssertEqual(app.staticTexts["open.result"].label, "Opened 0")
         proof("long-chat-list-scrolled-down")
@@ -340,10 +350,12 @@ final class HomeChatTests: XCTestCase {
         app.launch()
         let sixth = app.buttons["xauxat.chat.@6"]
         XCTAssertTrue(sixth.waitForExistence(timeout: 5))
+        waitUntil { sixth.isHittable }
         let originalY = sixth.frame.minY
         let start = sixth.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -260)),
-                    withVelocity: .slow, thenHoldForDuration: 0.1)
+        // Let scroll velocity settle before lifting so the sixth row stays visible.
+        start.press(forDuration: 0.2, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -240)),
+                    withVelocity: .slow, thenHoldForDuration: 0.5)
         waitUntil { sixth.frame.minY < originalY - 150 && sixth.isHittable }
         revealActions(for: "@6")
         XCTAssertEqual(app.staticTexts["open.result"].label, "Opened 0")
