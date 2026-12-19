@@ -994,7 +994,6 @@ private struct XauXatChatsView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            XauXatDeletionBar(deletion: deletion, kind: .conversations, visible: chats)
             Text("Chats")
                 .font(.system(size: 32, weight: .bold))
                 .foregroundStyle(palette.ink)
@@ -1003,6 +1002,7 @@ private struct XauXatChatsView: View {
                 .padding(.top, 4)
                 .padding(.bottom, searchRevealed || relayNotice != nil ? 18 : 6)
 
+            XauXatDeletionBar(deletion: deletion, kind: .conversations, visible: chats)
             if let relayNotice {
                 XauXatRelayNotice(level: relayNotice, palette: palette)
                     .padding(.horizontal, 22)

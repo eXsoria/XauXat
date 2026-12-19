@@ -243,6 +243,8 @@ func clearChat(_ chat: Chat) async {
             VStack {
                 XauXatChatsView(palette: XauXatPalette(.light), parentSheet: $parentSheet,
                     showNewChatSheet: $showNewChatSheet, relayNotice: relayNotice)
+                Text(model.result).accessibilityIdentifier("delete.result")
+                Text("Opened \(model.opens)").accessibilityIdentifier("open.result")
                 if ProcessInfo.processInfo.arguments.contains("manual-pin") {
                     Text("Prompts \(model.prompts), deletions \(model.deleteCalls), clears \(model.clearCalls)")
                         .accessibilityIdentifier("pin.count")
@@ -257,8 +259,6 @@ func clearChat(_ chat: Chat) async {
                         Button("Change owner") { model.userID += 1 }
                     }
                 }
-                Text(model.result).accessibilityIdentifier("delete.result")
-                Text("Opened \(model.opens)").accessibilityIdentifier("open.result")
                 if ProcessInfo.processInfo.arguments.contains("group-and-contact") {
                     Button("Check contact-only API") {
                         guard let group = model.chats.first(where: { $0.chatInfo.contact == nil }) else { return }
