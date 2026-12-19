@@ -406,10 +406,29 @@ func testVaultPINs() throws {
     } catch {}
 }
 
+func testAppLockPreferenceDuringPlusRefresh() {
+    let active = XauXatPlusStatus.active(expiresAt: nil, willAutoRenew: true)
+    for pending in [XauXatPlusStatus.checking, .unavailable, .unverified] {
+        var eraseRequested = true
+        for status in [active, pending, active] {
+            if status.shouldEnforceFreeDefaults(includedInBuild: false) {
+                eraseRequested = false
+            }
+            let policy = XauXatPINFailurePolicy.appUnlock(eraseRequested: eraseRequested, eraseAllowed: status.hasAccess)
+            expect(policy == (status == active ? .destroy : .lock), "refresh preserves opt-in without granting access")
+        }
+    }
+    for status in [XauXatPlusStatus.notPurchased, .expired(expiresAt: nil), .revoked(at: nil)] {
+        expect(status.shouldEnforceFreeDefaults(includedInBuild: false), "confirmed Free plan clears opt-in")
+        expect(!status.shouldEnforceFreeDefaults(includedInBuild: true), "included Plus preserves opt-in")
+    }
+}
+
 @main struct KillSwitchTests {
     @MainActor static func main() async throws {
         defer { try? FileManager.default.removeItem(at: testDirectory) }
         try testVaultPINs()
+        testAppLockPreferenceDuringPlusRefresh()
         for documents in [false, true] {
             try newFixture(documents: documents)
             let oldMain = database(.primary), oldDecoy = database(.decoy)

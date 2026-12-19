@@ -10,6 +10,11 @@ import Foundation
 enum XauXatPINFailurePolicy: Equatable {
     case lock
     case destroy
+
+    // Match the effective app-unlock policy when displaying App Lock settings.
+    static func appUnlock(eraseRequested: Bool, eraseAllowed: Bool) -> Self {
+        eraseRequested && eraseAllowed ? .destroy : .lock
+    }
 }
 
 enum XauXatPINFailureOutcome: Equatable {

@@ -402,6 +402,17 @@ enum XauXatPlusStatus: Equatable {
     case unverified
     case unavailable
 
+    // Lack of authorization during a refresh is not proof of a downgrade.
+    func shouldEnforceFreeDefaults(includedInBuild: Bool) -> Bool {
+        guard !includedInBuild else { return false }
+        switch self {
+        case .notPurchased, .expired, .revoked:
+            return true
+        case .checking, .unverified, .unavailable, .active:
+            return false
+        }
+    }
+
     var hasAccess: Bool {
         if case .active = self { true } else { false }
     }
@@ -482,7 +493,7 @@ final class XauXatPlusEntitlements: ObservableObject, XauXatPlusAuthorizing {
     }
 
     func refresh() async {
-        status = .checking
+        updateStatus(.checking)
         do {
             let candidate = try await Product.products(for: [productID]).first
             if candidate?.type == .autoRenewable,
@@ -602,21 +613,17 @@ final class XauXatPlusEntitlements: ObservableObject, XauXatPlusAuthorizing {
     private func updateStatus(_ nextStatus: XauXatPlusStatus) {
         status = nextStatus
 #if !DEBUG
-        if hasAccess {
-            enforceFreeDefaultsTask?.cancel()
-            enforceFreeDefaultsTask = nil
-        } else {
-            enforceFreeDefaultsTask?.cancel()
-            enforceFreeDefaultsTask = Task { [weak self] in
-                guard let self else { return }
-                await self.enforceFreeDefaults()
-            }
+        enforceFreeDefaultsTask?.cancel()
+        enforceFreeDefaultsTask = nil
+        guard nextStatus.shouldEnforceFreeDefaults(includedInBuild: hasIncludedAccess) else { return }
+        enforceFreeDefaultsTask = Task { [weak self] in
+            await self?.enforceFreeDefaults()
         }
 #endif
     }
 
     private func enforceFreeDefaults() async {
-        guard !hasAccess else { return }
+        guard !Task.isCancelled, status.shouldEnforceFreeDefaults(includedInBuild: hasIncludedAccess) else { return }
 
         _ = xauXatRemoveConversationLocks(.primary)
         _ = xauXatRemoveConversationLocks(.decoy)

@@ -23,6 +23,8 @@ def declaration(source, marker):
 
 
 parts = ["import Foundation\n"]
+app = (root / "apps/ios/Shared/SimpleXApp.swift").read_text()
+parts.append(declaration(app, "enum XauXatPlusStatus:"))
 parts.append("@MainActor\n" + declaration(auth_utils, "func xauXatPrepareLocalStorageChange("))
 parts.append(declaration(auth_utils, "func xauXatClearDuressSettings("))
 parts.append("var chatControllerDatabasePath: String?\n"
