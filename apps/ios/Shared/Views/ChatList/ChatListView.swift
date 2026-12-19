@@ -15,7 +15,6 @@ enum UserPickerSheet: Identifiable {
     case chatPreferences
     case chatProfiles
     case currentProfile
-    case useFromDesktop
     case settings
 
     var id: Self { self }
@@ -26,7 +25,6 @@ enum UserPickerSheet: Identifiable {
         case .chatPreferences: "Your preferences"
         case .chatProfiles: "Your chat profiles"
         case .currentProfile: "Your current profile"
-        case .useFromDesktop: "Connect to desktop"
         case .settings: "Your settings"
         }
     }
@@ -109,8 +107,6 @@ struct UserPickerSheetView: View {
                         UserProfile {
                             dismiss()
                         }
-                    case .useFromDesktop:
-                        ConnectDesktopView()
                     case .settings:
                         SettingsView()
                     }

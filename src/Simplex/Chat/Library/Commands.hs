@@ -3579,6 +3579,13 @@ processChatCommand cxt nm = \case
     let pref = uncurry TimedMessagesGroupPreference $ maybe (FEOff, Just 86400) (\ttl -> (FEOn, Just ttl)) ttl_
     updateGroupProfileByName gName $ \p ->
       p {groupPreferences = Just . setGroupPreference' SGFTimedMessages pref $ groupPreferences p}
+  -- Block both directions of pairing on iOS, including commands from the
+  -- console and the /crc alias. Keep stop/list/delete for old pairings.
+  StartRemoteHost {} | localEncoding == PESwift -> throwCmdError "desktop pairing disabled"
+  ConnectRemoteCtrl {} | localEncoding == PESwift -> throwCmdError "desktop pairing disabled"
+  FindKnownRemoteCtrl | localEncoding == PESwift -> throwCmdError "desktop pairing disabled"
+  ConfirmRemoteCtrl {} | localEncoding == PESwift -> throwCmdError "desktop pairing disabled"
+  VerifyRemoteCtrlSession {} | localEncoding == PESwift -> throwCmdError "desktop pairing disabled"
   SetLocalDeviceName name -> chatWriteVar localDeviceName name >> ok_
   ListRemoteHosts -> CRRemoteHostList <$> listRemoteHosts
   SwitchRemoteHost rh_ -> CRCurrentRemoteHost <$> switchRemoteHost rh_

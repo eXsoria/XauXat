@@ -180,12 +180,7 @@ enum ChatCommand: ChatCmdProtocol {
     case receiveFile(fileId: Int64, userApprovedRelays: Bool, encrypted: Bool?, inline: Bool?)
     case setFileToReceive(fileId: Int64, userApprovedRelays: Bool, encrypted: Bool?)
     case cancelFile(fileId: Int64)
-    // remote desktop commands
-    case setLocalDeviceName(displayName: String)
-    case connectRemoteCtrl(xrcpInvitation: String)
-    case findKnownRemoteCtrl
-    case confirmRemoteCtrl(remoteCtrlId: Int64)
-    case verifyRemoteCtrlSession(sessionCode: String)
+    // Removal of legacy desktop pairings only
     case listRemoteCtrls
     case stopRemoteCtrl
     case deleteRemoteCtrl(remoteCtrlId: Int64)
@@ -403,11 +398,6 @@ enum ChatCommand: ChatCmdProtocol {
             case let .receiveFile(fileId, userApprovedRelays, encrypt, inline): return "/freceive \(fileId)\(onOffParam("approved_relays", userApprovedRelays))\(onOffParam("encrypt", encrypt))\(onOffParam("inline", inline))"
             case let .setFileToReceive(fileId, userApprovedRelays, encrypt): return "/_set_file_to_receive \(fileId)\(onOffParam("approved_relays", userApprovedRelays))\(onOffParam("encrypt", encrypt))"
             case let .cancelFile(fileId): return "/fcancel \(fileId)"
-            case let .setLocalDeviceName(displayName): return "/set device name \(displayName)"
-            case let .connectRemoteCtrl(xrcpInv): return "/connect remote ctrl \(xrcpInv)"
-            case .findKnownRemoteCtrl: return "/find remote ctrl"
-            case let .confirmRemoteCtrl(rcId): return "/confirm remote ctrl \(rcId)"
-            case let .verifyRemoteCtrlSession(sessCode): return "/verify remote ctrl \(sessCode)"
             case .listRemoteCtrls: return "/list remote ctrls"
             case .stopRemoteCtrl: return "/stop remote ctrl"
             case let .deleteRemoteCtrl(rcId): return "/delete remote ctrl \(rcId)"
@@ -591,11 +581,6 @@ enum ChatCommand: ChatCmdProtocol {
             case .receiveFile: return "receiveFile"
             case .setFileToReceive: return "setFileToReceive"
             case .cancelFile: return "cancelFile"
-            case .setLocalDeviceName: return "setLocalDeviceName"
-            case .connectRemoteCtrl: return "connectRemoteCtrl"
-            case .findKnownRemoteCtrl: return "findKnownRemoteCtrl"
-            case .confirmRemoteCtrl: return "confirmRemoteCtrl"
-            case .verifyRemoteCtrlSession: return "verifyRemoteCtrlSession"
             case .listRemoteCtrls: return "listRemoteCtrls"
             case .stopRemoteCtrl: return "stopRemoteCtrl"
             case .deleteRemoteCtrl: return "deleteRemoteCtrl"

@@ -280,11 +280,6 @@ private let upstreamVersionDescriptions: [VersionDescription] = [
         post: URL(string: "https://simplex.chat/blog/20230925-simplex-chat-v5-3-desktop-app-local-file-encryption-directory-service.html"),
         features: [
             .feature(Description(
-                icon: "desktopcomputer",
-                title: "New desktop app!",
-                description: "Create new profile in [desktop app](https://simplex.chat/downloads/). 💻"
-            )),
-            .feature(Description(
                 icon: "lock",
                 title: "Encrypt stored files & media",
                 description: "App encrypts new local files (except videos)."
@@ -310,11 +305,6 @@ private let upstreamVersionDescriptions: [VersionDescription] = [
         version: "v5.4",
         post: URL(string: "https://simplex.chat/blog/20231125-simplex-chat-v5-4-link-mobile-desktop-quantum-resistant-better-groups.html"),
         features: [
-            .feature(Description(
-                icon: "desktopcomputer",
-                title: "Link mobile and desktop apps! 🔗",
-                description: "Via secure quantum resistant protocol."
-            )),
             .feature(Description(
                 icon: "person.2",
                 title: "Better groups",
