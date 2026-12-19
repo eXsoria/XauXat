@@ -672,6 +672,17 @@ func apiDeleteUser(_ userId: Int64, _ delSMPQueues: Bool, viewPwd: String?) asyn
     do {
         let vault = try XauXatVaultStorage(userID: userId, scope: scope)
         try vault.removeDeletedProfile()
+        if scope == xauXatStorageScope() {
+            if let groups = try xauXatHiddenGroups(userID: userId) {
+                try xauXatReplaceHiddenGroups(userID: userId, scope: scope, previous: groups, with: nil)
+            }
+            for (id, data) in try xauXatConversationLocks() {
+                if let record = try? JSONDecoder().decode(VaultPINRecord.self, from: data),
+                   record.conversationUserID == userId {
+                    forgetConversationProtection(id, scope: scope)
+                }
+            }
+        }
     } catch {
         logger.error("Could not remove deleted profile's vault PIN")
     }
@@ -2041,20 +2052,43 @@ func apiConnectContactViaAddress(incognito: Bool, contactId: Int64) async -> Con
     return nil
 }
 
+// A history-only deletion keeps the conversation and its authentication method.
+private func forgetConversationProtection(_ id: String, scope: XauXatStorageScope) {
+    guard scope == xauXatStorageScope() else { return }
+    do {
+        if let data = try xauXatConversationLocks()[id] {
+            try xauXatReplaceConversationLock(id, scope: scope, previous: data, with: nil)
+            if let record = try? JSONDecoder().decode(VaultPINRecord.self, from: data),
+               let userID = record.conversationUserID, let face = record.faceIDItem {
+                try XauXatVaultStorage(userID: userID, scope: scope).removeFaceID(face)
+            }
+        }
+        try xauXatForgetDeletedHiddenChat(id, scope: scope)
+    } catch { logger.error("Could not remove deleted conversation protection") }
+}
+
 func apiDeleteChat(type: ChatType, id: Int64, chatDeleteMode: ChatDeleteMode = .full(notify: true)) async throws {
     let chatId = type.rawValue + id.description
+    let scope = xauXatStorageScope()
     DispatchQueue.main.async { ChatModel.shared.deletedChats.insert(chatId) }
     defer { DispatchQueue.main.async { ChatModel.shared.deletedChats.remove(chatId) } }
     let r: ChatResponse1 = try await chatSendCmd(.apiDeleteChat(type: type, id: id, chatDeleteMode: chatDeleteMode), bgTask: false)
-    if case .direct = type, case .contactDeleted = r { return }
+    if case .direct = type, case .contactDeleted = r {
+        if case .full = chatDeleteMode { forgetConversationProtection(chatId, scope: scope) }
+        return
+    }
     if case .contactConnection = type, case .contactConnectionDeleted = r { return }
-    if case .group = type, case .groupDeletedUser = r { return }
+    if case .group = type, case .groupDeletedUser = r {
+        if case .full = chatDeleteMode { forgetConversationProtection(chatId, scope: scope) }
+        return
+    }
     throw r.unexpected
 }
 
 func apiDeleteContact(id: Int64, chatDeleteMode: ChatDeleteMode = .full(notify: true)) async throws -> Contact {
     let type: ChatType = .direct
     let chatId = type.rawValue + id.description
+    let scope = xauXatStorageScope()
     if case .full = chatDeleteMode {
         DispatchQueue.main.async { ChatModel.shared.deletedChats.insert(chatId) }
     }
@@ -2064,7 +2098,10 @@ func apiDeleteContact(id: Int64, chatDeleteMode: ChatDeleteMode = .full(notify: 
         }
     }
     let r: ChatResponse1 = try await chatSendCmd(.apiDeleteChat(type: type, id: id, chatDeleteMode: chatDeleteMode), bgTask: false)
-    if case let .contactDeleted(_, contact) = r { return contact }
+    if case let .contactDeleted(_, contact) = r {
+        if case .full = chatDeleteMode { forgetConversationProtection(chatId, scope: scope) }
+        return contact
+    }
     throw r.unexpected
 }
 
@@ -3546,7 +3583,7 @@ func processReceivedMsg(_ res: ChatEvent) async {
         if !active(user) {
             for item in items {
                 let d = item.deletedChatItem
-                if item.toChatItem == nil && d.chatItem.isRcvNew && d.chatInfo.ntfsEnabled(chatItem: d.chatItem) {
+                if item.toChatItem == nil && d.chatItem.isRcvNew && d.chatInfo.ntfsEnabled(chatItem: d.chatItem) && !xauXatIsChatHidden(d.chatInfo.id) {
                     await MainActor.run {
                         m.decreaseUnreadCounter(user: user)
                     }

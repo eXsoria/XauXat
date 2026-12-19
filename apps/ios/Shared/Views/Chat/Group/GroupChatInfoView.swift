@@ -163,13 +163,13 @@ struct GroupChatInfoView: View {
                     Section {
                         XauXatConversationLockButton(chatID: chat.id)
                     } footer: {
-                        Text("Locked conversations hide message previews and require the authentication mode selected in App Lock.")
+                        Text("Locked conversations hide message previews.")
                     }
 
                     Section {
-                        XauXatHiddenChatButton(chatID: chat.id)
+                        XauXatHiddenChatButton(chatID: chat.id, isGroup: true)
                     } footer: {
-                        Text("Hidden conversations are removed from lists, search, sharing destinations and notification badges.")
+                        Text("Enter your hidden groups PIN in chat search and tap Search. Notifications stay off while the group is hidden.")
                     }
 
                     Section {

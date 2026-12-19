@@ -23,7 +23,10 @@ enum ChatInfo {
     }
     var apiId: Int64 { contact?.contactId ?? 7 }
     enum ChatType { case direct, local, group }
-    var chatType: ChatType { contact == nil ? .group : .direct }
+    var chatType: ChatType {
+        if case .local = self { return .local }
+        return contact == nil ? .group : .direct
+    }
     var contact: Contact? {
         if case let .direct(contact) = self { return contact }
         return nil
@@ -127,7 +130,13 @@ extension XauXatDeleteOwner {
         return nil
     }
 }
+struct HiddenGroupAccess {
+    var current: Bool { true }
+    static func search(_ query: String) async -> Self? { query == "012345" ? Self() : nil }
+    func contains(_ id: String) -> Bool { id == "#8" }
+}
 final class ItemsModel {
+    func openHiddenGroup(_ chat: Chat, access: HiddenGroupAccess) { loadOpenChat(chat.id) }
     static let shared = ItemsModel()
     func loadOpenChat(_ id: String) { ChatModel.shared.opens += 1 }
 }
@@ -171,9 +180,13 @@ func chatPreviewText(_ chat: Chat) -> String {
     return "Message preview"
 }
 func xauXatIsChatLocked(_ id: String) -> Bool { false }
+func xauXatReadHiddenChats() throws -> Set<String> { ["#8"] }
 func xauXatIsChatHidden(_ id: String) -> Bool { id == "#8" }
 func reconnectAllServers() async throws {}
-func xauXatSetChatLocked(_ id: String, locked: Bool) -> Bool { true }
+enum ConversationAccess {
+    enum Action { case setup, remove }
+    static func present(_ action: Action, chatID: String) {}
+}
 func toggleNotifications(_ chat: Chat, enableNtfs: NtfMode) {}
 func authenticate(title: String, reason: String, completion: (Result<Void, Error>) -> Void) {
     completion(.success(()))
@@ -268,61 +281,88 @@ func clearChat(_ chat: Chat) async {
 
     var body: some Scene {
         WindowGroup {
-            VStack {
-                if ProcessInfo.processInfo.arguments.contains("named-vault"), let vault = model.chats.first {
-                    XauXatDeletionBar(deletion: deletion, kind: .vault, visible: [vault],
-                                      selectedName: { _ in "Travel docs" })
-                    XauXatSelectableRow(deletion: deletion, chat: vault, kind: .vault,
-                                        selectionLabel: "Travel docs") {
-                        Button("Open vault") {}
-                    }
-                } else if ProcessInfo.processInfo.arguments.contains("archived-contact") {
-                    XauXatDeletionBar(deletion: deletion, kind: .contacts, visible: model.chats)
-                    ForEach(model.chats, id: \.viewId) { chat in
-                        XauXatSelectableRow(deletion: deletion, chat: chat, kind: .contacts) {
-                            Button(chat.id) {}
-                        }
-                    }
-                } else {
-                    XauXatChatsView(palette: XauXatPalette(.light), parentSheet: $parentSheet,
-                        showNewChatSheet: $showNewChatSheet, relayNotice: relayNotice)
+            if ProcessInfo.processInfo.arguments.contains("tab-navigation") {
+                NavigationFixture()
+            } else {
+                chatFixture
+            }
+        }
+    }
+
+    private var chatFixture: some View {
+        VStack {
+            if ProcessInfo.processInfo.arguments.contains("named-vault"), let vault = model.chats.first {
+                XauXatDeletionBar(deletion: deletion, kind: .vault, visible: [vault],
+                                  selectedName: { _ in "Travel docs" })
+                XauXatSelectableRow(deletion: deletion, chat: vault, kind: .vault,
+                                    selectionLabel: "Travel docs") {
+                    Button("Open vault") {}
                 }
-                if ProcessInfo.processInfo.arguments.contains("detail-clear"), let chat = model.chats.first {
-                    Button("Clear from details") { XauXatDeleteOwner.requestClear(chat) }
-                }
-                Text(model.result).accessibilityIdentifier("delete.result")
-                Text("Opened \(model.opens)").accessibilityIdentifier("open.result")
-                if ProcessInfo.processInfo.arguments.contains("manual-pin") {
-                    Text("Prompts \(model.prompts), deletions \(model.deleteCalls), clears \(model.clearCalls)")
-                        .accessibilityIdentifier("pin.count")
-                    if let authorize = model.pendingPIN {
-                        Button("Accept PIN") { model.pendingPIN = nil; authorize() }
-                        Button("Cancel PIN") {
-                            let request = model.laRequest
-                            model.laRequest = nil
-                            model.pendingPIN = nil
-                            request?.completed(.failed(authError: nil))
-                        }
-                        Button("Change owner") { model.userID += 1 }
+            } else if ProcessInfo.processInfo.arguments.contains("archived-contact") {
+                XauXatDeletionBar(deletion: deletion, kind: .contacts, visible: model.chats)
+                ForEach(model.chats, id: \.viewId) { chat in
+                    XauXatSelectableRow(deletion: deletion, chat: chat, kind: .contacts) {
+                        Button(chat.id) {}
                     }
                 }
-                if ProcessInfo.processInfo.arguments.contains("group-and-contact") {
-                    Button("Check contact-only API") {
-                        guard let group = model.chats.first(where: { $0.chatInfo.contact == nil }) else { return }
-                        Task {
-                            if await deleteContactChat(group) != nil {
-                                model.result = "Rejected group before \(model.deleteCalls) contact requests"
-                            }
-                        }
+            } else {
+                XauXatChatsView(palette: XauXatPalette(.light), parentSheet: $parentSheet,
+                    showNewChatSheet: $showNewChatSheet, relayNotice: relayNotice)
+            }
+            if ProcessInfo.processInfo.arguments.contains("detail-clear"), let chat = model.chats.first {
+                Button("Clear from details") { XauXatDeleteOwner.requestClear(chat) }
+            }
+            Text(model.result).accessibilityIdentifier("delete.result")
+            Text("Opened \(model.opens)").accessibilityIdentifier("open.result")
+            if ProcessInfo.processInfo.arguments.contains("manual-pin") {
+                Text("Prompts \(model.prompts), deletions \(model.deleteCalls), clears \(model.clearCalls)")
+                    .accessibilityIdentifier("pin.count")
+                if let authorize = model.pendingPIN {
+                    Button("Accept PIN") { model.pendingPIN = nil; authorize() }
+                    Button("Cancel PIN") {
+                        let request = model.laRequest
+                        model.laRequest = nil
+                        model.pendingPIN = nil
+                        request?.completed(.failed(authError: nil))
                     }
-                }
-                Button("Receive deletion event") {
-                    model.chats.first?.chatInfo = .direct(contact: Contact(contactStatus: .deleted))
+                    Button("Change owner") { model.userID += 1 }
                 }
             }
-            .background(XauXatPalette(.light).background)
-            .environmentObject(model).environmentObject(entitlements)
+            if ProcessInfo.processInfo.arguments.contains("group-and-contact") {
+                Button("Check contact-only API") {
+                    guard let group = model.chats.first(where: { $0.chatInfo.contact == nil }) else { return }
+                    Task {
+                        if await deleteContactChat(group) != nil {
+                            model.result = "Rejected group before \(model.deleteCalls) contact requests"
+                        }
+                    }
+                }
+            }
+            Button("Receive deletion event") {
+                model.chats.first?.chatInfo = .direct(contact: Contact(contactStatus: .deleted))
+            }
         }
+        .background(XauXatPalette(.light).background)
+        .environmentObject(model).environmentObject(entitlements)
     }
 }
 
+private struct NavigationFixture: View {
+    @State private var selection = XauXatTab.chats
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        XauXatBottomNavigation(palette: XauXatPalette(scheme), selection: $selection, unreadCount: 5) { tab in
+            ScrollView {
+                Text(tab.title).accessibilityIdentifier("page.\(tab.rawValue)")
+                ForEach(0..<30) { i in
+                    Label("Row \(i)", systemImage: tab.symbol)
+                        .frame(maxWidth: .infinity, minHeight: 54, alignment: .leading)
+                        .padding(.horizontal)
+                }
+            }
+            .background(XauXatPalette(scheme).background.ignoresSafeArea())
+        }
+        .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("dark-bar") ? .dark : .light)
+    }
+}

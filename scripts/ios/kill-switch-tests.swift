@@ -46,6 +46,75 @@ func getDocumentsDirectory() -> URL { testDirectory.appendingPathComponent("docu
 func getLegacyDatabasePath() -> URL { getDocumentsDirectory().appendingPathComponent("mobile_v1") }
 func protectPrivateAppDataFromSystemBackup() -> Bool { true }
 
+func testConversationProtection() throws {
+    setXauXatStorageScope(.primary)
+    let key = "conversationLocks"
+    secrets[key] = #"["@1"]"#
+    expect(xauXatIsChatLocked("@1"), "old lock still protects chat")
+    var record = VaultPINRecord(salt: Data(), verifier: Data(), method: .appPIN)
+    record.conversationUserID = 7
+    let encoded = try JSONEncoder().encode(record)
+    try xauXatReplaceConversationLock("#2", scope: .primary, previous: nil, with: encoded)
+    let saved = try xauXatConversationLocks()
+    expect(saved["@1"] == Data() && saved["#2"] == encoded, "save preserves legacy locks")
+    expect(xauXatSetChatHidden("@3", hidden: true), "hide chat")
+    expect(xauXatPickerExclusions() == ["@1", "#2", "@3"], "pickers exclude both formats and hidden chats")
+    do {
+        try xauXatReplaceConversationLock("#2", scope: .primary, previous: Data(), with: nil)
+        fatalError("stale authorization removed lock")
+    } catch {}
+    setXauXatStorageScope(.decoy)
+    expect(xauXatPickerExclusions() == [], "decoy has independent conversation preferences")
+    do {
+        try xauXatReplaceConversationLock("@4", scope: .primary, previous: nil, with: encoded)
+        fatalError("stale scope added lock")
+    } catch {}
+    setXauXatStorageScope(.primary)
+    failedReads = [key, "hiddenChats"]
+    expect(xauXatIsChatLocked("#2") && xauXatIsChatHidden("@3"), "unreadable preferences remain protected")
+    expect(xauXatPickerExclusions() == nil && !xauXatSetChatHidden("@4", hidden: true), "fail closed on read errors")
+    failedReads = []
+    failedWrites.insert(key)
+    do {
+        try xauXatReplaceConversationLock("#2", scope: .primary, previous: encoded, with: nil)
+        fatalError("reported removal on failed write")
+    } catch {}
+    failedWrites.remove(key)
+    expect(xauXatIsChatLocked("#2"), "failed write leaves lock intact")
+    try xauXatReplaceConversationLock("#2", scope: .primary, previous: encoded, with: nil)
+    try xauXatReplaceConversationLock("@1", scope: .primary, previous: Data(), with: nil)
+    expect(xauXatPickerExclusions() == ["@3"], "removing locks preserves hidden status")
+    let groups = XauXatHiddenGroups(ids: ["#7", "#8"], pin: Data([1, 2]))
+    try xauXatReplaceHiddenGroups(userID: 7, scope: .primary, previous: nil, with: groups)
+    let loaded = try xauXatHiddenGroups(userID: 7)
+    expect(loaded == groups && xauXatIsChatHidden("#7"), "PIN and hidden groups saved together")
+    expect(xauXatSettingsHiddenChatIDs() == ["@3"], "settings cannot list PIN-hidden groups")
+    expect(!xauXatSetChatHidden("#7", hidden: false), "legacy settings cannot reveal PIN-hidden group")
+    expect(xauXatPickerExclusions() == ["#7", "#8", "@3"], "exclude hidden groups from sharing")
+    let other = try xauXatHiddenGroups(userID: 8)
+    expect(other == nil, "no cross-profile PIN")
+    setXauXatStorageScope(.decoy)
+    expect(!xauXatIsChatHidden("#7"), "isolated hidden group list")
+    setXauXatStorageScope(.primary)
+    failedWrites.insert("hiddenChats")
+    do {
+        try xauXatReplaceHiddenGroups(userID: 7, scope: .primary, previous: groups, with: nil)
+        fatalError("failed write reported success")
+    } catch {}
+    failedWrites.remove("hiddenChats")
+    expect(xauXatIsChatHidden("#7"), "failed updates preserve hidden groups")
+    try xauXatForgetDeletedHiddenChat("#7", scope: .primary)
+    do {
+        try xauXatReplaceHiddenGroups(userID: 7, scope: .primary, previous: groups, with: nil)
+        fatalError("stale authorization")
+    } catch {}
+    expect(xauXatIsChatHidden("#8") && !xauXatIsChatHidden("#7"), "delete only one hidden group")
+    try xauXatForgetDeletedHiddenChat("#8", scope: .primary)
+    let last = try xauXatHiddenGroups(userID: 7)
+    expect(last == nil && xauXatPickerExclusions() == ["@3"], "last removal clears PIN and keeps older chats")
+    expect(xauXatSetChatHidden("@3", hidden: false) && xauXatPickerExclusions() == [], "restore chat")
+}
+
 func testGroupRotation() throws {
     setXauXatStorageScope(.primary)
     let key = "groupAccessPolicies"
@@ -463,6 +532,7 @@ func testAppLockPreferenceDuringPlusRefresh() {
 @main struct KillSwitchTests {
     @MainActor static func main() async throws {
         defer { try? FileManager.default.removeItem(at: testDirectory) }
+        try testConversationProtection()
         try testGroupRotation()
         try testVaultPINs()
         testAppLockPreferenceDuringPlusRefresh()

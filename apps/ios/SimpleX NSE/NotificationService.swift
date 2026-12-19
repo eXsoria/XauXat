@@ -1132,7 +1132,10 @@ func receivedMsgNtf(_ res: NSEChatEvent) async -> (String, NSENotificationData)?
             if let file = cItem.autoReceiveFile() {
                 cItem = autoReceiveFile(file) ?? cItem
             }
-            let ntf: NSENotificationData = (cInfo.ntfsEnabled(chatItem: cItem) && cItem.showNotification) ? .messageReceived(user, cInfo, cItem) : .noNtf
+            // Keep receiving messages, but exclude hidden chats before counting
+            // badges, including when a push contains several different chats.
+            let notify = cInfo.ntfsEnabled(chatItem: cItem) && cItem.showNotification && !xauXatIsChatHidden(cInfo.id)
+            let ntf: NSENotificationData = notify ? .messageReceived(user, cInfo, cItem) : .noNtf
             let chatIdOrMemberId = if case let .groupRcv(groupMember) = chatItem.chatItem.chatDir {
                 groupMember.id
             } else {
@@ -1321,7 +1324,7 @@ func defaultBestAttemptNtf(_ ntfConn: NtfConn) -> NSENotificationData {
             ? .connectionEvent(user, connEntity)
             : .noNtf
         case let .rcvGroupMsgConnection(_, groupInfo, _):
-            groupInfo.chatSettings.enableNtfs == .all
+            groupInfo.chatSettings.enableNtfs == .all && !xauXatIsChatHidden(groupInfo.id)
             ? .connectionEvent(user, connEntity)
             : .noNtf
         case let .userContactConnection(_, userContact):

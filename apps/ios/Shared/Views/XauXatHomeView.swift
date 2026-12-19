@@ -31,11 +31,11 @@ private enum XauXatTab: String, CaseIterable, Identifiable {
 
     var symbol: String {
         switch self {
-        case .chats: "bubble.left"
-        case .groups: "person.3"
-        case .contacts: "person.2"
-        case .notes: "lock.square"
-        case .settings: "gearshape"
+        case .chats: "bubble.left.and.bubble.right.fill"
+        case .groups: "person.3.fill"
+        case .contacts: "person.crop.circle.fill"
+        case .notes: "lock.square.fill"
+        case .settings: "gear"
         }
     }
 }
@@ -673,65 +673,69 @@ struct XauXatHomeView: View {
             ),
             destination: chatView
         ) {
-            VStack(spacing: 0) {
-                XauXatHeader(
-                    showsMask: tab != .settings,
-                    palette: palette,
-                    action: tab == .settings
-                        ? nil
-                        : { showNewChatSheet = true },
-                    qrAction: tab == .settings
-                        ? nil
-                        : { showQRScanner = true }
-                )
+            XauXatBottomNavigation(
+                palette: palette,
+                selection: $tab,
+                unreadCount: chatModel.xauXatVisibleUnreadCountForCurrentUser(excludingLocked: true)
+            ) { tab in
+                VStack(spacing: 0) {
+                    XauXatHeader(
+                        showsMask: tab != .settings,
+                        palette: palette,
+                        action: tab == .settings
+                            ? nil
+                            : { showNewChatSheet = true },
+                        qrAction: tab == .settings
+                            ? nil
+                            : { showQRScanner = true }
+                    )
 
-                Group {
-                    switch tab {
-                    case .chats:
-                        XauXatChatsView(
-                            palette: palette,
-                            parentSheet: $parentSheet,
-                            showNewChatSheet: $showNewChatSheet,
-                            relayNotice: relayNotice
-                        )
-                    case .groups:
-                        XauXatChatsView(
-                            palette: palette,
-                            parentSheet: $parentSheet,
-                            showNewChatSheet: $showNewChatSheet,
-                            relayNotice: relayNotice,
-                            groupsOnly: true
-                        )
-                    case .contacts:
-                        XauXatContactsView(
-                            palette: palette,
-                            parentSheet: $parentSheet,
-                            showNewChatSheet: $showNewChatSheet
-                        )
-                    case .notes:
-                        XauXatNotesView(palette: palette)
-                            .safeAreaInset(edge: .bottom) {
-                                if !plusEntitlements.hasAccess {
-                                    Text("Free includes one local vault with 5 files and unlimited text notes. Files stay on this iPhone.")
-                                        .font(.footnote)
-                                        .foregroundStyle(palette.muted)
-                                        .frame(maxWidth: .infinity, alignment: .leading)
-                                        .padding(.horizontal, 22)
-                                        .padding(.bottom, 12)
+                    Group {
+                        switch tab {
+                        case .chats:
+                            XauXatChatsView(
+                                palette: palette,
+                                parentSheet: $parentSheet,
+                                showNewChatSheet: $showNewChatSheet,
+                                relayNotice: relayNotice
+                            )
+                        case .groups:
+                            XauXatChatsView(
+                                palette: palette,
+                                parentSheet: $parentSheet,
+                                showNewChatSheet: $showNewChatSheet,
+                                relayNotice: relayNotice,
+                                groupsOnly: true
+                            )
+                        case .contacts:
+                            XauXatContactsView(
+                                palette: palette,
+                                parentSheet: $parentSheet,
+                                showNewChatSheet: $showNewChatSheet
+                            )
+                        case .notes:
+                            XauXatNotesView(palette: palette)
+                                .safeAreaInset(edge: .bottom) {
+                                    if !plusEntitlements.hasAccess {
+                                        Text("Free includes one local vault with 5 files and unlimited text notes. Files stay on this iPhone.")
+                                            .font(.footnote)
+                                            .foregroundStyle(palette.muted)
+                                            .frame(maxWidth: .infinity, alignment: .leading)
+                                            .padding(.horizontal, 22)
+                                            .padding(.bottom, 12)
+                                    }
                                 }
-                            }
-                    case .settings:
-                        XauXatSettingsHome(
-                            palette: palette,
-                            activeUserPickerSheet: $activeUserPickerSheet
-                        )
+                        case .settings:
+                            XauXatSettingsHome(
+                                palette: palette,
+                                activeUserPickerSheet: $activeUserPickerSheet
+                            )
+                        }
                     }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-                XauXatBottomNavigation(palette: palette, selection: $tab)
+                .background(palette.background.ignoresSafeArea())
             }
-            .background(palette.background.ignoresSafeArea())
             .navigationBarHidden(true)
         }
         .tint(palette.ink)
@@ -997,14 +1001,17 @@ private struct XauXatChatsView: View {
 
     @State private var searchText = ""
     @State private var searchRevealed = false
+    @State private var hiddenAccess: HiddenGroupAccess?
+    @State private var searchTask: Task<Void, Never>?
     @State private var pullDistance: CGFloat = 0
     @State private var chatSwipeActive = false
 
     private var chats: [Chat] {
+        guard let hidden = try? xauXatReadHiddenChats() else { return [] }
         let availableChats = chatModel.chats.filter { chat in
             guard !chat.chatInfo.chatDeleted,
                   !chat.chatInfo.contactCard,
-                  !xauXatIsChatHidden(chat.id) else {
+                  !hidden.contains(chat.id) else {
                 return false
             }
 
@@ -1031,6 +1038,60 @@ private struct XauXatChatsView: View {
         }
     }
 
+    private func closeHiddenSearch() {
+        searchTask?.cancel()
+        searchTask = nil
+        hiddenAccess = nil
+        if searchText.allSatisfy({ $0.isNumber }) { searchText = "" }
+    }
+
+    private func submitSearch() {
+        // Only explicit submission counts as an attempt, never intermediate keystrokes.
+        guard searchText.utf8.count == 6, searchText.allSatisfy({ $0.isNumber }) else { return }
+        searchTask?.cancel()
+        let query = searchText
+        searchTask = Task { @MainActor in
+            guard let access = await HiddenGroupAccess.search(query), !Task.isCancelled,
+                  query == searchText, access.current else { return }
+            searchText = ""
+            hiddenAccess = access
+        }
+    }
+
+    private func hiddenResults(_ access: HiddenGroupAccess) -> some View {
+        VStack(spacing: 0) {
+            HStack {
+                Label("Hidden groups", systemImage: "eye.slash")
+                    .font(.headline)
+                Spacer()
+                Button("Close") { closeHiddenSearch() }
+            }
+            .foregroundStyle(palette.ink)
+            .padding(.horizontal, 22)
+            .padding(.bottom, 12)
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    ForEach(chatModel.chats.filter { chat in
+                        guard case .group(_, nil) = chat.chatInfo else { return false }
+                        return access.contains(chat.id) && !chat.chatInfo.chatDeleted
+                    }, id: \.viewId) { chat in
+                        Button {
+                            closeHiddenSearch()
+                            ItemsModel.shared.openHiddenGroup(chat, access: access)
+                        } label: {
+                            XauXatChatRow(chat: chat, palette: palette, contactStyle: false,
+                                         isHorizontallyRevealed: false, isConversationLocked: xauXatIsChatLocked(chat.id))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("xauxat.hiddenGroup.\(chat.id)")
+                    }
+                }
+                .padding(.horizontal, 22)
+            }
+        }
+        .privacySensitive()
+    }
+
     private var searchBar: some View {
         HStack(spacing: 10) {
             Image(systemName: "magnifyingglass")
@@ -1042,6 +1103,10 @@ private struct XauXatChatsView: View {
                 .foregroundStyle(palette.ink)
                 .tint(palette.ink)
                 .autocorrectionDisabled()
+                .privacySensitive()
+                .submitLabel(.search)
+                .onSubmit { submitSearch() }
+                .onChange(of: searchText) { _ in searchTask?.cancel() }
 
             if !searchText.isEmpty {
                 Button {
@@ -1076,6 +1141,22 @@ private struct XauXatChatsView: View {
                 .padding(.top, 4)
                 .padding(.bottom, searchRevealed || relayNotice != nil ? 18 : 6)
 
+            if let access = hiddenAccess, access.current {
+                hiddenResults(access)
+            } else {
+                visibleChats
+            }
+        }
+        .onDisappear { closeHiddenSearch() }
+        .onChange(of: chatModel.currentUser?.userId) { _ in closeHiddenSearch() }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
+            closeHiddenSearch()
+        }
+        .animation(.easeOut(duration: 0.20), value: relayNotice)
+    }
+
+    private var visibleChats: some View {
+        Group {
             XauXatDeletionBar(deletion: deletion, kind: .conversations, visible: chats)
             if let relayNotice {
                 XauXatRelayNotice(level: relayNotice, palette: palette)
@@ -1147,7 +1228,6 @@ private struct XauXatChatsView: View {
                 }
             }
         }
-        .animation(.easeOut(duration: 0.20), value: relayNotice)
     }
 
     private var pullGesture: some Gesture {
@@ -1926,10 +2006,11 @@ private struct XauXatChatDestination: View {
     @State private var deleteTarget: XauXatDeleteTarget?
     @State private var showDeleteContactConfirmation = false
     @State private var showPlus = false
-    @State private var locked = false
+    @State private var lockAfterDismiss = false
+    private var locked: Bool { xauXatIsChatLocked(chat.id) }
 
     private let actionWidth: CGFloat = 78
-    private let actionCount: CGFloat = 3
+    private var actionCount: CGFloat { chat.chatInfo.chatType == .local ? 2 : 3 }
 
     private var actionsWidth: CGFloat {
         actionWidth * actionCount
@@ -1987,7 +2068,12 @@ private struct XauXatChatDestination: View {
                 } message: {
                     Text("This contact and its conversation will be permanently deleted.")
                 }
-                .sheet(isPresented: $showMoreActions) {
+                .sheet(isPresented: $showMoreActions, onDismiss: {
+                    if lockAfterDismiss {
+                        lockAfterDismiss = false
+                        toggleConversationLock()
+                    }
+                }) {
                     XauXatChatMoreSheet(
                         chat: chat,
                         palette: palette,
@@ -2001,8 +2087,8 @@ private struct XauXatChatDestination: View {
                             }
                         },
                         onLock: {
+                            lockAfterDismiss = true
                             showMoreActions = false
-                            toggleConversationLock()
                         },
                         onDeleteChat: {
                             showMoreActions = false
@@ -2029,9 +2115,6 @@ private struct XauXatChatDestination: View {
                             .navigationBarTitleDisplayMode(.inline)
                     }
                     .navigationViewStyle(.stack)
-                }
-                .onAppear {
-                    locked = xauXatIsChatLocked(chat.id)
                 }
         }
     }
@@ -2113,14 +2196,16 @@ private struct XauXatChatDestination: View {
             }
             .accessibilityIdentifier("xauxat.chatAction.more.\(chat.id)")
 
-            swipeAction(
-                title: locked ? "Unlock" : "Lock",
-                systemImage: locked ? "lock.open.fill" : "lock.fill",
-                foreground: palette.ivoryInk,
-                background: palette.ivory
-            ) {
-                toggleConversationLock()
-                closeSwipe()
+            if chat.chatInfo.chatType != .local {
+                swipeAction(
+                    title: locked ? "Unlock" : "Lock",
+                    systemImage: locked ? "lock.open.fill" : "lock.fill",
+                    foreground: palette.ivoryInk,
+                    background: palette.ivory
+                ) {
+                    toggleConversationLock()
+                    closeSwipe()
+                }
             }
 
             swipeAction(
@@ -2241,32 +2326,11 @@ private struct XauXatChatDestination: View {
     }
 
     private func toggleConversationLock() {
-        guard plusEntitlements.isAuthorized(for: .conversationLock) else {
+        guard locked || plusEntitlements.isAuthorized(for: .conversationLock) else {
             showPlus = true
             return
         }
-
-        let currentlyLocked = xauXatIsChatLocked(chat.id)
-
-        authenticate(
-            title: currentlyLocked ? "Unlock conversation" : "Lock conversation",
-            reason: NSLocalizedString(
-                "Authenticate to change conversation protection",
-                comment: "conversation lock"
-            )
-        ) { result in
-            guard case .success = result else {
-                return
-            }
-
-            let next = !currentlyLocked
-
-            if xauXatSetChatLocked(chat.id, locked: next) {
-                DispatchQueue.main.async {
-                    locked = next
-                }
-            }
-        }
+        ConversationAccess.present(locked ? .remove : .setup, chatID: chat.id)
     }
 }
 
@@ -2326,21 +2390,23 @@ private struct XauXatChatMoreSheet: View {
                 insetDivider
             }
 
-            Button {
-                onLock()
-            } label: {
-                moreRow(
-                    title: locked
-                        ? String(localized: "Unlock conversation")
-                        : String(localized: "Lock conversation"),
-                    systemImage: locked
-                        ? "lock.open"
-                        : "lock"
-                )
-            }
-            .buttonStyle(.plain)
+            if chat.chatInfo.chatType != .local {
+                Button {
+                    onLock()
+                } label: {
+                    moreRow(
+                        title: locked
+                            ? String(localized: "Remove conversation lock")
+                            : String(localized: "Lock conversation"),
+                        systemImage: locked
+                            ? "lock.open"
+                            : "lock"
+                    )
+                }
+                .buttonStyle(.plain)
 
-            insetDivider
+                insetDivider
+            }
 
             Button {
                 onDeleteChat()
@@ -2847,6 +2913,7 @@ private struct XauXatHelpStep: View {
 }
 
 private struct XauXatPrivacyView: View {
+    @EnvironmentObject private var chatModel: ChatModel
     @EnvironmentObject private var plusEntitlements: XauXatPlusEntitlements
     @Environment(\.colorScheme) private var colorScheme
     @AppStorage(DEFAULT_PERFORM_LA) private var appLock = false
@@ -2874,11 +2941,8 @@ private struct XauXatPrivacyView: View {
                     }
                     if canManageHiddenConversations {
                         Button {
-                            authenticate(
-                                title: "Hidden conversations",
-                                reason: NSLocalizedString("Authenticate to manage hidden conversations", comment: "hidden conversations")
-                            ) { result in
-                                if case .success = result { showHiddenConversations = true }
+                            ConversationAccess.present(.manageHidden) {
+                                showHiddenConversations = true
                             }
                         } label: {
                             XauXatSettingsRow(
@@ -2955,10 +3019,14 @@ private struct XauXatPrivacyView: View {
         .navigationTitle("Privacy & Security")
         .navigationBarTitleDisplayMode(.inline)
         .buttonStyle(.plain)
+        .onChange(of: chatModel.currentUser?.userId) { _ in showHiddenConversations = false }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
+            showHiddenConversations = false
+        }
     }
 
     private var canManageHiddenConversations: Bool {
-        plusEntitlements.isAuthorized(for: .hiddenChats)
+        plusEntitlements.isAuthorized(for: .hiddenChats) || !xauXatSettingsHiddenChatIDs().isEmpty
     }
 
     private var canManageProtectedProfiles: Bool {
@@ -2969,11 +3037,11 @@ private struct XauXatPrivacyView: View {
 private struct XauXatHiddenChatsView: View {
     @EnvironmentObject private var chatModel: ChatModel
     @Environment(\.colorScheme) private var colorScheme
-    @State private var hiddenIDs = xauXatHiddenChatIDs()
+    @State private var hiddenIDs = xauXatSettingsHiddenChatIDs()
 
     private var palette: XauXatPalette { XauXatPalette(colorScheme) }
     private var chats: [Chat] {
-        chatModel.chats.filter { hiddenIDs.contains($0.id) && !$0.chatInfo.chatDeleted }
+        chatModel.chats.filter { hiddenIDs.contains($0.id) }
     }
 
     var body: some View {
@@ -2990,6 +3058,8 @@ private struct XauXatHiddenChatsView: View {
                             Button {
                                 if chatModel.setXauXatChatHidden(chat.id, hidden: false) {
                                     hiddenIDs.remove(chat.id)
+                                } else {
+                                    showAlert(NSLocalizedString("Authentication unavailable", comment: "Hidden conversations"))
                                 }
                             } label: {
                                 HStack(spacing: 13) {
@@ -3024,6 +3094,7 @@ private struct XauXatHiddenChatsView: View {
         .background(palette.background.ignoresSafeArea())
         .navigationTitle("Hidden conversations")
         .navigationBarTitleDisplayMode(.inline)
+        .onAppear { hiddenIDs = xauXatSettingsHiddenChatIDs() }
     }
 }
 
@@ -3837,53 +3908,92 @@ private struct XauXatValueRow: View {
     }
 }
 
-private struct XauXatBottomNavigation: View {
+private struct XauXatBottomNavigation<Content: View>: View {
     let palette: XauXatPalette
     @Binding var selection: XauXatTab
+    let unreadCount: Int
+    let content: (XauXatTab) -> Content
+
+    @Namespace private var indicator
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
+        if #available(iOS 26.0, *) {
+            // The system owns the glass lens, interactive drag and scroll edge.
+            TabView(selection: $selection) {
+                ForEach(XauXatTab.allCases) { tab in
+                    Tab(value: tab) {
+                        content(tab)
+                            .tint(palette.ink)
+                    } label: {
+                        Label(tab.title, systemImage: tab.symbol)
+                    }
+                    .badge(tab == .chats ? unreadCount : 0)
+                    .accessibilityIdentifier("xauxat.tab.\(tab.rawValue)")
+                }
+            }
+            .tint(Color(uiColor: .systemBlue))
+        } else {
+            content(selection)
+                .safeAreaInset(edge: .bottom, spacing: 0) { floatingBar }
+        }
+    }
+
+    private var floatingBar: some View {
         HStack(spacing: 0) {
             ForEach(XauXatTab.allCases) { tab in
+                let selected = selection == tab
+                let count = tab == .chats ? unreadCount : 0
                 Button {
                     selection = tab
                 } label: {
-                    let selected = selection == tab
-
-                    VStack(spacing: 4) {
+                    VStack(spacing: 3) {
                         Image(systemName: tab.symbol)
-                            .font(.system(
-                                size: 22,
-                                weight: selected ? .semibold : .regular
-                            ))
+                            .font(.system(size: 22))
                             .frame(height: 25)
-
+                            .overlay(alignment: .topTrailing) {
+                                if count > 0 {
+                                    Text(verbatim: count > 99 ? "99+" : String(count))
+                                        .font(.system(size: 11, weight: .semibold))
+                                        .foregroundStyle(.white)
+                                        .padding(.horizontal, 4)
+                                        .frame(minWidth: 18, minHeight: 18)
+                                        .background(Color(uiColor: .systemRed), in: Capsule())
+                                        .fixedSize()
+                                        .offset(x: 12, y: -4)
+                                }
+                            }
                         Text(tab.title)
                             .lineLimit(1)
                             .minimumScaleFactor(0.75)
-                            .font(.system(
-                                size: 11,
-                                weight: selected ? .semibold : .regular
-                            ))
+                            .font(.system(size: 10, weight: selected ? .semibold : .medium))
                     }
-                    .foregroundStyle(
-                        selected ? palette.ink : palette.muted
-                    )
+                    .foregroundStyle(selected ? Color(uiColor: .systemBlue) : Color.primary)
                     .frame(maxWidth: .infinity, minHeight: 54)
-                    .background(selected ? palette.ivory.opacity(0.13) : Color.clear, in: Capsule())
+                    .background {
+                        if selected {
+                            Capsule()
+                                .fill(Color.black.opacity(colorScheme == .dark ? 0.48 : 0.09))
+                                .matchedGeometryEffect(id: "selection", in: indicator)
+                        }
+                    }
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(tab.title)
+                .accessibilityValue(Text(verbatim: count > 0 ? String(count) : ""))
                 .accessibilityIdentifier("xauxat.tab.\(tab.rawValue)")
-                .accessibilityAddTraits(
-                    selection == tab ? .isSelected : []
-                )
+                .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
+        .animation(reduceMotion ? nil : .spring(response: 0.36, dampingFraction: 0.78), value: selection)
         .padding(4)
         .modifier(XauXatNavigationSurface(palette: palette))
-        .padding(.horizontal, 12)
-        .padding(.vertical, 4)
+        .overlay(Capsule().stroke(Color.primary.opacity(0.10), lineWidth: 0.5).allowsHitTesting(false))
+        .shadow(color: .black.opacity(0.12), radius: 12, y: 4)
+        .padding(.horizontal, 18)
+        .padding(.vertical, 6)
     }
 }
 

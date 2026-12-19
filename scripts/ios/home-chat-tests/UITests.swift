@@ -65,6 +65,24 @@ final class HomeChatTests: XCTestCase {
         XCTAssertTrue(app.buttons["Accept PIN"].waitForExistence(timeout: 5))
     }
 
+    func testBottomNavigationSwitchesAllFivePages() {
+        app.launchArguments.append("tab-navigation")
+        for appearance in ["light-bar", "dark-bar"] {
+            app.launchArguments.append(appearance)
+            app.launch()
+            XCTAssertTrue(app.staticTexts["page.chats"].waitForExistence(timeout: 5))
+            for tab in ["groups", "contacts", "notes", "settings", "chats"] {
+                let item = app.buttons["xauxat.tab.\(tab)"]
+                XCTAssertTrue(item.waitForExistence(timeout: 5))
+                item.tap()
+                XCTAssertTrue(app.staticTexts["page.\(tab)"].waitForExistence(timeout: 5))
+                if tab == "settings" || tab == "chats" { proof("\(appearance)-\(tab)") }
+            }
+            app.terminate()
+            app.launchArguments.removeLast()
+        }
+    }
+
     func testOneAuthorizationForTheConfirmedSetOnly() {
         app.launchArguments += ["manual-pin", "group-and-contact", "active"]
         app.launch()
@@ -332,6 +350,28 @@ final class HomeChatTests: XCTestCase {
         swipeAction("more", on: "@6").tap()
         XCTAssertTrue(app.buttons["Delete contact"].waitForExistence(timeout: 3))
         proof("horizontal-actions-after-vertical-scroll")
+    }
+
+    func testHiddenGroupsRequireSubmittedPINAndCloseReturnsToNormalSearch() {
+        app.launchArguments.append("groups-only")
+        app.launch()
+        let group = app.buttons["xauxat.chat.#7"]
+        XCTAssertTrue(group.waitForExistence(timeout: 5))
+        let start = group.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 90)),
+                    withVelocity: .slow, thenHoldForDuration: 0.1)
+        let search = app.textFields["Search groups"]
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        let hidden = app.buttons["xauxat.hiddenGroup.#8"]
+        search.tap()
+        search.typeText("012345")
+        XCTAssertFalse(hidden.exists)
+        search.typeText("\n")
+        XCTAssertTrue(hidden.waitForExistence(timeout: 5))
+        XCTAssertFalse(group.exists)
+        app.buttons["Close"].tap()
+        XCTAssertTrue(group.waitForExistence(timeout: 5))
+        XCTAssertFalse(hidden.exists)
     }
 
     func testGroupsExcludeHiddenChatsChannelsAndSecondaryScopesDuringSearch() {

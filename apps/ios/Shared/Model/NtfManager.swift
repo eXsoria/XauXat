@@ -257,6 +257,20 @@ class NtfManager: NSObject, UNUserNotificationCenterDelegate, ObservableObject {
         }
     }
 
+    func removeNotifications(for chatID: ChatId) async {
+        let center = UNUserNotificationCenter.current()
+        func matches(_ request: UNNotificationRequest) -> Bool {
+            let content = request.content
+            return content.targetContentIdentifier == chatID || content.userInfo["chatId"] as? String == chatID
+        }
+        let pending = await center.pendingNotificationRequests()
+        let ids = pending.filter(matches).map(\.identifier)
+        if !ids.isEmpty { center.removePendingNotificationRequests(withIdentifiers: ids) }
+        let delivered = await center.deliveredNotifications()
+        let shown = delivered.map(\.request).filter(matches).map(\.identifier)
+        if !shown.isEmpty { center.removeDeliveredNotifications(withIdentifiers: shown) }
+    }
+
     func removeAllNotifications() async {
         let nc = UNUserNotificationCenter.current()
         let settings = await nc.notificationSettings()
