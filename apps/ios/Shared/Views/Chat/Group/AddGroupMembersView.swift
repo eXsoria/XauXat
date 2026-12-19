@@ -66,8 +66,8 @@ struct AddGroupMembersViewCommon: View {
     }
 
     private func addGroupMembersView() -> some View {
-        VStack {
-            let membersToAdd = filterMembersToAdd(chatModel.groupMembers)
+        let membersToAdd = filterMembersToAdd(chatModel.groupMembers)
+        return VStack {
             let remaining = groupCapacity?.remaining ?? 0
             List {
                 ChatInfoToolbar(chat: chat, imageSize: 48)
@@ -136,6 +136,9 @@ struct AddGroupMembersViewCommon: View {
             }
         }
         .frame(maxHeight: .infinity, alignment: .top)
+        .onChange(of: membersToAdd.map(\.apiId)) { ids in
+            selectedContacts.formIntersection(ids)
+        }
         .alert(item: $alert) { alert in
             switch alert {
             case .prohibitedToInviteIncognito:
@@ -185,7 +188,9 @@ struct AddGroupMembersViewCommon: View {
     private func inviteMembers() {
         guard let owner = chatModel.currentUser?.userId else { return }
         let scope = xauXatStorageScope()
-        let targets = selectedContacts
+        let targets = selectedContacts.intersection(filterMembersToAdd(chatModel.groupMembers).map(\.apiId))
+        guard !targets.isEmpty else { return }
+        let role = selectedRole
         Task { @MainActor in
             do {
                 _ = try await apiRequireXauXatGroupCapacity(
@@ -197,7 +202,7 @@ struct AddGroupMembersViewCommon: View {
                     let member = try await apiAddMember(
                         groupInfo.groupId,
                         contactId,
-                        selectedRole,
+                        role,
                         allowLargeGroup: canUseLargeGroups,
                         stillEligible: {
                             owner == chatModel.currentUser?.userId && scope == xauXatStorageScope()
@@ -209,9 +214,8 @@ struct AddGroupMembersViewCommon: View {
                 }
                 addedMembersCb(targets)
             } catch {
-                await MainActor.run {
-                    showErrorAlert(error, NSLocalizedString("Error adding member(s)", comment: ""))
-                }
+                guard owner == chatModel.currentUser?.userId, scope == xauXatStorageScope() else { return }
+                showErrorAlert(error, NSLocalizedString("Error adding member(s)", comment: ""))
             }
         }
     }

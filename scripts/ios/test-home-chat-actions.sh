@@ -18,6 +18,8 @@ cleanup() {
 }
 trap cleanup EXIT
 python3 "$root/scripts/ios/home-chat-tests/make-project.py" "$root" "$temp/project"
+xcrun swiftc -swift-version 5 -parse-as-library "$temp/project/GroupPicker.swift" -o "$temp/check-picker"
+"$temp/check-picker"
 xcodebuild -list -json -project "$temp/project/HomeChatHarness.xcodeproj" > "$out/project.json"
 sdk=$(xcrun --sdk iphonesimulator --show-sdk-path)
 xcrun swiftc -swift-version 5 -typecheck -parse-as-library -sdk "$sdk" \

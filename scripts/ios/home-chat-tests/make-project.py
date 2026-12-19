@@ -30,6 +30,17 @@ colors = (theme / "Color.swift").read_text(encoding="utf-8")
 background = next(line for line in theme_types.splitlines() if line.startswith("public let xauXatDarkBackground ="))
 argb = colors[colors.index("extension Color {\n    public init(_ argb:"):colors.index("    public init(_ r: Int")]
 api = (root / "apps/ios/Shared/Model/SimpleXAPI.swift").read_text()
+# Run the real filtering, Keychain decoding and pre-dispatch checks with a
+# temporary, in-memory model. Never touch the runner's Keychain.
+keychain = (root / "apps/ios/SimpleXChat/KeyChain.swift").read_text(encoding="utf-8")
+view = (root / "apps/ios/Shared/Views/Chat/Group/AddGroupMembersView.swift").read_text(encoding="utf-8")
+assert "stillEligible: {" in view and "filterMembersToAdd(chatModel.groupMembers).contains" in view
+picker = (fixtures / "GroupPicker.swift").read_text(encoding="utf-8")
+for source_text, marker in [(keychain, "public func xauXatPickerExclusions("),
+                            (api, "func filterMembersToAdd("), (api, "func apiAddMember(")]:
+    start = source_text.index(marker)
+    picker += "\n" + source_text[start:source_text.index("\n}", start) + 2] + "\n"
+(out / "GroupPicker.swift").write_text(picker, encoding="utf-8")
 contact_deletion = api[api.index("func deleteContactChat("):api.index("func apiClearChat(")]
 (out / "Rows.swift").write_text("import SwiftUI\n" + argb + "}\n" + background + "\n" + palette + rows + contact_deletion, encoding="utf-8")
 
