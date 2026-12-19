@@ -1,3 +1,9 @@
+"You can allow sharing in Your privacy / SimpleX Lock settings." = "Udostępnianie można włączyć w ustawieniach blokady aplikacji.";
+
+/* Vault, invitation and privacy controls. */
+"Free includes 5 files. Remove files or use XauXat Plus to save more. You can still add text notes." = "Darmowe obejmuje 5 plików. Usuń pliki lub użyj XauXat Plus, aby zapisać więcej. Nadal możesz dodawać notatki tekstowe.";
+"Vault file limit reached" = "Osiągnięto limit plików Vault";
+
 /* No comment provided by engineer. */
 "%@" = "%@";
 
@@ -106,8 +112,3 @@
 /* No comment provided by engineer. */
 "Wrong database passphrase" = "Nieprawidłowe hasło bazy danych";
 
-"You can allow sharing in Your privacy / SimpleX Lock settings." = "Udostępnianie można włączyć w ustawieniach blokady aplikacji.";
-
-/* Vault, invitation and privacy controls. */
-"Free includes 5 files. Remove files or use XauXat Plus to save more. You can still add text notes." = "Darmowe obejmuje 5 plików. Usuń pliki lub użyj XauXat Plus, aby zapisać więcej. Nadal możesz dodawać notatki tekstowe.";
-"Vault file limit reached" = "Osiągnięto limit plików Vault";

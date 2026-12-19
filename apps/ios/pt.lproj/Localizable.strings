@@ -1,115 +1,3 @@
-/* Private local vault. */
-"Vault" = "Cofre";
-"Only you can access this vault." = "Só tu podes aceder a este cofre.";
-"Vault unavailable" = "Cofre indisponível";
-"Your vault is not ready yet." = "O teu cofre ainda não está pronto.";
-"Authenticate to open your vault" = "Autentica-te para abrir o cofre";
-"Clear vault?" = "Limpar o cofre?";
-"Change vault PIN" = "Alterar PIN do cofre";
-"Authenticate to set up your vault PIN" = "Autentica-te para definir o PIN do cofre";
-"Current vault PIN" = "PIN atual do cofre";
-"Enter vault PIN" = "Introduz o PIN do cofre";
-"New vault PIN" = "Novo PIN do cofre";
-"Confirm vault PIN" = "Confirma o PIN do cofre";
-"Choose a separate 6-digit PIN. It cannot be recovered." = "Escolhe um PIN próprio de 6 dígitos. Se o esqueceres, não o podes recuperar.";
-"Choose a different vault PIN." = "Escolhe um PIN diferente para o cofre.";
-"PINs do not match. Choose your vault PIN again." = "Os PINs não coincidem. Volta a escolher o PIN do cofre.";
-"Incorrect vault PIN. Attempts left: %d" = "PIN do cofre incorreto. Tentativas restantes: %d";
-"Vault locked" = "Cofre bloqueado";
-"Too many incorrect attempts. Try again in %@." = "Demasiadas tentativas incorretas. Volta a tentar daqui a %@.";
-"Vault PIN changed" = "PIN do cofre alterado";
-"Could not access the vault PIN. Try again." = "Não foi possível aceder ao PIN do cofre. Tenta novamente.";
-
-/* Formatting and call status. */
-"_italic_" = "\\_italic_";
-"*bold*" = "\\*bold*";
-"`a + b`" = "\\`a + b`";
-"~strike~" = "\\~strike~";
-"connecting call" = "a estabelecer chamada…";
-"Connecting server…" = "A ligar ao servidor…";
-"Connecting server… (error: %@)" = "A ligar ao servidor… (erro: %@)";
-"member connected" = "ligado";
-"No group!" = "Grupo não encontrado!";
-
-/* Private connection diagnostics. */
-"XauXat uses its built-in Tor connection to reach messaging servers. When chat is running, this check also requests a reconnection." = "O XauXat usa o Tor integrado para contactar os servidores de mensagens. Quando o chat está ativo, esta verificação também pede o restabelecimento da ligação.";
-"The probe uses Tor to connect to two preset messaging relays at their onion addresses. The first successful connection completes the probe. It sends no chat content and does not look up an exit IP. Message delivery and call audio require separate tests." = "A sonda usa o Tor para contactar dois servidores de retransmissão de mensagens predefinidos através dos respetivos endereços onion. A primeira ligação bem-sucedida conclui a sondagem. A sonda não envia conteúdo das conversas nem consulta o endereço IP de saída. A entrega de mensagens e o áudio das chamadas exigem testes separados.";
-"Private connection" = "Ligação privada";
-"Embedded Tor" = "Tor integrado";
-"Messaging configuration" = "Configuração das mensagens";
-"Last connection check" = "Última verificação da ligação";
-"Checking connection" = "A verificar a ligação";
-"Check private connection" = "Verificar ligação privada";
-"Retry private connection" = "Tentar restabelecer a ligação privada";
-"Tor proxy configured" = "Proxy Tor configurado";
-"Not ready" = "Por configurar";
-"Not run" = "Por executar";
-"Checking" = "A verificar";
-"Passed" = "Com sucesso";
-"Blocked" = "Bloqueada";
-"Failed" = "Falhou";
-"Stopped" = "Parado";
-"Starting" = "A iniciar";
-"Verifying route" = "A verificar a rota";
-"Ready" = "Pronto";
-"Copy connection diagnostics" = "Copiar diagnóstico da ligação";
-"Copies connection states, recovery blockers and Tor failure stages from this app session. No messages, contacts, server addresses or keys are included. Nothing is uploaded automatically." = "Copia os estados da ligação, os impedimentos à recuperação e as etapas em que o Tor falhou nesta sessão. O diagnóstico exclui mensagens, contactos, endereços de servidores e chaves. A aplicação não envia o diagnóstico automaticamente.";
-
-"The embedded Tor process stopped. Close XauXat completely and reopen it." = "O Tor parou. Fecha completamente o XauXat e volta a abri-lo.";
-
-"Private connection unavailable" = "Ligação privada indisponível";
-"XauXat is waiting for its local Tor controller and will retry while the app is open." = "O XauXat aguarda uma resposta do controlador Tor local. Voltará a tentar enquanto a aplicação estiver aberta.";
-
-"Intermediate message relay" = "Relay intermédio de mensagens";
-"Always use an intermediate relay" = "Usar sempre um relay intermédio";
-"For unknown servers" = "Para servidores desconhecidos";
-"For unknown servers when the IP address is exposed" = "Para servidores desconhecidos quando o endereço IP está exposto";
-"Never use an intermediate relay" = "Nunca usar um relay intermédio";
-"All modes use Tor. This choice applies to messages for every profile on this installation. Changing it reconnects active messaging sessions." = "Todos os modos usam Tor. Esta escolha aplica-se às mensagens de todos os perfis desta instalação. Alterá-la volta a ligar as sessões de mensagens ativas.";
-"Message relay setting could not be saved" = "Não foi possível guardar a preferência de relay";
-"Check your private connection and try again." = "Verifique a ligação privada e tente novamente.";
-"reconnecting…" = "a restabelecer a ligação…";
-
-/* Call setup feedback after answering. */
-"Preparing audio…" = "A preparar o áudio…";
-"Connecting to the other device…" = "A ligar ao outro dispositivo…";
-"Connecting audio…" = "A ligar o áudio…";
-"Connecting for %lld seconds" = "A estabelecer ligação há %lld segundos";
-"The call has been answered. Connecting both devices." = "A chamada foi atendida. A estabelecer ligação entre os dois dispositivos.";
-"Still connecting. You can wait or end the call." = "Ainda a estabelecer ligação. Podes aguardar ou terminar a chamada.";
-
-/* Voice messages and local filter preview. */
-"Playback speed" = "Velocidade de reprodução";
-"Cycles through normal, one and a half, and double speed." = "Alterna entre velocidade normal, uma vez e meia e o dobro.";
-"Try voice filters" = "Testar filtros de voz";
-"Try your voice" = "Testa a tua voz";
-"Voice effects" = "Efeitos de voz";
-"Voice filter" = "Filtro de voz";
-"Background sound" = "Som de fundo";
-"Rain" = "Chuva";
-"Outside" = "Exterior";
-"Record a sample" = "Gravar amostra";
-"Record again" = "Gravar novamente";
-"Record up to 5 seconds to hear the filter. Your sample stays on this device and is deleted when you leave." = "Grava até 5 segundos para ouvires o filtro. A amostra fica neste dispositivo e é apagada ao sair.";
-"Stop and listen" = "Parar e ouvir";
-"Listen with filter" = "Ouvir com filtro";
-"Listen to original" = "Ouvir original";
-"Stop preview" = "Parar pré-escuta";
-"Unable to preview voice" = "Não foi possível ouvir a pré-escuta";
-"Allow microphone access in Settings to test your voice." = "Permite o acesso ao microfone nas Definições para testares a tua voz.";
-"Record a short phrase and try again." = "Grava uma frase curta e tenta novamente.";
-"Voice masking" = "Disfarçar a voz";
-"Mask voice" = "Disfarçar a voz";
-"Choose a voice" = "Escolhe uma voz";
-"Previews are rendered and played only on this device. Veil is included with Free." = "A pré-escuta é processada e reproduzida apenas neste dispositivo. O plano Free inclui o Veil.";
-"Use this preset next time" = "Usar este filtro da próxima vez";
-"Your choice is saved only when this is enabled. Audio previews are never kept." = "Ativa esta opção para guardar a tua escolha. As pré-escutas são eliminadas.";
-"Paused" = "Em pausa";
-"Apply" = "Aplicar";
-"Done" = "Concluído";
-"Cancel" = "Cancelar";
-"Off" = "Desativado";
-
 /* XauXat */
 "Chats" = "Conversas";
 "Contacts" = "Contactos";
@@ -172,7 +60,6 @@
 "More" = "Mais";
 "Lock" = "Bloquear";
 "Unlock" = "Desbloquear";
-"Delete" = "Apagar";
 "Unlock conversation" = "Desbloquear conversa";
 "Lock conversation" = "Bloquear conversa";
 "Authenticate to change conversation protection" = "Autentica-te para alterar a proteção da conversa";
@@ -311,8 +198,6 @@
 "New contact" = "Novo contacto";
 "Add contact" = "Adicionar contacto";
 "New group" = "Novo grupo";
-"Groups" = "Grupos";
-"Create group" = "Criar grupo";
 "Connect" = "Ligar";
 "Connect via link" = "Ligar por ligação";
 "Scan QR Code" = "Ler código QR";
@@ -352,12 +237,8 @@
 "- optionally notify deleted contacts.\n- profile names with spaces.\n- and more!" = "- opcionalmente notificar contactos deletados\n\n- nomes de perfil com espaços\n\n- e mais!";
 "- voice messages up to 5 minutes.\n- custom time to disappear.\n- editing history." = "- mensagens de voz de até 5 minutos\n\n- tempo personalizado para desaparecer.\n\n- edição de histórico.";
 "0 sec" = "0 seg";
-"1 day" = "1 dia";
 "1 hour" = "1 hora";
 "1 minute" = "1 minuto";
-"1 month" = "1 mês";
-"1 week" = "1 semana";
-"1 year" = "1 ano";
 "1-time link" = "Ligação para 1 utilização";
 "30 seconds" = "30 segundos";
 "5 minutes" = "5 minutos";
@@ -527,7 +408,6 @@
 "Capacity exceeded - recipient did not receive previously sent messages." = "Capacidade excedida - o destinatário não recebeu as mensagens enviadas anteriormente.";
 "Cellular" = "Rede móvel";
 "Change" = "Alterar";
-"Change automatic message deletion?" = "Alterar exclusão automática de mensagens?";
 "Change chat profiles" = "Alterar perfis de conversa";
 "Change database passphrase?" = "Alterar a senha da base de dados?";
 "Change lock mode" = "Alterar o modo de bloqueio";
@@ -668,7 +548,6 @@
 "Delete after" = "Eliminar após";
 "Delete all files" = "Eliminar todos os ficheiros";
 "Delete and notify contact" = "Eliminar e notificar contacto";
-"Delete chat messages from your device." = "Deletar mensagens de chat do seu dispositivo.";
 "Delete chat profile" = "Eliminar perfil de conversa";
 "Delete chat profile?" = "Eliminar perfil de conversa?";
 "Delete connection" = "Excluir ligação";
@@ -687,8 +566,6 @@
 "Delete list?" = "Deletar lista?";
 "Delete member message?" = "Eliminar mensagem do membro?";
 "Delete message?" = "Eliminar mensagem?";
-"Delete messages" = "Eliminar mensagens";
-"Delete messages after" = "Eliminar mensagens após";
 "Delete old database" = "Excluir base de dados velha";
 "Delete old database?" = "Apagar base de dados velha?";
 "Delete or moderate up to 200 messages." = "Deletar ou moderar até 200 mensagens.";
@@ -720,8 +597,6 @@
 "Direct messages between members are prohibited." = "Mensagens diretas entre membros são proibidas.";
 "Disable" = "Desativar";
 "Disable (keep overrides)" = "Desativar (manter sobreposições)";
-"Disable automatic message deletion?" = "Desativar exclusão automática de mensagens?";
-"Disable delete messages" = "Desativar exclusão de mensagens";
 "Disable for all" = "Desativar para todos";
 "Disabled" = "Desativado";
 "Disappearing message" = "Mensagem temporária";
@@ -758,7 +633,6 @@
 "Enable (keep overrides)" = "Ativar (manter sobreposições)";
 "Enable Flux in Network & servers settings for better metadata privacy." = "Ativar o Flux nas Definições de rede e servidores para melhor privacidade de metadados.";
 "Enable TCP keep-alive" = "Ativar TCP keep-alive";
-"Enable automatic message deletion?" = "Ativar a eliminação automática de mensagens?";
 "Enable camera access" = "Ativar acesso à câmara";
 "Enable for all" = "Ativar para todos";
 "Enable in direct chats (BETA)!" = "Ativar em conversas diretas (BETA)!";
@@ -966,7 +840,6 @@
 "Invalid server address!" = "Endereço de servidor inválido!";
 "Invitation expired!" = "Convite expirado!";
 "Invite friends" = "Convide amigos";
-"Invite members" = "Convidar membros";
 "Invite to chat" = "Convidar ao chat";
 "Invite to group" = "Convidar para o grupo";
 "Irreversible message deletion" = "Exclusão irreversível de mensagens";
@@ -1042,7 +915,6 @@
 "Message too large" = "A mensagem é muito grande";
 "Messages" = "Mensagens";
 "Messages from %@ will be shown!" = "Mensagens de %@ serão exibidas!";
-"Messages in this chat will never be deleted." = "As mensagens neste chat nunca serão excluídas.";
 "Messages received" = "Mensagens recebidas";
 "Messages sent" = "Mensagens enviadas";
 "Messages were deleted after you selected them." = "As mensagens foram excluidas após vocês selecioná-las.";
@@ -1443,7 +1315,6 @@
 "They can be overridden in contact and group settings." = "Eles podem ser substituídos nas definições de contacto e grupo.";
 "This action cannot be undone - all received and sent files and media will be deleted. Low resolution pictures will remain." = "Essa ação não pode ser desfeita - todos os ficheiros e mídias recebidos e enviados serão excluídos. Imagens de baixa resolução permanecerão.";
 "This action cannot be undone - the messages sent and received earlier than selected will be deleted. It may take several minutes." = "Esta ação não pode ser revertida - as mensagens enviadas e recebidas antes da seleção serão eliminadas. Pode demorar vários minutos.";
-"This action cannot be undone - the messages sent and received in this chat earlier than selected will be deleted." = "Esta ação não pode ser desfeita - as mensagens enviadas e recebidas neste chat antes da selecionada serão excluídas.";
 "This action cannot be undone - your profile, contacts, messages and files will be irreversibly lost." = "Esta ação não pode ser revertida - o seu perfil, contactos, mensagens e ficheiros serão irreversivelmente perdidos.";
 "This chat is protected by end-to-end encryption." = "Essa conversa é protegida por criptografia ponta a ponta";
 "This chat is protected by quantum resistant end-to-end encryption." = "Essa conversa é protegida por criptografia quantum resistant ponta a ponta";
@@ -1707,7 +1578,6 @@
 "moderated by %@" = "moderado por %@";
 "moderator" = "moderador";
 "months" = "meses";
-"never" = "nunca";
 "new message" = "nova mensagem";
 "no" = "não";
 "no e2e encryption" = "sem encriptação ponta a ponta";
@@ -1822,7 +1692,6 @@
 "%d relays not active" = "%d retransmissões não ativas";
 "%d relays removed" = "%d relays removidos";
 "%d sec" = "%d segundos";
-"%d seconds(s)" = "%d segundo(s)";
 "%d skipped message(s)" = "%d mensagem(ns) ignorada(s)";
 "%d subscriber" = "%d subscritores";
 "%d subscribers" = "%d subscritores";
@@ -1845,7 +1714,6 @@
 "A link for one person to connect" = "Um link para uma pessoa se conectar";
 "A separate TCP connection will be used **for each contact and group member**.\n**Please note**: if you have many connections, your battery and traffic consumption can be substantially higher and some connections may fail." = "Uma conexão TCP separada será usada **para cada contacto e membro do grupo**.\n** Por favor, note **: se você tiver muitas conexões, o consumo de bateria e tráfego pode ser substancialmente maior e algumas conexões podem falhar.";
 "Access %@" = "Acesso %@";
-"Access code" = "Código de acesso";
 "Access denied" = "Acesso negado |";
 "Active invites" = "Convites ativos";
 "Add" = "Adicionar";
@@ -1971,7 +1839,6 @@
 "Contact requests from groups" = "Solicitações de contacto de grupos";
 "Content code" = "Código de conteúdo";
 "Content destroyed" = "Conteúdo destruído";
-"Copy access code" = "Copiar código de acesso";
 "Copy code" = "Copiar o código";
 "Could not open local pack" = "Não foi possível abrir o pacote local";
 "Could not prepare audio" = "Não foi possível preparar o áudio";
@@ -1987,7 +1854,6 @@
 "Couldn't check group capacity" = "Não foi possível verificar a capacidade do grupo";
 "Couldn't create one-time invite" = "Não foi possível criar um convite único";
 "Couldn't prepare group access" = "Não foi possível preparar o acesso de grupo";
-"Couldn't protect group link" = "Não foi possível proteger o link do grupo";
 "Couldn't refresh protected link" = "Não foi possível atualizar o link protegido";
 "Couldn't revoke group access" = "Não foi possível revogar o acesso do grupo";
 "Couldn't update group invite permissions" = "Não foi possível atualizar permissões de convite de grupo";
@@ -2021,7 +1887,6 @@
 "Destination server error: %@" = "Erro do servidor de destino: %@";
 "Destination server version of %1$@ is incompatible with forwarding server %2$@." = "A versão do servidor de destino de %1$@ é incompatível com o servidor de encaminhamento %2$@.";
 "Destroy after final failed attempt" = "Destruir após a tentativa final falhada";
-"Destroy all data after 3 failed PINs?" = "Eliminar todos os dados após 3 PINs errados?";
 "Disable App Lock" = "Desativar App Lock";
 "Disable masking" = "Desativar o mascaramento";
 "Disconnect desktop?" = "Desconectar o desktop?";
@@ -2045,7 +1910,6 @@
 "Enter group name…" = "Digite o nome do grupo…";
 "Enter profile name..." = "Digite o nome do perfil...";
 "Enter relay name…" = "Digite o nome do relé…";
-"Enter the code shared separately by the group admin. The code is checked locally and is never sent." = "Insira o código compartilhado separadamente pelo administrador do grupo. O código é verificado localmente e nunca é enviado.";
 "Enter webpage URL" = "Digite o URL da página web";
 "Enter your name…" = "Digite seu nome…";
 "Entering this PIN deletes the main environment, makes the current decoy your main environment and creates an empty decoy. The Duress PIN then switches off. Set up a decoy PIN first." = "Este PIN apaga o perfil principal, transforma o perfil de disfarce no principal e cria um novo perfil de disfarce vazio. Em seguida, o PIN de coação é desativado. Primeiro, define um PIN de disfarce.";
@@ -2123,7 +1987,6 @@
 "Generate individual accesses" = "Gerar acessos individuais";
 "Get link" = "Obter o link";
 "Get started" = "Comece a usar";
-"Group access code" = "Código de acesso do grupo";
 "Group access expired" = "Acesso de grupo expirado";
 "Group already exists" = "Grupo já existe";
 "Group invitation delivery was interrupted. Retry is safe and does not reactivate the public link." = "A entrega do convite de grupo foi interrompida. Retentar é seguro e não reativa o link público.";
@@ -2168,8 +2031,6 @@
 "Invalid response" = "Resposta inválida";
 "Invalid status" = "Status inválido";
 "Invitation QR code" = "Convite QR code";
-"Invitation QR code unavailable" = "Convite Código QR indisponível";
-"Invite expired" = "O convite expirou";
 "Invite member" = "Convidar um membro";
 "Invite permissions:" = "Convidar permissões:";
 "Invite someone privately" = "Convidar alguém em privado";
@@ -2393,7 +2254,6 @@
 "Report message" = "Denunciar mensagem";
 "Report selected content" = "Denunciar conteúdo selecionado";
 "Report sent to moderators" = "Relatório enviado aos moderadores";
-"Require access code" = "Exigir código de acesso";
 "Require access code · Plus" = "Exigir código de acesso · Mais";
 "Reset local pack" = "Redefinir pacote local";
 "Resolver error: %@" = "Erro de resolução: %@";
@@ -2411,7 +2271,6 @@
 "Review members" = "Revise os membros";
 "Review members before admitting (\"knocking\")." = "Revise os membros antes de admitir (\"bater\").";
 "Revoke group access?" = "Revogar o acesso do grupo?";
-"Revoke link and code" = "Revogar link e código";
 "Revoked" = "Revogado";
 "Safe web links" = "Ligações seguras da web";
 "Save (and notify contacts)" = "Salvar (e notificar contactos)";
@@ -2461,7 +2320,6 @@
 "Share old link" = "Compartilhar link antigo";
 "Share relay address" = "Endereço de relé compartilhado";
 "Share this QR code privately. The recipient can scan it or choose its image from their photo library in XauXat." = "Compartilhe este código QR de forma privada. O destinatário pode digitalizá-lo ou escolher sua imagem de sua biblioteca de fotos no XauXat.";
-"Share this code separately. It is never included in the protected link." = "Compartilhe este código separadamente. Nunca é incluído no link protegido.";
 "Share this code through a different secure channel. XauXat does not send or save it." = "Compartilhe este código através de um canal seguro diferente. O XauXat não o envia nem o guarda.";
 "Share via chat" = "Compartilhar via chat";
 "Share with XauXat contacts" = "Compartilhar com os contactos XauXat";
@@ -2548,7 +2406,6 @@
 "The recording is empty." = "A gravação está vazia.";
 "The sender will NOT be notified" = "O remetente não será notificado";
 "The separate decoy profile, its conversations and local files will be permanently deleted. Your main environment is not affected." = "O perfil de disfarce, as suas conversas e os ficheiros locais serão eliminados de forma permanente. O perfil principal não será afetado.";
-"The third incorrect PIN will permanently destroy every local encryption key, including any decoy environment. XauXat cannot recover the data." = "O terceiro PIN errado destruirá todas as chaves de encriptação locais, incluindo as do perfil de disfarce. O XauXat não pode recuperar os dados.";
 "The voice mask could not be applied." = "A máscara de voz não pôde ser aplicada.";
 "Then we moved online, and every platform asked for a piece of you - your name, your number, your friends. We accepted that the price of talking to others is letting someone know who we talk to. Every generation, people and tech, had it this way - telephone, email, messengers, social media. It seemed the only way possible." = "Então mudamos para a internet, e cada plataforma pediu um pedaço de você - seu nome, seu número, seus amigos. Aceitamos que o preço de falar com os outros é deixar alguém saber com quem falamos. Toda geração, pessoas e tecnologia, tinha isso assim - telefone, e-mail, mensagens, mídia social. Parecia ser a única maneira possível.";
 "There is another way. A network with no phone numbers. No usernames. No accounts. No user identities of any kind. A network that connects people and carries encrypted messages without knowing who is connected." = "Há outro caminho. Uma rede sem números de telefone. Sem nomes de usuário. Sem contas. Nenhuma identidade de usuário de qualquer tipo. Uma rede que conecta pessoas e carrega mensagens criptografadas sem saber quem está conectado.";
@@ -2725,7 +2582,6 @@
 "contact %@ changed to %@" = "contacto %@ alterado para %@";
 "contact should accept…" = "O contacto deve aceitar…";
 "contributor" = "contribuidor";
-"default (%@)" = "padrão (%@)";
 "deleted channel" = "canal excluído";
 "ended call %@" = "terminou a chamada %@";
 "error: %@" = "erro: %@";
@@ -2765,3 +2621,211 @@
 
 /* Vault, invitation and privacy controls. */
 "Face ID" = "Face ID";
+
+/* Private local vault. */
+"Vault" = "Cofre";
+"Only you can access this vault." = "Só tu podes aceder a este cofre.";
+"Vault unavailable" = "Cofre indisponível";
+"Your vault is not ready yet." = "O teu cofre ainda não está pronto.";
+"Authenticate to open your vault" = "Autentica-te para abrir o cofre";
+"Clear vault?" = "Limpar o cofre?";
+"Change vault PIN" = "Alterar PIN do cofre";
+"Authenticate to set up your vault PIN" = "Autentica-te para definir o PIN do cofre";
+"Current vault PIN" = "PIN atual do cofre";
+"Enter vault PIN" = "Introduz o PIN do cofre";
+"New vault PIN" = "Novo PIN do cofre";
+"Confirm vault PIN" = "Confirma o PIN do cofre";
+"Choose a separate 6-digit PIN. It cannot be recovered." = "Escolhe um PIN próprio de 6 dígitos. Se o esqueceres, não o podes recuperar.";
+"Choose a different vault PIN." = "Escolhe um PIN diferente para o cofre.";
+"PINs do not match. Choose your vault PIN again." = "Os PINs não coincidem. Volta a escolher o PIN do cofre.";
+"Incorrect vault PIN. Attempts left: %d" = "PIN do cofre incorreto. Tentativas restantes: %d";
+"Vault locked" = "Cofre bloqueado";
+"Too many incorrect attempts. Try again in %@." = "Demasiadas tentativas incorretas. Volta a tentar daqui a %@.";
+"Vault PIN changed" = "PIN do cofre alterado";
+"Could not access the vault PIN. Try again." = "Não foi possível aceder ao PIN do cofre. Tenta novamente.";
+
+"Select more" = "Selecionar mais";
+"Select all" = "Selecionar tudo";
+"Delete" = "Apagar";
+"Delete (%lld)" = "Apagar (%lld)";
+"Delete selected items?" = "Apagar os elementos selecionados?";
+"Group history is cleared only for you. Active contacts are kept. Inactive contacts are removed with their messages." = "O histórico dos grupos é apagado só para ti. Os contactos ativos são mantidos. Os inativos são removidos com as respetivas mensagens.";
+"The selected contacts and their conversations will be permanently deleted." = "Os contactos selecionados e as respetivas conversas serão apagados de forma permanente.";
+"All messages and files in the selected vaults will be permanently deleted. The vaults and their locks will remain." = "Todas as mensagens e ficheiros dos cofres selecionados serão apagados de forma permanente. Os cofres e os respetivos bloqueios serão mantidos.";
+"Open the vault to set its PIN first." = "Abre primeiro o cofre para definires o PIN.";
+"Set an app PIN in App Lock before deleting." = "Antes de apagares, define um PIN em Bloqueio da app.";
+"Enter PIN to delete" = "Introduz o PIN para apagar";
+"Confirm deletion with your app PIN." = "Confirma a eliminação com o PIN da app.";
+"Wait until the app PIN lockout ends." = "Aguarda até terminar o bloqueio do PIN da app.";
+
+/* Formatting and call status. */
+"_italic_" = "\\_italic_";
+"*bold*" = "\\*bold*";
+"`a + b`" = "\\`a + b`";
+"~strike~" = "\\~strike~";
+"connecting call" = "a estabelecer chamada…";
+"Connecting server…" = "A ligar ao servidor…";
+"Connecting server… (error: %@)" = "A ligar ao servidor… (erro: %@)";
+"member connected" = "ligado";
+"No group!" = "Grupo não encontrado!";
+
+/* Private connection diagnostics. */
+"XauXat uses its built-in Tor connection to reach messaging servers. When chat is running, this check also requests a reconnection." = "O XauXat usa o Tor integrado para contactar os servidores de mensagens. Quando o chat está ativo, esta verificação também pede o restabelecimento da ligação.";
+"The probe uses Tor to connect to two preset messaging relays at their onion addresses. The first successful connection completes the probe. It sends no chat content and does not look up an exit IP. Message delivery and call audio require separate tests." = "A sonda usa o Tor para contactar dois servidores de retransmissão de mensagens predefinidos através dos respetivos endereços onion. A primeira ligação bem-sucedida conclui a sondagem. A sonda não envia conteúdo das conversas nem consulta o endereço IP de saída. A entrega de mensagens e o áudio das chamadas exigem testes separados.";
+"Private connection" = "Ligação privada";
+"Embedded Tor" = "Tor integrado";
+"Messaging configuration" = "Configuração das mensagens";
+"Last connection check" = "Última verificação da ligação";
+"Checking connection" = "A verificar a ligação";
+"Check private connection" = "Verificar ligação privada";
+"Retry private connection" = "Tentar restabelecer a ligação privada";
+"Tor proxy configured" = "Proxy Tor configurado";
+"Not ready" = "Por configurar";
+"Not run" = "Por executar";
+"Checking" = "A verificar";
+"Passed" = "Com sucesso";
+"Blocked" = "Bloqueada";
+"Failed" = "Falhou";
+"Stopped" = "Parado";
+"Starting" = "A iniciar";
+"Verifying route" = "A verificar a rota";
+"Ready" = "Pronto";
+"Copy connection diagnostics" = "Copiar diagnóstico da ligação";
+"Copies connection states, recovery blockers and Tor failure stages from this app session. No messages, contacts, server addresses or keys are included. Nothing is uploaded automatically." = "Copia os estados da ligação, os impedimentos à recuperação e as etapas em que o Tor falhou nesta sessão. O diagnóstico exclui mensagens, contactos, endereços de servidores e chaves. A aplicação não envia o diagnóstico automaticamente.";
+
+"Auto-delete" = "Auto-apagar";
+"Auto-delete: %@ (default)" = "Auto-apagar: %@ (predefinição)";
+"Auto-delete: %@" = "Auto-apagar: %@";
+"Delete messages after" = "Apagar mensagens após";
+"Delete chat messages from your device." = "Apaga apenas as mensagens desta conversa guardadas neste dispositivo.";
+"never" = "nunca";
+"1 day" = "1 dia";
+"1 week" = "1 semana";
+"1 month" = "1 mês";
+"1 year" = "1 ano";
+"default (%@)" = "predefinição (%@)";
+"Enable automatic message deletion?" = "Ativar a eliminação automática de mensagens?";
+"Disable automatic message deletion?" = "Desativar a eliminação automática de mensagens?";
+"Change automatic message deletion?" = "Alterar a eliminação automática de mensagens?";
+"Messages in this chat will never be deleted." = "As mensagens desta conversa deixam de ser apagadas automaticamente.";
+"This action cannot be undone - the messages sent and received in this chat earlier than selected will be deleted." = "As mensagens enviadas e recebidas nesta conversa há mais tempo do que o período escolhido serão apagadas. Esta ação é irreversível.";
+"Delete messages" = "Apagar mensagens";
+"Disable delete messages" = "Desativar a eliminação";
+"Could not change automatic deletion" = "Não foi possível alterar a eliminação automática";
+"%d seconds(s)" = "%d segundos";
+
+"The embedded Tor process stopped. Close XauXat completely and reopen it." = "O Tor parou. Fecha completamente o XauXat e volta a abri-lo.";
+
+
+/* Protected contact invitations. */
+"Require an invite code" = "Exigir código de convite";
+"One use only. Send the generated code separately from the QR image. Anyone with both can accept, even without Plus." = "Uma única utilização. Envia o código gerado separadamente da imagem QR. Quem tiver ambos pode aceitar o convite, mesmo sem Plus.";
+"Show invite code" = "Mostrar código de convite";
+"Invite code" = "Código de convite";
+"Share the code separately. It is only available here until you close this screen." = "Partilha o código em separado. Só fica disponível aqui até fechares este ecrã.";
+"This QR code requires the original invite code. If you lost it, revoke the invitation and create another." = "Este QR requer o código de convite original. Se o perdeste, revoga o convite e cria outro.";
+"Could not protect this invitation" = "Não foi possível proteger este convite";
+"Create a new invitation and try again." = "Cria um novo convite e tenta novamente.";
+"Enter the code shared separately by the sender. The code is checked locally and is never sent." = "Introduz o código partilhado em separado por quem te convidou. O código é verificado neste dispositivo e nunca é enviado.";
+"Invite expired" = "Convite expirado";
+"Ask the sender for a new invitation." = "Pede um novo convite a quem o enviou.";
+"This protected invitation is damaged or unsupported." = "Este convite protegido está danificado ou é incompatível.";
+"Invitation QR code unavailable" = "Código QR de convite indisponível";
+"I saved the code" = "Guardei o código";
+"Save this code before creating the QR. Share it separately." = "Guarda este código antes de criares o QR. Partilha-o em separado.";
+
+"Private connection unavailable" = "Ligação privada indisponível";
+"XauXat is waiting for its local Tor controller and will retry while the app is open." = "O XauXat aguarda uma resposta do controlador Tor local. Voltará a tentar enquanto a aplicação estiver aberta.";
+
+"Groups" = "Grupos";
+"Create group" = "Criar grupo";
+"Search groups" = "Pesquisar grupos";
+"Invite members" = "Convidar membros";
+"No groups yet." = "Ainda não tens grupos.";
+"New group or invitation" = "Novo grupo ou convite";
+"Use + to create a group or scan a group QR code to join." = "Usa o + para criar um grupo ou lê o código QR de um grupo para entrar.";
+"No groups match your search." = "Não há grupos que correspondam à pesquisa.";
+
+"Intermediate message relay" = "Relay intermédio de mensagens";
+"Always use an intermediate relay" = "Usar sempre um relay intermédio";
+"For unknown servers" = "Para servidores desconhecidos";
+"For unknown servers when the IP address is exposed" = "Para servidores desconhecidos quando o endereço IP está exposto";
+"Never use an intermediate relay" = "Nunca usar um relay intermédio";
+"All modes use Tor. This choice applies to messages for every profile on this installation. Changing it reconnects active messaging sessions." = "Todos os modos usam Tor. Esta escolha aplica-se às mensagens de todos os perfis desta instalação. Alterá-la volta a ligar as sessões de mensagens ativas.";
+"Message relay setting could not be saved" = "Não foi possível guardar a preferência de relay";
+"Check your private connection and try again." = "Verifique a ligação privada e tente novamente.";
+"reconnecting…" = "a restabelecer a ligação…";
+
+
+/* Protected group QR codes */
+"Choose my own group PIN" = "Escolher um PIN para o grupo";
+"12-digit group PIN" = "PIN do grupo com 12 dígitos";
+"Confirm group PIN" = "Confirmar PIN do grupo";
+"Short PINs are easy to guess. Use 12 digits with at least four different digits. Avoid sequences, repeated patterns and your device PIN." = "Os PINs curtos são fáceis de adivinhar. Usa 12 dígitos, pelo menos quatro deles diferentes. Evita sequências, padrões repetidos e o PIN do dispositivo.";
+"Choose a less predictable 12-digit PIN." = "Escolhe um PIN de 12 dígitos menos previsível.";
+"PINs do not match." = "Os PINs não coincidem.";
+"XauXat will generate a random access code." = "O XauXat vai gerar um código de acesso aleatório.";
+"Protecting this QR code revokes the previous link. Send the code separately." = "Ao protegeres o código QR, a ligação anterior deixa de funcionar. Envia o código de acesso em separado.";
+"Ask a group admin for the access code." = "Pede o código de acesso a um administrador do grupo.";
+"Require access code" = "Exigir código de acesso";
+"Show access code" = "Mostrar código de acesso";
+"Hide access code" = "Ocultar código de acesso";
+"Link protection was interrupted. Revoke the link before creating a new one." = "A proteção da ligação foi interrompida. Revoga a ligação antes de criar outra.";
+"Revoke interrupted link" = "Revogar ligação interrompida";
+"Access code" = "Código de acesso";
+"Copy access code" = "Copiar código de acesso";
+"Revoke link and code" = "Revogar ligação e código";
+"Share this code separately. It is never included in the protected link." = "Partilha este código em separado. A ligação protegida nunca inclui o código.";
+"Group access code" = "Código de acesso ao grupo";
+"Enter the code shared separately by the group admin. The code is checked locally and is never sent." = "Introduz o código que o administrador do grupo partilhou em separado. O código é verificado neste dispositivo e nunca é enviado.";
+"Couldn't protect group link" = "Não foi possível proteger a ligação do grupo";
+"Protection failed. Check the current group link and revoke it before sharing a new QR code." = "A proteção falhou. Verifica a ligação atual do grupo e revoga-a antes de partilhares um novo código QR.";
+
+/* Call setup feedback after answering. */
+"Preparing audio…" = "A preparar o áudio…";
+"Connecting to the other device…" = "A ligar ao outro dispositivo…";
+"Connecting audio…" = "A ligar o áudio…";
+"Connecting for %lld seconds" = "A estabelecer ligação há %lld segundos";
+"The call has been answered. Connecting both devices." = "A chamada foi atendida. A estabelecer ligação entre os dois dispositivos.";
+"Still connecting. You can wait or end the call." = "Ainda a estabelecer ligação. Podes aguardar ou terminar a chamada.";
+
+/* Failed app PIN attempts. */
+"Enable automatic erasure" = "Ativar eliminação automática";
+"After 3 incorrect app PINs" = "Após 3 tentativas erradas do PIN da app";
+"Erase all XauXat data on this device" = "Apagar todos os dados do XauXat neste dispositivo";
+"By default, XauXat blocks PIN entry for 1 hour and keeps your data." = "Por predefinição, o XauXat bloqueia novas tentativas durante 1 hora e mantém os teus dados.";
+"Erasing is on. The third incorrect PIN permanently destroys all local encryption keys, including those for the decoy profile. This cannot be undone." = "Eliminação ativa. O terceiro PIN errado destrói de forma irreversível todas as chaves de encriptação locais, incluindo as do perfil de disfarce.";
+"Destroy all data after 3 failed PINs?" = "Eliminar todos os dados após 3 PINs errados?";
+"The third incorrect PIN will permanently destroy every local encryption key, including any decoy environment. XauXat cannot recover the data." = "O terceiro PIN errado destruirá todas as chaves de encriptação locais, incluindo as do perfil de disfarce. O XauXat não pode recuperar os dados.";
+
+/* Voice messages and local filter preview. */
+"Playback speed" = "Velocidade de reprodução";
+"Cycles through normal, one and a half, and double speed." = "Alterna entre velocidade normal, uma vez e meia e o dobro.";
+"Try voice filters" = "Testar filtros de voz";
+"Try your voice" = "Testa a tua voz";
+"Voice effects" = "Efeitos de voz";
+"Voice filter" = "Filtro de voz";
+"Background sound" = "Som de fundo";
+"Rain" = "Chuva";
+"Outside" = "Exterior";
+"Record a sample" = "Gravar amostra";
+"Record again" = "Gravar novamente";
+"Record up to 5 seconds to hear the filter. Your sample stays on this device and is deleted when you leave." = "Grava até 5 segundos para ouvires o filtro. A amostra fica neste dispositivo e é apagada ao sair.";
+"Stop and listen" = "Parar e ouvir";
+"Listen with filter" = "Ouvir com filtro";
+"Listen to original" = "Ouvir original";
+"Stop preview" = "Parar pré-escuta";
+"Unable to preview voice" = "Não foi possível ouvir a pré-escuta";
+"Allow microphone access in Settings to test your voice." = "Permite o acesso ao microfone nas Definições para testares a tua voz.";
+"Record a short phrase and try again." = "Grava uma frase curta e tenta novamente.";
+"Voice masking" = "Disfarçar a voz";
+"Mask voice" = "Disfarçar a voz";
+"Choose a voice" = "Escolhe uma voz";
+"Previews are rendered and played only on this device. Veil is included with Free." = "A pré-escuta é processada e reproduzida apenas neste dispositivo. O plano Free inclui o Veil.";
+"Use this preset next time" = "Usar este filtro da próxima vez";
+"Your choice is saved only when this is enabled. Audio previews are never kept." = "Ativa esta opção para guardar a tua escolha. As pré-escutas são eliminadas.";
+"Paused" = "Em pausa";
+"Apply" = "Aplicar";
+"Done" = "Concluído";
+"Cancel" = "Cancelar";
+"Off" = "Desativado";
