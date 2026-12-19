@@ -67,7 +67,8 @@ class ShareModel: ObservableObject {
     }
 
     var filteredChats: [SEChatData] {
-        guard let excluded = xauXatPickerExclusions() else { return [] }
+        guard isChatStoreOpen(), !appLocalAuthEnabledGroupDefault.get() || allowShareExtensionGroupDefault.get(),
+              let excluded = xauXatPickerExclusions() else { return [] }
         let visibleChats = chats.filter { !excluded.contains($0.id) }
         return search.isEmpty
         ? filterChatsToForwardTo(chats: visibleChats)
@@ -142,8 +143,12 @@ class ShareModel: ObservableObject {
     }
 
     private func verifiedMessage(_ content: SharedContent, for selected: SEChatData) throws -> ComposedMessage {
-        guard (!appLocalAuthEnabledGroupDefault.get() || allowShareExtensionGroupDefault.get()),
+        guard isChatStoreOpen() else { throw ErrorAlert(title: "Cannot forward message") }
+        guard !appLocalAuthEnabledGroupDefault.get() || allowShareExtensionGroupDefault.get(),
               let excluded = xauXatPickerExclusions(), !excluded.contains(selected.id) else {
+            // The extension stages its own copy before the user picks a chat.
+            // This rejection happens before apiSendMessages can clean it up.
+            if let file = content.cryptoFile, isChatStoreOpen() { removeFile(file.filePath) }
             throw ErrorAlert(title: "Cannot forward message")
         }
         return ComposedMessage(fileSource: content.cryptoFile, msgContent: content.msgContent(comment: comment))

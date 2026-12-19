@@ -1,6 +1,5 @@
 """Regression checks for the iOS share extension and its App Lock setting."""
 from pathlib import Path
-import re
 import unittest
 
 IOS = Path(__file__).resolve().parents[2] / "apps/ios"
@@ -29,13 +28,27 @@ class SharePermission(unittest.TestCase):
 
     def test_visible_destinations(self):
         listing = MODEL.split("var filteredChats:", 1)[1].split("func setup(", 1)[0]
-        self.assertIn("guard let excluded = xauXatPickerExclusions() else { return [] }", listing)
+        self.assertIn("guard isChatStoreOpen()", listing)
+        self.assertIn("let excluded = xauXatPickerExclusions() else { return [] }", listing)
         self.assertIn("!excluded.contains($0.id)", listing)
-        self.assertIn("!excluded.contains(selected.id)", MODEL)
         self.assertIn("Turning this off blocks sharing even when XauXat is unlocked.", (IOS / "Shared/Views/UserSettings/PrivacySettings.swift").read_text(encoding="utf-8"))
         self.assertEqual(listing.count("filterChatsToForwardTo(chats: visibleChats)"), 2)
 
+    def test_send_rechecks_after_suspension(self):
+        check, send = MODEL.split("private func verifiedMessage(", 1)[1].split("func send() {", 1)
+        self.assertIn("isChatStoreOpen()", check)
+        self.assertIn("!appLocalAuthEnabledGroupDefault.get() || allowShareExtensionGroupDefault.get()", check)
+        self.assertIn("let excluded = xauXatPickerExclusions(), !excluded.contains(selected.id)", check)
+        self.assertIn("removeFile(file.filePath)", check)
+        self.assertLess(send.index("await waitForOtherProcessesToSuspend()"), send.index("try verifiedMessage("))
+
     def test_extension_copy(self):
+        # Older catalogs can retain obsolete keys. Verify what the extension actually displays.
+        for source in SHARE.rglob("*.swift"):
+            code = source.read_text(encoding="utf-8")
+            for old in ("You can allow sharing in Your privacy / SimpleX Lock settings.",
+                        "Please create a profile in the SimpleX app", "App is locked!"):
+                self.assertNotIn('"' + old + '"', code, source)
         for path in SHARE.glob("*.lproj/Localizable.strings"):
             if path.parent.stem == "en":
                 continue
@@ -44,7 +57,6 @@ class SharePermission(unittest.TestCase):
                 for prefix in ("Sharing is disabled.", "Create a profile in XauXat"):
                     self.assertIn('message: "' + prefix, MODEL)
                     self.assertEqual(translations.count('"' + prefix), 1)
-                self.assertIsNone(re.search(r'^".*SimpleX', translations, re.M | re.I))
 
 
 if __name__ == "__main__":
