@@ -35,3 +35,7 @@
 "Wait" = "Aguardar";
 "Wrong database passphrase" = "Frase-passe da base de dados incorreta";
 "You can allow sharing in Your privacy / SimpleX Lock settings." = "Podes permitir a partilha em Privacidade e segurança → Bloqueio da aplicação.";
+
+/* Additional localized strings for the iOS interface. */
+"Free includes 5 files. Remove files or use XauXat Plus to save more. You can still add text notes." = "O plano gratuito inclui 5 ficheiros. Apaga ficheiros ou usa o XauXat Plus para guardar mais. Podes continuar a adicionar notas de texto.";
+"Vault file limit reached" = "Limite de ficheiros do cofre atingido";

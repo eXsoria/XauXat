@@ -81,6 +81,9 @@ def main():
                     print(f"    missing {key!r}")
                 for key in formats:
                     print(f"    format {key!r} -> {translated[key]!r}")
+            if translated.get("https://", "https://") != "https://":
+                print("    translated URL scheme")
+                errors += 1
             for key in required & missing:
                 print(f"    required key absent: {key!r}")
                 errors += 1

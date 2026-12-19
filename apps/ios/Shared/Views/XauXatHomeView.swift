@@ -3328,7 +3328,7 @@ private struct XauXatNewChatSheet: View {
                                 palette: palette,
                                 symbol: "bubble.left",
                                 title: "New conversation",
-                                value: "Private chat"
+                                value: String(localized: "Private chat")
                             )
                         }
 
@@ -3339,7 +3339,7 @@ private struct XauXatNewChatSheet: View {
                                 palette: palette,
                                 symbol: "qrcode",
                                 title: "Create private QR code",
-                                value: "Share to connect"
+                                value: String(localized: "Share to connect")
                             )
                         }
 
@@ -3350,7 +3350,7 @@ private struct XauXatNewChatSheet: View {
                                 palette: palette,
                                 symbol: "qrcode.viewfinder",
                                 title: "Scan QR code",
-                                value: "Connect instantly",
+                                value: String(localized: "Connect instantly"),
                                 showSeparator: false
                             )
                         }
