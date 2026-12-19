@@ -785,7 +785,7 @@ processChatCommand cxt nm = \case
         CChatItem SMDRcv _ -> throwChatError CEInvalidChatItemUpdate
     CTGroup -> withGroupLock "updateChatItem" chatId $ do
       gInfo@GroupInfo {groupId, membership} <- withFastStore $ \db -> getGroupInfo db cxt user chatId
-      when (isNothing scope) $ assertUserGroupRole gInfo GRAuthor
+      when (isNothing scope) $ assertUserGroupRole gInfo (groupSendRole gInfo)
       let (_, ft_) = msgContentTexts mc
       if prohibitedSimplexLinks gInfo membership mc ft_
         then throwCmdError ("feature not allowed " <> T.unpack (groupFeatureNameText GFSimplexLinks))
@@ -4793,7 +4793,7 @@ processChatCommand cxt nm = \case
         signMsgs = sign || groupFeatureAllowed SGFSignMessages gInfo
         allowedRole :: Maybe GroupMemberRole
         allowedRole = case scope of
-          Nothing -> Just GRAuthor
+          Nothing -> Just (groupSendRole gInfo)
           Just (GCSMemberSupport Nothing)
             | memberPending membership -> Nothing
             | otherwise -> Just GRObserver

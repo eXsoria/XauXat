@@ -1344,6 +1344,7 @@ public enum FeatureAllowed: String, Codable, Identifiable, Hashable {
 
 public struct FullGroupPreferences: Decodable, Equatable, Hashable {
     public var timedMessages: TimedMessagesGroupPreference
+    public var membersCanSend: Bool?
     public var directMessages: RoleGroupPreference
     public var fullDelete: GroupPreference
     public var reactions: GroupPreference
@@ -1358,6 +1359,7 @@ public struct FullGroupPreferences: Decodable, Equatable, Hashable {
 
     public init(
         timedMessages: TimedMessagesGroupPreference,
+        membersCanSend: Bool? = nil,
         directMessages: RoleGroupPreference,
         fullDelete: GroupPreference,
         reactions: GroupPreference,
@@ -1371,6 +1373,7 @@ public struct FullGroupPreferences: Decodable, Equatable, Hashable {
         commands: [ChatBotCommand]
     ) {
         self.timedMessages = timedMessages
+        self.membersCanSend = membersCanSend
         self.directMessages = directMessages
         self.fullDelete = fullDelete
         self.reactions = reactions
@@ -1402,6 +1405,7 @@ public struct FullGroupPreferences: Decodable, Equatable, Hashable {
 
 public struct GroupPreferences: Codable, Hashable {
     public var timedMessages: TimedMessagesGroupPreference?
+    public var membersCanSend: Bool?
     public var directMessages: RoleGroupPreference?
     public var fullDelete: GroupPreference?
     public var reactions: GroupPreference?
@@ -1416,6 +1420,7 @@ public struct GroupPreferences: Codable, Hashable {
 
     public init(
         timedMessages: TimedMessagesGroupPreference? = nil,
+        membersCanSend: Bool? = nil,
         directMessages: RoleGroupPreference? = nil,
         fullDelete: GroupPreference? = nil,
         reactions: GroupPreference? = nil,
@@ -1429,6 +1434,7 @@ public struct GroupPreferences: Codable, Hashable {
         commands: [ChatBotCommand]? = nil
     ) {
         self.timedMessages = timedMessages
+        self.membersCanSend = membersCanSend
         self.directMessages = directMessages
         self.fullDelete = fullDelete
         self.reactions = reactions
@@ -1460,6 +1466,7 @@ public struct GroupPreferences: Codable, Hashable {
 public func toGroupPreferences(_ fullPreferences: FullGroupPreferences) -> GroupPreferences {
     GroupPreferences(
         timedMessages: fullPreferences.timedMessages,
+        membersCanSend: fullPreferences.membersCanSend,
         directMessages: fullPreferences.directMessages,
         fullDelete: fullPreferences.fullDelete,
         reactions: fullPreferences.reactions,
@@ -1468,6 +1475,7 @@ public func toGroupPreferences(_ fullPreferences: FullGroupPreferences) -> Group
         simplexLinks: fullPreferences.simplexLinks,
         reports: fullPreferences.reports,
         history: fullPreferences.history,
+        support: fullPreferences.support,
         signMessages: fullPreferences.signMessages,
         commands: fullPreferences.commands
     )
@@ -1718,7 +1726,7 @@ public enum ChatInfo: Identifiable, Decodable, NamedChat, Hashable {
         case let .direct(contact): contact.sndReady
         case let .group(groupInfo, groupScope):
             groupInfo.membership.memberActive
-                && (groupScope != nil || (!groupInfo.membership.memberPending && groupInfo.membership.memberRole != .observer))
+                && (groupScope != nil || (!groupInfo.membership.memberPending && groupInfo.canSendToGroup))
         case .local: true
         case .contactRequest: false
         case .contactConnection: false
@@ -1783,6 +1791,7 @@ public enum ChatInfo: Identifiable, Decodable, NamedChat, Hashable {
                         if groupInfo.membership.memberRole == .observer {
                             return groupInfo.useRelays ? ("you are subscriber", nil) : ("you are observer", "Please contact group admin.")
                         }
+                        if !groupInfo.canSendToGroup { return ("can't send messages", "Only admins can send messages to this group.") }
                         if allRelaysBroken && groupInfo.useRelays { return ("can't broadcast", nil) }
                         return nil
                     case let .some(.memberSupport(groupMember_: .some(supportMember))):
@@ -2627,6 +2636,11 @@ public struct GroupInfo: Identifiable, Decodable, NamedChat, Hashable {
 
     public var canAddMembers: Bool {
         return membership.memberRole >= groupProfile.memberAdmission_.inviteRole_ && membership.memberActive
+    }
+
+    public var canSendToGroup: Bool {
+        let adminsOnly = !useRelays && businessChat == nil && fullGroupPreferences.membersCanSend == false
+        return membership.memberRole >= (adminsOnly ? .admin : .author)
     }
 
     public var canManageInvitePermissions: Bool {

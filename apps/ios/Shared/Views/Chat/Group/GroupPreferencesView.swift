@@ -36,7 +36,11 @@ struct GroupPreferencesView: View {
                     }
                     featureSection(.timedMessages, $preferences.timedMessages.enable)
                     featureSection(.fullDelete, $preferences.fullDelete.enable)
-                    featureSection(.directMessages, $preferences.directMessages.enable, $preferences.directMessages.role)
+                    if groupInfo.businessChat == nil {
+                        sendMessagesSection
+                    } else {
+                        featureSection(.directMessages, $preferences.directMessages.enable, $preferences.directMessages.role)
+                    }
                     featureSection(.reactions, $preferences.reactions.enable)
                     featureSection(.voice, $preferences.voice.enable, $preferences.voice.role)
                     featureSection(.files, $preferences.files.enable, $preferences.files.role)
@@ -102,6 +106,30 @@ struct GroupPreferencesView: View {
             Button("Exit without saving") {
                 preferences = currentPreferences
                 dismiss()
+            }
+        }
+    }
+
+    private var sendMessagesSection: some View {
+        let enabled = preferences.membersCanSend != false
+        return Section {
+            settingsRow(enabled ? "paperplane.fill" : "paperplane", color: enabled ? .green : theme.colors.secondary) {
+                SwiftUI.Group {
+                    if groupInfo.isOwner {
+                        Toggle("Send messages", isOn: Binding(
+                            get: { preferences.membersCanSend != false },
+                            set: { preferences.membersCanSend = $0 ? nil : false }
+                        ))
+                    } else {
+                        infoRow(Text("Send messages"), enabled ? GroupFeatureEnabled.on.text : GroupFeatureEnabled.off.text)
+                    }
+                }
+            }
+        } footer: {
+            if enabled {
+                Text("Members can send messages to this group.")
+            } else {
+                Text("Only admins can send messages to this group.")
             }
         }
     }

@@ -67,7 +67,6 @@ let maxXauXatNotificationRegistrationRetries = 2
     Core.status = nil
 }
 @MainActor func scheduleXauXatNotificationRegistrationRetry(retryAttempt: Int) { Core.retries.append(retryAttempt) }
-func responseError(_ error: Error) -> String { "fixture error" }
 
 @main @MainActor enum ReconciliationTests {
     static var failures: [String] = []
@@ -142,6 +141,8 @@ func responseError(_ error: Error) -> String { "fixture error" }
         reconcileXauXatNotificationRegistration()
         await drain()
         expect(Core.retries == [1], "unchanged transient failure retains bounded retry")
+        expect(m.notificationRegistrationError == NSLocalizedString("Check your private connection and try again.", comment: ""),
+               "registration failures do not expose broker details")
         Core.intent = nil
         Core.nextRegistration = { throw CancellationError() }
         reconcileXauXatNotificationRegistration(retryAttempt: maxXauXatNotificationRegistrationRetries)

@@ -84,6 +84,7 @@ chatGroupTests = do
     it "list groups containing group invitations" testGroupList
     it "group message quoted replies" testGroupMessageQuotedReply
     it "group message update" testGroupMessageUpdate
+    it "restrict and restore member posting without changing roles" testGroupPosting
     it "group message edit history" testGroupMessageEditHistory
     it "group message delete" testGroupMessageDelete
     it "group message delete multiple" testGroupMessageDeleteMultiple
@@ -1227,6 +1228,31 @@ testGroupMessageQuotedReply =
             cath <# "#team alice> > bob will tell more"
             cath <## "      go on"
         )
+
+testGroupPosting :: HasCallStack => TestParams -> IO ()
+testGroupPosting = testChat2 aliceProfile bobProfile $ \alice bob -> do
+  createGroup2' "team" alice (bob, GRMember) True
+  bob #> "#team before"
+  alice <# "#team bob> before"
+  item <- lastItemId bob
+  let setPosting value label = do
+        alice `send` ("/_group_profile #1 {\"displayName\":\"team\",\"fullName\":\"\",\"groupPreferences\":{\"directMessages\":{\"enable\":\"on\"},\"history\":{\"enable\":\"on\"},\"membersCanSend\":" <> value <> "}}")
+        _ <- getTermLine alice
+        alice <## "updated group preferences:"
+        alice <## label
+        bob <## "alice updated group #team:"
+        bob <## "updated group preferences:"
+        bob <## label
+  setPosting "false" "Send messages: admins only"
+  bob ##> "#team blocked"
+  bob <## "#team: you have insufficient permissions for this action, the required role is admin"
+  bob ##> ("/_update item #1 " <> item <> " text blocked")
+  bob <## "#team: you have insufficient permissions for this action, the required role is admin"
+  alice #> "#team announcement"
+  bob <# "#team alice> announcement"
+  setPosting "true" "Send messages: all members"
+  bob #> "#team after"
+  alice <# "#team bob> after"
 
 testGroupMessageUpdate :: HasCallStack => TestParams -> IO ()
 testGroupMessageUpdate =

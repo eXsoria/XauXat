@@ -636,6 +636,12 @@ featureAllowed feature forWhom Contact {mergedPreferences} =
   let ContactUserPreference {enabled} = getContactUserPreference feature mergedPreferences
    in forWhom enabled
 
+-- Older profiles omit this setting. Observers remain read-only in either mode.
+groupSendRole :: GroupInfo -> GroupMemberRole
+groupSendRole g@GroupInfo {businessChat, fullGroupPreferences = FullGroupPreferences {membersCanSend}}
+  | not (useRelays' g) && isNothing businessChat && membersCanSend == Just False = GRAdmin
+  | otherwise = GRAuthor
+
 groupFeatureAllowed :: GroupFeatureNoRoleI f => SGroupFeature f -> GroupInfo -> Bool
 groupFeatureAllowed feature gInfo = groupFeatureAllowed' feature $ fullGroupPreferences gInfo
 

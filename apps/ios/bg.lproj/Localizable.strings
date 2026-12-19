@@ -6094,3 +6094,7 @@ server test failure */
 "Save this code before creating the QR. Share it separately." = "Запазете този код, преди да създадете QR кода. Споделете го отделно.";
 "Allow sharing with App Lock enabled" = "Разрешаване на споделянето при включено заключване на приложението";
 "Turning this off blocks sharing even when XauXat is unlocked." = "Когато опцията е изключена, не можете да споделяте дори при отключен XauXat.";
+"Send messages" = "Изпращане на съобщения";
+"Members can send messages to this group." = "Членовете могат да изпращат съобщения в тази група.";
+"Only admins can send messages to this group." = "Само администраторите могат да изпращат съобщения в тази група.";
+"Check your private connection and try again." = "Проверете защитената връзка и опитайте отново.";

@@ -164,6 +164,7 @@ jobs:
       - run: swiftc -swift-version 5 -typecheck scripts/ios/verify-onboarding-screenshot.swift
       - run: bash scripts/ios/test-onboarding-notifications.sh
       - run: bash scripts/ios/test-notification-reconciliation.sh
+      - run: python3 scripts/ios/test-group-posting.py
       - run: bash scripts/ios/test-device-architectures.sh
 
   kill-switch:

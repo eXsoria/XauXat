@@ -5502,3 +5502,7 @@ server test failure */
 "Save this code before creating the QR. Share it separately." = "Před vytvořením QR kódu si tento kód uložte. Sdílejte jej samostatně.";
 "Allow sharing with App Lock enabled" = "Povolit sdílení se zapnutým zámkem aplikace";
 "Turning this off blocks sharing even when XauXat is unlocked." = "Vypnutá možnost blokuje sdílení i po odemčení XauXatu.";
+"Send messages" = "Posílat zprávy";
+"Members can send messages to this group." = "Členové mohou do této skupiny posílat zprávy.";
+"Only admins can send messages to this group." = "Do této skupiny mohou posílat zprávy pouze správci.";
+"Check your private connection and try again." = "Zkontrolujte soukromé připojení a zkuste to znovu.";
