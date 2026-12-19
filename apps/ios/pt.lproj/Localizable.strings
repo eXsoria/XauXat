@@ -31,6 +31,11 @@
 "member connected" = "connected";
 "No group!" = "Group not found!";
 
+"Allow sharing with App Lock enabled" = "Permitir partilhas com o bloqueio da app ativo";
+"Turning this off blocks sharing even when XauXat is unlocked." = "Se desativares esta opção, não podes partilhar mesmo depois de desbloqueares o XauXat.";
+"Share from other apps" = "Partilhar a partir de outras apps";
+"When enabled, anyone using this iPhone can choose a conversation and send text, links, photos or files from the iOS share sheet without unlocking XauXat. Hidden and locked chats stay out of the list." = "Se ativares esta opção, quem usar este iPhone pode escolher uma conversa e enviar texto, ligações, fotos ou ficheiros pelo menu de partilha do iOS sem desbloquear o XauXat. As conversas ocultas e bloqueadas ficam fora da lista.";
+
 /* Private connection diagnostics. */
 "XauXat uses its built-in Tor connection to reach messaging servers. When chat is running, this check also requests a reconnection." = "O XauXat usa o Tor integrado para contactar os servidores de mensagens. Quando o chat está ativo, esta verificação também pede o restabelecimento da ligação.";
 "The probe uses Tor to connect to two preset messaging relays at their onion addresses. The first successful connection completes the probe. It sends no chat content and does not look up an exit IP. Message delivery and call audio require separate tests." = "A sonda usa o Tor para contactar dois servidores de retransmissão de mensagens predefinidos através dos respetivos endereços onion. A primeira ligação bem-sucedida conclui a sondagem. A sonda não envia conteúdo das conversas nem consulta o endereço IP de saída. A entrega de mensagens e o áudio das chamadas exigem testes separados.";
@@ -109,6 +114,3 @@
 "Done" = "Concluído";
 "Cancel" = "Cancelar";
 "Off" = "Desativado";
-"Allow sharing while locked" = "Permitir partilhas com a app bloqueada";
-"Share from other apps" = "Partilhar a partir de outras apps";
-"When enabled, anyone using this iPhone can choose a conversation and send text, links, photos or files from the iOS share sheet without unlocking XauXat. Hidden and locked chats stay out of the list." = "Se ativares esta opção, quem usar este iPhone pode escolher uma conversa e enviar texto, ligações, fotos ou ficheiros pelo menu de partilha do iOS sem desbloquear o XauXat. As conversas ocultas e bloqueadas ficam fora da lista.";

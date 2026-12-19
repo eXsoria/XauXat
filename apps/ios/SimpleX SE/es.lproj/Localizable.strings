@@ -107,5 +107,5 @@
 "Wrong database passphrase" = "Contraseña incorrecta de la base de datos";
 
 /* No comment provided by engineer. */
-"Sharing is off while XauXat is locked. To allow it, open XauXat and go to Settings → Privacy & Security → App Lock." = "Compartir con XauXat bloqueado está desactivado. Para activarlo, abre XauXat → Ajustes → Privacidad y seguridad → Bloqueo de la app.";
+"Sharing is disabled. Open XauXat → Settings → Privacy & Security → App Lock." = "Compartir está desactivado. Abre XauXat → Ajustes → Privacidad y seguridad → Bloqueo de la app.";
 

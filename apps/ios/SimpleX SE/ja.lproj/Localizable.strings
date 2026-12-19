@@ -1,3 +1,7 @@
+"Sharing is disabled. Open XauXat → Settings → Privacy & Security → App Lock." = "共有はオフです。XauXat の「設定」→「プライバシーとセキュリティ」→「アプリロック」を開いてください。";
+
+"Create a profile in XauXat first." = "まず XauXat でプロフィールを作成してください。";
+
 /* 
   Localizable.strings
   SimpleX
@@ -5,7 +9,3 @@
   Created by EP on 30/07/2024.
   Copyright © 2024 SimpleX Chat. All rights reserved.
 */
-
-"Sharing is off while XauXat is locked. To allow it, open XauXat and go to Settings → Privacy & Security → App Lock." = "XauXat のロック中は共有できません。許可するには、XauXat で「設定」→「プライバシーとセキュリティ」→「アプリロック」を開いてください。";
-
-"Create a profile in XauXat first." = "まず XauXat でプロフィールを作成してください。";

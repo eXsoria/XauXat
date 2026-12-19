@@ -67,7 +67,8 @@ class ShareModel: ObservableObject {
     }
 
     var filteredChats: [SEChatData] {
-        let visibleChats = chats.filter { !xauXatIsChatLocked($0.id) && !xauXatIsChatHidden($0.id) }
+        guard let excluded = xauXatPickerExclusions() else { return [] }
+        let visibleChats = chats.filter { !excluded.contains($0.id) }
         return search.isEmpty
         ? filterChatsToForwardTo(chats: visibleChats)
         : filterChatsToForwardTo(chats: visibleChats)
@@ -79,8 +80,8 @@ class ShareModel: ObservableObject {
             // The alert's OK button calls completion even though chat never started.
             completion = { context.completeRequest(returningItems: nil, completionHandler: nil) }
             errorAlert = ErrorAlert(
-                title: "App is locked!",
-                message: "Sharing is off while XauXat is locked. To allow it, open XauXat and go to Settings → Privacy & Security → App Lock."
+                title: "XauXat",
+                message: "Sharing is disabled. Open XauXat → Settings → Privacy & Security → App Lock."
             )
             return
         }
@@ -147,6 +148,10 @@ class ShareModel: ObservableObject {
                 do {
                     SEChatState.shared.set(.sendingMessage)
                     await waitForOtherProcessesToSuspend()
+                    guard (!appLocalAuthEnabledGroupDefault.get() || allowShareExtensionGroupDefault.get()),
+                          let excluded = xauXatPickerExclusions(), !excluded.contains(selected.id) else {
+                        throw ErrorAlert(title: "Cannot forward message")
+                    }
                     let chatItems = try apiSendMessages(
                         chatInfo: selected.chatInfo,
                         composedMessages: [ComposedMessage(fileSource: sharedContent.cryptoFile, msgContent: sharedContent.msgContent(comment: self.comment))]

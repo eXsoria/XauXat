@@ -107,5 +107,5 @@
 "Wrong database passphrase" = "Érvénytelen adatbázis-jelmondat";
 
 /* No comment provided by engineer. */
-"Sharing is off while XauXat is locked. To allow it, open XauXat and go to Settings → Privacy & Security → App Lock." = "A megosztás ki van kapcsolva, amikor a XauXat zárolva van. Engedélyezéséhez nyisd meg a XauXat → Beállítások → Adatvédelem és biztonság → Alkalmazászár menüt.";
+"Sharing is disabled. Open XauXat → Settings → Privacy & Security → App Lock." = "A megosztás le van tiltva. Nyisd meg a XauXat → Beállítások → Adatvédelem és biztonság → Alkalmazászár menüt.";
 

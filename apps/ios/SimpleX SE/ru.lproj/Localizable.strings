@@ -107,5 +107,5 @@
 "Wrong database passphrase" = "Неправильный пароль базы данных";
 
 /* No comment provided by engineer. */
-"Sharing is off while XauXat is locked. To allow it, open XauXat and go to Settings → Privacy & Security → App Lock." = "Обмен отключён, когда XauXat заблокирован. Чтобы разрешить его, откройте XauXat → Настройки → Конфиденциальность и безопасность → Блокировка приложения.";
+"Sharing is disabled. Open XauXat → Settings → Privacy & Security → App Lock." = "Отправка из других приложений отключена. Откройте XauXat → Настройки → Конфиденциальность и безопасность → Блокировка приложения.";
 

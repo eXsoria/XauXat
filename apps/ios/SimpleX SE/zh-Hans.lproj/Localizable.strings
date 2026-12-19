@@ -107,5 +107,5 @@
 "Wrong database passphrase" = "数据库密码错误";
 
 /* No comment provided by engineer. */
-"Sharing is off while XauXat is locked. To allow it, open XauXat and go to Settings → Privacy & Security → App Lock." = "XauXat 锁定时共享已关闭。要允许共享，请打开 XauXat → 设置 → 隐私与安全 → 应用锁。";
+"Sharing is disabled. Open XauXat → Settings → Privacy & Security → App Lock." = "分享已关闭。请打开 XauXat → 设置 → 隐私与安全 → 应用锁。";
 

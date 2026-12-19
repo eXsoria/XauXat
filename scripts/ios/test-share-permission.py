@@ -15,7 +15,7 @@ class SharePermission(unittest.TestCase):
         self.assertIn("GROUP_DEFAULT_ALLOW_SHARE_EXTENSION: false", defaults)
         self.assertIn("allowShareExtensionGroupDefault = BoolDefault(defaults: groupDefaults, forKey: GROUP_DEFAULT_ALLOW_SHARE_EXTENSION)", defaults)
         self.assertIn("@AppStorage(GROUP_DEFAULT_ALLOW_SHARE_EXTENSION, store: groupDefaults) private var allowShareExtension = false", settings)
-        self.assertIn('Toggle("Allow sharing while locked", isOn: $allowShareExtension)', settings)
+        self.assertIn('Toggle("Allow sharing with App Lock enabled", isOn: $allowShareExtension)', settings)
 
     def test_denial_can_dismiss_before_reading_input(self):
         entry = MODEL.split("func setup(context: NSExtensionContext) {", 1)[1]
@@ -29,7 +29,10 @@ class SharePermission(unittest.TestCase):
 
     def test_visible_destinations(self):
         listing = MODEL.split("var filteredChats:", 1)[1].split("func setup(", 1)[0]
-        self.assertIn("!xauXatIsChatLocked($0.id) && !xauXatIsChatHidden($0.id)", listing)
+        self.assertIn("guard let excluded = xauXatPickerExclusions() else { return [] }", listing)
+        self.assertIn("!excluded.contains($0.id)", listing)
+        self.assertIn("!excluded.contains(selected.id)", MODEL)
+        self.assertIn("Turning this off blocks sharing even when XauXat is unlocked.", (IOS / "Shared/Views/UserSettings/PrivacySettings.swift").read_text(encoding="utf-8"))
         self.assertEqual(listing.count("filterChatsToForwardTo(chats: visibleChats)"), 2)
 
     def test_extension_copy(self):
@@ -38,7 +41,7 @@ class SharePermission(unittest.TestCase):
                 continue
             with self.subTest(locale=path.parent.stem):
                 translations = path.read_text(encoding="utf-8")
-                for prefix in ("Sharing is off while XauXat", "Create a profile in XauXat"):
+                for prefix in ("Sharing is disabled.", "Create a profile in XauXat"):
                     self.assertIn('message: "' + prefix, MODEL)
                     self.assertEqual(translations.count('"' + prefix), 1)
                 self.assertIsNone(re.search(r'^".*SimpleX', translations, re.M | re.I))
