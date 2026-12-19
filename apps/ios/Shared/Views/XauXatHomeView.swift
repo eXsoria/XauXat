@@ -719,10 +719,10 @@ struct XauXatHomeView: View {
             VStack(spacing: 0) {
                 XauXatHeader(
                     palette: palette,
-                    action: (tab == .settings || tab == .notes)
+                    action: tab == .settings
                         ? nil
                         : { showNewChatSheet = true },
-                    qrAction: (tab == .settings || tab == .notes)
+                    qrAction: tab == .settings
                         ? nil
                         : { showQRScanner = true }
                 )
