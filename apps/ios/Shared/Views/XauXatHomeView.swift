@@ -856,7 +856,7 @@ private struct XauXatHeader: View {
                             .background(palette.ivory, in: Circle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("New conversation or group")
+                    .accessibilityLabel("New conversation")
                 }
             }
             .offset(y: 7)

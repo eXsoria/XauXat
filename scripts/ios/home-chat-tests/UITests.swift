@@ -52,30 +52,6 @@ final class HomeChatTests: XCTestCase {
         add(attachment)
     }
 
-    func testGroupsExcludeHiddenChatsChannelsAndSecondaryScopesDuringSearch() {
-        app.launchArguments.append("groups-only")
-        app.launch()
-        let group = app.buttons["xauxat.chat.#7"]
-        XCTAssertTrue(group.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Groups"].exists)
-        for id in ["@7", "*7", "#8", "#9", "#10"] {
-            XCTAssertFalse(app.buttons["xauxat.chat.\(id)"].exists)
-        }
-        let start = group.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 90)),
-                    withVelocity: .slow, thenHoldForDuration: 0.1)
-        let search = app.textFields["Search groups"]
-        XCTAssertTrue(search.waitForExistence(timeout: 5))
-        search.tap()
-        search.typeText("GROUP")
-        XCTAssertTrue(group.exists)
-        for id in ["@7", "*7", "#8", "#9", "#10"] {
-            XCTAssertFalse(app.buttons["xauxat.chat.\(id)"].exists)
-        }
-        search.typeText("absent")
-        XCTAssertTrue(app.staticTexts["No groups match your search."].waitForExistence(timeout: 5))
-    }
-
     func testRemoteDeletedContactCanBeCancelledRemovedAndStaysRemovedAfterRelaunch() {
         app.launch()
         requestDeletion()
@@ -268,5 +244,28 @@ final class HomeChatTests: XCTestCase {
         XCTAssertTrue(app.buttons["Delete contact"].waitForExistence(timeout: 3))
         proof("horizontal-actions-after-vertical-scroll")
     }
-}
 
+    func testGroupsExcludeHiddenChatsChannelsAndSecondaryScopesDuringSearch() {
+        app.launchArguments.append("groups-only")
+        app.launch()
+        let group = app.buttons["xauxat.chat.#7"]
+        XCTAssertTrue(group.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Groups"].exists)
+        for id in ["@7", "*7", "#8", "#9", "#10"] {
+            XCTAssertFalse(app.buttons["xauxat.chat.\(id)"].exists)
+        }
+        let start = group.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 90)),
+                    withVelocity: .slow, thenHoldForDuration: 0.1)
+        let search = app.textFields["Search groups"]
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        search.typeText("GROUP")
+        XCTAssertTrue(group.exists)
+        for id in ["@7", "*7", "#8", "#9", "#10"] {
+            XCTAssertFalse(app.buttons["xauxat.chat.\(id)"].exists)
+        }
+        search.typeText("absent")
+        XCTAssertTrue(app.staticTexts["No groups match your search."].waitForExistence(timeout: 5))
+    }
+}
