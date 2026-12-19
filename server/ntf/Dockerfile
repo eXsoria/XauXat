@@ -30,8 +30,15 @@ WORKDIR /src/simplexmq
 # GHCup already fetches the signed Hackage index. Keep the project's
 # pinned index-state and only fetch here if the bootstrap skipped it.
 RUN (test -s /root/.cabal/packages/hackage.haskell.org/01-index.tar || cabal update) \
-    && cabal build -fserver_postgres exe:ntf-server \
-    && install -D -m 0755 "$(cabal list-bin -fserver_postgres exe:ntf-server)" /out/ntf-server
+    && cabal build -fserver_postgres exe:ntf-server
+
+# Git submodule progress can precede the binary path on Cabal's stdout.
+# Check list-bin itself succeeded before reading its last line.
+RUN cabal list-bin -fserver_postgres exe:ntf-server > /tmp/ntf-bin \
+    && bin="$(tail -n 1 /tmp/ntf-bin)" \
+    && test "$(basename "$bin")" = ntf-server \
+    && test -f "$bin" && test -x "$bin" \
+    && install -D -m 0755 "$bin" /out/ntf-server
 
 FROM ubuntu:24.04
 
