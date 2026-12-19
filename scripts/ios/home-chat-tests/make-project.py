@@ -8,6 +8,12 @@ fixtures = root / "scripts/ios/home-chat-tests"
 out.mkdir(parents=True, exist_ok=True)
 for name in ("Harness.swift", "UITests.swift"):
     shutil.copyfile(fixtures / name, out / name)
+# Only the simulator changes which tab the home fixture shows at launch.
+harness = out / "Harness.swift"
+call = "showNewChatSheet: $showNewChatSheet, relayNotice: relayNotice)"
+code = harness.read_text(encoding="utf-8")
+assert code.count(call) == 1
+harness.write_text(code.replace(call, call[:-1] + ', groupsOnly: ProcessInfo.processInfo.arguments.contains("groups-only"))'), encoding="utf-8")
 source = (root / "apps/ios/Shared/Views/XauXatHomeView.swift").read_text(encoding="utf-8")
 palette = source[source.index("private struct XauXatPalette {"):source.index("private enum XauXatOnboardingField:")]
 rows = source[source.index("private struct XauXatChatDestination:"):source.index("private struct XauXatEmptyState:")]

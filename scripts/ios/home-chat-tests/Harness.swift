@@ -205,8 +205,7 @@ func clearChat(_ chat: Chat) async {
         WindowGroup {
             VStack {
                 XauXatChatsView(palette: XauXatPalette(.light), parentSheet: $parentSheet,
-                    showNewChatSheet: $showNewChatSheet, relayNotice: relayNotice,
-                    groupsOnly: ProcessInfo.processInfo.arguments.contains("groups-only"))
+                    showNewChatSheet: $showNewChatSheet, relayNotice: relayNotice)
                 Text(model.result).accessibilityIdentifier("delete.result")
                 Text("Opened \(model.opens)").accessibilityIdentifier("open.result")
                 if ProcessInfo.processInfo.arguments.contains("group-and-contact") {
