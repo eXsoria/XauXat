@@ -138,10 +138,10 @@ struct LocalAuthView: View {
     }
 
     private func handleFailedAppUnlock() {
-        let policy = XauXatPINFailurePolicy.appUnlock(
-            eraseRequested: UserDefaults.standard.bool(forKey: DEFAULT_LA_DESTROY_AFTER_FAILED_ATTEMPTS),
-            eraseAllowed: XauXatPlusEntitlements.shared.isAuthorized(for: .duressPIN)
-        )
+        let destructivePolicyEnabled =
+            UserDefaults.standard.bool(forKey: DEFAULT_LA_DESTROY_AFTER_FAILED_ATTEMPTS) &&
+            XauXatPlusEntitlements.shared.isAuthorized(for: .duressPIN)
+        let policy: XauXatPINFailurePolicy = destructivePolicyEnabled ? .destroy : .lock
 
         switch XauXatPINAttemptStore.shared.recordFailure(policy: policy) {
         case let .retry(remainingAttempts):

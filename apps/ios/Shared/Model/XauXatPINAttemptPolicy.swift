@@ -11,7 +11,7 @@ enum XauXatPINFailurePolicy: Equatable {
     case lock
     case destroy
 
-    // App Lock and the unlock screen must agree, including after Plus expires.
+    // Match the effective app-unlock policy when displaying App Lock settings.
     static func appUnlock(eraseRequested: Bool, eraseAllowed: Bool) -> Self {
         eraseRequested && eraseAllowed ? .destroy : .lock
     }
