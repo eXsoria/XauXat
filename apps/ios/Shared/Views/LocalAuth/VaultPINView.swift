@@ -42,7 +42,7 @@ enum VaultAppPIN {
     }
 }
 
-private func vaultAppPIN(_ scope: XauXatStorageScope) -> String? {
+func vaultAppPIN(_ scope: XauXatStorageScope) -> String? {
     guard UserDefaults.standard.bool(forKey: DEFAULT_PERFORM_LA),
           privacyLocalAuthModeDefault.get() == .passcode,
           let value = (scope == .decoy ? kcDecoyPassword : kcAppPassword).get(),
@@ -188,19 +188,6 @@ extension ChatModel {
             }
         } catch {
             showVaultError()
-        }
-    }
-
-    func lockVault() {
-        if vaultPINRequest?.ready == false, laRequest?.isAppUnlock == false { laRequest = nil }
-        vaultPINRequest = nil
-        ItemsModel.shared.cancelVaultLoad()
-        secondaryIM?.cancelVaultLoad()
-        if chatId?.hasPrefix(ChatType.local.rawValue) == true {
-            chatId = nil
-            secondaryIM = nil
-            openAroundItemId = nil
-            SceneDelegate.windowStatic?.rootViewController?.dismiss(animated: false)
         }
     }
 

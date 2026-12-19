@@ -200,7 +200,7 @@ struct ContentView: View {
                 // also see .onChange(of: scenePhase) in SimpleXApp: on entering background
                 // it remembers enteredBackgroundAuthenticated and sets chatModel.contentViewAccessAuthenticated to false
                 if chatModel.laRequest?.isDeletion == true { chatModel.laRequest = nil }
-                chatModel.lockVault()
+                chatModel.lockProtectedChats()
                 automaticAuthenticationAttempted = false
                 canConnectViewCall = false
             case .active:
@@ -215,7 +215,7 @@ struct ContentView: View {
             authenticateContentWhenReady()
         }
         .onChange(of: chatModel.currentUser?.userId) { _ in
-            chatModel.lockVault()
+            chatModel.lockProtectedChats()
         }
         .onChange(of: tor.state) { _ in
             authenticateContentWhenReady()

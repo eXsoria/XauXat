@@ -32,7 +32,7 @@ parts.append("var chatControllerDatabasePath: String?\n"
 parts.append(declaration(api, "public func chatReopenStore("))
 parts.append("final class NSEHarness {\n" + declaration(nse, "func startChat()") + "\n}")
 parts.append(keychain[keychain.index("private let DATABASE_PASSWORD_ITEM"):
-                      keychain.index("private var kcConversationLocks")])
+                      keychain.index("@discardableResult\npublic func xauXatRemoveHiddenChats(")])
 parts.append(declaration(keychain, "public struct KeyChainItem"))
 parts.append(declaration(keychain, "private enum VaultStorageError"))
 parts.append(declaration(keychain, "public struct XauXatVaultStorage"))
@@ -42,7 +42,7 @@ parts.append(declaration(keychain, "private func expressionLibraryKeyName"))
 for marker in [
     "private func vaultPINItem(", "public func xauXatRemoveVaultPINs(",
     "public func xauXatRemoveExpressionLibraryKey(",
-    "public func xauXatRemoveConversationLocks(", "public func xauXatRemoveHiddenChats(",
+    "public func xauXatRemoveHiddenChats(",
     "public func xauXatRemoveProtectedProfiles(", "public func xauXatRemoveProtectedProfilePasswords(",
     "private func contactInvitePolicyRecoveryURL(", "public func xauXatRemoveContactInvitePolicies(",
     "public func xauXatRemoveGroupAccessPolicies(", "public func xauXatRemoveOneTimeGroupInvites(",

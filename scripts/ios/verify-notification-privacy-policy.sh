@@ -18,6 +18,8 @@ require_text() {
 require_text "$app_group" 'public let xauXatNtfPreviewMode: NotificationPreviewMode = .hidden'
 require_text "$notifications" 'let previewMode = xauXatNtfPreviewMode'
 require_text "$service" 'guard !notification.xauXatShouldSuppress else { return nil }'
+require_text "$service" 'cItem.showNotification && !xauXatIsChatHidden(cInfo.id)'
+require_text "$service" 'groupInfo.chatSettings.enableNtfs == .all && !xauXatIsChatHidden(groupInfo.id)'
 require_text "$service" '"displayName": NSLocalizedString("XauXat call", comment: "private callkit banner")'
 
 if grep -Eq '"displayName":[[:space:]]*.*contact\.(displayName|chatViewName)' "$service"; then

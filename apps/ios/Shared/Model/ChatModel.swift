@@ -69,6 +69,10 @@ enum SecondaryItemsModelFilter {
     }
 }
 
+private func requiresChatAuthentication(_ id: ChatId) -> Bool {
+    id.hasPrefix(ChatType.local.rawValue) || xauXatIsChatLocked(id) || xauXatIsChatHidden(id)
+}
+
 // analogue for ChatsContext in Kotlin
 // Spec: spec/state.md#ItemsModel
 class ItemsModel: ObservableObject {
@@ -177,43 +181,40 @@ class ItemsModel: ObservableObject {
             return
         }
 
-        let isHidden = xauXatIsChatHidden(chatId)
-        let isLocked = xauXatIsChatLocked(chatId)
-
-        guard isLocked || isHidden else {
+        guard requiresChatAuthentication(chatId) else {
             open()
             return
         }
 
-        let title: LocalizedStringKey
-        let reason: String
-
-        if isHidden {
-            title = "Hidden conversation"
-            reason = NSLocalizedString(
-                "Authenticate to open this conversation",
-                comment: "protected conversation"
-            )
-        } else {
-            title = "Locked conversation"
-            reason = NSLocalizedString(
-                "Authenticate to open this conversation",
-                comment: "protected conversation"
-            )
-        }
-
-        authenticate(
-            title: title,
-            reason: reason
-        ) { result in
-            if case .success = result {
+        Task { @MainActor in
+            // A link or notification must not substitute app auth for the search PIN.
+            if xauXatIsChatHidden(chatId), !xauXatSettingsHiddenChatIDs().contains(chatId) {
+                guard ChatModel.shared.chatId == chatId else { return }
                 open()
+                return
             }
+            ConversationAccess.present(.open, chatID: chatId, completion: open)
         }
     }
 
-    func cancelVaultLoad() {
-        guard messageLoadChatId?.hasPrefix(ChatType.local.rawValue) == true else { return }
+    @MainActor
+    func openHiddenGroup(_ chat: Chat, access: HiddenGroupAccess) {
+        let model = ChatModel.shared
+        let id = chat.id
+        guard access.current, access.contains(id), model.getChat(id) === chat,
+              !model.deletedChats.contains(id), chat.chatInfo.chatType == .group else { return }
+        if xauXatIsChatLocked(id) {
+            ConversationAccess.present(.open, chatID: id) { [weak self] in
+                guard access.current else { return }
+                self?.loadOpenChatAuthorized(id)
+            }
+        } else {
+            loadOpenChatAuthorized(id)
+        }
+    }
+
+    func cancelProtectedChatLoad() {
+        guard messageLoadChatId.map(requiresChatAuthentication) == true else { return }
         navigationTimeoutTask?.cancel()
         loadChatTask?.cancel()
         messageLoadId = UUID()
@@ -1228,9 +1229,13 @@ final class ChatModel: ObservableObject {
     }
 
     // Spec: spec/state.md#totalUnreadCountForAllUsers
-    func xauXatVisibleUnreadCountForCurrentUser() -> Int {
-        chats.reduce(into: 0) { unread, chat in
-            guard !xauXatIsChatHidden(chat.id) else { return }
+    func xauXatVisibleUnreadCountForCurrentUser(excludingLocked: Bool = false) -> Int {
+        // Use one Keychain snapshot for the whole badge. A failed read must
+        // not expose a count while the user's privacy settings are unavailable.
+        let excluded = excludingLocked ? xauXatPickerExclusions() : (try? xauXatReadHiddenChats())
+        guard let excluded else { return 0 }
+        return chats.reduce(into: 0) { unread, chat in
+            guard !excluded.contains(chat.id) else { return }
             switch chat.chatInfo.chatSettings?.enableNtfs {
             case .all: unread += chat.chatStats.unreadCount
             case .mentions: unread += chat.chatStats.unreadMentions
@@ -1253,16 +1258,33 @@ final class ChatModel: ObservableObject {
         return unread
     }
 
+    @MainActor
+    func lockProtectedChats() {
+        if vaultPINRequest?.ready == false, laRequest?.isAppUnlock == false { laRequest = nil }
+        vaultPINRequest = nil
+        ItemsModel.shared.cancelProtectedChatLoad()
+        secondaryIM?.cancelProtectedChatLoad()
+        if chatId.map(requiresChatAuthentication) == true {
+            chatId = nil
+            secondaryIM = nil
+            openAroundItemId = nil
+            SceneDelegate.windowStatic?.rootViewController?.dismiss(animated: false)
+        }
+    }
+
     @discardableResult
     func setXauXatChatHidden(_ chatId: ChatId, hidden: Bool) -> Bool {
         guard xauXatSetChatHidden(chatId, hidden: hidden) else { return false }
+        chatVisibilityChanged(chatId, hidden: hidden)
+        return true
+    }
+
+    func chatVisibilityChanged(_ chatId: ChatId, hidden: Bool) {
         objectWillChange.send()
         NtfManager.shared.setNtfBadgeCount(totalUnreadCountForAllUsers())
-        Task { await NtfManager.shared.removeAllNotifications() }
-        if hidden && self.chatId == chatId {
-            self.chatId = nil
+        if hidden {
+            Task { await NtfManager.shared.removeNotifications(for: chatId) }
         }
-        return true
     }
 
     func increaseGroupReportsCounter(_ chatId: ChatId) {
