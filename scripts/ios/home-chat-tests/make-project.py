@@ -12,7 +12,7 @@ source = (root / "apps/ios/Shared/Views/XauXatHomeView.swift").read_text(encodin
 palette = source[source.index("private struct XauXatPalette {"):source.index("private enum XauXatOnboardingField:")]
 rows = source[source.index("private struct XauXatChatDestination:"):source.index("private struct XauXatEmptyState:")]
 # Exercise the real scroll container and search gesture together with its rows.
-chats = source[source.index("private struct XauXatChatsView:"):source.index("private struct XauXatNotesView:")]
+chats = source[source.index("private struct XauXatChatsView:"):source.index("private enum VaultTint:")]
 empty = source[source.index("private struct XauXatEmptyState:"):source.index("private struct XauXatSettingsHome:")]
 rows = chats + rows + empty
 # File-level access only; leave the implementation and nested private members intact.
