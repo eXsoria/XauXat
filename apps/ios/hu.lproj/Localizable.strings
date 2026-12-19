@@ -283,7 +283,7 @@ channel relay bar */
 "%lld messages marked deleted" = "%lld üzenet megjelölve törlésre";
 
 /* No comment provided by engineer. */
-"%lld messages moderated by %@" = "%@ %lld üzenetet moderált";
+"%lld messages moderated by %@" = "%2$@ %1$lld üzenetet moderált";
 
 /* No comment provided by engineer. */
 "%lld minutes" = "%lld perc";
@@ -7367,3 +7367,24 @@ alert title */
 /* No comment provided by engineer. */
 "Your SimpleX name" = "Saját SimpleX-név";
 
+/* XauXat */
+"Vault" = "Széf";
+"App Lock" = "Alkalmazászár";
+"Privacy & Security" = "Adatvédelem és biztonság";
+"Search conversations" = "Csevegések keresése";
+"Search contacts" = "Névjegyek keresése";
+"New conversation" = "Új beszélgetés";
+"No conversations yet." = "Még nincs beszélgetés.";
+"No contacts yet." = "Még nincs névjegy.";
+"Start a conversation" = "Beszélgetés indítása";
+"Only you can access this vault." = "Csak te férhetsz hozzá ehhez a széfhez.";
+"Change vault PIN" = "Széf PIN-kódjának módosítása";
+"Enter vault PIN" = "Add meg a széf PIN-kódját";
+"Vault locked" = "A széf zárolva";
+"Private connection" = "Privát kapcsolat";
+"Identities" = "Identitások";
+"Help & Support" = "Súgó és támogatás";
+"This is ***your*** space." = "Ez a ***te*** tered.";
+"PRIVATE BY DEFAULT" = "ALAPÉRTELMEZETTEN PRIVÁT";
+"CONTINUE PRIVATELY" = "FOLYTATÁS PRIVÁT MÓDBAN";
+"No phone number.\nNo email.\nNo global identity." = "Telefonszám nélkül.\nE-mail nélkül.\nGlobális azonosító nélkül.";

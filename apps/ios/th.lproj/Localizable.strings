@@ -104,7 +104,7 @@
 "%lld %@" = "%lld %@";
 
 /* No comment provided by engineer. */
-"%lld contact(s) selected" = "% ผู้ติดต่อ LLD ที่เลือกไว้";
+"%lld contact(s) selected" = "เลือกผู้ติดต่อแล้ว %lld ราย";
 
 /* No comment provided by engineer. */
 "%lld file(s) with total size of %@" = "%lld ไฟล์ที่มีขนาดรวม %@";
@@ -1105,7 +1105,7 @@ alert button */
 "encryption agreed" = "ตกลง encryption";
 
 /* chat item text */
-"encryption agreed for %@" = "ตกลง encryption สําหรับ % @";
+"encryption agreed for %@" = "ตกลง encryption สําหรับ %@";
 
 /* chat item text */
 "encryption ok" = "encryptionใช้ได้";
@@ -1288,7 +1288,7 @@ alert button */
 conn error description
 file error text
 snd error text */
-"Error: %@" = "ข้อผิดพลาด: % @";
+"Error: %@" = "ข้อผิดพลาด: %@";
 
 /* No comment provided by engineer. */
 "Error: no database file" = "เกิดข้อผิดพลาด: ไม่มีแฟ้มฐานข้อมูล";
@@ -1333,7 +1333,7 @@ snd error text */
 "File will be received when your contact is online, please wait or check later!" = "จะได้รับไฟล์เมื่อผู้ติดต่อของคุณออนไลน์ โปรดรอหรือตรวจสอบในภายหลัง!";
 
 /* No comment provided by engineer. */
-"File: %@" = "ไฟล์: % @";
+"File: %@" = "ไฟล์: %@";
 
 /* No comment provided by engineer. */
 "Files & media" = "ไฟล์และสื่อ";
@@ -3222,3 +3222,73 @@ server test failure */
 /* No comment provided by engineer. */
 "Your SimpleX address" = "ที่อยู่ SimpleX ของคุณ";
 
+/* XauXat */
+"Vault" = "ตู้นิรภัย";
+"App Lock" = "ล็อกแอป";
+"Privacy & Security" = "ความเป็นส่วนตัวและความปลอดภัย";
+"Search conversations" = "ค้นหาการสนทนา";
+"Search contacts" = "ค้นหารายชื่อ";
+"New conversation" = "การสนทนาใหม่";
+"No conversations yet." = "ยังไม่มีการสนทนา";
+"No contacts yet." = "ยังไม่มีรายชื่อ";
+"Start a conversation" = "เริ่มการสนทนา";
+"Only you can access this vault." = "คุณเท่านั้นที่เข้าถึงตู้นิรภัยนี้ได้";
+"Change vault PIN" = "เปลี่ยน PIN ตู้นิรภัย";
+"Enter vault PIN" = "ป้อน PIN ตู้นิรภัย";
+"Vault locked" = "ตู้นิรภัยถูกล็อก";
+"Private connection" = "การเชื่อมต่อส่วนตัว";
+"Identities" = "ตัวตน";
+"Help & Support" = "ความช่วยเหลือและการสนับสนุน";
+"This is ***your*** space." = "นี่คือพื้นที่ของ***คุณ***";
+"PRIVATE BY DEFAULT" = "เป็นส่วนตัวโดยค่าเริ่มต้น";
+"CONTINUE PRIVATELY" = "ดำเนินการต่อแบบส่วนตัว";
+"No phone number.\nNo email.\nNo global identity." = "ไม่ใช้หมายเลขโทรศัพท์\nไม่ใช้อีเมล\nไม่มีตัวระบุสากล";
+
+/* Matching source strings from the existing iOS and shared translation catalogs. */
+"1-time link" = "ลิงก์สำหรับใช้ 1 ครั้ง";
+"Accent" = "สีเน้น";
+"Accept connection request?" = "รับการขอเชื่อมต่อหรือไม่?";
+"Additional accent" = "เน้นสีเพิ่มเติม";
+"Additional secondary" = "รองเพิ่มเติม";
+"Advanced settings" = "การตั้งค่าเครือข่าย";
+"Background" = "พื้นหลัง";
+"Change chat profiles" = "เปิดโปรไฟล์การแชท";
+"Change role?" = "เปลี่ยนบทบาทกลุ่ม?";
+"Connected" = "เชื่อมต่อสำเร็จ";
+"Create profile" = "สร้างโปรไฟล์";
+"Customize theme" = "ปรับแต่งธีม";
+"Delete contact?" = "ลบผู้ติดต่อ?";
+"Delivery" = "จัดส่ง";
+"Disable" = "ปิดการใช้งาน";
+"Export theme" = "ส่งออกธีม";
+"Fully decentralized – visible only to members." = "กลุ่มมีการกระจายอำนาจอย่างเต็มที่ – มองเห็นได้เฉพาะสมาชิกเท่านั้น";
+"How it works" = "มันทำงานอย่างไร";
+"Import theme" = "นำเข้าธีม";
+"Incognito mode protects your privacy by using a new random profile for each contact." = "โหมดไม่ระบุตัวตนปกป้องความเป็นส่วนตัวของชื่อและรูปภาพโปรไฟล์หลักของคุณ — สำหรับผู้ติดต่อใหม่แต่ละราย จะมีการสร้างโปรไฟล์ใหม่แบบสุ่ม";
+"Interface colors" = "สีของธีม";
+"Invalid QR code" = "รหัส QR ไม่ถูกต้อง";
+"Invalid migration confirmation" = "การยืนยันการย้ายข้อมูลไม่ถูกต้อง";
+"More" = "เพิ่มเติม";
+"No delivery information" = "ไม่มีข้อมูลเกี่ยวกับการจัดส่ง";
+"OK" = "ตกลง";
+"Open" = "เปิด";
+"Paste the link you received" = "แปะลิงก์ที่ได้รับ";
+"Pending" = "รอดำเนินการ";
+"Port" = "พอร์ต";
+"Receipts are disabled" = "ใบเสร็จรับข้อความถูกปิดใช้งาน";
+"SOCKS proxy" = "พร็อกซี SOCKS";
+"Secondary" = "รอง";
+"Show QR code" = "แสดงคิวอาร์โค้ด";
+"Small groups (max 20)" = "กลุ่มเล็ก (สูงสุด 20 คน)";
+"Some non-fatal errors occurred during import:" = "ข้อผิดพลาดที่ไม่ร้ายแรงบางอย่างเกิดขึ้นระหว่างการนำเข้า - คุณอาจดูรายละเอียดเพิ่มเติมได้ที่คอนโซล Chat";
+"Stop chat" = "หยุดแชท";
+"Themes" = "ธีม";
+"They can be overridden in contact and group settings." = "สามารถลบล้างได้ในการตั้งค่าผู้ติดต่อและกลุ่ม";
+"Title" = "ชื่อ";
+"Trying to connect to the server used to receive messages from this connection." = "พยายามเชื่อมต่อกับเซิร์ฟเวอร์ที่ใช้รับข้อความจากผู้ติดต่อนี้";
+"Use SOCKS proxy" = "ใช้พร็อกซี SOCKS";
+"You are connected to the server used to receive messages from this connection." = "คุณเชื่อมต่อกับเซิร์ฟเวอร์ที่ใช้รับข้อความจากผู้ติดต่อนี้";
+"You can enable them later via app Your privacy settings." = "คุณสามารถเปิดใช้งานได้ในภายหลังผ่านการตั้งค่าความเป็นส่วนตัวและความปลอดภัยของแอป";
+"You invited a contact" = "คุณได้เชิญผู้ติดต่อของคุณ";
+"disabled" = "ปิดการใช้งาน";
+"you" = "คุณ";

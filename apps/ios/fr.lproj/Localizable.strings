@@ -6804,3 +6804,46 @@ server test failure */
 /* No comment provided by engineer. */
 "Your SimpleX address" = "Votre adresse SimpleX";
 
+/* XauXat */
+"Vault" = "Coffre-fort";
+"App Lock" = "Verrouillage de l’app";
+"Privacy & Security" = "Confidentialité et sécurité";
+"Search conversations" = "Rechercher des discussions";
+"Search contacts" = "Rechercher des contacts";
+"New conversation" = "Nouvelle discussion";
+"No conversations yet." = "Aucune discussion.";
+"No contacts yet." = "Aucun contact.";
+"Start a conversation" = "Démarrer une discussion";
+"Only you can access this vault." = "Vous seul avez accès à ce coffre-fort.";
+"Change vault PIN" = "Modifier le code PIN du coffre-fort";
+"Enter vault PIN" = "Saisir le code PIN du coffre-fort";
+"Vault locked" = "Coffre-fort verrouillé";
+"Private connection" = "Connexion privée";
+"Identities" = "Identités";
+"Help & Support" = "Aide et assistance";
+"This is ***your*** space." = "Voici ***votre*** espace.";
+"PRIVATE BY DEFAULT" = "PRIVÉ PAR DÉFAUT";
+"CONTINUE PRIVATELY" = "CONTINUER EN PRIVÉ";
+"No phone number.\nNo email.\nNo global identity." = "Aucun numéro de téléphone.\nAucun e-mail.\nAucune identité globale.";
+
+/* Matching source strings from the existing iOS and shared translation catalogs. */
+"Change role?" = "Changer le rôle du groupe ?";
+"For all moderators" = "Pour tous les modérateurs";
+"New group role: Moderator" = "Nouveau rôle de groupe: Modérateur";
+"Remove and delete messages" = "Retirer et supprimer les messages";
+"Removes messages and blocks members." = "Retire les messages et bloque les membres.";
+"TCP port for messaging" = "Port TCP pour la messagerie";
+"Test relay" = "Tester le relais";
+"The address will be short, and your profile will be shared via the address." = "L'adresse sera courte et votre profil sera partagé via l'adresse.";
+"The link will be short, and group profile will be shared via the link." = "Le lien sera court, et le profil de groupe sera partagé via le lien.";
+"This link requires a newer app version. Please upgrade the app or ask your contact to send a compatible link." = "Ce lien requiert une version de l'application plus récente. Veuillez s'il-vous-plait actualiser l'application ou demander à votre contact de vous envoyer un lien compatible.";
+"This message was deleted or not received yet." = "Ce message a été supprimé ou n'a pas encore été reçu.";
+"Trying to connect to the server used to receive messages from this connection." = "Tentative de connexion au serveur utilisé pour recevoir les messages de ce contact.";
+"Unsupported connection link" = "Lien de connexion pas soutenu";
+"Use incognito profile" = "Utiliser le profil incognito";
+"You are connected to the server used to receive messages from this connection." = "Vous êtes connecté·e au serveur utilisé pour recevoir les messages de ce contact.";
+"You can enable them later via app Your privacy settings." = "Vous pouvez les activer ultérieurement via les paramètres de Confidentialité et Sécurité de l'application.";
+"all" = "tous";
+"archived report" = "rapport archivé";
+"contact should accept…" = "le contact devrait accepter…";
+"failed" = "échoué";

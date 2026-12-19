@@ -6365,3 +6365,31 @@ alert title */
 /* No comment provided by engineer. */
 "Your SimpleX address" = "Twój adres SimpleX";
 
+/* XauXat */
+"Vault" = "Sejf";
+"App Lock" = "Blokada aplikacji";
+"Privacy & Security" = "Prywatność i bezpieczeństwo";
+"Search conversations" = "Szukaj rozmów";
+"Search contacts" = "Szukaj kontaktów";
+"New conversation" = "Nowa rozmowa";
+"No conversations yet." = "Brak rozmów.";
+"No contacts yet." = "Brak kontaktów.";
+"Start a conversation" = "Rozpocznij rozmowę";
+"Only you can access this vault." = "Tylko Ty masz dostęp do tego sejfu.";
+"Change vault PIN" = "Zmień PIN sejfu";
+"Enter vault PIN" = "Wprowadź PIN sejfu";
+"Vault locked" = "Sejf zablokowany";
+"Private connection" = "Połączenie prywatne";
+"Identities" = "Tożsamości";
+"Help & Support" = "Pomoc i wsparcie";
+"This is ***your*** space." = "To ***Twoja*** przestrzeń.";
+"PRIVATE BY DEFAULT" = "DOMYŚLNIE PRYWATNIE";
+"CONTINUE PRIVATELY" = "KONTYNUUJ PRYWATNIE";
+"No phone number.\nNo email.\nNo global identity." = "Bez numeru telefonu.\nBez adresu e-mail.\nBez globalnej tożsamości.";
+
+/* Matching source strings from the existing iOS and shared translation catalogs. */
+"Change role?" = "Zmienić rolę grupy?";
+"Disable" = "Wyłącz";
+"Operators commit to:\n- Be independent\n- Minimize metadata usage\n- Run verified open-source code" = "Prywatne czaty, grupy i Twoje kontakty nie są dostępne dla operatorów serwerów.";
+"Paste link / Scan" = "Skanuj / Wklej link";
+"You can enable them later via app Your privacy settings." = "Możesz je włączyć później w ustawieniach Prywatności i Bezpieczeństwa aplikacji.";

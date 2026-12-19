@@ -131,10 +131,10 @@
 "%@ is verified" = "%@ 已认证";
 
 /* No comment provided by engineer. */
-"%@ server" = "服务器";
+"%@ server" = "%@ 服务器";
 
 /* No comment provided by engineer. */
-"%@ servers" = "服务器";
+"%@ servers" = "%@ 服务器";
 
 /* badge alert */
 "%@ supports SimpleX Chat." = "%@ 是 SimpleX Chat 支持者。";
@@ -2785,7 +2785,7 @@ chat item action */
 conn error description
 file error text
 snd error text */
-"Error: %@" = "错误： ％@";
+"Error: %@" = "错误： %@";
 
 /* relay test error
 server test error */
@@ -7225,3 +7225,58 @@ alert title */
 /* No comment provided by engineer. */
 "Your SimpleX address" = "您的 SimpleX 地址";
 
+/* XauXat */
+"Vault" = "保险箱";
+"App Lock" = "应用锁";
+"Privacy & Security" = "隐私与安全";
+"Search conversations" = "搜索对话";
+"Search contacts" = "搜索联系人";
+"New conversation" = "新对话";
+"No conversations yet." = "暂无对话。";
+"No contacts yet." = "暂无联系人。";
+"Start a conversation" = "开始对话";
+"Only you can access this vault." = "只有你能访问此保险箱。";
+"Change vault PIN" = "更改保险箱 PIN 码";
+"Enter vault PIN" = "输入保险箱 PIN 码";
+"Vault locked" = "保险箱已锁定";
+"Private connection" = "私密连接";
+"Identities" = "身份";
+"Help & Support" = "帮助与支持";
+"This is ***your*** space." = "这是***你***的空间。";
+"PRIVATE BY DEFAULT" = "默认保护隐私";
+"CONTINUE PRIVATELY" = "私密继续";
+"No phone number.\nNo email.\nNo global identity." = "无需手机号。\n无需电子邮箱。\n没有全局身份。";
+
+/* Matching source strings from the existing iOS and shared translation catalogs. */
+"Add contributors." = "添加贡献者。";
+"Add description" = "添加描述";
+"Better channels 📢" = "更好的频道 📢";
+"Create web preview." = "创建 web 预览。";
+"Do not require signing messages." = "不要求消息签名。";
+"Easier to read." = "更易阅读。";
+"Edit description" = "编辑描述";
+"Enter description (optional)" = "输入描述（可选）";
+"Error saving name" = "保存名称出错";
+"Error sharing address" = "分享地址出错";
+"File servers" = "文件服务器";
+"How to register a test name" = "如何注册测试名";
+"Manage your relays." = "管理你的中继。";
+"Message signing is not required." = "不要求消息签名。";
+"Message signing is required." = "要求消息签名。";
+"Public names for your channel or business." = "你的频道或企业的公开名称。";
+"Remove name" = "删除名称";
+"Require signing messages." = "要求消息签名。";
+"Show encryption" = "显示加密";
+"Sign message" = "签署消息";
+"Sign messages" = "签署消息";
+"Signature missing" = "签名缺失";
+"Signed" = "已签名";
+"Signed & verified" = "已签名及验证";
+"Signing proves you authored this message and can't be denied later." = "签名证明你写了这则消息，之后无法否认。";
+"The channel required this message to be signed, but the signature is missing." = "频道要求签署此消息，但签名缺失。";
+"To resolve names" = "用于解析名称";
+"To verify keys with this subscriber, compare (or scan) the code on your devices." = "要验证此订阅者的密钥，比较（或扫描）设备上的代码。";
+"Unconfirmed name" = "未确认的名称";
+"Verify name" = "验证名称";
+"contributor" = "贡献者";
+"subscriber" = "订阅者";

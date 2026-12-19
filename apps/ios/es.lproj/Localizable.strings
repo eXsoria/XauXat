@@ -1638,7 +1638,7 @@ server test step */
 "Connection with desktop stopped" = "La conexión con el escritorio (desktop) se ha parado";
 
 /* connection information */
-"connection:%@" = "conexión: % @";
+"connection:%@" = "conexión: %@";
 
 /* No comment provided by engineer. */
 "Connections" = "Conexiones";
@@ -2130,7 +2130,7 @@ alert button */
 "Desktop address" = "Dirección ordenador";
 
 /* No comment provided by engineer. */
-"Desktop app version %@ is not compatible with this app." = "La versión de aplicación del ordenador %\" no es compatible con esta aplicación.";
+"Desktop app version %@ is not compatible with this app." = "La versión de aplicación del ordenador %@ no es compatible con esta aplicación.";
 
 /* No comment provided by engineer. */
 "Desktop devices" = "Ordenadores";
@@ -7367,3 +7367,24 @@ alert title */
 /* No comment provided by engineer. */
 "Your SimpleX name" = "Mi nombre SimpleX";
 
+/* XauXat */
+"Vault" = "Caja fuerte";
+"App Lock" = "Bloqueo de la aplicación";
+"Privacy & Security" = "Privacidad y seguridad";
+"Search conversations" = "Buscar conversaciones";
+"Search contacts" = "Buscar contactos";
+"New conversation" = "Nueva conversación";
+"No conversations yet." = "Aún no hay conversaciones.";
+"No contacts yet." = "Aún no hay contactos.";
+"Start a conversation" = "Iniciar una conversación";
+"Only you can access this vault." = "Solo tú puedes acceder a esta caja fuerte.";
+"Change vault PIN" = "Cambiar el PIN de la caja fuerte";
+"Enter vault PIN" = "Introduce el PIN de la caja fuerte";
+"Vault locked" = "Caja fuerte bloqueada";
+"Private connection" = "Conexión privada";
+"Identities" = "Identidades";
+"Help & Support" = "Ayuda y asistencia";
+"This is ***your*** space." = "Este es ***tu*** espacio.";
+"PRIVATE BY DEFAULT" = "PRIVACIDAD POR DEFECTO";
+"CONTINUE PRIVATELY" = "CONTINUAR EN PRIVADO";
+"No phone number.\nNo email.\nNo global identity." = "Sin número de teléfono.\nSin correo electrónico.\nSin identidad global.";

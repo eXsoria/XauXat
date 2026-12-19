@@ -5,3 +5,41 @@
   Created by EP on 30/07/2024.
   Copyright © 2024 SimpleX Chat. All rights reserved.
 */
+
+"Share" = "共有";
+"Cancel" = "キャンセル";
+"Comment" = "コメント";
+"Sending message…" = "メッセージを送信中…";
+"Wait" = "待機";
+"Ok" = "OK";
+"Passphrase" = "パスフレーズ";
+"App is locked!" = "アプリはロックされています！";
+"No active profile" = "有効なプロフィールがありません";
+"Cannot forward message" = "メッセージを転送できません";
+"Unsupported format" = "未対応の形式";
+"Slow network?" = "ネットワークが遅いですか？";
+"Error preparing message" = "メッセージの準備中にエラーが発生しました";
+"Error preparing file" = "ファイルの準備中にエラーが発生しました";
+"%@" = "%@";
+"Cannot access keychain to save database password" = "データベースのパスワードを保存するためのキーチェーンにアクセスできません";
+"Currently maximum supported file size is %@." = "現在サポートされている最大ファイルサイズは %@.";
+"Database encrypted!" = "データベースは暗号化済み！";
+"Database error" = "データベースエラー";
+"Database passphrase is different from saved in the keychain." = "データベースのパスフレーズはキーチェーンに保存されているものと異なります。";
+"Database passphrase is required to open chat." = "チャットを開くにはデータベースのパスフレーズが必要です。";
+"Error: %@" = "エラー : %@";
+"File error" = "ファイルエラー";
+"Incompatible database version" = "データベースのバージョンと互換性がない";
+"Invalid migration confirmation" = "データ移行の確認が正しくない";
+"Keychain error" = "キーチェーンのエラー";
+"Large file!" = "大きなファイル！";
+"Selected chat preferences prohibit this message." = "選択したチャットの設定によりこのメッセージは禁止されています。";
+"Unknown database error: %@" = "不明なデータベースエラー: %@";
+"Wrong database passphrase" = "データベースのパスフレーズが違います";
+"Open the app to downgrade the database." = "アプリを開いてデータベースを以前のバージョンに戻してください。";
+"Please create a profile in the SimpleX app" = "XauXatでプロフィールを作成してください。";
+"Database upgrade required" = "データベースの更新が必要です";
+"You can allow sharing in Your privacy / SimpleX Lock settings." = "アプリロックの設定で共有を許可できます。";
+"Sending a message takes longer than expected." = "メッセージの送信に通常より時間がかかっています。";
+"Database downgrade required" = "データベースを以前のバージョンに戻す必要があります";
+"Open the app to upgrade the database." = "アプリを開いてデータベースを更新してください。";

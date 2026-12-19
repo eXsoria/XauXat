@@ -5,3 +5,41 @@
   Created by EP on 30/07/2024.
   Copyright © 2024 SimpleX Chat. All rights reserved.
 */
+
+"Share" = "Jaa";
+"Cancel" = "Peruuta";
+"Comment" = "Kommentti";
+"Sending message…" = "Lähetetään viestiä…";
+"Wait" = "Odota";
+"Ok" = "OK";
+"Passphrase" = "Salalause";
+"App is locked!" = "Sovellus on lukittu!";
+"No active profile" = "Ei aktiivista profiilia";
+"Cannot forward message" = "Viestiä ei voi välittää";
+"Unsupported format" = "Muotoa ei tueta";
+"Slow network?" = "Hidas verkko?";
+"Error preparing message" = "Virhe viestin valmistelussa";
+"Error preparing file" = "Virhe tiedoston valmistelussa";
+"%@" = "%@";
+"Cannot access keychain to save database password" = "Ei pääsyä avainnippuun tietokannan salasanan tallentamiseksi";
+"Currently maximum supported file size is %@." = "Nykyinen tuettu enimmäistiedostokoko on %@.";
+"Database encrypted!" = "Tietokanta salattu!";
+"Database error" = "Tietokantavirhe";
+"Database passphrase is different from saved in the keychain." = "Tietokannan tunnuslause eroaa avainnippuun tallennetusta.";
+"Database passphrase is required to open chat." = "Keskustelun avaamiseen tarvitaan tietokannan tunnuslause.";
+"Error: %@" = "Virhe: %@";
+"File error" = "Tiedostovirhe";
+"Incompatible database version" = "Yhteensopimaton tietokantaversio";
+"Invalid migration confirmation" = "Virheellinen siirtovahvistus";
+"Keychain error" = "Avainnipun virhe";
+"Large file!" = "Suuri tiedosto!";
+"Unknown database error: %@" = "Tuntematon tietokantavirhe: %@";
+"Wrong database passphrase" = "Väärä tietokannan tunnuslause";
+"Open the app to downgrade the database." = "Avaa sovellus palauttaaksesi tietokannan vanhempaan versioon.";
+"Please create a profile in the SimpleX app" = "Luo profiili XauXat-sovelluksessa.";
+"Database upgrade required" = "Tietokanta on päivitettävä";
+"You can allow sharing in Your privacy / SimpleX Lock settings." = "Voit sallia jakamisen sovelluksen lukitusasetuksissa.";
+"Sending a message takes longer than expected." = "Viestin lähetys kestää odotettua kauemmin.";
+"Database downgrade required" = "Tietokannan vanhempi versio on palautettava";
+"Open the app to upgrade the database." = "Päivitä tietokanta avaamalla sovellus.";
+"Selected chat preferences prohibit this message." = "Valitun keskustelun asetukset estävät tämän viestin.";

@@ -53,19 +53,19 @@
 "#secret#" = "#salaisuus#";
 
 /* No comment provided by engineer. */
-"%@" = "% @";
+"%@" = "%@";
 
 /* No comment provided by engineer. */
 "%@ (current)" = "%@ (nykyinen)";
 
 /* copied message info */
-"%@ (current):" = "% (nykyinen):";
+"%@ (current):" = "%@ (nykyinen):";
 
 /* No comment provided by engineer. */
-"%@ / %@" = "%@ / % @";
+"%@ / %@" = "%@ / %@";
 
 /* No comment provided by engineer. */
-"%@ %@" = "%@ % @";
+"%@ %@" = "%@ %@";
 
 /* No comment provided by engineer. */
 "%@ and %@ connected" = "%@ ja %@ yhdistetty";
@@ -3324,3 +3324,131 @@ server test failure */
 /* No comment provided by engineer. */
 "Your SimpleX address" = "SimpleX-osoitteesi";
 
+/* XauXat */
+"Vault" = "Holvi";
+"App Lock" = "Sovelluksen lukitus";
+"Privacy & Security" = "Tietosuoja ja suojaus";
+"Search conversations" = "Etsi keskusteluja";
+"Search contacts" = "Etsi yhteystietoja";
+"New conversation" = "Uusi keskustelu";
+"No conversations yet." = "Ei vielä keskusteluja.";
+"No contacts yet." = "Ei vielä yhteystietoja.";
+"Start a conversation" = "Aloita keskustelu";
+"Only you can access this vault." = "Vain sinä pääset tähän holviin.";
+"Change vault PIN" = "Vaihda holvin PIN-koodi";
+"Enter vault PIN" = "Anna holvin PIN-koodi";
+"Vault locked" = "Holvi lukittu";
+"Private connection" = "Yksityinen yhteys";
+"Identities" = "Identiteetit";
+"Help & Support" = "Ohje ja tuki";
+"This is ***your*** space." = "Tämä on ***sinun*** tilasi.";
+"PRIVATE BY DEFAULT" = "OLETUKSENA YKSITYINEN";
+"CONTINUE PRIVATELY" = "JATKA YKSITYISESTI";
+"No phone number.\nNo email.\nNo global identity." = "Ei puhelinnumeroa.\nEi sähköpostia.\nEi maailmanlaajuista tunnusta.";
+
+/* Matching source strings from the existing iOS and shared translation catalogs. */
+"1-time link" = "Kertakäyttölinkki";
+"Accent" = "Sävy";
+"Additional accent" = "Lisäsävy";
+"Additional secondary" = "Toissijainen lisäsävy";
+"Advanced settings" = "Lisäasetukset";
+"All messages will be deleted - this cannot be undone!" = "Kaikki viestit poistetaan - tätä ei voi perua!";
+"Apply" = "Toteuta";
+"Archiving database" = "Arkistoidaan tietokanta";
+"Audio call" = "Äänipuhelu";
+"Background" = "Tausta";
+"Black" = "Musta";
+"Camera not available" = "Kamera ei saatavilla";
+"Change chat profiles" = "Avaa keskusteluprofiileja";
+"Change role?" = "Vaihdetaanko ryhmäroolia?";
+"Color mode" = "Väritila";
+"Confirm network settings" = "Vahvista verkkoasetukset";
+"Connect automatically" = "Yhdistä automaattisesti";
+"Connected" = "Yhdistetty";
+"Create group" = "Luo ryhmä";
+"Creating link…" = "Luodaan linkki…";
+"Customize theme" = "Muokkaa teemaa";
+"Dark mode colors" = "Tumman tilan värit";
+"Delete contact?" = "Poista kontakti?";
+"Delete database from this device" = "Poista tietokanta tältä laitteelta";
+"Desktop devices" = "Työpöytälaitteet";
+"Developer options" = "Kehittäjävalinnat";
+"Disable" = "Poista käytöstä";
+"Do not send history to new members." = "Älä lähetä historiaa uusille jäsenille.";
+"Download" = "Lataa";
+"Download failed" = "Lataus epäonnistui";
+"Enter passphrase" = "Kirjoita tunnuslause";
+"Enter this device name…" = "Kirjoita tämän laitteen nimi…";
+"Error creating message" = "Virhe viestiä luotaessa";
+"Error saving settings" = "Virhe asetuksia tallentaessa";
+"Expand" = "Laajenna";
+"Export theme" = "Vie teema";
+"File error" = "Tiedostovirhe";
+"File status" = "Tiedoston tila";
+"File status: %@" = "Tiedoston tila: %@";
+"Files" = "Tiedostot";
+"Finalize migration" = "Viimeistele migraatio";
+"Finalize migration on another device." = "Viimeistele migraatio toisella laitteella.";
+"Fully decentralized – visible only to members." = "Ryhmä on täysin hajautettu - se näkyy vain jäsenille.";
+"Good afternoon!" = "Hyvää iltapäivää!";
+"Good morning!" = "Hyvää huomenta!";
+"Group already exists!" = "Ryhmä on jo olemassa!";
+"History is not sent to new members." = "Historiaa ei lähetetä uusille jäsenille.";
+"How it works" = "Kuinka se toimii";
+"Import failed" = "Tuonti epäonnistui";
+"Import theme" = "Tuo teema";
+"Incompatible version" = "Yhteensopimaton versio";
+"Interface colors" = "Käyttöliittymän värit";
+"Invalid QR code" = "Virheellinen QR-koodi";
+"Invalid display name!" = "Virheellinen näyttönimi!";
+"Invalid link" = "Virheellinen linkki";
+"Invalid migration confirmation" = "Virheellinen siirtovahvistus";
+"Invalid name!" = "Virheellinen nimi!";
+"Message status" = "Viestin tila";
+"Message status: %@" = "Viestin tila: %@";
+"Message too large" = "Viesti on liian pitkä";
+"More" = "Lisää";
+"Network connection" = "Verkkoyhteys";
+"Network management" = "Verkon hallinta";
+"No network connection" = "Ei verkkoyhteyttä";
+"Not compatible!" = "Ei yhteensopiva!";
+"Open" = "Avaa";
+"Or scan QR code" = "Tai skannaa QR-koodi";
+"Or show this code" = "Tai näytä tämä koodi";
+"Paste the link you received" = "Liitä vastaanotettu linkki";
+"Pending" = "Vireillä";
+"Port" = "Portti";
+"Profile images" = "Profiilikuvat";
+"Profile theme" = "Profiilin teema";
+"Protect IP address" = "Suojaa IP-osoite";
+"Quantum resistant encryption" = "Kvanttiturvallinen salaus";
+"Remove image" = "Poista kuva";
+"Retry" = "Yritä uudelleen";
+"SOCKS proxy" = "SOCKS välityspalvelin";
+"Saved" = "Tallennettu";
+"Secondary" = "Toissijainen";
+"Session code" = "Istuntokoodi";
+"Set default theme" = "Aseta oletusteema";
+"Set passphrase" = "Aseta tunnuslause";
+"Show QR code" = "Näytä QR-koodi";
+"Show message status" = "Näytä viestin tila";
+"Some non-fatal errors occurred during import:" = "Tuonnin aikana tapahtui joitakin ei-vakavia virheitä – saatat nähdä Chat-konsolissa lisätietoja.";
+"Stop chat" = "Lopeta keskustelu";
+"Tap to Connect" = "Napauta yhdistääksesi";
+"Tap to paste link" = "Napauta liittääksesi linkin";
+"Tap to scan" = "Napauta skannataksesi";
+"Themes" = "Teemat";
+"Title" = "Otsikko";
+"Trying to connect to the server used to receive messages from this connection." = "Yritetään muodostaa yhteys palvelimeen, jota käytetään viestien vastaanottamiseen tältä kontaktilta.";
+"Use SOCKS proxy" = "Käytä SOCKS-välityspalvelinta";
+"Verify connection" = "Vahvista yhteys";
+"Verify connections" = "Vahvista yhteydet";
+"Verify database passphrase" = "Vahvista tietokannan tunnuslause";
+"Verify passphrase" = "Vahvista tunnuslause";
+"Wired ethernet" = "Kiinteä ethernet";
+"You are connected to the server used to receive messages from this connection." = "Olet yhteydessä palvelimeen, jota käytetään vastaanottamaan viestejä tältä kontaktilta.";
+"You can enable them later via app Your privacy settings." = "Voit ottaa ne käyttöön myöhemmin sovelluksen Yksityisyys & Turvallisuus -asetuksista.";
+"all members" = "kaikki jäsenet";
+"saved" = "tallennettu";
+"unknown status" = "tuntematon tila";
+"you" = "sinä";

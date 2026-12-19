@@ -1392,7 +1392,7 @@ server test step */
 "Copy error" = "Kopieerfout";
 
 /* No comment provided by engineer. */
-"Core version: v%@" = "Core versie: v% @";
+"Core version: v%@" = "Core versie: v%@";
 
 /* No comment provided by engineer. */
 "Corner" = "Hoek";
@@ -2032,19 +2032,19 @@ chat item action */
 "encryption agreed" = "versleuteling overeengekomen";
 
 /* chat item text */
-"encryption agreed for %@" = "versleuteling overeengekomen voor % @";
+"encryption agreed for %@" = "versleuteling overeengekomen voor %@";
 
 /* chat item text */
 "encryption ok" = "versleuteling ok";
 
 /* chat item text */
-"encryption ok for %@" = "versleuteling ok voor % @";
+"encryption ok for %@" = "versleuteling ok voor %@";
 
 /* chat item text */
 "encryption re-negotiation allowed" = "versleuteling heronderhandeling toegestaan";
 
 /* chat item text */
-"encryption re-negotiation allowed for %@" = "versleuteling heronderhandeling toegestaan voor % @";
+"encryption re-negotiation allowed for %@" = "versleuteling heronderhandeling toegestaan voor %@";
 
 /* message decrypt error item */
 "Encryption re-negotiation error" = "Fout bij heronderhandeling van codering";
@@ -2056,7 +2056,7 @@ chat item action */
 "encryption re-negotiation required" = "heronderhandeling van versleuteling vereist";
 
 /* chat item text */
-"encryption re-negotiation required for %@" = "heronderhandeling van versleuteling vereist voor % @";
+"encryption re-negotiation required for %@" = "heronderhandeling van versleuteling vereist voor %@";
 
 /* No comment provided by engineer. */
 "Encryption renegotiation in progress." = "Er wordt opnieuw onderhandeld over de encryptie.";
@@ -4573,13 +4573,13 @@ chat item action */
 "Sending receipts is disabled for %lld contacts" = "Het verzenden van ontvangst bevestiging is uitgeschakeld voor %lld-contactpersonen";
 
 /* No comment provided by engineer. */
-"Sending receipts is disabled for %lld groups" = "Het verzenden van bevestigingen is uitgeschakeld voor %LLD -groepen";
+"Sending receipts is disabled for %lld groups" = "Het verzenden van bevestigingen is uitgeschakeld voor %lld groepen";
 
 /* No comment provided by engineer. */
 "Sending receipts is enabled for %lld contacts" = "Het verzenden van ontvangst bevestiging is ingeschakeld voor %lld-contactpersonen";
 
 /* No comment provided by engineer. */
-"Sending receipts is enabled for %lld groups" = "Het verzenden van bevestigingen is ingeschakeld voor %LLD -groepen";
+"Sending receipts is enabled for %lld groups" = "Het verzenden van bevestigingen is ingeschakeld voor %lld groepen";
 
 /* No comment provided by engineer. */
 "Sending via" = "Verzenden via";
@@ -5985,3 +5985,41 @@ server test failure */
 /* No comment provided by engineer. */
 "Your SimpleX address" = "Uw SimpleX adres";
 
+/* XauXat */
+"Vault" = "Kluis";
+"App Lock" = "Appvergrendeling";
+"Privacy & Security" = "Privacy en beveiliging";
+"Search conversations" = "Zoek gesprekken";
+"Search contacts" = "Zoek contacten";
+"New conversation" = "Nieuw gesprek";
+"No conversations yet." = "Nog geen gesprekken.";
+"No contacts yet." = "Nog geen contacten.";
+"Start a conversation" = "Gesprek starten";
+"Only you can access this vault." = "Alleen jij hebt toegang tot deze kluis.";
+"Change vault PIN" = "Kluispincode wijzigen";
+"Enter vault PIN" = "Voer de kluispincode in";
+"Vault locked" = "Kluis vergrendeld";
+"Private connection" = "Privéverbinding";
+"Identities" = "Identiteiten";
+"Help & Support" = "Hulp en ondersteuning";
+"This is ***your*** space." = "Dit is ***jouw*** ruimte.";
+"PRIVATE BY DEFAULT" = "STANDAARD PRIVÉ";
+"CONTINUE PRIVATELY" = "PRIVÉ DOORGAAN";
+"No phone number.\nNo email.\nNo global identity." = "Geen telefoonnummer.\nGeen e-mailadres.\nGeen wereldwijde identiteit.";
+
+/* Matching source strings from the existing iOS and shared translation catalogs. */
+"Audio call" = "Audio oproep";
+"Change role?" = "Groep rol wijzigen?";
+"Disable" = "Uitschakelen";
+"Open new chat" = "Open een nieuwe chat";
+"Open new group" = "Nieuwe groep openen";
+"Operators commit to:\n- Be independent\n- Minimize metadata usage\n- Run verified open-source code" = "Privéchats, groepen en uw contacten zijn niet toegankelijk voor serverbeheerders.";
+"Paste link / Scan" = "Link scannen/plakken";
+"Trying to connect to the server used to receive messages from this connection." = "Er wordt geprobeerd verbinding te maken met de server die wordt gebruikt om berichten van deze verbinding te ontvangen.";
+"Upgrade address" = "Korte link toevoegen";
+"Use incognito profile" = "Incognitoprofiel gebruiken";
+"You are connected to the server used to receive messages from this connection." = "U bent verbonden met de server die wordt gebruikt om berichten van deze verbinding te ontvangen.";
+"You are not connected to the server used to receive messages from this connection (no subscription)." = "U bent niet verbonden met de server die u gebruikt om berichten van deze verbinding te ontvangen (geen abonnement).";
+"You can enable them later via app Your privacy settings." = "U kunt ze later inschakelen via de privacy- en beveiligingsinstellingen van de app.";
+"no subscription" = "geen abonnement";
+"requested connection" = "direct verbonden";

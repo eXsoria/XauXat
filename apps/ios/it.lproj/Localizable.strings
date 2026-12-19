@@ -1638,7 +1638,7 @@ server test step */
 "Connection with desktop stopped" = "Connessione con il desktop fermata";
 
 /* connection information */
-"connection:%@" = "connessione:% @";
+"connection:%@" = "connessione:%@";
 
 /* No comment provided by engineer. */
 "Connections" = "Connessioni";
@@ -7367,3 +7367,24 @@ alert title */
 /* No comment provided by engineer. */
 "Your SimpleX name" = "Il tuo nome SimpleX";
 
+/* XauXat */
+"Vault" = "Cassaforte";
+"App Lock" = "Blocco app";
+"Privacy & Security" = "Privacy e sicurezza";
+"Search conversations" = "Cerca conversazioni";
+"Search contacts" = "Cerca contatti";
+"New conversation" = "Nuova conversazione";
+"No conversations yet." = "Nessuna conversazione.";
+"No contacts yet." = "Nessun contatto.";
+"Start a conversation" = "Avvia una conversazione";
+"Only you can access this vault." = "Solo tu puoi accedere a questa cassaforte.";
+"Change vault PIN" = "Modifica PIN della cassaforte";
+"Enter vault PIN" = "Inserisci il PIN della cassaforte";
+"Vault locked" = "Cassaforte bloccata";
+"Private connection" = "Connessione privata";
+"Identities" = "Identità";
+"Help & Support" = "Aiuto e supporto";
+"This is ***your*** space." = "Questo è il ***tuo*** spazio.";
+"PRIVATE BY DEFAULT" = "PRIVATO DI DEFAULT";
+"CONTINUE PRIVATELY" = "CONTINUA IN PRIVATO";
+"No phone number.\nNo email.\nNo global identity." = "Nessun numero di telefono.\nNessuna email.\nNessuna identità globale.";

@@ -7367,3 +7367,24 @@ alert title */
 /* No comment provided by engineer. */
 "Your SimpleX name" = "Ihr SimpleX-Name";
 
+/* XauXat */
+"Vault" = "Tresor";
+"App Lock" = "App-Sperre";
+"Privacy & Security" = "Datenschutz und Sicherheit";
+"Search conversations" = "Chats durchsuchen";
+"Search contacts" = "Kontakte durchsuchen";
+"New conversation" = "Neuer Chat";
+"No conversations yet." = "Noch keine Chats.";
+"No contacts yet." = "Noch keine Kontakte.";
+"Start a conversation" = "Chat starten";
+"Only you can access this vault." = "Nur du kannst auf diesen Tresor zugreifen.";
+"Change vault PIN" = "Tresor-PIN ändern";
+"Enter vault PIN" = "Tresor-PIN eingeben";
+"Vault locked" = "Tresor gesperrt";
+"Private connection" = "Private Verbindung";
+"Identities" = "Identitäten";
+"Help & Support" = "Hilfe und Support";
+"This is ***your*** space." = "Das ist ***dein*** Raum.";
+"PRIVATE BY DEFAULT" = "STANDARDMÄSSIG PRIVAT";
+"CONTINUE PRIVATELY" = "PRIVAT FORTFAHREN";
+"No phone number.\nNo email.\nNo global identity." = "Keine Telefonnummer.\nKeine E-Mail.\nKeine globale Identität.";

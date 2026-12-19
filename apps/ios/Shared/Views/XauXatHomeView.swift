@@ -219,19 +219,10 @@ struct XauXatWelcomeView: View {
             }
             .frame(maxWidth: .infinity, alignment: .center)
 
-            HStack(spacing: 0) {
-                Text("This is ")
-                    .font(.system(size: compact ? 21 : 23, weight: .medium))
-
-                Text("your")
-                    .font(.system(size: compact ? 21 : 23, weight: .bold))
-                    .italic()
-
-                Text(" space.")
-                    .font(.system(size: compact ? 21 : 23, weight: .medium))
-            }
-            .foregroundStyle(palette.ink)
-            .padding(.top, compact ? 38 : 50)
+            Text("This is ***your*** space.")
+                .font(.system(size: compact ? 21 : 23, weight: .medium))
+                .foregroundStyle(palette.ink)
+                .padding(.top, compact ? 38 : 50)
 
             Text("No phone number.\nNo email.\nNo global identity.")
                 .font(.system(size: compact ? 13 : 14, weight: .regular, design: .default))
@@ -248,7 +239,7 @@ struct XauXatWelcomeView: View {
                     .tracking(1.2)
                     .foregroundStyle(palette.muted)
 
-                primaryButton("CONTINUE PRIVATELY", enabled: true) {
+                primaryButton("CONTINUE PRIVATELY", enabled: true, compactLabel: true) {
                     step = 1
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
                         focusedField = .displayName
@@ -267,29 +258,10 @@ struct XauXatWelcomeView: View {
             Spacer()
                 .frame(height: compact ? 48 : 78)
 
-            VStack(spacing: 0) {
-                HStack(spacing: 0) {
-                    Text("What should")
-                        .font(.system(size: compact ? 24 : 27, weight: .medium))
-
-                    Text("")
-                }
-
-                HStack(spacing: 0) {
-                    Text("people call")
-                        .font(.system(size: compact ? 24 : 27, weight: .medium))
-
-                    Text("you")
-                        .font(.system(size: compact ? 24 : 27, weight: .bold))
-                        .italic()
-                        .padding(.leading, 8)
-
-                    Text("?")
-                        .font(.system(size: compact ? 24 : 27, weight: .medium))
-                }
-            }
-            .foregroundStyle(palette.ink)
-            .multilineTextAlignment(.center)
+            Text("What should\npeople call ***you***?")
+                .font(.system(size: compact ? 24 : 27, weight: .medium))
+                .foregroundStyle(palette.ink)
+                .multilineTextAlignment(.center)
 
             TextField("Display name", text: $displayName)
                 .textInputAutocapitalization(.words)
@@ -324,8 +296,8 @@ struct XauXatWelcomeView: View {
 
             Text(
                 validName || displayName.isEmpty
-                    ? "This doesn’t identify you.\nChange it whenever you want."
-                    : "Use a name without unsupported characters."
+                    ? String(localized: "This doesn’t identify you.\nChange it whenever you want.")
+                    : String(localized: "Use a name without unsupported characters.")
             )
                 .font(.system(size: compact ? 12 : 13, weight: .regular))
                 .lineSpacing(4)
@@ -358,35 +330,16 @@ struct XauXatWelcomeView: View {
         let compact = geometry.size.height < 700
 
         return VStack(spacing: 0) {
-            HStack(spacing: 0) {
-                Text("Create ")
-                    .font(.system(size: compact ? 24 : 27, weight: .medium))
+            Text("Create ***your*** PIN")
+                .font(.system(size: compact ? 24 : 27, weight: .medium))
+                .foregroundStyle(palette.ink)
+                .padding(.top, compact ? 48 : 78)
 
-                Text("your")
-                    .font(.system(size: compact ? 24 : 27, weight: .bold))
-                    .italic()
-
-                Text(" PIN")
-                    .font(.system(size: compact ? 24 : 27, weight: .medium))
-            }
-            .foregroundStyle(palette.ink)
-            .padding(.top, compact ? 48 : 78)
-
-            VStack(spacing: 4) {
-                HStack(spacing: 4) {
-                    Text("This will protect your")
-                        .font(.system(size: compact ? 13 : 14, weight: .regular))
-
-                    Text(verbatim: "xauxat")
-                        .font(.custom("Courier", size: compact ? 13 : 14).weight(.bold))
-                }
-
-                Text("on this device.")
-                    .font(.system(size: compact ? 13 : 14, weight: .regular))
-            }
-            .multilineTextAlignment(.center)
-            .foregroundStyle(palette.muted)
-            .padding(.top, compact ? 24 : 44)
+            Text("This will protect your **xauxat**\non this device.")
+                .font(.system(size: compact ? 13 : 14, weight: .regular))
+                .multilineTextAlignment(.center)
+                .foregroundStyle(palette.muted)
+                .padding(.top, compact ? 24 : 44)
 
             ZStack {
                 HStack(spacing: compact ? 16 : 20) {
@@ -535,10 +488,10 @@ struct XauXatWelcomeView: View {
         proposedNotificationMode = nil
     }
 
-    private func primaryButton(_ label: String, enabled: Bool, action: @escaping () -> Void) -> some View {
+    private func primaryButton(_ label: LocalizedStringKey, enabled: Bool, compactLabel: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(label)
-                .font(.system(size: label == "CONTINUE PRIVATELY" ? 13 : 16, weight: .semibold, design: .default))
+                .font(.system(size: compactLabel ? 13 : 16, weight: .semibold, design: .default))
                 .tracking(0.2)
                 .foregroundStyle(enabled ? palette.ivoryInk : palette.faint)
                 .frame(maxWidth: .infinity, minHeight: 52)
@@ -568,12 +521,12 @@ struct XauXatWelcomeView: View {
                 // start its networking until this process verifies the route.
                 _ = try await EmbeddedTorManager.shared.ensureReady(maxAge: 15)
                 guard xauXatAppIsForeground(), chatModel.networkInfo.online, isXauXatTorReady() else {
-                    throw RuntimeError("Open XauXat with a network connection to finish setup.")
+                    throw RuntimeError(String(localized: "Open XauXat with a network connection to finish setup."))
                 }
                 // The empty setup store may have closed while setup was in the
                 // background. It has no profile/session for activateChat to resume.
                 guard isChatStoreOpen() || chatReopenStore() else {
-                    throw RuntimeError("XauXat could not reopen its local database. Please retry.")
+                    throw RuntimeError(String(localized: "XauXat could not reopen its local database. Please retry."))
                 }
                 if !profileCreated {
                     // Profile startup reconciles tokens too. Keep an old saved
@@ -591,11 +544,11 @@ struct XauXatWelcomeView: View {
                 // but starting the chat or saving the PIN did not.
                 try startChat(onboarding: true)
                 guard activateChat() else {
-                    throw RuntimeError("XauXat could not activate its local database. Please retry.")
+                    throw RuntimeError(String(localized: "XauXat could not activate its local database. Please retry."))
                 }
 
                 guard kcAppPassword.set(pin) else {
-                    throw RuntimeError("The device Keychain did not save the XauXat PIN")
+                    throw RuntimeError(String(localized: "The device Keychain did not save the XauXat PIN"))
                 }
                 privacyLocalAuthModeDefault.set(.passcode)
                 appLocalAuthEnabledGroupDefault.set(true)
@@ -1605,7 +1558,7 @@ private struct XauXatChatDestination: View {
     }
 
     private func swipeAction(
-        title: String,
+        title: LocalizedStringKey,
         systemImage: String,
         foreground: Color,
         background: Color,
@@ -1796,8 +1749,8 @@ private struct XauXatChatMoreSheet: View {
             } label: {
                 moreRow(
                     title: locked
-                        ? "Unlock conversation"
-                        : "Lock conversation",
+                        ? String(localized: "Unlock conversation")
+                        : String(localized: "Lock conversation"),
                     systemImage: locked
                         ? "lock.open"
                         : "lock"
@@ -1811,7 +1764,7 @@ private struct XauXatChatMoreSheet: View {
                 onDeleteChat()
             } label: {
                 moreRow(
-                    title: chat.chatInfo.contact == nil ? "Clear conversation" : "Delete chat",
+                    title: chat.chatInfo.contact == nil ? String(localized: "Clear conversation") : String(localized: "Delete chat"),
                     systemImage: "bubble.left",
                     destructive: true
                 )
@@ -1825,7 +1778,7 @@ private struct XauXatChatMoreSheet: View {
                     onDeleteContact()
                 } label: {
                     moreRow(
-                        title: "Delete contact",
+                        title: String(localized: "Delete contact"),
                         systemImage: "person.crop.circle.badge.xmark",
                         destructive: true
                     )
@@ -1914,12 +1867,12 @@ private struct XauXatChatRow: View {
 
     private var detail: String {
         if isConversationLocked {
-            return "Locked conversation"
+            return String(localized: "Locked conversation")
         }
         if contactStyle {
-            return chat.chatInfo.shortDescr?.trimmingCharacters(in: .whitespacesAndNewlines).nonEmpty ?? "No bio info"
+            return chat.chatInfo.shortDescr?.trimmingCharacters(in: .whitespacesAndNewlines).nonEmpty ?? String(localized: "No bio info")
         }
-        return chat.chatItems.last?.text(isChannel: chat.chatInfo.isChannel).nonEmpty ?? "No messages yet"
+        return chat.chatItems.last?.text(isChannel: chat.chatInfo.isChannel).nonEmpty ?? String(localized: "No messages yet")
     }
 
     var body: some View {
@@ -2040,7 +1993,7 @@ private struct XauXatSettingsHome: View {
                                     .font(.system(size: 18, weight: .bold, design: .default))
                                     .foregroundStyle(palette.ink)
                                     .lineLimit(1)
-                                Text(user.shortDescr?.nonEmpty ?? "Your private identity")
+                                Text(user.shortDescr?.nonEmpty ?? String(localized: "Your private identity"))
                                     .font(.system(size: 13, weight: .regular, design: .default))
                                     .foregroundStyle(palette.muted)
                                     .lineLimit(1)
@@ -2147,7 +2100,7 @@ private struct XauXatSettingsHome: View {
                             palette: palette,
                             symbol: "network",
                             title: "Private connection",
-                            value: isXauXatManagedTorConfig(getNetCfg()) ? "Tor active" : "Checking",
+                            value: isXauXatManagedTorConfig(getNetCfg()) ? String(localized: "Tor active") : String(localized: "Checking"),
                             showSeparator: false
                         )
                     }
@@ -2184,11 +2137,11 @@ private struct XauXatSettingsHome: View {
     }
 
     private var plusStatusLabel: String {
-        if plusEntitlements.hasIncludedAccess { return "Included" }
+        if plusEntitlements.hasIncludedAccess { return String(localized: "Included") }
         switch plusEntitlements.status {
-        case .active: return "Active"
-        case .checking: return "Checking"
-        case .notPurchased, .expired, .revoked, .unverified, .unavailable: return "Free"
+        case .active: return String(localized: "Active")
+        case .checking: return String(localized: "Checking")
+        case .notPurchased, .expired, .revoked, .unverified, .unavailable: return String(localized: "Free")
         }
     }
 
@@ -2197,7 +2150,7 @@ private struct XauXatSettingsHome: View {
     }
 
     private var identitiesStatusLabel: String {
-        canCreateIdentities ? "\(chatModel.users.count)" : "Existing"
+        canCreateIdentities ? "\(chatModel.users.count)" : String(localized: "Existing")
     }
 }
 
@@ -2341,7 +2294,7 @@ private struct XauXatPrivacyView: View {
                             palette: palette,
                             symbol: appLock ? "lock.fill" : "lock",
                             title: "App Lock",
-                            value: appLock ? (localAuthMode == .system ? "System" : "Passcode") : "Off"
+                            value: appLock ? (localAuthMode == .system ? String(localized: "System") : String(localized: "Passcode")) : String(localized: "Off")
                         )
                     }
                     if canManageHiddenConversations {
@@ -2588,7 +2541,7 @@ private struct XauXatNotificationsView: View {
         if newMode == .off {
             xauXatApplyNotificationMode(.off) { _ in mode = .off }
         } else if !xauXatNotificationServerConfigured {
-            errorMessage = "This build has no XauXat notification server. No third-party server will be used as a fallback."
+            errorMessage = String(localized: "This build has no XauXat notification server. No third-party server will be used as a fallback.")
         } else {
             proposedMode = newMode
         }
@@ -2601,18 +2554,18 @@ private struct XauXatNotificationsView: View {
                 errorMessage = nil
             } else {
                 mode = xauXatNotificationModeIntent() ?? chatModel.notificationMode
-                errorMessage = "The notification mode was not changed. Allow notifications in iOS Settings, then try again in XauXat."
+                errorMessage = String(localized: "The notification mode was not changed. Allow notifications in iOS Settings, then try again in XauXat.")
             }
         }
     }
 
     private var registrationStatus: String {
-        if let errorMessage { return "Registration failed: \(errorMessage)" }
-        if chatModel.notificationRegistrationInFlight { return "Updating notification registration…" }
-        if mode == .off { return "Notifications are off." }
-        if chatModel.deviceToken == nil { return "Waiting for an APNs token from iOS. This choice will be applied automatically." }
-        if let status = chatModel.tokenStatus { return "APNs token status: \(status.text)." }
-        return "Waiting for notification registration."
+        if let errorMessage { return String(localized: "Registration failed: \(errorMessage)") }
+        if chatModel.notificationRegistrationInFlight { return String(localized: "Updating notification registration…") }
+        if mode == .off { return String(localized: "Notifications are off.") }
+        if chatModel.deviceToken == nil { return String(localized: "Waiting for an APNs token from iOS. This choice will be applied automatically.") }
+        if let status = chatModel.tokenStatus { return String(localized: "APNs token status: \(status.text).") }
+        return String(localized: "Waiting for notification registration.")
     }
 }
 
@@ -2635,7 +2588,7 @@ private struct XauXatNotificationPrivacyNotice: View {
                         .foregroundStyle(palette.ink)
                         .fixedSize(horizontal: false, vertical: true)
 
-                    Text(mode == .instant ? "Faster alerts add metadata and Apple infrastructure to the delivery path." : "Periodic checks share less activity data, but still rely on Apple infrastructure.")
+                    Text(mode == .instant ? String(localized: "Faster alerts add metadata and Apple infrastructure to the delivery path.") : String(localized: "Periodic checks share less activity data, but still rely on Apple infrastructure."))
                         .font(.system(size: 17))
                         .foregroundStyle(palette.muted)
                         .fixedSize(horizontal: false, vertical: true)
@@ -2665,7 +2618,9 @@ private struct XauXatNotificationPrivacyNotice: View {
                         onEnable()
                         dismiss()
                     } label: {
-                        Text("I understand, enable \(mode == .instant ? "instant" : "periodic") notifications")
+                        Text(mode == .instant
+                            ? String(localized: "I understand, enable instant notifications")
+                            : String(localized: "I understand, enable periodic notifications"))
                             .font(.system(size: 16, weight: .semibold))
                             .foregroundStyle(palette.ivoryInk)
                             .frame(maxWidth: .infinity, minHeight: 52)
@@ -2697,7 +2652,13 @@ private enum XauXatThemeMode: String, CaseIterable, Identifiable {
     case system
 
     var id: Self { self }
-    var label: String { rawValue.prefix(1).uppercased() + rawValue.dropFirst() }
+    var label: String {
+        switch self {
+        case .dark: String(localized: "Dark")
+        case .light: String(localized: "Light")
+        case .system: String(localized: "System")
+        }
+    }
 
     static var current: Self {
         switch currentThemeDefault.get() {
@@ -2714,7 +2675,13 @@ private enum XauXatAppIconMode: String, CaseIterable, Identifiable {
     case system
 
     var id: Self { self }
-    var label: String { rawValue.prefix(1).uppercased() + rawValue.dropFirst() }
+    var label: String {
+        switch self {
+        case .dark: String(localized: "Dark")
+        case .light: String(localized: "Light")
+        case .system: String(localized: "System")
+        }
+    }
 }
 
 private struct XauXatAppearanceView: View {
@@ -2938,8 +2905,8 @@ private struct XauXatAboutView: View {
                     .padding(.vertical, 34)
 
                 XauXatSettingsCard(palette: palette) {
-                    XauXatValueRow(palette: palette, title: "App version", value: appVersion.map { "v\($0)" } ?? "Unknown")
-                    XauXatValueRow(palette: palette, title: "Build", value: appBuild ?? "Unknown")
+                    XauXatValueRow(palette: palette, title: "App version", value: appVersion.map { "v\($0)" } ?? String(localized: "Unknown"))
+                    XauXatValueRow(palette: palette, title: "Build", value: appBuild ?? String(localized: "Unknown"))
                     if let coreVersion {
                         XauXatValueRow(palette: palette, title: "Messaging core", value: "v\(coreVersion.version)")
                     }

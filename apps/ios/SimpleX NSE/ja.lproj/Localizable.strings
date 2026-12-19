@@ -5,3 +5,13 @@
   Created by EP on 30/07/2024.
   Copyright © 2024 SimpleX Chat. All rights reserved.
 */
+
+/* XauXat */
+"XauXat call" = "XauXat通話";
+"new activity" = "新しいアクティビティ";
+
+"%d new events" = "新しいイベント%d件";
+"From %d chat(s)" = "%d件のチャットから";
+"From: %@" = "送信者: %@";
+"New events" = "新しいイベント";
+"New messages" = "新しいメッセージ";

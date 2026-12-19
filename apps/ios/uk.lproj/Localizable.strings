@@ -164,13 +164,13 @@
 "%d days" = "%d днів";
 
 /* forward confirmation reason */
-"%d file(s) are still being downloaded." = "%их файл(ів) ще досі завантажуються.";
+"%d file(s) are still being downloaded." = "%d файл(ів) ще досі завантажуються.";
 
 /* forward confirmation reason */
-"%d file(s) failed to download." = "%их файлів не вийшло завантажити.";
+"%d file(s) failed to download." = "%d файлів не вийшло завантажити.";
 
 /* forward confirmation reason */
-"%d file(s) were deleted." = "%их файл(ів) було видалено.";
+"%d file(s) were deleted." = "%d файл(ів) було видалено.";
 
 /* forward confirmation reason */
 "%d file(s) were not downloaded." = "%d файл(и) не було завантажено.";
@@ -6034,7 +6034,7 @@ alert title */
 "You are already connecting to %@." = "Ви вже з'єднані з %@.";
 
 /* new chat sheet message */
-"You are already connecting via this one-time link!" = "Ви вже підключаєтеся до %@.Ви вже підключаєтеся за цим одноразовим посиланням!";
+"You are already connecting via this one-time link!" = "Ви вже підключаєтеся за цим одноразовим посиланням!";
 
 /* No comment provided by engineer. */
 "You are already in group %@." = "Ви вже перебуваєте в групі %@.";
@@ -6318,3 +6318,133 @@ alert title */
 /* No comment provided by engineer. */
 "Your SimpleX address" = "Ваша адреса SimpleX";
 
+/* XauXat */
+"Vault" = "Сейф";
+"App Lock" = "Блокування застосунку";
+"Privacy & Security" = "Приватність і безпека";
+"Search conversations" = "Пошук чатів";
+"Search contacts" = "Пошук контактів";
+"New conversation" = "Новий чат";
+"No conversations yet." = "Чатів поки немає.";
+"No contacts yet." = "Контактів поки немає.";
+"Start a conversation" = "Почати чат";
+"Only you can access this vault." = "Лише ви маєте доступ до цього сейфа.";
+"Change vault PIN" = "Змінити PIN-код сейфа";
+"Enter vault PIN" = "Введіть PIN-код сейфа";
+"Vault locked" = "Сейф заблоковано";
+"Private connection" = "Приватне з’єднання";
+"Identities" = "Профілі";
+"Help & Support" = "Допомога й підтримка";
+"This is ***your*** space." = "Це ***ваш*** простір.";
+"PRIVATE BY DEFAULT" = "ПРИВАТНІСТЬ ЗА ЗАМОВЧУВАННЯМ";
+"CONTINUE PRIVATELY" = "ПРОДОВЖИТИ ПРИВАТНО";
+"No phone number.\nNo email.\nNo global identity." = "Без номера телефону.\nБез електронної пошти.\nБез глобального ідентифікатора.";
+
+/* Matching source strings from the existing iOS and shared translation catalogs. */
+"Badge cannot be verified" = "Значок не можливо верифікувати";
+"Be free\nin your network" = "Будь вільним\nв твоій мережі";
+"Be free in your network." = "Будь вільним у твоїй мережі.";
+"Because we destroyed the power to know who you are. So that your power can never be taken." = "Тому що ми знищили здатність дізнатися, хто ти є. Щоб твою силу ніколи не можна було відібрати.";
+"Block subscriber for all?" = "Заблокувати підписника для усіх?";
+"Bot" = "Бот";
+"Both you and your contact can send files and media." = "Ви, і ваш контакт можете надсилати файли та медіа.";
+"Bottom bar" = "Нижня панель";
+"Broadcast" = "Трансляція";
+"Cancel and delete channel" = "Відмінити і видалити канал";
+"Cancel creating channel?" = "Відмінити створення каналу?";
+"Change role?" = "Змінити роль?";
+"Channel" = "Канал";
+"Channel has no active relays. Please try to join later." = "Канал не має активних перемикачів. Будь ласка, спробуйте підключитися пізніше.";
+"Channel link" = "Посилання на канал";
+"Channel preferences" = "Налаштування каналів";
+"Channel profile is stored on subscribers' devices and on the chat relays." = "Профіль каналу зберігається на пристроях підписників та на ретрансляторах чату.";
+"Channel temporarily unavailable" = "Канали тимчасово недоступні";
+"Channel webpage" = "Веб-сторінка каналу";
+"Channel will be deleted for all subscribers - this cannot be undone!" = "Канал буде видалено для всіх підписників — цю дію неможливо скасувати!";
+"Channel will be deleted for you - this cannot be undone!" = "Канал буде видалено для вас — цю дію неможливо скасувати!";
+"Channels" = "Канали";
+"Chat data" = "Дані чату";
+"Chat relay" = "Ретрансляція чату";
+"Chat relays" = "Ретранслятори чату";
+"Chat relays forward messages in channels you create." = "Ретранслятори чату пересилають повідомлення в каналах, які ви створюєте.";
+"Chat relays forward messages to channel subscribers." = "Ретранслятори чату пересилають повідомлення підписникам каналу.";
+"Chats with admins are prohibited." = "Спілкування з адміністраторами заборонено.";
+"Chats with admins in public channels have no E2E encryption - use only with trusted chat relays." = "Чати з адміністраторами у публічних каналах не мають шифрування «від кінця до кінця» (E2E) — використовуйте їх лише з надійними серверами-ретрансляторами.";
+"Chats with members are disabled" = "Чат із учасниками вимкнено";
+"Check relay address and try again." = "Перевірте адресу реле та спробуйте ще раз.";
+"Check relay name and try again." = "Перевірте назву реле та спробуйте ще раз.";
+"Configure relays" = "Налаштувати ретранслятори";
+"Connect via link or QR code" = "Підключитися через посилання або QR код";
+"Connection failed" = "Підключення не вдалося";
+"Contact" = "Контакт";
+"Contact address" = "Адреса контакту";
+"Contact requests from groups" = "Запити на зв’язок від груп";
+"Copy code" = "Скопіювати код";
+"Create a webpage to show your channel preview to visitors before they subscribe. Host it yourself or use any static hosting." = "Створіть веб-сторінку, на якій відвідувачам буде показано попередній перегляд вашого каналу ще до того, як вони підпишуться. Розмістіть її на власному хостингу або скористайтеся будь-яким сервісом статичного хостингу.";
+"Create public channel" = "Створити публічний канал";
+"Create your link" = "Створити своє посилання";
+"Create your public address" = "Створити свою публічну адресу";
+"Creating channel" = "Канал створюється";
+"Decode link" = "Декодувати посилання";
+"Delete channel" = "Видалити канал";
+"Delete channel?" = "Видалити канал?";
+"Delete member messages" = "Видалити повідомлення учасників";
+"Delete member messages?" = "Видалити повідомлення учасників?";
+"Delete relay" = "Видалити реле";
+"Deprecated options" = "Застарілі опції";
+"Direct messages between subscribers are prohibited." = "Прямі повідомлення між підписниками заборонені.";
+"Disable" = "Вимкнути";
+"Do not send history to new subscribers." = "Не надсилати історію новим підписникам.";
+"Easier to invite your friends 👋" = "Простіше запросити друзів 👋";
+"Edit channel profile" = "Редагувати профіль каналу";
+"Enable chats with admins?" = "Увімкнути чати з адміністраторами?";
+"Enable link previews?" = "Увімкнути попередній перегляд посилань?";
+"Enter relay name…" = "Введіть назву реле…";
+"Enter webpage URL" = "Введіть URL веб-сторінки";
+"Error adding relay" = "Помилка додавання реле";
+"Error adding relays" = "Помилка додавання реле";
+"Error creating channel" = "Помилка створення каналу";
+"Error deleting message" = "Помилка видалення повідомлення";
+"Error saving channel profile" = "Помилка збереження профілю каналу";
+"Error sharing channel" = "Помилка поширення каналу";
+"Files and media are prohibited in this chat." = "Файли та медіа заборонені у цьому чаті.";
+"Filter" = "Фільтр";
+"For anyone to reach you" = "Щоб будь-хто міг з вами зв’язатися";
+"Get link" = "Отримати посилання";
+"Get started" = "Початок роботи";
+"Group webpage" = "Вебсторінка групи";
+"Help & support" = "Підтримка та допомога";
+"History is not sent to new subscribers." = "Історію не буде надіслано новим підписникам.";
+"If you joined or created channels, they will stop working permanently." = "Якщо ви доєднувалися до каналів або створювали канали, вони остаточно припинять працювати.";
+"Images" = "Зображення";
+"Invalid relay address!" = "Невірна адреса реле!";
+"Invalid relay name!" = "Невірна назва реле!";
+"Invite someone privately" = "Запросіть когось приватно";
+"It will be shown to subscribers and used to allow loading the preview." = "Воно буде показано підписникам і використано для надання дозволу на завантаження попереднього перегляду.";
+"Join channel" = "Приєднатися до каналу";
+"Leave channel" = "Залишити канал";
+"Leave channel?" = "Залишити канал?";
+"Let someone connect to you" = "Дозволити іншим зв’язуватися з вами";
+"Member is deleted - can't accept request" = "Користувача видалено - не може прийняти запит.";
+"Only you can send files and media." = "Тільки ви можете надсилати файли та медіа.";
+"Only your contact can send files and media." = "Лише ваш контакт може надсилати файли та медіа.";
+"Open clean link" = "Відкрити чисте посилання";
+"Open full link" = "Відкрити повне посилання";
+"Open to use bot" = "Відкрити для використання бота";
+"Operators commit to:\n- Be independent\n- Minimize metadata usage\n- Run verified open-source code" = "Оператори зобов’язуються:\n- Бути незалежними\n- Мінімізувати використання метаданих\n- Використовувати перевірений код з відкритим кодом";
+"Paste link / Scan" = "Вставити / Сканувати посилання";
+"Remove link tracking" = "Видалити відстеження посилань";
+"Trying to connect to the server used to receive messages from this connection." = "Спроба підключитися до сервера для отримання повідомлень від цього зʼєднання.";
+"You are connected to the server used to receive messages from this connection." = "Ви підключені до сервера для отримання повідомлень від цього зʼєднання.";
+"You can enable them later via app Your privacy settings." = "Ви зможете увімкнути їх пізніше через ваше налаштування безпеки додатка.";
+"accepted" = "підтверджено";
+"acknowledged roster" = "затверджений список";
+"active" = "активний";
+"can't broadcast" = "не можливо транслювати";
+"channel" = "канал";
+"channel profile updated" = "профіль каналу оновлено";
+"contributor" = "автор";
+"deleted channel" = "видалений канал";
+"error: %@" = "помилка: %@";
+"failed" = "помилка";
+"requested connection" = "запитано підключення";

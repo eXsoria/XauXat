@@ -2030,7 +2030,7 @@ swipe action */
 "Delete list?" = "Удалить список?";
 
 /* No comment provided by engineer. */
-"Delete member message?" = "Удалить сообщение члена группы\\?";
+"Delete member message?" = "Удалить сообщение члена группы?";
 
 /* No comment provided by engineer. */
 "Delete member messages" = "Удалить сообщения члена группы";
@@ -7367,3 +7367,26 @@ alert title */
 /* No comment provided by engineer. */
 "Your SimpleX name" = "Ваше SimpleX имя";
 
+/* XauXat */
+"Vault" = "Сейф";
+"App Lock" = "Блокировка приложения";
+"Privacy & Security" = "Конфиденциальность и безопасность";
+"Search conversations" = "Поиск чатов";
+"Search contacts" = "Поиск контактов";
+"New conversation" = "Новый чат";
+"No conversations yet." = "Чатов пока нет.";
+"No contacts yet." = "Контактов пока нет.";
+"Start a conversation" = "Начать чат";
+"Only you can access this vault." = "Только у вас есть доступ к этому сейфу.";
+"Change vault PIN" = "Изменить PIN-код сейфа";
+"Enter vault PIN" = "Введите PIN-код сейфа";
+"Vault locked" = "Сейф заблокирован";
+"Private connection" = "Приватное соединение";
+"Identities" = "Профили";
+"Help & Support" = "Помощь и поддержка";
+"This is ***your*** space." = "Это ***ваше*** пространство.";
+"PRIVATE BY DEFAULT" = "ПРИВАТНОСТЬ ПО УМОЛЧАНИЮ";
+"CONTINUE PRIVATELY" = "ПРОДОЛЖИТЬ ПРИВАТНО";
+"No phone number.\nNo email.\nNo global identity." = "Без номера телефона.\nБез электронной почты.\nБез глобального идентификатора.";
+
+/* Matching source strings from the existing iOS and shared translation catalogs. */
