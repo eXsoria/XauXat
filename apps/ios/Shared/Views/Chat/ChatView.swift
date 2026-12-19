@@ -345,7 +345,7 @@ struct ChatView: View {
             }
         }
         .appSheet(item: $autoDeleteChat) { target in
-            ChatAutoDeleteSheet(chat: target, contentTag: contentFilter?.contentTag, search: searchText)
+            ChatAutoDeleteSheet(chat: target, retentionQuery: retentionQuery)
         }
         .appSheet(isPresented: $showGroupLinkSheet) {
             if case let .group(groupInfo, _) = cInfo {
@@ -611,7 +611,8 @@ struct ChatView: View {
                     localAlias: chat.chatInfo.localAlias,
                     featuresAllowed: contactUserPrefsToFeaturesAllowed(contact.mergedPreferences),
                     currentFeaturesAllowed: contactUserPrefsToFeaturesAllowed(contact.mergedPreferences),
-                    onSearch: { focusSearch() }
+                    onSearch: { focusSearch() },
+                    retentionQuery: retentionQuery
                 )
             }
         } else if case let .group(groupInfo, _) = cInfo {
@@ -637,7 +638,8 @@ struct ChatView: View {
                     scrollToItemId: $scrollToItemId,
                     composeState: $composeState,
                     onSearch: { focusSearch() },
-                    localAlias: groupInfo.localAlias
+                    localAlias: groupInfo.localAlias,
+                    retentionQuery: retentionQuery
                 )
             }
         } else if case .local = cInfo {
@@ -1470,6 +1472,10 @@ struct ChatView: View {
         } label: {
             Image(systemName: "phone.down.fill").tint(.red)
         }
+    }
+
+    private var retentionQuery: ChatRetentionQuery {
+        ChatRetentionQuery(contentTag: contentFilter?.contentTag, search: searchText)
     }
 
     private func autoDeleteButton() -> some View {

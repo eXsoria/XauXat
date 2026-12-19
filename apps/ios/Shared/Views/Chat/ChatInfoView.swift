@@ -184,6 +184,7 @@ struct ChatInfoView: View {
     @State var featuresAllowed: ContactFeaturesAllowed
     @State var currentFeaturesAllowed: ContactFeaturesAllowed
     var onSearch: () -> Void
+    var retentionQuery = ChatRetentionQuery()
     @State private var connectionStats: ConnectionStats? = nil
     @State private var customUserProfile: Profile? = nil
     @State private var connectionCode: String? = nil
@@ -305,7 +306,7 @@ struct ChatInfoView: View {
                     }
 
                     Section {
-                        ChatTTLOption(chat: chat, progressIndicator: $progressIndicator)
+                        ChatTTLOption(chat: chat, progressIndicator: $progressIndicator, retentionQuery: retentionQuery)
                     } footer: {
                         Text("Delete chat messages from your device.")
                     }
@@ -820,18 +821,35 @@ struct SubStatusRow: View {
     }
 }
 
+// Both the overflow sheet and the contact/group details retain the original
+// conversation search, independently of any member search in the details.
+struct ChatRetentionQuery {
+    var contentTag: MsgContentTag? = nil
+    var search = ""
+
+    static func canChange(historyDeleted: Bool, activeContact: Bool?, deleting: Bool) -> Bool {
+        !deleting && (!historyDeleted || activeContact == true)
+    }
+
+    @MainActor
+    func refreshAndShouldClearPreview(chatId: ChatId, items: ItemsModel) async -> Bool {
+        let loaded = await loadChat(chatId: chatId, im: items, contentTag: contentTag, search: search, clearItems: true)
+        // No matches is not evidence that the whole history is empty.
+        return loaded && contentTag == nil && search.isEmpty && items.reversedChatItems.isEmpty
+    }
+}
+
 struct ChatAutoDeleteSheet: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject var chat: Chat
-    let contentTag: MsgContentTag?
-    let search: String
+    let retentionQuery: ChatRetentionQuery
     @State private var changing = false
 
     var body: some View {
         NavigationView {
             Form {
                 Section {
-                    ChatTTLOption(chat: chat, progressIndicator: $changing, contentTag: contentTag, search: search)
+                    ChatTTLOption(chat: chat, progressIndicator: $changing, retentionQuery: retentionQuery)
                 } footer: {
                     Text("Delete chat messages from your device.")
                 }
@@ -854,8 +872,7 @@ struct ChatAutoDeleteSheet: View {
 struct ChatTTLOption: View {
     @ObservedObject var chat: Chat
     @Binding var progressIndicator: Bool
-    var contentTag: MsgContentTag? = nil
-    var search: String = ""
+    var retentionQuery: ChatRetentionQuery
     @State private var currentChatItemTTL: ChatTTL = ChatTTL.userDefault(.seconds(0))
     @State private var chatItemTTL: ChatTTL = ChatTTL.chat(.seconds(0))
 
@@ -881,9 +898,11 @@ struct ChatTTLOption: View {
             @MainActor func current() -> Bool {
                 userID != nil && m.currentUser?.userId == userID && xauXatStorageScope() == scope
                     && m.chatId == chat.id && m.getChat(chat.id) === chat
-                    // An active contact can have a cleared history until the next message.
-                    && (!chat.chatInfo.chatDeleted || chat.chatInfo.contact?.active == true)
-                    && !m.deletedChats.contains(chat.id)
+                    && ChatRetentionQuery.canChange(
+                        historyDeleted: chat.chatInfo.chatDeleted,
+                        activeContact: chat.chatInfo.contact?.active,
+                        deleting: m.deletedChats.contains(chat.id)
+                    )
             }
             setChatTTL(
                 ttl,
@@ -913,9 +932,7 @@ struct ChatTTLOption: View {
                             chat.chatInfo = .group(groupInfo: updated, groupChatScope: groupScope)
                         default: return
                         }
-                        let items = ItemsModel.shared
-                        if await loadChat(chatId: chat.id, im: items, contentTag: contentTag, search: search, clearItems: true),
-                           current(), contentTag == nil, search.isEmpty, items.reversedChatItems.isEmpty {
+                        if await retentionQuery.refreshAndShouldClearPreview(chatId: chat.id, items: ItemsModel.shared), current() {
                             chat.chatItems = []
                             m.replaceChat(chat.id, chat)
                         }

@@ -23,6 +23,7 @@ struct GroupChatInfoView: View {
     @Binding var composeState: ComposeState
     var onSearch: () -> Void
     @State var localAlias: String
+    var retentionQuery = ChatRetentionQuery()
     @State private var showSharePicker = false
     @FocusState private var aliasTextFieldFocused: Bool
     @State private var alert: GroupChatInfoViewAlert? = nil
@@ -204,7 +205,7 @@ struct GroupChatInfoView: View {
                         } label: {
                             Label("Chat theme", systemImage: "photo")
                         }
-                        ChatTTLOption(chat: chat, progressIndicator: $progressIndicator)
+                        ChatTTLOption(chat: chat, progressIndicator: $progressIndicator, retentionQuery: retentionQuery)
                     } footer: {
                         Text("Delete chat messages from your device.")
                     }

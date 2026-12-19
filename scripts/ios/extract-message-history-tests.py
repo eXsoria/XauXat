@@ -35,4 +35,6 @@ view = (root / "apps/ios/Shared/Views/Chat/ChatView.swift").read_text(encoding="
 assert view.count("retryMessageHistoryIfNeeded()") == 3, "Retry on appearance and foreground, including secondary histories"
 assert "guard shouldRetryMessageHistory(chat: chat, im: im)" in view
 chat_overload = "\n@MainActor\n" + declaration(api, "func loadChat(chat:") + "\n"
-output.write_text("import Foundation\n" + api[start:end] + chat_overload + loader + navigation, encoding="utf-8")
+details = (root / "apps/ios/Shared/Views/Chat/ChatInfoView.swift").read_text(encoding="utf-8")
+retention = details[details.index("struct ChatRetentionQuery {"):details.index("struct ChatAutoDeleteSheet:")]
+output.write_text("import Foundation\n" + api[start:end] + chat_overload + loader + navigation + retention, encoding="utf-8")
