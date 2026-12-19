@@ -399,6 +399,13 @@ public struct XauXatContactInvitePermissions: Codable, Hashable, Sendable {
     public var isRestricted: Bool { !messages || !calls }
 }
 
+// Only the encrypted QR payload is persisted. The sender sees the code
+// during creation and must send it separately.
+public enum XauXatContactInviteLock: Codable, Hashable, Sendable {
+    case preparing(UUID)
+    case protectedLink(String)
+}
+
 public struct XauXatContactInvitePolicy: Codable, Hashable, Sendable {
     public var connectionId: Int64
     public var createdAt: Date
@@ -408,6 +415,8 @@ public struct XauXatContactInvitePolicy: Codable, Hashable, Sendable {
     public var permissions: XauXatContactInvitePermissions?
     public var bundleId: String?
     public var maxUses: Int?
+    public var inviteLock: XauXatContactInviteLock?
+    public var preparingUserID: Int64?
 
     public init(
         connectionId: Int64,
@@ -415,7 +424,9 @@ public struct XauXatContactInvitePolicy: Codable, Hashable, Sendable {
         expiresAt: Date? = nil,
         permissions: XauXatContactInvitePermissions? = nil,
         bundleId: String? = nil,
-        maxUses: Int? = nil
+        maxUses: Int? = nil,
+        inviteLock: XauXatContactInviteLock? = nil,
+        preparingUserID: Int64? = nil
     ) {
         self.connectionId = connectionId
         self.createdAt = createdAt
@@ -425,6 +436,8 @@ public struct XauXatContactInvitePolicy: Codable, Hashable, Sendable {
         self.permissions = permissions
         self.bundleId = bundleId
         self.maxUses = maxUses
+        self.inviteLock = inviteLock
+        self.preparingUserID = preparingUserID
     }
 
     public var isExpired: Bool { state == .expired }
@@ -519,6 +532,34 @@ public func xauXatSaveContactInvitePolicy(_ policy: XauXatContactInvitePolicy) -
     xauXatContactInvitePoliciesLock.lock()
     defer { xauXatContactInvitePoliciesLock.unlock() }
     var policies = readXauXatContactInvitePolicies()
+    policies[policy.connectionId] = policy
+    return writeXauXatContactInvitePolicies(policies)
+}
+
+// Do not revoke a replacement that reused the same numeric connection ID.
+public func xauXatAbandonInvitePreparation(connectionId: Int64, token: UUID, userID: Int64) -> Bool {
+    xauXatContactInvitePoliciesLock.lock()
+    defer { xauXatContactInvitePoliciesLock.unlock() }
+    var policies = readXauXatContactInvitePolicies()
+    guard var current = policies[connectionId], current.inviteLock == .preparing(token),
+          current.preparingUserID == nil || current.preparingUserID == userID,
+          current.state == .active || current.state == .revoked else { return false }
+    current.state = .revoked
+    policies[connectionId] = current
+    return writeXauXatContactInvitePolicies(policies)
+}
+
+// A late key derivation must not resurrect a revoked invitation or overwrite
+// a different allocation which reused its numeric connection ID.
+public func xauXatFinishContactInviteLock(_ policy: XauXatContactInvitePolicy, token: UUID, at now: Date = .now) -> Bool {
+    xauXatContactInvitePoliciesLock.lock()
+    defer { xauXatContactInvitePoliciesLock.unlock() }
+    var policies = readXauXatContactInvitePolicies()
+    guard let old = policies[policy.connectionId], old.state == .active,
+          old.inviteLock == .preparing(token),
+          case let .protectedLink(link)? = policy.inviteLock, !link.isEmpty,
+          policy.state == .active, policy.maxUses == 1, policy.bundleId == nil,
+          policy.expiresAt.map({ $0 > now }) ?? true else { return false }
     policies[policy.connectionId] = policy
     return writeXauXatContactInvitePolicies(policies)
 }

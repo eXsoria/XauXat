@@ -33,11 +33,20 @@ let xauXatContactInvitePoliciesLock = NSLock()
 
 // Exercise the actual accepted-link flow; native allocation and presentation
 // are adapters, while policy serialization and the connection callback are real.
-struct CreatedConnLink {}
+struct CreatedConnLink {
+    func simplexChatUri(short: Bool) -> String { "native-plaintext" }
+}
+// Only the presentation policy is under test here. The crypto adapters let us
+// detect any path that tries to sign a native link instead of using the sealed QR.
+func xauXatIsProtectedGroupInviteLink(_ link: String) -> Bool { link == "sealed" }
+func xauXatSignedContactInviteLink(links: [String], expiresAt: Date?, permissions: XauXatContactInvitePermissions) -> String? {
+    "signed-plaintext"
+}
 struct ConnectionPlan {}
 enum ConnReqType { case invitation, contact }
 struct PendingContactConnection {
     var pccConnId: Int64
+    var initiated = true
     var apiId: Int64 { pccConnId }
     var id: String { ":\(pccConnId)" }
 }
@@ -142,6 +151,7 @@ func dismissAllSheets(animated: Bool, completion: (() -> Void)? = nil) { complet
         }
     }
 
+    @MainActor
     static func main() async {
         defer { try? FileManager.default.removeItem(at: policyTestDirectory) }
         require(xauXatValidGroupPIN("037914625820"), "Preserve leading zeroes in group PINs")
@@ -150,6 +160,51 @@ func dismissAllSheets(animated: Bool, completion: (() -> Void)? = nil) { complet
             require(!xauXatValidGroupPIN(invalid), "Reject weak or ambiguous group PINs")
         }
         let now = Date(timeIntervalSince1970: 1_000)
+        let token = UUID()
+        let preparing = XauXatContactInvitePolicy(connectionId: 31, createdAt: now, inviteLock: .preparing(token))
+        var sealed = XauXatContactInvitePolicy(connectionId: 31, createdAt: now, expiresAt: now.addingTimeInterval(60),
+                                              maxUses: 1, inviteLock: .protectedLink("sealed"))
+        func qr(_ policy: XauXatContactInvitePolicy?) -> String? {
+            xauXatContactInviteShareLink([CreatedConnLink()], short: true, policy: policy)
+        }
+        require(qr(nil) == nil && qr(preparing) == nil, "Missing or pending protection cannot expose a native QR")
+        let interrupted = XauXatContactInvitePolicy(connectionId: 31, createdAt: now,
+                                                      inviteLock: .preparing(token), preparingUserID: 1)
+        let native = PendingContactConnection(pccConnId: 31)
+        ChatModel.shared.chats = [Chat(id: native.id, chatInfo: .contactConnection(native))]
+        require(xauXatSaveContactInvitePolicy(interrupted), "Persist preparation across restart")
+        InvitePreparations.active.insert(token)
+        await expirePendingXauXatContactInvites()
+        require(deletedPendingConnections.isEmpty, "Do not interrupt a running preparation")
+        InvitePreparations.active.remove(token)
+        ChatModel.shared.currentUser = User(userId: 2)
+        await expirePendingXauXatContactInvites()
+        require(deletedPendingConnections.isEmpty, "Cannot revoke another profile's invite")
+        ChatModel.shared.currentUser = User()
+        scope = .decoy
+        await expirePendingXauXatContactInvites()
+        require(deletedPendingConnections.isEmpty, "Cannot revoke across stores")
+        scope = .primary
+        require(!xauXatAbandonInvitePreparation(connectionId: 31, token: UUID(), userID: 1),
+                "A stale cleanup token cannot abandon a reused ID")
+        await expirePendingXauXatContactInvites()
+        require(deletedPendingConnections == [31] && ChatModel.shared.chats.isEmpty,
+                "Reopening the original profile releases the abandoned slot")
+        require(!xauXatFinishContactInviteLock(sealed, token: token, at: now), "No late sealing after recovery")
+        deletedPendingConnections = []
+        require(xauXatSaveContactInvitePolicy(preparing), "Persist pending lock")
+        require(!xauXatFinishContactInviteLock(sealed, token: UUID(), at: now), "Reject a different allocation")
+        require(!xauXatFinishContactInviteLock(sealed, token: token, at: now.addingTimeInterval(60)), "Reject expired grants")
+        require(xauXatFinishContactInviteLock(sealed, token: token, at: now), "Commit the encrypted invite")
+        require(qr(xauXatObserveContactInvitePolicy(connectionId: 31, at: now)) == "sealed", "Reopening only shares ciphertext")
+        require(qr(xauXatSetContactInviteState(connectionId: 31, state: .revoked, at: now)) == nil, "Revoked QR cannot be shared")
+        require(!xauXatFinishContactInviteLock(sealed, token: token, at: now), "Late sealing cannot undo revocation")
+        sealed.inviteLock = .protectedLink("damaged")
+        require(qr(sealed) == nil, "Malformed protected QR cannot fall back")
+        sealed.inviteLock = nil
+        require(qr(sealed) == "signed-plaintext", "Ordinary signed invitations still work")
+        require(xauXatRemoveContactInvitePolicies(.primary), "Reset invite fixtures")
+
         let old = XauXatContactInvitePolicy(connectionId: 7, createdAt: now, bundleId: "old-bundle", maxUses: 2)
         require(xauXatSaveContactInvitePolicy(old), "Store the old database's restricted invite")
         _ = xauXatSetContactInviteState(connectionId: 7, state: .revoked)

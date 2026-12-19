@@ -86,7 +86,13 @@ struct ContactConnectionInfo: View {
                                 Text("Tap the QR code to share its image.")
                                     .font(.footnote)
                                     .foregroundColor(theme.colors.secondary)
+                                if policy?.inviteLock != nil {
+                                    Text("This QR code requires the original invite code. If you lost it, revoke the invitation and create another.")
+                                        .font(.footnote)
+                                }
                                 incognitoEnabled()
+                            } else {
+                                Text("Invitation QR code unavailable")
                             }
                         }
                         oneTimeLinkLearnMoreButton()
