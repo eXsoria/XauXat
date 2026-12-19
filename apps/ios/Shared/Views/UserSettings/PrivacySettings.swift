@@ -554,8 +554,12 @@ struct SimplexLockView: View {
                 }
 
                 if performLA {
-                    Section("Share to XauXat") {
-                        Toggle("Allow sharing", isOn: $allowShareExtension)
+                    Section {
+                        Toggle("Allow sharing while locked", isOn: $allowShareExtension)
+                    } header: {
+                        Text("Share from other apps")
+                    } footer: {
+                        Text("When enabled, anyone using this iPhone can choose a conversation and send text, links, photos or files from the iOS share sheet without unlocking XauXat. Hidden and locked chats stay out of the list.")
                     }
                 }
 

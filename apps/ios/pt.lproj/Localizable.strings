@@ -109,3 +109,6 @@
 "Done" = "Concluído";
 "Cancel" = "Cancelar";
 "Off" = "Desativado";
+"Allow sharing while locked" = "Permitir partilhas com a app bloqueada";
+"Share from other apps" = "Partilhar a partir de outras apps";
+"When enabled, anyone using this iPhone can choose a conversation and send text, links, photos or files from the iOS share sheet without unlocking XauXat. Hidden and locked chats stay out of the list." = "Se ativares esta opção, quem usar este iPhone pode escolher uma conversa e enviar texto, ligações, fotos ou ficheiros pelo menu de partilha do iOS sem desbloquear o XauXat. As conversas ocultas e bloqueadas ficam fora da lista.";

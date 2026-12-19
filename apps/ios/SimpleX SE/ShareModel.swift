@@ -76,7 +76,12 @@ class ShareModel: ObservableObject {
 
     func setup(context: NSExtensionContext) {
         if appLocalAuthEnabledGroupDefault.get() && !allowShareExtensionGroupDefault.get() {
-            errorAlert = ErrorAlert(title: "App is locked!", message: "You can allow sharing in Your privacy / SimpleX Lock settings.")
+            // The alert's OK button calls completion even though chat never started.
+            completion = { context.completeRequest(returningItems: nil, completionHandler: nil) }
+            errorAlert = ErrorAlert(
+                title: "App is locked!",
+                message: "Sharing is off while XauXat is locked. To allow it, open XauXat and go to Settings → Privacy & Security → App Lock."
+            )
             return
         }
         if let item = context.inputItems.first as? NSExtensionItem,
@@ -265,7 +270,7 @@ class ShareModel: ObservableObject {
                 return .failure(
                     ErrorAlert(
                         title: "No active profile",
-                        message: "Please create a profile in the SimpleX app"
+                        message: "Create a profile in XauXat first."
                     )
                 )
             }
