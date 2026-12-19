@@ -856,7 +856,63 @@ private struct XauXatHeader: View {
     }
 }
 
+// Pin the owner's identity and the precise deletion semantics before the PIN prompt.
+private struct XauXatDeleteOwner: Equatable {
+    let userID: Int64?
+    let scope: XauXatStorageScope
+
+    init(_ model: ChatModel) {
+        userID = model.currentUser?.userId
+        scope = xauXatStorageScope()
+    }
+
+    @MainActor
+    func authorize(vault: Chat?, perform: @escaping () -> Void) {
+        let model = ChatModel.shared
+        guard userID != nil, self == XauXatDeleteOwner(model),
+              model.laRequest == nil, model.vaultPINRequest == nil else { return }
+        if let vault {
+            guard model.hasVaultPIN else {
+                AlertManager.shared.showAlertMsg(title: "Open the vault to set its PIN first.")
+                return
+            }
+            model.requestVaultPIN(vault.id, authorized: perform)
+            return
+        }
+        guard XauXatPINAttemptStore.shared.status().lockRemaining == nil else {
+            AlertManager.shared.showAlertMsg(title: "Wait until the app PIN lockout ends.")
+            return
+        }
+        let item = scope == .decoy ? kcDecoyPassword : kcAppPassword
+        guard let pin = item.get(), !pin.isEmpty else {
+            AlertManager.shared.showAlertMsg(title: "Set an app PIN in App Lock before deleting.")
+            return
+        }
+        model.laRequest = LocalAuthRequest(
+            title: "Enter PIN to delete",
+            reason: NSLocalizedString("Confirm deletion with your app PIN.", comment: "Delete authorization"),
+            password: pin, isAppUnlock: false, selfDestruct: false, isDeletion: true
+        ) { result in
+            guard case .success = result, item.get() == pin else { return }
+            perform()
+        }
+    }
+
+    @MainActor
+    func clear(_ chat: Chat) async -> Alert? {
+        do {
+            let info = try await apiClearChat(type: chat.chatInfo.chatType, id: chat.chatInfo.apiId)
+            let model = ChatModel.shared
+            if self == XauXatDeleteOwner(model), model.getChat(chat.id) === chat { model.clearChat(info) }
+            return nil
+        } catch {
+            return mkAlert(title: "Error clearing conversation", message: "\(responseError(error))")
+        }
+    }
+}
+
 private struct XauXatChatsView: View {
+    @StateObject private var deletion = XauXatDeletion()
     @EnvironmentObject private var chatModel: ChatModel
     let palette: XauXatPalette
     @Binding var parentSheet: SomeSheet<AnyView>?
@@ -930,6 +986,7 @@ private struct XauXatChatsView: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            XauXatDeletionBar(deletion: deletion, kind: .conversations, visible: chats)
             Text("Chats")
                 .font(.system(size: 32, weight: .bold))
                 .foregroundStyle(palette.ink)
@@ -981,13 +1038,16 @@ private struct XauXatChatsView: View {
                             .padding(.top, 30)
                         } else {
                             ForEach(chats, id: \.viewId) { chat in
-                                XauXatChatDestination(
-                                    chat: chat,
-                                    palette: palette,
-                                    parentSheet: $parentSheet,
-                                    contactStyle: false,
-                                    chatSwipeActive: $chatSwipeActive
-                                )
+                                XauXatSelectableRow(deletion: deletion, chat: chat, kind: .conversations) {
+                                    XauXatChatDestination(
+                                        deletion: deletion,
+                                        chat: chat,
+                                        palette: palette,
+                                        parentSheet: $parentSheet,
+                                        contactStyle: false,
+                                        chatSwipeActive: $chatSwipeActive
+                                    )
+                                }
                             }
                         }
                     }
@@ -1099,6 +1159,7 @@ private struct XauXatRelayNotice: View {
 }
 
 private struct XauXatNotesView: View {
+    @StateObject private var deletion = XauXatDeletion()
     @EnvironmentObject private var chatModel: ChatModel
     @State private var hasPIN = false
     let palette: XauXatPalette
@@ -1115,6 +1176,7 @@ private struct XauXatNotesView: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            XauXatDeletionBar(deletion: deletion, kind: .vault, visible: privateNotes.map { [$0] } ?? [])
             Text("Vault")
                 .font(.system(size: 32, weight: .bold))
                 .foregroundStyle(palette.ink)
@@ -1124,40 +1186,42 @@ private struct XauXatNotesView: View {
                 .padding(.bottom, 18)
 
             if let privateNotes {
-                Button {
-                    ItemsModel.shared.loadOpenChat(privateNotes.id)
-                } label: {
-                    HStack(spacing: 14) {
-                        Image(systemName: "lock.square.fill")
-                            .font(.system(size: 19, weight: .medium))
-                            .foregroundStyle(palette.ivoryInk)
-                            .frame(width: 50, height: 50)
-                            .background(palette.ivory, in: Circle())
+                XauXatSelectableRow(deletion: deletion, chat: privateNotes, kind: .vault) {
+                    Button {
+                        ItemsModel.shared.loadOpenChat(privateNotes.id)
+                    } label: {
+                        HStack(spacing: 14) {
+                            Image(systemName: "lock.square.fill")
+                                .font(.system(size: 19, weight: .medium))
+                                .foregroundStyle(palette.ivoryInk)
+                                .frame(width: 50, height: 50)
+                                .background(palette.ivory, in: Circle())
 
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text("Vault")
-                                .font(.system(size: 16, weight: .semibold))
-                                .foregroundStyle(palette.ink)
+                            VStack(alignment: .leading, spacing: 5) {
+                                Text("Vault")
+                                    .font(.system(size: 16, weight: .semibold))
+                                    .foregroundStyle(palette.ink)
 
-                            Text("Only you can access this vault.")
-                                .font(.system(size: 13.5, weight: .regular))
-                                .foregroundStyle(palette.muted)
+                                Text("Only you can access this vault.")
+                                    .font(.system(size: 13.5, weight: .regular))
+                                    .foregroundStyle(palette.muted)
+                            }
+
+                            Spacer()
+
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(palette.faint)
                         }
-
-                        Spacer()
-
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(palette.faint)
+                        .padding(.vertical, 12)
+                        .contentShape(Rectangle())
                     }
-                    .padding(.vertical, 12)
-                    .contentShape(Rectangle())
+                    .buttonStyle(.plain)
+                    .disabled(chatModel.chatRunning != true)
+                    .padding(.horizontal, 22)
                 }
-                .buttonStyle(.plain)
-                .disabled(chatModel.chatRunning != true)
-                .padding(.horizontal, 22)
 
-                if hasPIN {
+                if hasPIN && deletion.selection == nil {
                     Button {
                         chatModel.requestVaultPIN(privateNotes.id, change: true) {}
                     } label: {
@@ -1197,6 +1261,7 @@ private struct XauXatNotesView: View {
 }
 
 private struct XauXatContactsView: View {
+    @StateObject private var deletion = XauXatDeletion()
     @EnvironmentObject private var chatModel: ChatModel
     let palette: XauXatPalette
     @Binding var parentSheet: SomeSheet<AnyView>?
@@ -1256,6 +1321,7 @@ private struct XauXatContactsView: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            XauXatDeletionBar(deletion: deletion, kind: .contacts, visible: contacts)
             Text("Contacts")
                 .font(.system(size: 32, weight: .bold))
                 .foregroundStyle(palette.ink)
@@ -1301,13 +1367,16 @@ private struct XauXatContactsView: View {
                             .padding(.top, 30)
                         } else {
                             ForEach(contacts, id: \.viewId) { chat in
-                                XauXatChatDestination(
-                                    chat: chat,
-                                    palette: palette,
-                                    parentSheet: $parentSheet,
-                                    contactStyle: true,
-                                    chatSwipeActive: .constant(false)
-                                )
+                                XauXatSelectableRow(deletion: deletion, chat: chat, kind: .contacts) {
+                                    XauXatChatDestination(
+                                        deletion: deletion,
+                                        chat: chat,
+                                        palette: palette,
+                                        parentSheet: $parentSheet,
+                                        contactStyle: true,
+                                        chatSwipeActive: .constant(false)
+                                    )
+                                }
                             }
                         }
                     }
@@ -1353,7 +1422,207 @@ private struct XauXatContactsView: View {
     }
 }
 
+private enum XauXatDeleteKind {
+    case conversations, contacts, vault
+
+    var warning: LocalizedStringKey {
+        switch self {
+        case .conversations: return "Group history is cleared only for you. Active contacts are kept. Inactive contacts are removed with their messages."
+        case .contacts: return "The selected contacts and their conversations will be permanently deleted."
+        case .vault: return "All messages and files in this vault will be permanently deleted. The vault and its PIN will remain."
+        }
+    }
+
+    func allows(_ chat: Chat) -> Bool {
+        guard !chat.chatInfo.chatDeleted, !xauXatIsChatHidden(chat.id) else { return false }
+        switch chat.chatInfo {
+        case let .direct(contact):
+            return self != .vault && !contact.isContactCard
+        case .group: return self == .conversations
+        case .local: return self == .vault
+        default: return false
+        }
+    }
+}
+
+private struct XauXatDeleteTarget {
+    let chat: Chat
+    let id: String
+    let active: Bool?
+    let locked: Bool
+
+    init(_ chat: Chat) {
+        self.chat = chat
+        id = chat.id
+        active = chat.chatInfo.contact?.active
+        locked = xauXatIsChatLocked(chat.id)
+    }
+
+    func valid(_ kind: XauXatDeleteKind, _ model: ChatModel) -> Bool {
+        model.chatRunning == true && !model.deletedChats.contains(id)
+            && model.chats.contains(where: { $0 === chat && $0.id == id })
+            && chat.chatInfo.contact?.active == active && kind.allows(chat)
+            && xauXatIsChatLocked(id) == locked
+    }
+}
+
+@MainActor
+private final class XauXatDeletion: ObservableObject {
+    @Published var selection: Set<String>?
+    @Published var error: SomeAlert?
+    @Published var busy = false
+    private var generation = UUID()
+
+    func cancel() {
+        generation = UUID()
+        selection = nil
+        busy = false
+    }
+
+    func toggle(_ chat: Chat) {
+        if selection?.contains(chat.viewId) == true {
+            selection?.remove(chat.viewId)
+        } else {
+            selection?.insert(chat.viewId)
+        }
+    }
+
+    func request(_ targets: [XauXatDeleteTarget], kind: XauXatDeleteKind) {
+        let model = ChatModel.shared
+        guard !busy, !targets.isEmpty, kind != .vault || targets.count == 1,
+              targets.allSatisfy({ $0.valid(kind, model) }) else { return }
+        let owner = XauXatDeleteOwner(model)
+        generation = UUID()
+        let token = generation
+        owner.authorize(vault: kind == .vault ? targets.first?.chat : nil) { [weak self] in
+            Task { @MainActor in
+                guard let self, self.generation == token, !self.busy else { return }
+                @MainActor func current() -> Bool {
+                    self.generation == token && owner == XauXatDeleteOwner(model)
+                        && UIApplication.shared.applicationState == .active
+                }
+                self.busy = true
+                defer { if self.generation == token { self.cancel() } }
+                for target in targets {
+                    guard current(), target.valid(kind, model) else { return }
+                    let failure: Alert?
+                    if let active = target.active {
+                        let mode: ChatDeleteMode = kind == .contacts || !active
+                            ? .full(notify: active) : .messages
+                        failure = await deleteContactChat(target.chat, chatDeleteMode: mode,
+                                                          stillCurrent: { owner == XauXatDeleteOwner(model) })
+                    } else {
+                        failure = await owner.clear(target.chat)
+                    }
+                    if let failure {
+                        if current() { self.error = SomeAlert(alert: failure, id: "deleteHomeConversation") }
+                        return
+                    }
+                }
+            }
+        }
+    }
+}
+
+private struct XauXatDeletionBar: View {
+    @EnvironmentObject private var model: ChatModel
+    @ObservedObject var deletion: XauXatDeletion
+    let kind: XauXatDeleteKind
+    let visible: [Chat]
+    @State private var pending: [XauXatDeleteTarget] = []
+    @State private var confirming = false
+
+    private var eligible: [Chat] {
+        visible.filter { kind.allows($0) && !model.deletedChats.contains($0.id) }
+    }
+
+    var body: some View {
+        VStack {
+            if let selected = deletion.selection {
+                HStack {
+                    Button("Cancel") { deletion.cancel() }
+                    Spacer()
+                    Button("Select all") { deletion.selection = Set(eligible.map(\.viewId)) }
+                    Spacer()
+                    let targets = eligible.filter { selected.contains($0.viewId) }
+                    Button(role: .destructive) {
+                        pending = targets.map(XauXatDeleteTarget.init)
+                        confirming = true
+                    } label: {
+                        Label("Delete (\(targets.count))", systemImage: "trash")
+                    }
+                    .disabled(targets.isEmpty || model.chatRunning != true)
+                }
+                .font(.subheadline)
+                .padding(.horizontal, 22)
+                .frame(minHeight: 44)
+                .disabled(deletion.busy)
+                .overlay { if deletion.busy { ProgressView() } }
+            }
+        }
+        .onChange(of: eligible.map(\.viewId)) { ids in
+            deletion.selection?.formIntersection(ids)
+        }
+        .onChange(of: XauXatDeleteOwner(model)) { _ in reset() }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in reset() }
+        .onDisappear { reset() }
+        .alert("Delete selected items?", isPresented: $confirming) {
+            Button("Delete", role: .destructive) {
+                guard pending.allSatisfy({ target in eligible.contains(where: { $0 === target.chat }) }) else { return }
+                deletion.request(pending, kind: kind)
+                pending = []
+            }
+            Button("Cancel", role: .cancel) { pending = [] }
+        } message: {
+            Text(kind.warning)
+        }
+        .alert(item: $deletion.error) { $0.alert }
+    }
+
+    private func reset() {
+        confirming = false
+        pending = []
+        deletion.cancel()
+    }
+}
+
+private struct XauXatSelectableRow<Content: View>: View {
+    @ObservedObject var deletion: XauXatDeletion
+    let chat: Chat
+    let kind: XauXatDeleteKind
+    @ViewBuilder let content: () -> Content
+
+    @ViewBuilder var body: some View {
+        if let selected = deletion.selection {
+            let checked = selected.contains(chat.viewId)
+            HStack(spacing: 8) {
+                if kind.allows(chat) {
+                    Image(systemName: checked ? "checkmark.circle.fill" : "circle")
+                }
+                content().allowsHitTesting(false)
+            }
+            .contentShape(Rectangle())
+            .onTapGesture { deletion.toggle(chat) }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(chat.chatInfo.chatViewName))
+            .accessibilityAddTraits(checked ? [.isButton, .isSelected] : [.isButton])
+            .disabled(!kind.allows(chat) || deletion.busy)
+        } else if kind.allows(chat) {
+            content()
+                .contextMenu {
+                    Button { deletion.selection = [chat.viewId] } label: {
+                        Label("Select more", systemImage: "checkmark.circle")
+                    }
+                }
+                .disabled(deletion.busy)
+        } else {
+            content().disabled(deletion.busy)
+        }
+    }
+}
+
 private struct XauXatChatDestination: View {
+    @ObservedObject var deletion: XauXatDeletion
     @EnvironmentObject private var chatModel: ChatModel
     @EnvironmentObject private var plusEntitlements: XauXatPlusEntitlements
     @ObservedObject var chat: Chat
@@ -1369,8 +1638,8 @@ private struct XauXatChatDestination: View {
     @State private var suppressNextOpen = false
     @State private var showMoreActions = false
     @State private var showDeleteConfirmation = false
+    @State private var deleteTarget: XauXatDeleteTarget?
     @State private var showDeleteContactConfirmation = false
-    @State private var deleteError: SomeAlert?
     @State private var showPlus = false
     @State private var locked = false
 
@@ -1407,11 +1676,7 @@ private struct XauXatChatDestination: View {
                 ) {
                     Button(chat.chatInfo.contact == nil ? "Clear" : "Delete chat", role: .destructive) {
                         closeSwipe()
-                        if chat.chatInfo.contact == nil {
-                            Task { await clearChat(chat) }
-                        } else {
-                            deleteConversation()
-                        }
+                        if let deleteTarget { deletion.request([deleteTarget], kind: .conversations) }
                     }
 
                     Button("Cancel", role: .cancel) {}
@@ -1430,14 +1695,13 @@ private struct XauXatChatDestination: View {
                 ) {
                     Button("Delete contact", role: .destructive) {
                         closeSwipe()
-                        deleteConversation(deleteContact: true)
+                        if let deleteTarget { deletion.request([deleteTarget], kind: .contacts) }
                     }
 
                     Button("Cancel", role: .cancel) {}
                 } message: {
                     Text("This contact and its conversation will be permanently deleted.")
                 }
-                .alert(item: $deleteError) { $0.alert }
                 .sheet(isPresented: $showMoreActions) {
                     XauXatChatMoreSheet(
                         chat: chat,
@@ -1459,6 +1723,7 @@ private struct XauXatChatDestination: View {
                             showMoreActions = false
 
                             DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+                                deleteTarget = XauXatDeleteTarget(chat)
                                 showDeleteConfirmation = true
                             }
                         },
@@ -1466,6 +1731,7 @@ private struct XauXatChatDestination: View {
                             showMoreActions = false
 
                             DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+                                deleteTarget = XauXatDeleteTarget(chat)
                                 showDeleteContactConfirmation = true
                             }
                         }
@@ -1488,23 +1754,6 @@ private struct XauXatChatDestination: View {
     private var inactiveContact: Bool {
         if case let .direct(contact) = chat.chatInfo { return !contact.active }
         return false
-    }
-
-    private func deleteConversation(deleteContact: Bool = false) {
-        Task {
-            let mode: ChatDeleteMode = if inactiveContact {
-                .full(notify: false)
-            } else if deleteContact {
-                .full(notify: true)
-            } else {
-                .messages
-            }
-            if let error = await deleteContactChat(chat, chatDeleteMode: mode) {
-                await MainActor.run {
-                    deleteError = SomeAlert(alert: error, id: "deleteHomeConversation")
-                }
-            }
-        }
     }
 
     private var swipeableRow: some View {
@@ -1595,6 +1844,7 @@ private struct XauXatChatDestination: View {
                 foreground: .white,
                 background: .red
             ) {
+                deleteTarget = XauXatDeleteTarget(chat)
                 showDeleteConfirmation = true
                 closeSwipe()
             }

@@ -56,11 +56,58 @@ final class ChatModel: ObservableObject {
     @Published var chats: [Chat] = []
     @Published var result = "No deletion"
     @Published var opens = 0
+    struct User { var userId: Int64 }
+    @Published var userID: Int64 = 1
+    var currentUser: User? { User(userId: userID) }
+    var vaultPINRequest: String?
+    var hasVaultPIN = false
+    func requestVaultPIN(_ id: String, authorized: @escaping () -> Void) {
+        fatalError("Vault challenge on a contact or group")
+    }
+    var laRequest: LocalAuthRequest? {
+        didSet {
+            guard let request = laRequest else { return }
+            precondition(!request.isAppUnlock && !request.selfDestruct && request.isDeletion)
+            precondition(request.password == "123456")
+            prompts += 1
+            if ProcessInfo.processInfo.arguments.contains("manual-pin") {
+                pendingPIN = { [weak self] in
+                    self?.laRequest = nil
+                    request.completed(.success)
+                }
+            } else {
+                laRequest = nil
+                request.completed(.success)
+            }
+        }
+    }
+    @Published var pendingPIN: (() -> Void)?
+    @Published var prompts = 0
     var failOnce = false
     var clearCalls = 0
     var deleteCalls = 0
     func removeChat(_ id: String) { chats.removeAll { $0.id == id } }
     func addChat(_ chat: Chat) { chats.append(chat) }
+}
+enum XauXatStorageScope { case primary, decoy }
+func xauXatStorageScope() -> XauXatStorageScope { .primary }
+struct FixtureKey {
+    let password: String
+    func get() -> String? { password }
+}
+let kcAppPassword = FixtureKey(password: "123456")
+let kcDecoyPassword = FixtureKey(password: "987654")
+struct XauXatPINAttemptStore {
+    static let shared = XauXatPINAttemptStore()
+    let lockRemaining: TimeInterval? = nil
+    func status() -> Self { self }
+}
+extension XauXatDeleteOwner {
+    @MainActor
+    func clear(_ chat: Chat) async -> Alert? {
+        await clearChat(chat)
+        return nil
+    }
 }
 final class ItemsModel {
     static let shared = ItemsModel()
@@ -191,6 +238,20 @@ func clearChat(_ chat: Chat) async {
             VStack {
                 XauXatChatsView(palette: XauXatPalette(.light), parentSheet: $parentSheet,
                     showNewChatSheet: $showNewChatSheet, relayNotice: relayNotice)
+                if ProcessInfo.processInfo.arguments.contains("manual-pin") {
+                    Text("Prompts \(model.prompts), deletions \(model.deleteCalls), clears \(model.clearCalls)")
+                        .accessibilityIdentifier("pin.count")
+                    if let authorize = model.pendingPIN {
+                        Button("Accept PIN") { model.pendingPIN = nil; authorize() }
+                        Button("Cancel PIN") {
+                            let request = model.laRequest
+                            model.laRequest = nil
+                            model.pendingPIN = nil
+                            request?.completed(.failed(authError: nil))
+                        }
+                        Button("Change owner") { model.userID += 1 }
+                    }
+                }
                 Text(model.result).accessibilityIdentifier("delete.result")
                 Text("Opened \(model.opens)").accessibilityIdentifier("open.result")
                 if ProcessInfo.processInfo.arguments.contains("group-and-contact") {

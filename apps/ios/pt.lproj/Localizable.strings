@@ -109,3 +109,16 @@
 "Done" = "Concluído";
 "Cancel" = "Cancelar";
 "Off" = "Desativado";
+"Select more" = "Selecionar mais";
+"Select all" = "Selecionar tudo";
+"Delete" = "Apagar";
+"Delete (%lld)" = "Apagar (%lld)";
+"Delete selected items?" = "Apagar os elementos selecionados?";
+"Group history is cleared only for you. Active contacts are kept. Inactive contacts are removed with their messages." = "O histórico dos grupos é apagado só para ti. Os contactos ativos são mantidos. Os inativos são removidos com as respetivas mensagens.";
+"The selected contacts and their conversations will be permanently deleted." = "Os contactos selecionados e as respetivas conversas serão apagados de forma permanente.";
+"All messages and files in this vault will be permanently deleted. The vault and its PIN will remain." = "Todas as mensagens e ficheiros deste cofre serão apagados de forma permanente. O cofre e o PIN serão mantidos.";
+"Open the vault to set its PIN first." = "Abre primeiro o cofre para definires o PIN.";
+"Set an app PIN in App Lock before deleting." = "Antes de apagares, define um PIN em Bloqueio da app.";
+"Enter PIN to delete" = "Introduz o PIN para apagar";
+"Confirm deletion with your app PIN." = "Confirma a eliminação com o PIN da app.";
+"Wait until the app PIN lockout ends." = "Aguarda até terminar o bloqueio do PIN da app.";

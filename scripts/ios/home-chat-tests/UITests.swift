@@ -52,6 +52,54 @@ final class HomeChatTests: XCTestCase {
         add(attachment)
     }
 
+    private func selectEverything() {
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.press(forDuration: 1.0)
+        XCTAssertTrue(app.buttons["Select more"].waitForExistence(timeout: 5))
+        app.buttons["Select more"].tap()
+        XCTAssertTrue(app.buttons["Select all"].waitForExistence(timeout: 5))
+        app.buttons["Select all"].tap()
+        app.buttons["Delete (2)"].tap()
+        XCTAssertTrue(app.alerts["Delete selected items?"].waitForExistence(timeout: 5))
+        app.alerts.buttons["Delete"].tap()
+        XCTAssertTrue(app.buttons["Accept PIN"].waitForExistence(timeout: 5))
+    }
+
+    func testOneAuthorizationForTheConfirmedSetOnly() {
+        app.launchArguments += ["manual-pin", "group-and-contact", "active"]
+        app.launch()
+        selectEverything()
+        XCTAssertEqual(app.staticTexts["pin.count"].label, "Prompts 1, deletions 0, clears 0")
+        app.buttons["Accept PIN"].tap()
+        waitUntil { self.app.staticTexts["pin.count"].label == "Prompts 1, deletions 1, clears 1" }
+        assertResult("Messages deleted; contact retained")
+        XCTAssertTrue(app.buttons["xauxat.chat.#7"].exists)
+        XCTAssertTrue(row.exists)
+    }
+
+    func testOwnerChangeInvalidatesAuthorization() {
+        app.launchArguments += ["manual-pin", "group-and-contact"]
+        app.launch()
+        selectEverything()
+        app.buttons["Change owner"].tap()
+        waitUntil { !self.app.buttons["Select all"].exists }
+        app.buttons["Accept PIN"].tap()
+        waitUntil { !self.app.buttons["Accept PIN"].exists }
+        XCTAssertEqual(app.staticTexts["pin.count"].label, "Prompts 1, deletions 0, clears 0")
+        XCTAssertTrue(row.exists)
+    }
+
+    func testSingleSwipeAlsoRequiresPIN() {
+        app.launchArguments.append("manual-pin")
+        app.launch()
+        requestDeletion()
+        app.alerts["Delete chat?"].buttons["Delete chat"].tap()
+        XCTAssertTrue(app.buttons["Cancel PIN"].waitForExistence(timeout: 5))
+        app.buttons["Cancel PIN"].tap()
+        XCTAssertEqual(app.staticTexts["pin.count"].label, "Prompts 1, deletions 0, clears 0")
+        XCTAssertTrue(row.exists)
+    }
+
     func testRemoteDeletedContactCanBeCancelledRemovedAndStaysRemovedAfterRelaunch() {
         app.launch()
         requestDeletion()

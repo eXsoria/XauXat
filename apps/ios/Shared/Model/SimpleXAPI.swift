@@ -2034,7 +2034,10 @@ func deleteChat(_ chat: Chat, chatDeleteMode: ChatDeleteMode = .full(notify: tru
     }
 }
 
-func deleteContactChat(_ chat: Chat, chatDeleteMode: ChatDeleteMode = .full(notify: true)) async -> Alert? {
+func deleteContactChat(
+    _ chat: Chat, chatDeleteMode: ChatDeleteMode = .full(notify: true),
+    stillCurrent: @MainActor () -> Bool = { true }
+) async -> Alert? {
     do {
         let cInfo = chat.chatInfo
         guard let contact = cInfo.contact else {
@@ -2042,6 +2045,7 @@ func deleteContactChat(_ chat: Chat, chatDeleteMode: ChatDeleteMode = .full(noti
         }
         let ct = try await apiDeleteContact(id: contact.contactId, chatDeleteMode: chatDeleteMode)
         await MainActor.run {
+            guard stillCurrent() else { return }
             switch chatDeleteMode {
             case .full:
                 ChatModel.shared.removeChat(cInfo.id)
