@@ -103,7 +103,6 @@ struct ChatListNavLink: View {
                                 chat,
                                 contact,
                                 dismissToChatList: false,
-                                showAlert: { alert = $0 },
                                 showActionSheet: { actionSheet = $0 },
                                 showSheetContent: { sheet = $0 }
                             )
@@ -171,7 +170,6 @@ struct ChatListNavLink: View {
                                     chat,
                                     contact,
                                     dismissToChatList: false,
-                                    showAlert: { alert = $0 },
                                     showActionSheet: { actionSheet = $0 },
                                     showSheetContent: { sheet = $0 }
                                 )
@@ -190,7 +188,6 @@ struct ChatListNavLink: View {
                                 chat,
                                 contact,
                                 dismissToChatList: false,
-                                showAlert: { alert = $0 },
                                 showActionSheet: { actionSheet = $0 },
                                 showSheetContent: { sheet = $0 }
                             )
@@ -233,7 +230,7 @@ struct ChatListNavLink: View {
                             await MainActor.run { inProgress = false }
                         }
                     }
-                    Button("Delete invitation", role: .destructive) { Task { await deleteChat(chat) } }
+                    Button("Delete invitation", role: .destructive) { XauXatDeleteOwner.requestGroupDeletion(chat) }
                 }
                 .disabled(inProgress)
         case .memAccepted:
@@ -568,7 +565,7 @@ struct ChatListNavLink: View {
             title: Text(label),
             message: Text(chat.chatInfo.displayName + "\n\n") + deleteGroupAlertMessage(groupInfo),
             primaryButton: .destructive(Text("Delete")) {
-                Task { await deleteChat(chat) }
+                XauXatDeleteOwner.requestGroupDeletion(chat)
             },
             secondaryButton: .cancel()
         )
@@ -600,7 +597,7 @@ struct ChatListNavLink: View {
             title: Text("Clear conversation?"),
             message: Text(chat.chatInfo.displayName + "\n\n") + Text("All messages will be deleted - this cannot be undone! The messages will be deleted ONLY for you."),
             primaryButton: .destructive(Text("Clear")) {
-                Task { await clearChat(chat) }
+                XauXatDeleteOwner.requestClear(chat)
             },
             secondaryButton: .cancel()
         )
@@ -611,9 +608,7 @@ struct ChatListNavLink: View {
             title: Text("Clear vault?"),
             message: Text("All messages will be deleted - this cannot be undone!"),
             primaryButton: .destructive(Text("Clear")) {
-                chatModel.requestVaultPIN(chat.id) {
-                    Task { await clearChat(chat) }
-                }
+                XauXatDeleteOwner.requestClear(chat)
             },
             secondaryButton: .cancel()
         )

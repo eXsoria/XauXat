@@ -199,6 +199,7 @@ struct ContentView: View {
             case .background:
                 // also see .onChange(of: scenePhase) in SimpleXApp: on entering background
                 // it remembers enteredBackgroundAuthenticated and sets chatModel.contentViewAccessAuthenticated to false
+                if chatModel.laRequest?.isDeletion == true { chatModel.laRequest = nil }
                 chatModel.lockVault()
                 automaticAuthenticationAttempted = false
                 canConnectViewCall = false

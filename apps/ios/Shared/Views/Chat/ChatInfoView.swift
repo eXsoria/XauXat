@@ -659,7 +659,6 @@ struct ChatInfoView: View {
                 chat,
                 contact,
                 dismissToChatList: true,
-                showAlert: { alert = .someAlert(alert: $0) },
                 showActionSheet: { actionSheet = $0 },
                 showSheetContent: { sheet = $0 }
             )
@@ -705,9 +704,7 @@ struct ChatInfoView: View {
             title: Text("Block contact?"),
             message: Text("This revokes the current connection without notifying the contact and keeps the conversation on your device. Because the network has no global contact IDs, a new invitation can create a new connection."),
             primaryButton: .destructive(Text("Block")) {
-                deleteContactMaybeErrorAlert(chat, contact, chatDeleteMode: .entity(notify: false), true) {
-                    alert = .someAlert(alert: $0)
-                }
+                deleteContactMaybeErrorAlert(chat, contact, chatDeleteMode: .entity(notify: false), true)
             },
             secondaryButton: .cancel()
         )
@@ -727,10 +724,7 @@ struct ChatInfoView: View {
             title: Text("Clear conversation?"),
             message: Text(chat.chatInfo.displayName + "\n\n") + Text("All messages will be deleted - this cannot be undone! The messages will be deleted ONLY for you."),
             primaryButton: .destructive(Text("Clear")) {
-                Task {
-                    await clearChat(chat)
-                    await MainActor.run { dismiss() }
-                }
+                XauXatDeleteOwner.requestClear(chat)
             },
             secondaryButton: .cancel()
         )
@@ -1274,16 +1268,15 @@ func deleteContactDialog(
     _ chat: Chat,
     _ contact: Contact,
     dismissToChatList: Bool,
-    showAlert: @escaping (SomeAlert) -> Void,
     showActionSheet: @escaping (SomeActionSheet) -> Void,
     showSheetContent: @escaping (SomeSheet<AnyView>) -> Void
 ) {
     if contact.sndReady && contact.active && !contact.chatDeleted {
-        deleteContactOrConversationDialog(chat, contact, dismissToChatList, showAlert, showActionSheet, showSheetContent)
+        deleteContactOrConversationDialog(chat, contact, dismissToChatList, showActionSheet, showSheetContent)
     } else if contact.sndReady && contact.active && contact.chatDeleted {
-        deleteContactWithoutConversation(chat, contact, dismissToChatList, showAlert, showActionSheet)
+        deleteContactWithoutConversation(chat, contact, dismissToChatList, showActionSheet)
     } else { // !(contact.sndReady && contact.active)
-        deleteNotReadyContact(chat, contact, dismissToChatList, showAlert, showActionSheet)
+        deleteNotReadyContact(chat, contact, dismissToChatList, showActionSheet)
     }
 }
 
@@ -1318,7 +1311,6 @@ private func deleteContactOrConversationDialog(
     _ chat: Chat,
     _ contact: Contact,
     _ dismissToChatList: Bool,
-    _ showAlert: @escaping (SomeAlert) -> Void,
     _ showActionSheet: @escaping (SomeActionSheet) -> Void,
     _ showSheetContent: @escaping (SomeSheet<AnyView>) -> Void
 ) {
@@ -1328,7 +1320,7 @@ private func deleteContactOrConversationDialog(
             message: Text(contact.displayName),
             buttons: [
                 .destructive(Text("Only delete conversation")) {
-                    deleteContactMaybeErrorAlert(chat, contact, chatDeleteMode: .messages, dismissToChatList, showAlert)
+                    deleteContactMaybeErrorAlert(chat, contact, chatDeleteMode: .messages, dismissToChatList)
                 },
                 .destructive(Text("Delete contact")) {
                     showSheetContent(SomeSheet(
@@ -1336,8 +1328,7 @@ private func deleteContactOrConversationDialog(
                             DeleteActiveContactDialog(
                                 chat: chat,
                                 contact: contact,
-                                dismissToChatList: dismissToChatList,
-                                showAlert: showAlert
+                                dismissToChatList: dismissToChatList
                             )
                         ) },
                         id: "DeleteActiveContactDialog"
@@ -1354,34 +1345,23 @@ private func deleteContactMaybeErrorAlert(
     _ chat: Chat,
     _ contact: Contact,
     chatDeleteMode: ChatDeleteMode,
-    _ dismissToChatList: Bool,
-    _ showAlert: @escaping (SomeAlert) -> Void
+    _ dismissToChatList: Bool
 ) {
-    Task {
-        let alert_ = await deleteContactChat(chat, chatDeleteMode: chatDeleteMode)
-        if let alert = alert_ {
-            showAlert(SomeAlert(alert: alert, id: "deleteContactMaybeErrorAlert, error"))
-        } else {
-            if dismissToChatList {
-                await MainActor.run {
-                    ChatModel.shared.chatId = nil
-                }
-                DispatchQueue.main.async {
-                    dismissAllSheets(animated: true) {
-                        if case .messages = chatDeleteMode, showDeleteConversationNoticeDefault.get() {
-                            AlertManager.shared.showAlert(deleteConversationNotice(contact))
-                        } else if chatDeleteMode.isEntity, showDeleteContactNoticeDefault.get() {
-                            AlertManager.shared.showAlert(deleteContactNotice(contact))
-                        }
-                    }
-                }
-            } else {
-                if case .messages = chatDeleteMode, showDeleteConversationNoticeDefault.get() {
-                    showAlert(SomeAlert(alert: deleteConversationNotice(contact), id: "deleteContactMaybeErrorAlert, deleteConversationNotice"))
-                } else if chatDeleteMode.isEntity, showDeleteContactNoticeDefault.get() {
-                    showAlert(SomeAlert(alert: deleteContactNotice(contact), id: "deleteContactMaybeErrorAlert, deleteContactNotice"))
-                }
-            }
+    XauXatDeleteOwner.request(chat) { owner in
+        let model = ChatModel.shared
+        let failure = await deleteContactChat(chat, chatDeleteMode: chatDeleteMode,
+                                              stillCurrent: { owner == XauXatDeleteOwner(model) })
+        guard owner == XauXatDeleteOwner(model) else { return }
+        // The confirmation sheet has gone away to reveal the root PIN prompt.
+        if let failure {
+            AlertManager.shared.showAlert(failure)
+            return
+        }
+        if dismissToChatList && model.chatId == chat.id { model.chatId = nil }
+        if case .messages = chatDeleteMode, showDeleteConversationNoticeDefault.get() {
+            AlertManager.shared.showAlert(deleteConversationNotice(contact))
+        } else if chatDeleteMode.isEntity, showDeleteContactNoticeDefault.get() {
+            AlertManager.shared.showAlert(deleteContactNotice(contact))
         }
     }
 }
@@ -1421,12 +1401,10 @@ enum ContactDeleteMode {
 }
 
 struct DeleteActiveContactDialog: View {
-    @Environment(\.dismiss) var dismiss
     @EnvironmentObject var theme: AppTheme
     var chat: Chat
     var contact: Contact
     var dismissToChatList: Bool
-    var showAlert: (SomeAlert) -> Void
     @State private var keepConversation = false
 
     var body: some View {
@@ -1436,15 +1414,13 @@ struct DeleteActiveContactDialog: View {
                     Toggle("Keep conversation", isOn: $keepConversation)
 
                     Button(role: .destructive) {
-                        dismiss()
-                        deleteContactMaybeErrorAlert(chat, contact, chatDeleteMode: contactDeleteMode.toChatDeleteMode(notify: false), dismissToChatList, showAlert)
+                        deleteContactMaybeErrorAlert(chat, contact, chatDeleteMode: contactDeleteMode.toChatDeleteMode(notify: false), dismissToChatList)
                     } label: {
                         Text("Delete without notification")
                     }
 
                     Button(role: .destructive) {
-                        dismiss()
-                        deleteContactMaybeErrorAlert(chat, contact, chatDeleteMode: contactDeleteMode.toChatDeleteMode(notify: true), dismissToChatList, showAlert)
+                        deleteContactMaybeErrorAlert(chat, contact, chatDeleteMode: contactDeleteMode.toChatDeleteMode(notify: true), dismissToChatList)
                     } label: {
                         Text("Delete and notify contact")
                     }
@@ -1466,7 +1442,6 @@ private func deleteContactWithoutConversation(
     _ chat: Chat,
     _ contact: Contact,
     _ dismissToChatList: Bool,
-    _ showAlert: @escaping (SomeAlert) -> Void,
     _ showActionSheet: @escaping (SomeActionSheet) -> Void
 ) {
     showActionSheet(SomeActionSheet(
@@ -1475,10 +1450,10 @@ private func deleteContactWithoutConversation(
             message: Text(contact.displayName),
             buttons: [
                 .destructive(Text("Delete and notify contact")) {
-                    deleteContactMaybeErrorAlert(chat, contact, chatDeleteMode: .full(notify: true), dismissToChatList, showAlert)
+                    deleteContactMaybeErrorAlert(chat, contact, chatDeleteMode: .full(notify: true), dismissToChatList)
                 },
                 .destructive(Text("Delete without notification")) {
-                    deleteContactMaybeErrorAlert(chat, contact, chatDeleteMode: .full(notify: false), dismissToChatList, showAlert)
+                    deleteContactMaybeErrorAlert(chat, contact, chatDeleteMode: .full(notify: false), dismissToChatList)
                 },
                 .cancel()
             ]
@@ -1491,7 +1466,6 @@ private func deleteNotReadyContact(
     _ chat: Chat,
     _ contact: Contact,
     _ dismissToChatList: Bool,
-    _ showAlert: @escaping (SomeAlert) -> Void,
     _ showActionSheet: @escaping (SomeActionSheet) -> Void
 ) {
     showActionSheet(SomeActionSheet(
@@ -1500,7 +1474,7 @@ private func deleteNotReadyContact(
             message: Text(contact.displayName),
             buttons: [
                 .destructive(Text("Confirm")) {
-                    deleteContactMaybeErrorAlert(chat, contact, chatDeleteMode: .full(notify: false), dismissToChatList, showAlert)
+                    deleteContactMaybeErrorAlert(chat, contact, chatDeleteMode: .full(notify: false), dismissToChatList)
                 },
                 .cancel()
             ]
