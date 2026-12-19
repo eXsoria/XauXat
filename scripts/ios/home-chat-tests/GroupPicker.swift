@@ -8,6 +8,9 @@ let xauXatStorageRolesLock = NSRecursiveLock()
 enum VaultStorageError: Error { case unavailable }
 var records = [String: Data]()
 var unavailable = false
+typealias XauXatStorageScope = Int
+func deleteItem(forKey key: String) -> Bool { false }
+func setItemData(_ data: Data, forKey key: String) -> Bool { false }
 func xauXatStorageScope() -> Int { 1 }
 func xauXatResolvedKeychainName(_ key: String) -> String? { key }
 func readItemData(forKey key: String) throws -> Data? {

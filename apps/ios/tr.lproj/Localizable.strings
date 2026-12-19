@@ -7367,3 +7367,12 @@ alert title */
 "Remove conversation locks that use the app PIN before changing the lock mode." = "Kilit modunu değiştirmeden önce uygulama PIN’ini kullanan sohbet kilitlerini kaldır.";
 "Remove conversation lock" = "Sohbet kilidini kaldır";
 "Show conversation" = "Sohbeti göster";
+"Hide group" = "Grubu gizle";
+"Show group" = "Grubu göster";
+"Hide completely" = "Tamamen gizle";
+"Hidden groups" = "Gizli gruplar";
+"Enter hidden groups PIN" = "Gizli grupların PIN kodunu gir";
+"New hidden groups PIN" = "Yeni gizli gruplar PIN kodu";
+"Confirm hidden groups PIN" = "Gizli grupların PIN kodunu doğrula";
+"Enter your hidden groups PIN in chat search and tap Search. Notifications stay off while the group is hidden." = "Gizli grupların PIN kodunu sohbet aramasına gir ve Ara’ya dokun. Grup gizliyken bildirimler kapalı kalır.";
+"Create one PIN for all hidden groups in this profile. Three wrong attempts lock access for one hour." = "Bu profildeki tüm gizli gruplar için tek bir PIN oluştur. Üç yanlış deneme erişimi bir saat boyunca engeller.";

@@ -5517,3 +5517,12 @@ server test failure */
 "Remove conversation locks that use the app PIN before changing the lock mode." = "Před změnou režimu zámku odstraňte zámky konverzací používající PIN aplikace.";
 "Remove conversation lock" = "Odstranit zámek konverzace";
 "Show conversation" = "Zobrazit konverzaci";
+"Hide group" = "Skrýt skupinu";
+"Show group" = "Zobrazit skupinu";
+"Hide completely" = "Úplně skrýt";
+"Hidden groups" = "Skryté skupiny";
+"Enter hidden groups PIN" = "Zadejte PIN skrytých skupin";
+"New hidden groups PIN" = "Nový PIN skrytých skupin";
+"Confirm hidden groups PIN" = "Potvrďte PIN skrytých skupin";
+"Enter your hidden groups PIN in chat search and tap Search. Notifications stay off while the group is hidden." = "Zadejte PIN skrytých skupin do vyhledávání chatů a klepněte na Hledat. Dokud je skupina skrytá, oznámení zůstanou vypnutá.";
+"Create one PIN for all hidden groups in this profile. Three wrong attempts lock access for one hour." = "Vytvořte jeden PIN pro všechny skryté skupiny tohoto profilu. Tři chybné pokusy zablokují přístup na hodinu.";

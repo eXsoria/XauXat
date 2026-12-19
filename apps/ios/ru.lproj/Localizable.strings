@@ -8129,3 +8129,12 @@ alert title */
 "Remove conversation locks that use the app PIN before changing the lock mode." = "Перед сменой режима снимите блокировку чатов, использующих ПИН-код приложения.";
 "Remove conversation lock" = "Снять блокировку чата";
 "Show conversation" = "Показать чат";
+"Hide group" = "Скрыть группу";
+"Show group" = "Показать группу";
+"Hide completely" = "Полностью скрыть";
+"Hidden groups" = "Скрытые группы";
+"Enter hidden groups PIN" = "Введите ПИН-код скрытых групп";
+"New hidden groups PIN" = "Новый ПИН-код скрытых групп";
+"Confirm hidden groups PIN" = "Подтвердите ПИН-код скрытых групп";
+"Enter your hidden groups PIN in chat search and tap Search. Notifications stay off while the group is hidden." = "Введите ПИН-код скрытых групп в поиске чатов и нажмите «Найти». Пока группа скрыта, уведомления отключены.";
+"Create one PIN for all hidden groups in this profile. Three wrong attempts lock access for one hour." = "Создайте общий ПИН-код для всех скрытых групп этого профиля. Три неверные попытки блокируют доступ на час.";

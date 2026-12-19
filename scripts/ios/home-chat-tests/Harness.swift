@@ -130,7 +130,13 @@ extension XauXatDeleteOwner {
         return nil
     }
 }
+struct HiddenGroupAccess {
+    var current: Bool { true }
+    static func search(_ query: String) async -> Self? { query == "012345" ? Self() : nil }
+    func contains(_ id: String) -> Bool { id == "#8" }
+}
 final class ItemsModel {
+    func openHiddenGroup(_ chat: Chat, access: HiddenGroupAccess) { loadOpenChat(chat.id) }
     static let shared = ItemsModel()
     func loadOpenChat(_ id: String) { ChatModel.shared.opens += 1 }
 }
@@ -174,6 +180,7 @@ func chatPreviewText(_ chat: Chat) -> String {
     return "Message preview"
 }
 func xauXatIsChatLocked(_ id: String) -> Bool { false }
+func xauXatReadHiddenChats() throws -> Set<String> { ["#8"] }
 func xauXatIsChatHidden(_ id: String) -> Bool { id == "#8" }
 func reconnectAllServers() async throws {}
 enum ConversationAccess {

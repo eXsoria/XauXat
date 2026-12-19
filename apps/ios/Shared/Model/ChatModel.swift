@@ -187,7 +187,29 @@ class ItemsModel: ObservableObject {
         }
 
         Task { @MainActor in
+            // A link or notification must not substitute app auth for the search PIN.
+            if xauXatIsChatHidden(chatId), !xauXatSettingsHiddenChatIDs().contains(chatId) {
+                guard ChatModel.shared.chatId == chatId else { return }
+                open()
+                return
+            }
             ConversationAccess.present(.open, chatID: chatId, completion: open)
+        }
+    }
+
+    @MainActor
+    func openHiddenGroup(_ chat: Chat, access: HiddenGroupAccess) {
+        let model = ChatModel.shared
+        let id = chat.id
+        guard access.current, access.contains(id), model.getChat(id) === chat,
+              !model.deletedChats.contains(id), chat.chatInfo.chatType == .group else { return }
+        if xauXatIsChatLocked(id) {
+            ConversationAccess.present(.open, chatID: id) { [weak self] in
+                guard access.current else { return }
+                self?.loadOpenChatAuthorized(id)
+            }
+        } else {
+            loadOpenChatAuthorized(id)
         }
     }
 
@@ -1249,12 +1271,16 @@ final class ChatModel: ObservableObject {
     @discardableResult
     func setXauXatChatHidden(_ chatId: ChatId, hidden: Bool) -> Bool {
         guard xauXatSetChatHidden(chatId, hidden: hidden) else { return false }
+        chatVisibilityChanged(chatId, hidden: hidden)
+        return true
+    }
+
+    func chatVisibilityChanged(_ chatId: ChatId, hidden: Bool) {
         objectWillChange.send()
         NtfManager.shared.setNtfBadgeCount(totalUnreadCountForAllUsers())
         if hidden {
             Task { await NtfManager.shared.removeNotifications(for: chatId) }
         }
-        return true
     }
 
     func increaseGroupReportsCounter(_ chatId: ChatId) {

@@ -8023,3 +8023,12 @@ alert title */
 "Remove conversation locks that use the app PIN before changing the lock mode." = "更改锁定模式前，请先解除使用应用 PIN 码的对话锁。";
 "Remove conversation lock" = "解除对话锁定";
 "Show conversation" = "显示对话";
+"Hide group" = "隐藏群组";
+"Show group" = "显示群组";
+"Hide completely" = "完全隐藏";
+"Hidden groups" = "已隐藏的群组";
+"Enter hidden groups PIN" = "输入隐藏群组的 PIN 码";
+"New hidden groups PIN" = "设置隐藏群组的新 PIN 码";
+"Confirm hidden groups PIN" = "确认隐藏群组的 PIN 码";
+"Enter your hidden groups PIN in chat search and tap Search. Notifications stay off while the group is hidden." = "在聊天搜索框中输入隐藏群组的 PIN 码并轻点“搜索”。群组隐藏期间，通知将保持关闭。";
+"Create one PIN for all hidden groups in this profile. Three wrong attempts lock access for one hour." = "为此个人资料中的所有隐藏群组设置一个共用 PIN 码。连续输错三次后将锁定一小时。";

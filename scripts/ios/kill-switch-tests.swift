@@ -84,6 +84,34 @@ func testConversationProtection() throws {
     try xauXatReplaceConversationLock("#2", scope: .primary, previous: encoded, with: nil)
     try xauXatReplaceConversationLock("@1", scope: .primary, previous: Data(), with: nil)
     expect(xauXatPickerExclusions() == ["@3"], "removing locks preserves hidden status")
+    let groups = XauXatHiddenGroups(ids: ["#7", "#8"], pin: Data([1, 2]))
+    try xauXatReplaceHiddenGroups(userID: 7, scope: .primary, previous: nil, with: groups)
+    let loaded = try xauXatHiddenGroups(userID: 7)
+    expect(loaded == groups && xauXatIsChatHidden("#7"), "PIN and hidden groups saved together")
+    expect(xauXatSettingsHiddenChatIDs() == ["@3"], "settings cannot list PIN-hidden groups")
+    expect(!xauXatSetChatHidden("#7", hidden: false), "legacy settings cannot reveal PIN-hidden group")
+    expect(xauXatPickerExclusions() == ["#7", "#8", "@3"], "exclude hidden groups from sharing")
+    let other = try xauXatHiddenGroups(userID: 8)
+    expect(other == nil, "no cross-profile PIN")
+    setXauXatStorageScope(.decoy)
+    expect(!xauXatIsChatHidden("#7"), "isolated hidden group list")
+    setXauXatStorageScope(.primary)
+    failedWrites.insert("hiddenChats")
+    do {
+        try xauXatReplaceHiddenGroups(userID: 7, scope: .primary, previous: groups, with: nil)
+        fatalError("failed write reported success")
+    } catch {}
+    failedWrites.remove("hiddenChats")
+    expect(xauXatIsChatHidden("#7"), "failed updates preserve hidden groups")
+    try xauXatForgetDeletedHiddenChat("#7", scope: .primary)
+    do {
+        try xauXatReplaceHiddenGroups(userID: 7, scope: .primary, previous: groups, with: nil)
+        fatalError("stale authorization")
+    } catch {}
+    expect(xauXatIsChatHidden("#8") && !xauXatIsChatHidden("#7"), "delete only one hidden group")
+    try xauXatForgetDeletedHiddenChat("#8", scope: .primary)
+    let last = try xauXatHiddenGroups(userID: 7)
+    expect(last == nil && xauXatPickerExclusions() == ["@3"], "last removal clears PIN and keeps older chats")
     expect(xauXatSetChatHidden("@3", hidden: false) && xauXatPickerExclusions() == [], "restore chat")
 }
 

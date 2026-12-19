@@ -44,7 +44,8 @@ keychain = (root / "apps/ios/SimpleXChat/KeyChain.swift").read_text(encoding="ut
 view = (root / "apps/ios/Shared/Views/Chat/Group/AddGroupMembersView.swift").read_text(encoding="utf-8")
 assert "stillEligible: {" in view and "filterMembersToAdd(chatModel.groupMembers).contains" in view
 picker = (fixtures / "GroupPicker.swift").read_text(encoding="utf-8")
-for source_text, marker in [(keychain, "public func xauXatPickerExclusions("),
+for source_text, marker in [(keychain, "public struct XauXatHiddenGroups:"), (keychain, "private struct HiddenChatStore:"),
+                            (keychain, "public func xauXatPickerExclusions("),
                             (api, "func filterMembersToAdd("), (api, "func apiAddMember(")]:
     start = source_text.index(marker)
     picker += "\n" + source_text[start:source_text.index("\n}", start) + 2] + "\n"

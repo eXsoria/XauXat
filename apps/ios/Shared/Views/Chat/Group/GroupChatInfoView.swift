@@ -167,9 +167,9 @@ struct GroupChatInfoView: View {
                     }
 
                     Section {
-                        XauXatHiddenChatButton(chatID: chat.id)
+                        XauXatHiddenChatButton(chatID: chat.id, isGroup: true)
                     } footer: {
-                        Text("Find hidden chats in Privacy & Security under Hidden conversations.")
+                        Text("Enter your hidden groups PIN in chat search and tap Search. Notifications stay off while the group is hidden.")
                     }
 
                     Section {

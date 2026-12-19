@@ -673,6 +673,9 @@ func apiDeleteUser(_ userId: Int64, _ delSMPQueues: Bool, viewPwd: String?) asyn
         let vault = try XauXatVaultStorage(userID: userId, scope: scope)
         try vault.removeDeletedProfile()
         if scope == xauXatStorageScope() {
+            if let groups = try xauXatHiddenGroups(userID: userId) {
+                try xauXatReplaceHiddenGroups(userID: userId, scope: scope, previous: groups, with: nil)
+            }
             for (id, data) in try xauXatConversationLocks() {
                 if let record = try? JSONDecoder().decode(VaultPINRecord.self, from: data),
                    record.conversationUserID == userId {
@@ -2060,9 +2063,7 @@ private func forgetConversationProtection(_ id: String, scope: XauXatStorageScop
                 try XauXatVaultStorage(userID: userID, scope: scope).removeFaceID(face)
             }
         }
-        if scope == xauXatStorageScope(), try xauXatReadHiddenChats().contains(id) {
-            _ = xauXatSetChatHidden(id, hidden: false)
-        }
+        try xauXatForgetDeletedHiddenChat(id, scope: scope)
     } catch { logger.error("Could not remove deleted conversation protection") }
 }
 
@@ -3582,7 +3583,7 @@ func processReceivedMsg(_ res: ChatEvent) async {
         if !active(user) {
             for item in items {
                 let d = item.deletedChatItem
-                if item.toChatItem == nil && d.chatItem.isRcvNew && d.chatInfo.ntfsEnabled(chatItem: d.chatItem) {
+                if item.toChatItem == nil && d.chatItem.isRcvNew && d.chatInfo.ntfsEnabled(chatItem: d.chatItem) && !xauXatIsChatHidden(d.chatInfo.id) {
                     await MainActor.run {
                         m.decreaseUnreadCounter(user: user)
                     }

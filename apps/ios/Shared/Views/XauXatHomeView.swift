@@ -997,14 +997,17 @@ private struct XauXatChatsView: View {
 
     @State private var searchText = ""
     @State private var searchRevealed = false
+    @State private var hiddenAccess: HiddenGroupAccess?
+    @State private var searchTask: Task<Void, Never>?
     @State private var pullDistance: CGFloat = 0
     @State private var chatSwipeActive = false
 
     private var chats: [Chat] {
+        guard let hidden = try? xauXatReadHiddenChats() else { return [] }
         let availableChats = chatModel.chats.filter { chat in
             guard !chat.chatInfo.chatDeleted,
                   !chat.chatInfo.contactCard,
-                  !xauXatIsChatHidden(chat.id) else {
+                  !hidden.contains(chat.id) else {
                 return false
             }
 
@@ -1031,6 +1034,60 @@ private struct XauXatChatsView: View {
         }
     }
 
+    private func closeHiddenSearch() {
+        searchTask?.cancel()
+        searchTask = nil
+        hiddenAccess = nil
+        if searchText.allSatisfy({ $0.isNumber }) { searchText = "" }
+    }
+
+    private func submitSearch() {
+        // Only explicit submission counts as an attempt, never intermediate keystrokes.
+        guard searchText.utf8.count == 6, searchText.allSatisfy({ $0.isNumber }) else { return }
+        searchTask?.cancel()
+        let query = searchText
+        searchTask = Task { @MainActor in
+            guard let access = await HiddenGroupAccess.search(query), !Task.isCancelled,
+                  query == searchText, access.current else { return }
+            searchText = ""
+            hiddenAccess = access
+        }
+    }
+
+    private func hiddenResults(_ access: HiddenGroupAccess) -> some View {
+        VStack(spacing: 0) {
+            HStack {
+                Label("Hidden groups", systemImage: "eye.slash")
+                    .font(.headline)
+                Spacer()
+                Button("Close") { closeHiddenSearch() }
+            }
+            .foregroundStyle(palette.ink)
+            .padding(.horizontal, 22)
+            .padding(.bottom, 12)
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    ForEach(chatModel.chats.filter { chat in
+                        guard case .group(_, nil) = chat.chatInfo else { return false }
+                        return access.contains(chat.id) && !chat.chatInfo.chatDeleted
+                    }, id: \.viewId) { chat in
+                        Button {
+                            closeHiddenSearch()
+                            ItemsModel.shared.openHiddenGroup(chat, access: access)
+                        } label: {
+                            XauXatChatRow(chat: chat, palette: palette, contactStyle: false,
+                                         isHorizontallyRevealed: false, isConversationLocked: xauXatIsChatLocked(chat.id))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("xauxat.hiddenGroup.\(chat.id)")
+                    }
+                }
+                .padding(.horizontal, 22)
+            }
+        }
+        .privacySensitive()
+    }
+
     private var searchBar: some View {
         HStack(spacing: 10) {
             Image(systemName: "magnifyingglass")
@@ -1042,6 +1099,10 @@ private struct XauXatChatsView: View {
                 .foregroundStyle(palette.ink)
                 .tint(palette.ink)
                 .autocorrectionDisabled()
+                .privacySensitive()
+                .submitLabel(.search)
+                .onSubmit { submitSearch() }
+                .onChange(of: searchText) { _ in searchTask?.cancel() }
 
             if !searchText.isEmpty {
                 Button {
@@ -1076,6 +1137,22 @@ private struct XauXatChatsView: View {
                 .padding(.top, 4)
                 .padding(.bottom, searchRevealed || relayNotice != nil ? 18 : 6)
 
+            if let access = hiddenAccess, access.current {
+                hiddenResults(access)
+            } else {
+                visibleChats
+            }
+        }
+        .onDisappear { closeHiddenSearch() }
+        .onChange(of: chatModel.currentUser?.userId) { _ in closeHiddenSearch() }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
+            closeHiddenSearch()
+        }
+        .animation(.easeOut(duration: 0.20), value: relayNotice)
+    }
+
+    private var visibleChats: some View {
+        Group {
             XauXatDeletionBar(deletion: deletion, kind: .conversations, visible: chats)
             if let relayNotice {
                 XauXatRelayNotice(level: relayNotice, palette: palette)
@@ -1147,7 +1224,6 @@ private struct XauXatChatsView: View {
                 }
             }
         }
-        .animation(.easeOut(duration: 0.20), value: relayNotice)
     }
 
     private var pullGesture: some Gesture {
@@ -2946,7 +3022,7 @@ private struct XauXatPrivacyView: View {
     }
 
     private var canManageHiddenConversations: Bool {
-        plusEntitlements.isAuthorized(for: .hiddenChats) || !xauXatHiddenChatIDs().isEmpty
+        plusEntitlements.isAuthorized(for: .hiddenChats) || !xauXatSettingsHiddenChatIDs().isEmpty
     }
 
     private var canManageProtectedProfiles: Bool {
@@ -2957,7 +3033,7 @@ private struct XauXatPrivacyView: View {
 private struct XauXatHiddenChatsView: View {
     @EnvironmentObject private var chatModel: ChatModel
     @Environment(\.colorScheme) private var colorScheme
-    @State private var hiddenIDs = xauXatHiddenChatIDs()
+    @State private var hiddenIDs = xauXatSettingsHiddenChatIDs()
 
     private var palette: XauXatPalette { XauXatPalette(colorScheme) }
     private var chats: [Chat] {
@@ -3014,7 +3090,7 @@ private struct XauXatHiddenChatsView: View {
         .background(palette.background.ignoresSafeArea())
         .navigationTitle("Hidden conversations")
         .navigationBarTitleDisplayMode(.inline)
-        .onAppear { hiddenIDs = xauXatHiddenChatIDs() }
+        .onAppear { hiddenIDs = xauXatSettingsHiddenChatIDs() }
     }
 }
 

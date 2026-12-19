@@ -72,9 +72,16 @@ struct XauXatHiddenChatButton: View {
     @EnvironmentObject private var plusEntitlements: XauXatPlusEntitlements
     let chatID: ChatId
     @State private var hidden: Bool
+    let isGroup: Bool
 
-    init(chatID: ChatId) {
+    private var title: LocalizedStringKey {
+        if isGroup { return hidden ? "Show group" : "Hide group" }
+        return hidden ? "Show conversation" : "Hide conversation"
+    }
+
+    init(chatID: ChatId, isGroup: Bool = false) {
         self.chatID = chatID
+        self.isGroup = isGroup
         _hidden = State(initialValue: xauXatIsChatHidden(chatID))
     }
 
@@ -85,7 +92,7 @@ struct XauXatHiddenChatButton: View {
                     hidden = xauXatIsChatHidden(chatID)
                 }
             } label: {
-                Label(hidden ? LocalizedStringKey("Show conversation") : "Hide conversation", systemImage: hidden ? "eye" : "eye.slash")
+                Label(title, systemImage: hidden ? "eye" : "eye.slash")
             }
         } else {
             NavigationLink {
@@ -93,7 +100,7 @@ struct XauXatHiddenChatButton: View {
                     .navigationTitle("XauXat Plus")
                     .navigationBarTitleDisplayMode(.inline)
             } label: {
-                XauXatPlusLockedLabel(title: "Hide conversation", systemImage: "eye.slash")
+                XauXatPlusLockedLabel(title: title, systemImage: "eye.slash")
             }
         }
     }
