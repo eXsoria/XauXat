@@ -8,6 +8,40 @@
 
 import Foundation
 import SwiftUI
+import StoreKit
+
+public enum XauXatPlusConfiguration {
+    static let fallbackProductID = "pt.exsoria.xauxat.plus.monthly"
+    // Shared by the app and its share extension. The beta includes Plus
+    // until the subscription product is enabled in App Store Connect.
+    public static let includedInBuild = true
+
+    // The app can be refreshing its catalog while a subscriber saves a file.
+    // Read verified entitlements directly in either process, independently of
+    // the product fetch, with the same grace-period handling as the paywall.
+    public static func requiresFreeVaultLimit() async -> Bool {
+        if includedInBuild { return false }
+        for await result in StoreKit.Transaction.currentEntitlements {
+            if case let .verified(transaction) = result,
+               transaction.productID == productID,
+               transaction.revocationDate == nil { return false }
+        }
+        return true
+    }
+
+    public static var productID: String {
+        if let override = ProcessInfo.processInfo.environment["XAUXAT_PLUS_PRODUCT_ID"],
+           !override.isEmpty {
+            return override
+        }
+        if let configured = Bundle.main.object(forInfoDictionaryKey: "XauXatPlusProductID") as? String,
+           !configured.isEmpty,
+           !configured.contains("$(") {
+            return configured
+        }
+        return fallbackProductID
+    }
+}
 
 public let appSuspendTimeout: Int = 15 // seconds
 

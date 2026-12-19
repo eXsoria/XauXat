@@ -16,6 +16,9 @@
 "Could not save vault settings." = "Não foi possível guardar as definições do cofre.";
 "Could not create vault." = "Não foi possível criar o cofre.";
 "Only you can access this vault." = "Só tu podes aceder a este cofre.";
+"Vault file limit reached" = "Limite de ficheiros do cofre atingido";
+"Free includes 5 files. Remove files or use XauXat Plus to save more. You can still add text notes." = "O plano gratuito inclui 5 ficheiros. Apaga ficheiros ou usa o XauXat Plus para guardar mais. Podes continuar a adicionar notas de texto.";
+"Free includes one local vault with 5 files and unlimited text notes. Files stay on this iPhone." = "O plano gratuito inclui um cofre local com 5 ficheiros e notas de texto ilimitadas. Os ficheiros ficam neste iPhone.";
 "Vault unavailable" = "Cofre indisponível";
 "Your vault is not ready yet." = "O teu cofre ainda não está pronto.";
 "Authenticate to open your vault" = "Autentica-te para abrir o cofre";

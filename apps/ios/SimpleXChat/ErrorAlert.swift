@@ -195,3 +195,19 @@ public func mtrErrorDescription(_ err: MTRError) -> LocalizedStringKey {
         "different migration in the app/database: \(appMigration) / \(dbMigration)"
     }
 }
+
+public extension ChatError {
+    var freeVaultAlert: ErrorAlert? {
+        if case .error(.commandError("free vault read only")) = self {
+            return ErrorAlert(
+                title: "Vault unavailable",
+                message: "Free includes one local vault with 5 files and unlimited text notes. Files stay on this iPhone."
+            )
+        }
+        guard case .error(.commandError("free vault file limit")) = self else { return nil }
+        return ErrorAlert(
+            title: "Vault file limit reached",
+            message: "Free includes 5 files. Remove files or use XauXat Plus to save more. You can still add text notes."
+        )
+    }
+}

@@ -2200,6 +2200,7 @@ struct ComposeView: View {
     private func sendMessageAsync(_ text: String?, live: Bool, ttl: Int?, sign: Bool = false) async -> ChatItem? {
         guard !live || !composeState.voicePreview else { return nil }
         let submittedDraftRevision = !live && composeState.retryableMessageDraft ? chatModel.draftRevision : nil
+        let submittingVaultItem = !live && chat.chatInfo.chatType == .local
         let submittedChatId = draftChatId(chat.id, chat.chatInfo.groupChatScope())
         let attachmentPreparationStarted = ProcessInfo.processInfo.systemUptime
         let voiceDraftFileName = composeState.voiceMessageRecordingFileName
@@ -2249,10 +2250,12 @@ struct ComposeView: View {
             await sending()
         }
         if case let .forwardingItems(chatItems, fromChatInfo) = composeState.contextItem {
-            // Composed text is send as a reply to the last forwarded item
             sent = await forwardItems(chatItems, fromChatInfo, ttl).last
-            if !composeState.message.isEmpty {
-                _ = await send(checkLinkPreview(), quoted: sent?.id, live: false, ttl: ttl, mentions: mentions, sign: sign)
+            // A rejected batch must never send a standalone comment. Local
+            // notes do not support quotes, so only quote remote forwards.
+            if let forwarded = sent, !composeState.message.isEmpty {
+                let quote = submittingVaultItem ? nil : forwarded.id
+                _ = await send(checkLinkPreview(), quoted: quote, live: false, ttl: ttl, mentions: mentions, sign: sign)
             }
         } else if case let .editingItem(ci) = composeState.contextItem {
             sent = await updateMessage(ci, live: live)
@@ -2411,6 +2414,14 @@ struct ComposeView: View {
                     composeState.inProgress = false
                     return
                 }
+            }
+            // Files, media and forwards have transient selections outside
+            // the text draft store. Keep them editable on a rejected write.
+            if submittingVaultItem, sent == nil {
+                if submittedChatId == draftChatId(chat.id, chat.chatInfo.groupChatScope()) {
+                    composeState.inProgress = false
+                }
+                return
             }
             let wasForwarding = composeState.forwarding
             clearState(live: live)

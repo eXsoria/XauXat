@@ -418,28 +418,6 @@ enum XauXatPlusStatus: Equatable {
     }
 }
 
-enum XauXatPlusConfiguration {
-    static let fallbackProductID = "pt.exsoria.xauxat.plus.monthly"
-    // Build 3 ships with Plus enabled for every installation while the
-    // subscription product is not yet configured in App Store Connect.
-    // StoreKit remains wired underneath so paid access can be restored later
-    // by changing this single release policy.
-    static let includedInBuild = true
-
-    static var productID: String {
-        if let override = ProcessInfo.processInfo.environment["XAUXAT_PLUS_PRODUCT_ID"],
-           !override.isEmpty {
-            return override
-        }
-        if let configured = Bundle.main.object(forInfoDictionaryKey: "XauXatPlusProductID") as? String,
-           !configured.isEmpty,
-           !configured.contains("$(") {
-            return configured
-        }
-        return fallbackProductID
-    }
-}
-
 @MainActor
 final class XauXatPlusEntitlements: ObservableObject, XauXatPlusAuthorizing {
     static let shared = XauXatPlusEntitlements()

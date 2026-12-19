@@ -7,6 +7,7 @@ import ChatClient
 import ChatTests.ChatList (getChats_)
 import ChatTests.DBUtils
 import ChatTests.Utils
+import Control.Monad (forM_)
 import Data.Time (getCurrentTime)
 import Data.Time.Format.ISO8601 (iso8601Show)
 import Simplex.Chat.Controller (ChatConfig (..), InlineFilesConfig (..), defaultInlineFilesConfig)
@@ -23,6 +24,7 @@ chatLocalChatsTests = do
     it "preview pagination for notes" testPreviewsPagination
     it "chat pagination" testChatPagination
     it "stores files" testFiles
+    it "enforces free vault attachment batches and preserves Plus files" testFreeVaultFiles
     it "deleting files does not interfere with other chat types" testOtherFiles
   describe "batch create messages" $ do
     it "create multiple messages api" testCreateMulti
@@ -182,6 +184,37 @@ testFiles ps = withNewTestChat ps "alice" aliceProfile $ \alice -> do
   alice <## "file 1 not found"
   alice ##> "/tail"
   doesFileExist stored `shouldReturn` False
+
+testFreeVaultFiles :: TestParams -> IO ()
+testFreeVaultFiles ps = withNewTestChat ps "alice" aliceProfile $ \alice -> do
+  createCCNoteFolder alice
+  let files = "./tests/tmp/free_vault"
+      fileName i = show (i :: Int) <> ".jpg"
+      attachment i = "{\"filePath\":\"" <> fileName i <> "\",\"msgContent\":{\"type\":\"text\",\"text\":\"note\"}}"
+      save prefix i = do
+        alice ##> (prefix <> "*1 json [" <> attachment i <> "]")
+        alice <# "* note"
+        alice <# ("* file " <> show i <> " (" <> fileName i <> ")")
+      free = "/_create free "
+      full = "bad chat command: free vault file limit"
+  alice #$> ("/_files_folder " <> files, id, "ok")
+  forM_ [1 .. 7] $ \i -> copyFile "./tests/fixtures/test.jpg" (files </> fileName i)
+  forM_ [1 .. 4] $ save free
+  alice ##> (free <> "*1 json [" <> attachment 5 <> "," <> attachment 6 <> "]")
+  alice <## full
+  save free 5
+  alice ##> "/_forward free *1 *1 1 ttl=default"
+  alice <## full
+  save "/_create " 6
+  alice ##> (free <> "*1 json [" <> attachment 7 <> "]")
+  alice <## full
+  alice ##> (free <> "*1 text still available")
+  alice <# "* still available"
+  forM_ [1 .. 6] $ \i -> shouldReturn (doesFileExist (files </> fileName i)) True
+  forM_ [1, 2 :: Int] $ \i -> do
+    alice ##> ("/_delete item *1 " <> show i <> " internal")
+    alice <## "message deleted"
+  save free 7
 
 testOtherFiles :: TestParams -> IO ()
 testOtherFiles =

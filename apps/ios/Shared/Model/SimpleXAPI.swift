@@ -1023,8 +1023,25 @@ func apiShareMyAddress(toChatType: ChatType, toChatId: Int64, toScope: GroupChat
     throw r.unexpected
 }
 
+@MainActor
+private func freeVaultLimitForWrite() async -> Bool? {
+    guard let owner = ChatModel.shared.currentUser?.userId else { return nil }
+    let scope = xauXatStorageScope()
+    let limited = await XauXatPlusConfiguration.requiresFreeVaultLimit()
+    guard !Task.isCancelled, owner == ChatModel.shared.currentUser?.userId,
+          scope == xauXatStorageScope() else { return nil }
+    return limited
+}
+
 func apiForwardChatItems(toChatType: ChatType, toChatId: Int64, toScope: GroupChatScope?, sendAsGroup: Bool = false, fromChatType: ChatType, fromChatId: Int64, fromScope: GroupChatScope?, itemIds: [Int64], ttl: Int?) async -> [ChatItem]? {
-    let cmd: ChatCommand = .apiForwardChatItems(toChatType: toChatType, toChatId: toChatId, toScope: toScope, sendAsGroup: sendAsGroup, fromChatType: fromChatType, fromChatId: fromChatId, fromScope: fromScope, itemIds: itemIds, ttl: ttl)
+    let freeVault: Bool
+    if toChatType == .local {
+        guard let limited = await freeVaultLimitForWrite() else { return nil }
+        freeVault = limited
+    } else {
+        freeVault = false
+    }
+    let cmd: ChatCommand = .apiForwardChatItems(freeVault: freeVault, toChatType: toChatType, toChatId: toChatId, toScope: toScope, sendAsGroup: sendAsGroup, fromChatType: fromChatType, fromChatId: fromChatId, fromScope: fromScope, itemIds: itemIds, ttl: ttl)
     return await processSendMessageCmd(toChatType: toChatType, cmd: cmd)
 }
 
@@ -1112,7 +1129,8 @@ private func processSendMessageCmd(toChatType: ChatType, cmd: ChatCommand, watch
 }
 
 func apiCreateChatItems(noteFolderId: Int64, composedMessages: [ComposedMessage]) async -> [ChatItem]? {
-    let r: APIResult<ChatResponse1> = await chatApiSendCmd(.apiCreateChatItems(noteFolderId: noteFolderId, composedMessages: composedMessages))
+    guard let freeVault = await freeVaultLimitForWrite() else { return nil }
+    let r: APIResult<ChatResponse1> = await chatApiSendCmd(.apiCreateChatItems(freeVault: freeVault, noteFolderId: noteFolderId, composedMessages: composedMessages))
     if case let .result(.newChatItems(_, aChatItems)) = r { return aChatItems.map { $0.chatItem } }
     createChatItemsErrorAlert(r.unexpected)
     return nil
@@ -1131,6 +1149,10 @@ func apiReportMessage(groupId: Int64, chatItemId: Int64, reportReason: ReportRea
 }
 
 private func sendMessageErrorAlert(_ r: ChatError) {
+    if let alert = r.freeVaultAlert {
+        AlertManager.shared.showAlertMsg(title: alert.title, message: alert.message)
+        return
+    }
     logger.error("send message error: \(String(describing: r))")
     AlertManager.shared.showAlertMsg(
         title: "Error sending message",
@@ -1139,6 +1161,10 @@ private func sendMessageErrorAlert(_ r: ChatError) {
 }
 
 private func createChatItemsErrorAlert(_ r: ChatError) {
+    if let alert = r.freeVaultAlert {
+        AlertManager.shared.showAlertMsg(title: alert.title, message: alert.message)
+        return
+    }
     logger.error("apiCreateChatItems error: \(String(describing: r))")
     AlertManager.shared.showAlertMsg(
         title: "Error creating message",

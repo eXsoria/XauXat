@@ -3147,20 +3147,19 @@ memberAttentionChange unread brokerTs_ rcvMem_ = \case
   GCSIMemberSupport Nothing -> MAInc 0 Nothing
 
 createLocalChatItems ::
+  DB.Connection ->
+  StoreCxt ->
   User ->
   ChatDirection 'CTLocal 'MDSnd ->
   NonEmpty (CIContent 'MDSnd, Maybe (CIFile 'MDSnd), Maybe CIForwardedFrom, (Text, Maybe MarkdownList)) ->
   UTCTime ->
-  CM [ChatItem 'CTLocal 'MDSnd]
-createLocalChatItems user cd itemsData createdAt = do
-  cxt <- chatStoreCxt
-  void $ withStore' $ \db -> updateChatTsStats db cxt user cd createdAt Nothing
-  (errs, items) <- lift $ partitionEithers <$> withStoreBatch' (\db -> map (createItem db) $ L.toList itemsData)
-  unless (null errs) $ toView $ CEvtChatErrors errs
-  pure items
+  IO [ChatItem 'CTLocal 'MDSnd]
+createLocalChatItems db cxt user cd itemsData createdAt = do
+  void $ updateChatTsStats db cxt user cd createdAt Nothing
+  mapM createItem $ L.toList itemsData
   where
-    createItem :: DB.Connection -> (CIContent 'MDSnd, Maybe (CIFile 'MDSnd), Maybe CIForwardedFrom, (Text, Maybe MarkdownList)) -> IO (ChatItem 'CTLocal 'MDSnd)
-    createItem db (content, ciFile, itemForwarded, ts@(_, ft_)) = do
+    createItem :: (CIContent 'MDSnd, Maybe (CIFile 'MDSnd), Maybe CIForwardedFrom, (Text, Maybe MarkdownList)) -> IO (ChatItem 'CTLocal 'MDSnd)
+    createItem (content, ciFile, itemForwarded, ts@(_, ft_)) = do
       let hasLink_ = ciContentHasLink content ft_
       ciId <- createNewChatItem_ db user cd False Nothing Nothing content (Nothing, Nothing, Nothing, Nothing, Nothing) itemForwarded Nothing False False hasLink_ createdAt Nothing Nothing Nothing Nothing createdAt
       forM_ ciFile $ \CIFile {fileId} -> updateFileTransferChatItemId db fileId ciId createdAt
