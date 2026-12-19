@@ -2963,10 +2963,11 @@ func apiDeleteGroupLink(_ groupId: Int64) async throws {
     let r: APIResult<ChatResponse2>? = await chatApiSendCmdWithRetry(.apiDeleteGroupLink(groupId: groupId))
     if case .result(.groupLinkDeleted) = r { return }
     if let r { throw r.unexpected }
+    throw CancellationError()
 }
 
 func apiGetGroupLink(_ groupId: Int64) throws -> GroupLink? {
-    let r: APIResult<ChatResponse2> = chatApiSendCmdSync(.apiGetGroupLink(groupId: groupId))
+    let r: APIResult<ChatResponse2> = chatApiSendCmdSync(.apiGetGroupLink(groupId: groupId), log: false)
     switch r {
     case let .result(.groupLink(_, _, groupLink)):
         return groupLink
@@ -4023,11 +4024,12 @@ func expirePendingXauXatContactInvites() async {
 }
 
 func expirePendingXauXatGroupAccesses() async {
+    let expiryScope = xauXatStorageScope()
     let expiredProtectedLinks = xauXatGroupAccessPolicies().filter { $0.isExpired() }
     for policy in expiredProtectedLinks {
         do {
             try await apiDeleteGroupLink(policy.groupId)
-            _ = xauXatRemoveGroupAccessPolicy(groupId: policy.groupId)
+            _ = xauXatReplaceGroupAccessPolicy(policy, with: nil, scope: expiryScope)
         } catch {
             // Keep the expired policy locally. Its authenticated envelope still
             // rejects access, and cleanup will be retried after connectivity returns.

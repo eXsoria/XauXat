@@ -30,6 +30,13 @@ struct GroupLinkView: View {
     @State private var groupCapacity: XauXatGroupCapacity?
     @State private var loadingGroupCapacity = false
     @State private var groupAccessPolicy: XauXatGroupAccessPolicy?
+    @ObservedObject private var model = ChatModel.shared
+    @State private var owner = ChatModel.shared.currentUser?.userId
+    @State private var scope = xauXatStorageScope()
+    @State private var policyLoaded = false
+    @State private var policyReadFailed = false
+    @State private var revealCode = false
+    @MainActor private static var rotating = Set<String>()
     @State private var preparingProtectedAccess = false
     @State private var choosePIN = false
     @State private var customPIN = ""
@@ -123,7 +130,18 @@ struct GroupLinkView: View {
                         }
                     }
                 }
-                if let groupLink = groupLink {
+                if !currentOwner || policyReadFailed {
+                    Label("Protected link unavailable", systemImage: "lock")
+                } else if !policyLoaded {
+                    ProgressView()
+                } else if let pending = groupAccessPolicy, let pendingOwner = pending.pendingOwner {
+                    Text("Link protection was interrupted. Revoke the link before creating a new one.")
+                    if pendingOwner == owner && canManageGroupCode {
+                        Button("Revoke interrupted link", role: .destructive) {
+                            Task { await revokeInterruptedLink(pending) }
+                        }
+                    }
+                } else if let groupLink = groupLink {
                     if !isChannel && canOfferGroupAccess {
                         Picker("Initial role", selection: $groupLinkMemberRole) {
                             ForEach([GroupMemberRole.member, GroupMemberRole.observer]) { role in
@@ -132,11 +150,11 @@ struct GroupLinkView: View {
                         }
                         .frame(height: 36)
                     }
-                    if canOfferGroupAccess && !choosePIN && !preparingProtectedAccess {
+                    if canOfferGroupAccess && !choosePIN && !preparingProtectedAccess && !revealCode {
                         if let groupAccessPolicy, !groupAccessPolicy.isExpired() {
                             QRCode(uri: groupAccessPolicy.protectedLink)
                                 .id("xauxat-protected-group-qr-\(groupAccessPolicy.rawLinkFingerprint)")
-                        } else if groupAccessPolicy == nil {
+                        } else if canShareRawLink {
                             SimpleXCreatedLinkQRCode(link: groupLink.connLinkContact, short: $showShortLink)
                                 .id("simplex-qrcode-view-for-\(groupLink.connLinkContact.simplexChatUri(short: showShortLink))")
                         }
@@ -181,7 +199,7 @@ struct GroupLinkView: View {
                     .disabled(creatingLink || (!isChannel && !canOfferGroupAccess))
                 }
             } header: {
-                if !isChannel, let groupLink, groupLink.connLinkContact.connShortLink != nil {
+                if !isChannel, currentOwner, policyLoaded, groupAccessPolicy?.pendingOwner == nil, !revealCode, let groupLink, groupLink.connLinkContact.connShortLink != nil {
                     ToggleShortLinkHeader(text: Text(""), link: groupLink.connLinkContact, short: $showShortLink)
                 }
             }
@@ -194,8 +212,15 @@ struct GroupLinkView: View {
                         primaryButton: .destructive(Text("Delete")) {
                             Task {
                                 do {
+                                    guard currentOwner else { return }
+                                    let previous = groupAccessPolicy
                                     try await apiDeleteGroupLink(groupId)
-                                    _ = xauXatRemoveGroupAccessPolicy(groupId: groupId)
+                                    guard currentOwner else { return }
+                                    if let previous, !xauXatReplaceGroupAccessPolicy(previous, with: nil, scope: scope) {
+                                        policyReadFailed = true
+                                        return
+                                    }
+                                    revealCode = false
                                     await MainActor.run {
                                         groupAccessPolicy = nil
                                         groupLink = nil
@@ -233,7 +258,16 @@ struct GroupLinkView: View {
                 refreshProtectedAccessLinkIfNeeded()
             }
             .task {
-                groupAccessPolicy = xauXatGroupAccessPolicy(groupId: groupId)
+                guard currentOwner else { return }
+                do {
+                    groupAccessPolicy = try xauXatGroupAccessPolicy(groupId: groupId)
+                    policyReadFailed = false
+                    policyLoaded = true
+                } catch {
+                    policyReadFailed = true
+                    return
+                }
+                guard groupAccessPolicy?.pendingOwner == nil else { return }
                 protectOneTimeInviteWithCode = groupAccessPolicy != nil
                 refreshOneTimeInvites()
                 await prepareGroupLinkView()
@@ -252,8 +286,9 @@ struct GroupLinkView: View {
         }
         .disabled(preparingProtectedAccess)
         .onChange(of: choosePIN) { _ in clearPINDraft() }
-        .onDisappear { clearPINDraft() }
-        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
+        .onDisappear { revealCode = false; clearPINDraft() }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in
+            revealCode = false
             clearPINDraft()
         }
         .modifier(ThemedBackground(grouped: true))
@@ -273,8 +308,49 @@ struct GroupLinkView: View {
         }
     }
 
+    private var currentOwner: Bool {
+        owner != nil && owner == model.currentUser?.userId && scope == xauXatStorageScope()
+    }
+
     private var canOfferGroupAccess: Bool {
-        isChannel || groupCapacity?.isFull == false
+        currentOwner && policyLoaded && !policyReadFailed && groupAccessPolicy?.pendingOwner == nil &&
+            (isChannel || groupCapacity?.isFull == false)
+    }
+
+    @MainActor
+    private func requireReservation(_ pending: XauXatGroupAccessPolicy) throws {
+        guard currentOwner, pending.pendingOwner == owner, canManageGroupCode,
+              try xauXatGroupAccessPolicy(groupId: groupId) == pending else { throw CancellationError() }
+    }
+
+    @MainActor
+    private func revokeReservedLink(_ pending: XauXatGroupAccessPolicy) async throws {
+        let response: ChatResponse2 = try await chatSendCmd(.apiDeleteGroupLink(groupId: groupId), log: false)
+        guard case let .groupLinkDeleted(user, info) = response,
+              user.userId == pending.pendingOwner, info.groupId == groupId else { throw CancellationError() }
+    }
+
+    @MainActor
+    private func revokeInterruptedLink(_ pending: XauXatGroupAccessPolicy) async {
+        guard currentOwner, pending.pendingOwner == owner, canManageGroupCode,
+              !preparingProtectedAccess else { return }
+        preparingProtectedAccess = true
+        defer { preparingProtectedAccess = false }
+        do {
+            // A second view must not revoke a link still being created by the first.
+            guard Self.rotating.insert(pending.rawLinkFingerprint).inserted else { throw CancellationError() }
+            defer { Self.rotating.remove(pending.rawLinkFingerprint) }
+            try requireReservation(pending)
+            if try apiGetGroupLink(groupId) != nil { try await revokeReservedLink(pending) }
+            guard currentOwner, try apiGetGroupLink(groupId) == nil,
+                  xauXatReplaceGroupAccessPolicy(pending, with: nil, scope: scope) else { throw CancellationError() }
+            groupLink = nil
+            groupAccessPolicy = nil
+            shouldCreate = false
+            await prepareGroupLinkView()
+        } catch {
+            if currentOwner { alert = .error(title: "Protected link unavailable", error: "Try again before sharing this group invite.") }
+        }
     }
 
     private var canUseLargeGroups: Bool {
@@ -327,7 +403,14 @@ struct GroupLinkView: View {
                 Label("Remove expired access", systemImage: "trash")
             }
         } else if let groupAccessPolicy {
-            VStack(alignment: .leading, spacing: 6) {
+            Button { revealCode.toggle() } label: {
+                if revealCode {
+                    Label("Hide access code", systemImage: "eye.slash")
+                } else {
+                    Label("Show access code", systemImage: "eye")
+                }
+            }
+            if revealCode {
                 Text("Access code")
                     .foregroundColor(theme.colors.secondary)
                 Text(groupAccessPolicy.accessCode)
@@ -345,10 +428,13 @@ struct GroupLinkView: View {
                         .foregroundColor(theme.colors.secondary)
                 }
             }
-            Button {
-                UIPasteboard.general.string = groupAccessPolicy.accessCode
-            } label: {
-                Label("Copy access code", systemImage: "doc.on.doc")
+            if revealCode {
+                Button {
+                    UIPasteboard.general.setItems([["public.utf8-plain-text": groupAccessPolicy.accessCode]],
+                        options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(60)])
+                } label: {
+                    Label("Copy access code", systemImage: "doc.on.doc")
+                }
             }
             Button(role: .destructive) { alert = .deleteLink } label: {
                 Label("Revoke link and code", systemImage: "xmark.circle")
@@ -690,43 +776,47 @@ struct GroupLinkView: View {
             && (!choosePIN || (xauXatValidGroupPIN(customPIN) && customPIN == confirmPIN))
     }
 
-    private func enableProtectedGroupAccess() {
+    @MainActor private func enableProtectedGroupAccess() {
         guard canEnableProtection, let userID = ChatModel.shared.currentUser?.userId else { return }
-        let scope = xauXatStorageScope()
+        let pending = XauXatGroupAccessPolicy.pending(groupId: groupId, owner: userID)
+        guard currentOwner, xauXatReplaceGroupAccessPolicy(nil, with: pending, scope: scope) else {
+            policyReadFailed = true
+            return
+        }
+        groupAccessPolicy = pending
+        Self.rotating.insert(pending.rawLinkFingerprint)
         let pin = choosePIN ? customPIN : nil
         let expiresAt = groupAccessLifetime.expiresAt(custom: customGroupAccessExpiry)
         preparingProtectedAccess = true
         clearPINDraft()
-        Task {
+        Task { @MainActor in
+            defer { Self.rotating.remove(pending.rawLinkFingerprint) }
             do {
-                // Rotate first so any previously shared unprotected copy stops
-                // working as soon as protection is enabled.
-                guard scope == xauXatStorageScope(), userID == ChatModel.shared.currentUser?.userId,
-                      canManageGroupCode else { throw XauXatGroupAccessSetupError.linkCreationFailed }
-                try await apiDeleteGroupLink(groupId)
-                guard scope == xauXatStorageScope(), userID == ChatModel.shared.currentUser?.userId,
-                      canManageGroupCode else { throw XauXatGroupAccessSetupError.linkCreationFailed }
-                guard let freshLink = try await apiCreateGroupLink(
-                    groupId,
-                    memberRole: groupLinkMemberRole,
-                    enforceGroupLimit: true,
-                    allowLargeGroup: canUseLargeGroups
-                ) else {
+                // Do not issue an interactive retry against a newly selected profile.
+                // Keep raw native links out of the terminal history.
+                _ = try await apiRequireXauXatGroupCapacity(groupId, allowLargeGroup: canUseLargeGroups)
+                try requireReservation(pending)
+                try await revokeReservedLink(pending)
+                try requireReservation(pending)
+                let response: ChatResponse2 = try await chatSendCmd(
+                    .apiCreateGroupLink(groupId: groupId, memberRole: groupLinkMemberRole), log: false
+                )
+                guard case let .groupLinkCreated(user, info, freshLink) = response,
+                      user.userId == userID, info.groupId == groupId else {
                     throw XauXatGroupAccessSetupError.linkCreationFailed
                 }
                 let rawLink = freshLink.connLinkContact.simplexChatUri(short: showShortLink)
                 let policy = await Task.detached {
                     xauXatCreateGroupAccessPolicy(groupId: groupId, rawLink: rawLink, expiresAt: expiresAt, customPIN: pin)
                 }.value
-                guard scope == xauXatStorageScope(), userID == ChatModel.shared.currentUser?.userId else {
-                    throw XauXatGroupAccessSetupError.encryptionFailed
-                }
-                guard canManageGroupCode, let policy, !policy.isExpired(), xauXatSaveGroupAccessPolicy(policy) else {
-                    try? await apiDeleteGroupLink(groupId)
+                try requireReservation(pending)
+                guard canUseSecureGroupAccess, let policy, !policy.isExpired(),
+                      xauXatReplaceGroupAccessPolicy(pending, with: policy, scope: scope) else {
                     throw XauXatGroupAccessSetupError.encryptionFailed
                 }
                 await MainActor.run {
                     preparingProtectedAccess = false
+                    revealCode = false
                     groupAccessPolicy = policy
                     groupLink = freshLink
                     choosePIN = false
@@ -906,10 +996,10 @@ struct GroupLinkView: View {
     }
 
     private func expireProtectedGroupAccess(_ policy: XauXatGroupAccessPolicy) async {
-        guard policy.isExpired() else { return }
+        guard currentOwner, policy.isExpired() else { return }
         do {
             try await apiDeleteGroupLink(policy.groupId)
-            _ = xauXatRemoveGroupAccessPolicy(groupId: policy.groupId)
+            guard currentOwner, xauXatReplaceGroupAccessPolicy(policy, with: nil, scope: scope) else { return }
             await MainActor.run {
                 groupAccessPolicy = nil
                 groupLink = nil
@@ -935,7 +1025,7 @@ struct GroupLinkView: View {
     }
 
     private func refreshProtectedAccessLinkIfNeeded() {
-        guard let link = groupLink, let policy = groupAccessPolicy, !policy.isExpired() else { return }
+        guard currentOwner, let link = groupLink, let policy = groupAccessPolicy, policy.pendingOwner == nil, !policy.isExpired() else { return }
         let rawLink = link.connLinkContact.simplexChatUri(short: showShortLink)
         guard !xauXatGroupAccessPolicyMatches(policy, rawLink: rawLink) else { return }
         preparingProtectedAccess = true
@@ -945,7 +1035,7 @@ struct GroupLinkView: View {
             }.value
             await MainActor.run {
                 preparingProtectedAccess = false
-                guard let refreshed, xauXatSaveGroupAccessPolicy(refreshed) else {
+                guard currentOwner, let refreshed, xauXatReplaceGroupAccessPolicy(policy, with: refreshed, scope: scope) else {
                     showAlert(
                         NSLocalizedString("Couldn't refresh protected link", comment: "alert title"),
                         message: NSLocalizedString("Try again before sharing this group invite.", comment: "alert message")
@@ -958,13 +1048,13 @@ struct GroupLinkView: View {
     }
 
     private func protectedPolicyForSharing(_ link: GroupLink) async -> XauXatGroupAccessPolicy? {
-        guard let policy = groupAccessPolicy, !policy.isExpired() else { return nil }
+        guard currentOwner, let policy = groupAccessPolicy, policy.pendingOwner == nil, !policy.isExpired() else { return nil }
         let rawLink = link.connLinkContact.simplexChatUri(short: showShortLink)
         if xauXatGroupAccessPolicyMatches(policy, rawLink: rawLink) { return policy }
         let refreshed = await Task.detached {
             xauXatRefreshGroupAccessPolicy(policy, rawLink: rawLink)
         }.value
-        guard let refreshed, xauXatSaveGroupAccessPolicy(refreshed) else { return nil }
+        guard currentOwner, let refreshed, xauXatReplaceGroupAccessPolicy(policy, with: refreshed, scope: scope) else { return nil }
         await MainActor.run { groupAccessPolicy = refreshed }
         return refreshed
     }
@@ -972,7 +1062,7 @@ struct GroupLinkView: View {
     private func prepareGroupLinkView() async {
         if isChannel {
             await MainActor.run {
-                if groupLink == nil && !creatingLink && shouldCreate { createGroupLink() }
+                if canOfferGroupAccess && groupLink == nil && !creatingLink && shouldCreate { createGroupLink() }
                 shouldCreate = false
             }
             return
@@ -988,7 +1078,7 @@ struct GroupLinkView: View {
             await MainActor.run {
                 groupCapacity = capacity
                 loadingGroupCapacity = false
-                if groupLink == nil && !creatingLink && shouldCreate && !capacity.isFull {
+                if canOfferGroupAccess && groupLink == nil && !creatingLink && shouldCreate && !capacity.isFull {
                     createGroupLink()
                 }
                 shouldCreate = false
@@ -1003,6 +1093,7 @@ struct GroupLinkView: View {
     }
 
     private func createGroupLink() {
+        guard canOfferGroupAccess else { return }
         Task {
             do {
                 creatingLink = true
@@ -1069,6 +1160,12 @@ struct GroupLinkView: View {
         }
     }
 
+    private var canShareRawLink: Bool {
+        guard canOfferGroupAccess, !choosePIN, !preparingProtectedAccess, groupAccessPolicy == nil else { return false }
+        do { return try xauXatGroupAccessPolicy(groupId: groupId) == nil }
+        catch { return false }
+    }
+
     private func shareGroupLink(_ link: GroupLink) {
         Task {
             do {
@@ -1095,7 +1192,7 @@ struct GroupLinkView: View {
                     await MainActor.run { showShareSheet(items: [policy.protectedLink]) }
                 } else {
                     await MainActor.run {
-                        guard !choosePIN, !preparingProtectedAccess, groupAccessPolicy == nil else { return }
+                        guard canShareRawLink else { return }
                         link.shareAddress(short: showShortLink)
                     }
                 }
@@ -1114,7 +1211,7 @@ struct GroupLinkView: View {
                     groupCapacity = try await apiRequireXauXatGroupCapacity(groupId, allowLargeGroup: canUseLargeGroups)
                 }
                 await MainActor.run {
-                    guard !choosePIN, !preparingProtectedAccess, groupAccessPolicy == nil else { return }
+                    guard canShareRawLink else { return }
                     showSharePicker = true
                 }
             } catch {

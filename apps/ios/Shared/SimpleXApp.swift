@@ -647,16 +647,18 @@ final class XauXatPlusEntitlements: ObservableObject, XauXatPlusAuthorizing {
         // Protected group invites must not survive a Plus downgrade. Deleting
         // the underlying SimpleX link invalidates every encrypted copy without
         // removing the group or any existing member.
-        for policy in xauXatGroupAccessPolicies() {
+        let policyScope = xauXatStorageScope()
+        for policy in xauXatGroupAccessPolicies() where policy.pendingOwner == nil {
             guard !Task.isCancelled, !hasAccess else { return }
             do {
+                guard xauXatStorageScope() == policyScope else { return }
                 try await apiDeleteGroupLink(policy.groupId)
+                _ = xauXatReplaceGroupAccessPolicy(policy, with: nil, scope: policyScope)
             } catch {
                 logger.warning("Unable to revoke protected group invite for Free downgrade: \(error.localizedDescription)")
             }
         }
-        _ = xauXatRemoveGroupAccessPolicies(.primary)
-        _ = xauXatRemoveGroupAccessPolicies(.decoy)
+        // Keep pending rotations and unconfirmed revocations hidden until recovery.
 
         for invite in xauXatOneTimeGroupInvites() where invite.state == .active || invite.state == .failed {
             guard !Task.isCancelled, !hasAccess else { return }

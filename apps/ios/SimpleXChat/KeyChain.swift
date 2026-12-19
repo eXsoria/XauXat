@@ -1039,6 +1039,17 @@ public struct XauXatGroupAccessPolicy: Codable, Hashable, Sendable {
     public let createdAt: Date
     public let expiresAt: Date?
 
+    // A durable reservation must precede any native link mutation. An
+    // interrupted reservation never stores a raw link or the requested PIN.
+    public private(set) var pendingOwner: Int64?
+
+    public static func pending(groupId: Int64, owner: Int64) -> Self {
+        var policy = Self(groupId: groupId, accessCode: "", protectedLink: "",
+                          rawLinkFingerprint: UUID().uuidString, createdAt: .now)
+        policy.pendingOwner = owner
+        return policy
+    }
+
     public init(groupId: Int64, accessCode: String, protectedLink: String, rawLinkFingerprint: String, createdAt: Date, expiresAt: Date? = nil) {
         self.groupId = groupId
         self.accessCode = accessCode
@@ -1090,10 +1101,6 @@ private let XAUXAT_GROUP_ACCESS_HOST = "xauxat.app"
 private let XAUXAT_GROUP_ACCESS_PATH = "/group-access"
 private let XAUXAT_GROUP_ACCESS_CODE_ALPHABET = Array("23456789ABCDEFGHJKLMNPQRSTUVWXYZ")
 
-private var kcGroupAccessPolicies: KeyChainItem {
-    xauXatStorageScope() == .decoy ? kcDecoyGroupAccessPolicies : kcPrimaryGroupAccessPolicies
-}
-
 private func xauXatGroupAccessRawLinkFingerprint(_ link: String) -> String {
     xauXatBase64URL(Data(SHA256.hash(data: Data(link.utf8))))
 }
@@ -1110,52 +1117,48 @@ private func xauXatGroupAccessExpiredKey(_ link: String) -> String {
     return "\(GROUP_ACCESS_EXPIRED_PREFIX).\(scope).\(fingerprint)"
 }
 
-private func xauXatReadGroupAccessPolicies() -> [Int64: XauXatGroupAccessPolicy] {
-    guard let value = kcGroupAccessPolicies.get(),
-          let data = value.data(using: .utf8),
-          let policies = try? JSONDecoder().decode([String: XauXatGroupAccessPolicy].self, from: data) else { return [:] }
-    return Dictionary(uniqueKeysWithValues: policies.compactMap { key, value in
-        Int64(key).map { ($0, value) }
-    })
-}
-
-@discardableResult
-private func xauXatWriteGroupAccessPolicies(_ policies: [Int64: XauXatGroupAccessPolicy]) -> Bool {
-    guard !policies.isEmpty else { return kcGroupAccessPolicies.remove() }
-    let encoded = Dictionary(uniqueKeysWithValues: policies.map { (String($0.key), $0.value) })
-    guard let data = try? JSONEncoder().encode(encoded),
-          let value = String(data: data, encoding: .utf8) else { return false }
-    return kcGroupAccessPolicies.set(value)
-}
-
-public func xauXatGroupAccessPolicy(groupId: Int64) -> XauXatGroupAccessPolicy? {
+// Keep the physical Keychain slot stable for the whole read/modify/write.
+// A read or decoding error must never look like an unprotected group.
+private func withGroupPolicies<T>(
+    _ scope: XauXatStorageScope,
+    _ body: (String, [String: XauXatGroupAccessPolicy]) throws -> T
+) throws -> T {
     xauXatGroupAccessPoliciesLock.lock()
     defer { xauXatGroupAccessPoliciesLock.unlock() }
-    return xauXatReadGroupAccessPolicies()[groupId]
+    xauXatStorageRolesLock.lock()
+    defer { xauXatStorageRolesLock.unlock() }
+    let item = scope == .decoy ? kcDecoyGroupAccessPolicies : kcPrimaryGroupAccessPolicies
+    guard let key = xauXatResolvedKeychainName(item.forKey) else { throw VaultStorageError.unavailable }
+    guard let data = try readItemData(forKey: key) else { return try body(key, [:]) }
+    let entries = try JSONDecoder().decode([String: XauXatGroupAccessPolicy].self, from: data)
+    guard entries.allSatisfy({ $0.key == String($0.value.groupId) }) else { throw VaultStorageError.unavailable }
+    return try body(key, entries)
+}
+
+public func xauXatGroupAccessPolicy(groupId: Int64) throws -> XauXatGroupAccessPolicy? {
+    try withGroupPolicies(xauXatStorageScope()) { _, entries in entries[String(groupId)] }
 }
 
 public func xauXatGroupAccessPolicies() -> [XauXatGroupAccessPolicy] {
-    xauXatGroupAccessPoliciesLock.lock()
-    defer { xauXatGroupAccessPoliciesLock.unlock() }
-    return Array(xauXatReadGroupAccessPolicies().values)
+    (try? withGroupPolicies(xauXatStorageScope()) { _, entries in Array(entries.values) }) ?? []
 }
 
-@discardableResult
-public func xauXatSaveGroupAccessPolicy(_ policy: XauXatGroupAccessPolicy) -> Bool {
-    xauXatGroupAccessPoliciesLock.lock()
-    defer { xauXatGroupAccessPoliciesLock.unlock() }
-    var policies = xauXatReadGroupAccessPolicies()
-    policies[policy.groupId] = policy
-    return xauXatWriteGroupAccessPolicies(policies)
-}
-
-@discardableResult
-public func xauXatRemoveGroupAccessPolicy(groupId: Int64) -> Bool {
-    xauXatGroupAccessPoliciesLock.lock()
-    defer { xauXatGroupAccessPoliciesLock.unlock() }
-    var policies = xauXatReadGroupAccessPolicies()
-    policies.removeValue(forKey: groupId)
-    return xauXatWriteGroupAccessPolicies(policies)
+// Reject completions from a previous rotation, expiry task or stale view.
+public func xauXatReplaceGroupAccessPolicy(
+    _ expected: XauXatGroupAccessPolicy?, with replacement: XauXatGroupAccessPolicy?,
+    scope: XauXatStorageScope
+) -> Bool {
+    guard let id = (expected ?? replacement)?.groupId,
+          replacement == nil || replacement?.groupId == id else { return false }
+    do {
+        return try withGroupPolicies(scope) { key, entries in
+            guard scope == xauXatStorageScope(), entries[String(id)] == expected else { return false }
+            var updated = entries
+            updated[String(id)] = replacement
+            if updated.isEmpty { return deleteItem(forKey: key) }
+            return setItemData(try JSONEncoder().encode(updated), forKey: key)
+        }
+    } catch { return false }
 }
 
 @discardableResult

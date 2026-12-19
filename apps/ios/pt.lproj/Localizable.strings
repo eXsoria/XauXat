@@ -121,6 +121,10 @@
 "Protecting this QR code revokes the previous link. Send the code separately." = "Ao protegeres o código QR, a ligação anterior deixa de funcionar. Envia o código de acesso em separado.";
 "Ask a group admin for the access code." = "Pede o código de acesso a um administrador do grupo.";
 "Require access code" = "Exigir código de acesso";
+"Show access code" = "Mostrar código de acesso";
+"Hide access code" = "Ocultar código de acesso";
+"Link protection was interrupted. Revoke the link before creating a new one." = "A proteção da ligação foi interrompida. Revoga a ligação antes de criar outra.";
+"Revoke interrupted link" = "Revogar ligação interrompida";
 "Access code" = "Código de acesso";
 "Copy access code" = "Copiar código de acesso";
 "Revoke link and code" = "Revogar ligação e código";

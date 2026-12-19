@@ -45,6 +45,42 @@ func getDocumentsDirectory() -> URL { testDirectory.appendingPathComponent("docu
 func getLegacyDatabasePath() -> URL { getDocumentsDirectory().appendingPathComponent("mobile_v1") }
 func protectPrivateAppDataFromSystemBackup() -> Bool { true }
 
+func testGroupRotation() throws {
+    setXauXatStorageScope(.primary)
+    let key = "groupAccessPolicies"
+    let pending = XauXatGroupAccessPolicy.pending(groupId: 7, owner: 12)
+    let confirmed = XauXatGroupAccessPolicy(groupId: 7, accessCode: "code", protectedLink: "wrapped",
+                                          rawLinkFingerprint: "link", createdAt: .now)
+    expect(xauXatReplaceGroupAccessPolicy(nil, with: pending, scope: .primary), "reserve before rotation")
+    let restored = try xauXatGroupAccessPolicy(groupId: 7)
+    expect(restored == pending && restored?.pendingOwner == 12, "restart keeps pending owner and token")
+    expect(!xauXatReplaceGroupAccessPolicy(nil, with: confirmed, scope: .primary), "cannot overwrite interrupted rotation")
+    setXauXatStorageScope(.decoy)
+    expect(!xauXatReplaceGroupAccessPolicy(pending, with: confirmed, scope: .primary), "reject stale scope")
+    let other = try xauXatGroupAccessPolicy(groupId: 7)
+    expect(other == nil, "no cross-scope record")
+    setXauXatStorageScope(.primary)
+    failedReads.insert(key)
+    do {
+        _ = try xauXatGroupAccessPolicy(groupId: 7)
+        fatalError("unavailable Keychain treated as unprotected")
+    } catch {}
+    failedReads.remove(key)
+    failedWrites.insert(key)
+    expect(!xauXatReplaceGroupAccessPolicy(pending, with: confirmed, scope: .primary), "failed commit")
+    failedWrites.remove(key)
+    let interrupted = try xauXatGroupAccessPolicy(groupId: 7)
+    expect(interrupted == pending, "failed commit retains pending status")
+    expect(xauXatReplaceGroupAccessPolicy(pending, with: nil, scope: .primary), "cleanup after confirmed revocation")
+    let retry = XauXatGroupAccessPolicy.pending(groupId: 7, owner: 12)
+    expect(xauXatReplaceGroupAccessPolicy(nil, with: retry, scope: .primary), "begin a fresh rotation")
+    expect(!xauXatReplaceGroupAccessPolicy(pending, with: nil, scope: .primary), "old completion cannot remove new reservation")
+    expect(xauXatReplaceGroupAccessPolicy(retry, with: confirmed, scope: .primary), "commit protection")
+    let saved = try xauXatGroupAccessPolicy(groupId: 7)
+    expect(saved == confirmed && saved?.pendingOwner == nil, "existing policy format remains readable")
+    expect(xauXatReplaceGroupAccessPolicy(confirmed, with: nil, scope: .primary), "cleanup test fixture")
+}
+
 var checks = 0
 func expect(_ value: @autoclosure () -> Bool, _ message: String) {
     checks += 1
@@ -289,6 +325,7 @@ func testVaultPINs() throws {
 @main struct KillSwitchTests {
     @MainActor static func main() async throws {
         defer { try? FileManager.default.removeItem(at: testDirectory) }
+        try testGroupRotation()
         try testVaultPINs()
         for documents in [false, true] {
             try newFixture(documents: documents)
