@@ -11,7 +11,7 @@ module Simplex.Chat.Store.NoteFolders where
 import Control.Monad.Except (ExceptT (..), throwError)
 import Control.Monad.IO.Class (liftIO)
 import Data.Time (getCurrentTime)
-import Simplex.Chat.Store.Shared (StoreError (..))
+import Simplex.Chat.Store.Shared (StoreError (..), insertedRowId)
 import Simplex.Chat.Types (NoteFolder (..), NoteFolderId, User (..))
 import Simplex.Messaging.Agent.Protocol (UserId)
 import Simplex.Messaging.Agent.Store.AgentStore (firstRow)
@@ -31,10 +31,18 @@ createNoteFolder db User {userId} = do
     [] -> liftIO $ DB.execute db "INSERT INTO note_folders (user_id) VALUES (?)" (Only userId)
     Only noteFolderId : _ -> throwError $ SENoteFolderAlreadyExists noteFolderId
 
+-- Preserve the first folder as the destination of legacy unqualified commands.
+createAdditionalNoteFolder :: DB.Connection -> User -> ExceptT StoreError IO NoteFolderId
+createAdditionalNoteFolder db user@User {userId} = do
+  _ <- getUserNoteFolderId db user
+  liftIO $ do
+    DB.execute db "INSERT INTO note_folders (user_id) VALUES (?)" (Only userId)
+    insertedRowId db
+
 getUserNoteFolderId :: DB.Connection -> User -> ExceptT StoreError IO NoteFolderId
 getUserNoteFolderId db User {userId} =
   ExceptT . firstRow fromOnly SEUserNoteFolderNotFound $
-    DB.query db "SELECT note_folder_id FROM note_folders WHERE user_id = ?" (Only userId)
+    DB.query db "SELECT note_folder_id FROM note_folders WHERE user_id = ? ORDER BY note_folder_id LIMIT 1" (Only userId)
 
 getNoteFolder :: DB.Connection -> User -> NoteFolderId -> ExceptT StoreError IO NoteFolder
 getNoteFolder db User {userId} noteFolderId =
@@ -43,15 +51,16 @@ getNoteFolder db User {userId} noteFolderId =
       db
       [sql|
         SELECT
-          created_at, updated_at, chat_ts, favorite, unread_chat
-        FROM note_folders
+          created_at, updated_at, chat_ts, favorite, unread_chat,
+          note_folder_id = (SELECT MIN(f.note_folder_id) FROM note_folders f WHERE f.user_id = nf.user_id)
+        FROM note_folders nf
         WHERE user_id = ?
           AND note_folder_id = ?
       |]
       (userId, noteFolderId)
   where
-    toNoteFolder (createdAt, updatedAt, chatTs, BI favorite, BI unread) =
-      NoteFolder {noteFolderId, userId, createdAt, updatedAt, chatTs, favorite, unread}
+    toNoteFolder (createdAt, updatedAt, chatTs, BI favorite, BI unread, primary) =
+      NoteFolder {noteFolderId, primaryVault = Just primary, userId, createdAt, updatedAt, chatTs, favorite, unread}
 
 updateNoteFolderUnreadChat :: DB.Connection -> User -> NoteFolder -> Bool -> IO ()
 updateNoteFolderUnreadChat db User {userId} NoteFolder {noteFolderId} unreadChat = do

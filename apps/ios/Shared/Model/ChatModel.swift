@@ -173,7 +173,7 @@ class ItemsModel: ObservableObject {
     private func authorizeChatOpen(_ chatId: ChatId, open: @escaping () -> Void) {
         // The note folder can still be loading when a link is followed.
         if chatId.hasPrefix(ChatType.local.rawValue) {
-            ChatModel.shared.requestVaultPIN(chatId, authorized: open)
+            ChatModel.shared.requestVaultPIN(chatId, allowFaceID: true, authorized: open)
             return
         }
 

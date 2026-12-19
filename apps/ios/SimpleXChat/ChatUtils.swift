@@ -58,7 +58,11 @@ public func filterChatsToForwardTo<C: ChatLike>(chats: [C], includeLocal: Bool =
     var filteredChats = chats.filter { c in
         c.chatInfo.chatType != .local && canForwardToChat(c.chatInfo)
     }
-    if includeLocal, let privateNotes = chats.first(where: { $0.chatInfo.chatType == .local }) {
+    // The unqualified Share/Forward destination must never follow recency.
+    if includeLocal, let privateNotes = chats.first(where: { chat in
+        if case let .local(folder) = chat.chatInfo { return folder.additionalFolderID == nil }
+        return false
+    }) {
         filteredChats.insert(privateNotes, at: 0)
     }
     return filteredChats

@@ -1,6 +1,24 @@
 import SwiftUI
 import SimpleXChat
 import CryptoKit
+import LocalAuthentication
+
+enum VaultFaceID {
+    static func context() -> LAContext? {
+        let context = LAContext()
+        context.localizedFallbackTitle = ""
+        guard context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil),
+              context.biometryType == .faceID else { return nil }
+        return context
+    }
+
+    static func verify(_ reason: String, completion: @escaping (Data?) -> Void) {
+        guard let context = context() else { completion(nil); return }
+        context.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, localizedReason: reason) { success, _ in
+            DispatchQueue.main.async { completion(success ? context.evaluatedPolicyDomainState : nil) }
+        }
+    }
+}
 
 struct VaultPINRequest: Identifiable {
     let id = UUID()
@@ -21,25 +39,61 @@ struct VaultPINRequest: Identifiable {
     }
 }
 
+extension NoteFolder {
+    func vaultTitle(_ record: VaultPINRecord?) -> String {
+        if let name = record?.vaultName { return name }
+        if let additionalFolderID {
+            return String(format: NSLocalizedString("Vault %lld", comment: "Unnamed vault"), additionalFolderID)
+        }
+        return displayName
+    }
+}
+
 extension ChatModel {
-    var hasVaultPIN: Bool {
-        guard let userID = currentUser?.userId else { return false }
-        return (try? XauXatVaultStorage(userID: userID, scope: xauXatStorageScope()).read()) != nil
+    func vaultRecord(_ folder: NoteFolder) throws -> VaultPINRecord? {
+        guard let userID = currentUser?.userId else { throw CancellationError() }
+        let storage = try XauXatVaultStorage(userID: userID, scope: xauXatStorageScope(),
+                                            additionalFolderID: folder.additionalFolderID)
+        guard let data = try storage.read() else { return nil }
+        return try JSONDecoder().decode(VaultPINRecord.self, from: data)
     }
 
-    func requestVaultPIN(_ chatID: ChatId, change: Bool = false, authorized: @escaping () -> Void) {
+    // Only opening content can use Face ID. Editing credentials and clearing
+    // contents always require the vault's own PIN.
+    func requestVaultPIN(_ chatID: ChatId, change: Bool = false, allowFaceID: Bool = false,
+                         authorized: @escaping () -> Void) {
         guard vaultPINRequest == nil, laRequest == nil, let userID = currentUser?.userId,
               let chat = getChat(chatID), case let .local(folder) = chat.chatInfo,
               folder.ready, !chat.chatInfo.chatDeleted, chatRunning == true else { return }
         let scope = xauXatStorageScope()
         do {
-            let storage = try XauXatVaultStorage(userID: userID, scope: scope)
+            let storage = try XauXatVaultStorage(userID: userID, scope: scope,
+                                                additionalFolderID: folder.additionalFolderID)
             let initialRecord = try storage.read()
+            var saved = try initialRecord.map { try JSONDecoder().decode(VaultPINRecord.self, from: $0) }
+            let canUseFaceID = allowFaceID && !change && saved?.valid == true
+                && saved?.attempts.lockRemaining() == nil && saved?.faceIDState != nil
             let configured = initialRecord != nil
             guard configured || !change else { return }
             let request = VaultPINRequest(userID: userID, scope: scope, chatID: chatID, storage: storage,
-                                          initialRecord: initialRecord, change: change, authorized: authorized, ready: configured)
+                                          initialRecord: initialRecord, change: change, authorized: authorized, ready: configured && !canUseFaceID)
             vaultPINRequest = request
+            if canUseFaceID, let expected = saved?.faceIDState {
+                VaultFaceID.verify(NSLocalizedString("Open vault", comment: "Face ID")) { [weak self] state in
+                    guard let self, self.vaultPINRequest?.id == request.id else { return }
+                    guard request.isCurrent(self), (try? storage.read()) == initialRecord else {
+                        self.vaultPINRequest = nil
+                        return
+                    }
+                    guard state == expected else {
+                        self.vaultPINRequest?.ready = true
+                        return
+                    }
+                    self.vaultPINRequest = nil
+                    authorized()
+                }
+                return
+            }
             guard !configured else { return }
 
             // Existing notes retain their previous protection until setup succeeds.
@@ -199,7 +253,11 @@ struct VaultPINView: View {
             let salt = Data((0..<16).map { _ in UInt8.random(in: .min ... .max) })
             let verifier = try await derive(pin, salt: salt)
             guard request.isCurrent(model) else { cancel(); return }
-            try persist(VaultPINRecord(salt: salt, verifier: verifier))
+            var replacement = VaultPINRecord(salt: salt, verifier: verifier)
+            replacement.vaultName = record?.vaultName
+            replacement.vaultColor = record?.vaultColor
+            replacement.faceIDState = record?.faceIDState
+            try persist(replacement)
             finish()
         }
     }

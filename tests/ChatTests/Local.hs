@@ -18,6 +18,7 @@ chatLocalChatsTests :: SpecWith TestParams
 chatLocalChatsTests = do
   describe "note folders" $ do
     it "create folders, add notes, read, search" testNotes
+    it "isolates multiple vaults within one profile" testMultipleVaults
     it "switch users" testUserNotes
     it "preview pagination for notes" testPreviewsPagination
     it "chat pagination" testChatPagination
@@ -57,6 +58,20 @@ testNotes ps = withNewTestChat ps "alice" aliceProfile $ \alice -> do
   alice ##> "/_update item *1 2 text Greetings."
   alice ##> "/tail *"
   alice <# "* Greetings."
+
+testMultipleVaults :: TestParams -> IO ()
+testMultipleVaults ps = withNewTestChat ps "alice" aliceProfile $ \alice -> do
+  createCCNoteFolder alice
+  alice #$> ("/_create vault 1", chat, [])
+  alice ##> "/_create *2 text second"
+  alice <# "* second"
+  alice >* "original"
+  alice #$> ("/_get chat *1 count=10", chat, [(1, "original")])
+  alice #$> ("/_get chat *2 count=10", chat, [(1, "second")])
+  alice ##> "/clear *"
+  alice <## "notes: all messages are removed"
+  alice #$> ("/_get chat *1 count=10", chat, [])
+  alice #$> ("/_get chat *2 count=10", chat, [(1, "second")])
 
 testUserNotes :: TestParams -> IO ()
 testUserNotes ps = withNewTestChat ps "alice" aliceProfile $ \alice -> do

@@ -1,5 +1,23 @@
 /* Private local vault. Other untranslated labels retain the English source text. */
 "Vault" = "Cofre";
+"Vault %lld" = "Cofre %lld";
+"Open vault" = "Abrir cofre";
+"Add vault" = "Adicionar cofre";
+"Edit vault" = "Editar cofre";
+"Vault options" = "Opções do cofre";
+"Vault name" = "Nome do cofre";
+"Icon color" = "Cor do ícone";
+"Blue" = "Azul";
+"Green" = "Verde";
+"Orange" = "Laranja";
+"Purple" = "Roxo";
+"Pink" = "Rosa";
+"Teal" = "Verde-azulado";
+"Unlock with Face ID" = "Desbloquear com Face ID";
+"Enable Face ID for this vault" = "Ativar Face ID para este cofre";
+"Your vault PIN is still required to change these settings." = "Continuas a precisar do PIN do cofre para alterar estas definições.";
+"Could not save vault settings." = "Não foi possível guardar as definições do cofre.";
+"Could not create vault." = "Não foi possível criar o cofre.";
 "Only you can access this vault." = "Só tu podes aceder a este cofre.";
 "Vault unavailable" = "Cofre indisponível";
 "Your vault is not ready yet." = "O teu cofre ainda não está pronto.";

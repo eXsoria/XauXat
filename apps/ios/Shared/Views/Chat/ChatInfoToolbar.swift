@@ -16,6 +16,13 @@ struct ChatInfoToolbar: View {
     @ObservedObject var chat: Chat
     var imageSize: CGFloat = 32
 
+    private var toolbarName: String {
+        if case let .local(folder) = chat.chatInfo {
+            return folder.vaultTitle(try? m.vaultRecord(folder))
+        }
+        return chat.chatInfo.displayName
+    }
+
     var body: some View {
         let cInfo = chat.chatInfo
         return HStack {
@@ -47,7 +54,7 @@ struct ChatInfoToolbar: View {
                 }
             }
             .padding(.trailing, 4)
-            let t = Text(cInfo.displayName).font(.headline)
+            let t = Text(toolbarName).font(.headline)
             NameWithBadge((cInfo.contact?.verified == true ? contactVerifiedShield + t : t), cInfo.nameBadge, .headline)
                 .lineLimit(1)
                 .if (cInfo.fullName != "" && cInfo.displayName != cInfo.fullName) { v in

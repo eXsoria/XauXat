@@ -1098,19 +1098,152 @@ private struct XauXatRelayNotice: View {
     }
 }
 
+private enum VaultTint: String, CaseIterable {
+    case blue, green, orange, purple, pink, teal
+
+    var color: Color {
+        switch self {
+        case .blue: .blue
+        case .green: .green
+        case .orange: .orange
+        case .purple: .purple
+        case .pink: .pink
+        case .teal: .teal
+        }
+    }
+
+    var label: LocalizedStringKey {
+        switch self {
+        case .blue: "Blue"
+        case .green: "Green"
+        case .orange: "Orange"
+        case .purple: "Purple"
+        case .pink: "Pink"
+        case .teal: "Teal"
+        }
+    }
+}
+
+private struct VaultEditSession: Identifiable {
+    let id = UUID()
+    let userID: Int64
+    let scope: XauXatStorageScope
+    let chatID: ChatId
+    let storage: XauXatVaultStorage
+    let original: Data
+    let record: VaultPINRecord
+}
+
+private struct VaultEditor: View {
+    @EnvironmentObject private var model: ChatModel
+    @EnvironmentObject private var plus: XauXatPlusEntitlements
+    @Binding var editing: VaultEditSession?
+    let session: VaultEditSession
+    @State private var name = ""
+    @State private var tint = VaultTint.blue
+    @State private var faceID = false
+    @State private var saving = false
+    @State private var failed = false
+
+    var body: some View {
+        NavigationView {
+            Form {
+                Section {
+                    TextField("Vault name", text: $name)
+                        .autocorrectionDisabled()
+                        .onChange(of: name) { name = String($0.prefix(40)) }
+                    Picker("Icon color", selection: $tint) {
+                        ForEach(VaultTint.allCases, id: \.self) { choice in
+                            Label { Text(choice.label) } icon: {
+                                Image(systemName: "lock.square.fill").foregroundColor(choice.color)
+                            }
+                            .tag(choice)
+                        }
+                    }
+                }
+                .disabled(!plus.isAuthorized(for: .multipleVaults))
+                Section {
+                    Toggle("Unlock with Face ID", isOn: $faceID)
+                        .disabled(!faceID && (!plus.isAuthorized(for: .multipleVaults) || VaultFaceID.context() == nil))
+                } footer: {
+                    Text("Your vault PIN is still required to change these settings.")
+                }
+            }
+            .navigationTitle("Edit vault")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { editing = nil }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save", action: save).disabled(saving)
+                }
+            }
+            .disabled(saving)
+            .alert("Could not save vault settings.", isPresented: $failed) {
+                Button("OK", role: .cancel) {}
+            }
+            .onAppear {
+                name = session.record.vaultName ?? ""
+                tint = VaultTint(rawValue: session.record.vaultColor ?? "") ?? .blue
+                faceID = session.record.faceIDState != nil
+            }
+        }
+        .navigationViewStyle(.stack)
+    }
+
+    private func save() {
+        saving = true
+        if faceID {
+            VaultFaceID.verify(NSLocalizedString("Enable Face ID for this vault", comment: "Vault")) { state in
+                guard let state else { saving = false; failed = true; return }
+                persist(state)
+            }
+        } else {
+            persist(nil)
+        }
+    }
+
+    private func persist(_ state: Data?) {
+        defer { saving = false }
+        guard editing?.id == session.id, model.currentUser?.userId == session.userID,
+              session.scope == xauXatStorageScope(), model.chatRunning == true,
+              model.getChat(session.chatID)?.chatInfo.chatType == .local,
+              UIApplication.shared.applicationState != .background else { editing = nil; return }
+        var record = session.record
+        if plus.isAuthorized(for: .multipleVaults) {
+            let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+            record.vaultName = trimmed.isEmpty ? nil : trimmed
+            record.vaultColor = tint.rawValue
+        } else if state != nil {
+            failed = true
+            return
+        }
+        // A lapsed subscription must never prevent revoking biometric access.
+        record.faceIDState = state
+        do {
+            try session.storage.replace(session.original, with: JSONEncoder().encode(record))
+            model.objectWillChange.send()
+            editing = nil
+        } catch { failed = true }
+    }
+}
+
 private struct XauXatNotesView: View {
     @EnvironmentObject private var chatModel: ChatModel
-    @State private var hasPIN = false
+    @EnvironmentObject private var plus: XauXatPlusEntitlements
+    @Environment(\.scenePhase) private var phase
+    @State private var editing: VaultEditSession?
+    @State private var creating = false
+    @State private var showPlus = false
     let palette: XauXatPalette
 
-    private var privateNotes: Chat? {
-        chatModel.chats.first { chat in
-            guard !chat.chatInfo.chatDeleted else { return false }
-            if case let .local(noteFolder) = chat.chatInfo {
-                return noteFolder.ready
-            }
-            return false
-        }
+    private var folders: [NoteFolder] {
+        chatModel.chats.compactMap { chat -> NoteFolder? in
+            guard case let .local(folder) = chat.chatInfo, folder.ready,
+                  !chat.chatInfo.chatDeleted else { return nil }
+            return folder
+        }.sorted { $0.noteFolderId < $1.noteFolderId }
     }
 
     var body: some View {
@@ -1122,77 +1255,125 @@ private struct XauXatNotesView: View {
                 .padding(.horizontal, 22)
                 .padding(.top, 4)
                 .padding(.bottom, 18)
-
-            if let privateNotes {
-                Button {
-                    ItemsModel.shared.loadOpenChat(privateNotes.id)
-                } label: {
-                    HStack(spacing: 14) {
-                        Image(systemName: "lock.square.fill")
-                            .font(.system(size: 19, weight: .medium))
-                            .foregroundStyle(palette.ivoryInk)
-                            .frame(width: 50, height: 50)
-                            .background(palette.ivory, in: Circle())
-
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text("Vault")
-                                .font(.system(size: 16, weight: .semibold))
-                                .foregroundStyle(palette.ink)
-
-                            Text("Only you can access this vault.")
-                                .font(.system(size: 13.5, weight: .regular))
-                                .foregroundStyle(palette.muted)
+            if folders.isEmpty {
+                Text("Vault unavailable")
+                    .foregroundStyle(palette.muted)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ScrollView {
+                    LazyVStack(spacing: 4) {
+                        ForEach(folders) { folder in
+                            vaultRow(folder, record: try? chatModel.vaultRecord(folder))
                         }
-
-                        Spacer()
-
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(palette.faint)
-                    }
-                    .padding(.vertical, 12)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .disabled(chatModel.chatRunning != true)
-                .padding(.horizontal, 22)
-
-                if hasPIN {
-                    Button {
-                        chatModel.requestVaultPIN(privateNotes.id, change: true) {}
-                    } label: {
-                        Label("Change vault PIN", systemImage: "key")
-                            .font(.subheadline)
-                            .foregroundStyle(palette.ink)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.vertical, 14)
-                            .contentShape(Rectangle())
+                        Button {
+                            if plus.isAuthorized(for: .multipleVaults) {
+                                creating = true
+                                Task { await createVault() }
+                            } else {
+                                showPlus = true
+                            }
+                        } label: {
+                            Label("Add vault", systemImage: "plus.circle")
+                                .font(.headline)
+                                .foregroundStyle(palette.ink)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.vertical, 16)
+                        }
                     }
                     .buttonStyle(.plain)
-                    .disabled(chatModel.chatRunning != true)
                     .padding(.horizontal, 22)
+                    .disabled(creating || chatModel.vaultPINRequest != nil || chatModel.chatRunning != true)
                 }
-                Spacer()
-            } else {
-                VStack(spacing: 10) {
-                    Image(systemName: "lock.square.fill")
-                        .font(.system(size: 28, weight: .regular))
-                        .foregroundStyle(palette.muted)
-
-                    Text("Vault unavailable")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(palette.ink)
-
-                    Text("Your vault is not ready yet.")
-                        .font(.system(size: 14))
-                        .foregroundStyle(palette.muted)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .onAppear { hasPIN = chatModel.hasVaultPIN }
-        .onChange(of: chatModel.currentUser?.userId) { _ in hasPIN = chatModel.hasVaultPIN }
-        .onChange(of: chatModel.vaultPINRequest?.id) { _ in hasPIN = chatModel.hasVaultPIN }
+        .sheet(item: $editing) { session in VaultEditor(editing: $editing, session: session) }
+        .sheet(isPresented: $showPlus) { NavigationView { XauXatPlusView() } }
+        .onChange(of: chatModel.currentUser?.userId) { _ in editing = nil }
+        .onChange(of: phase) { if $0 == .background { editing = nil } }
+    }
+
+    private func vaultRow(_ folder: NoteFolder, record: VaultPINRecord?) -> some View {
+        HStack(spacing: 12) {
+            Button {
+                ItemsModel.shared.loadOpenChat(folder.id)
+            } label: {
+                HStack(spacing: 14) {
+                    let tint = record?.vaultColor.flatMap(VaultTint.init(rawValue:))?.color
+                    Image(systemName: "lock.square.fill")
+                        .font(.system(size: 19, weight: .medium))
+                        .foregroundStyle(tint ?? palette.ivoryInk)
+                        .frame(width: 50, height: 50)
+                        .background(tint?.opacity(0.16) ?? palette.ivory, in: Circle())
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(folder.vaultTitle(record))
+                            .font(.headline)
+                            .foregroundStyle(palette.ink)
+                            .lineLimit(1)
+                        if record?.faceIDState != nil {
+                            Label("Face ID", systemImage: "faceid")
+                                .font(.subheadline)
+                                .foregroundStyle(palette.muted)
+                        } else {
+                            Text("Only you can access this vault.")
+                                .font(.subheadline)
+                                .foregroundStyle(palette.muted)
+                        }
+                    }
+                    Spacer()
+                }
+                .padding(.vertical, 12)
+                .contentShape(Rectangle())
+            }
+            Menu {
+                Button {
+                    if plus.isAuthorized(for: .multipleVaults) || record?.faceIDState != nil {
+                        edit(folder)
+                    } else { showPlus = true }
+                } label: { Label("Edit vault", systemImage: "pencil") }
+                if record != nil {
+                    Button {
+                        chatModel.requestVaultPIN(folder.id, change: true) {}
+                    } label: { Label("Change vault PIN", systemImage: "key") }
+                }
+            } label: {
+                Image(systemName: "ellipsis").foregroundStyle(palette.ink).frame(width: 44, height: 44)
+            }
+            .accessibilityLabel("Vault options")
+        }
+    }
+
+    @MainActor private func createVault() async {
+        defer { creating = false }
+        guard let userID = chatModel.currentUser?.userId else { return }
+        let scope = xauXatStorageScope()
+        do {
+            // Resume setup if the user cancelled PIN enrollment last time.
+            for folder in folders where folder.additionalFolderID != nil {
+                if try chatModel.vaultRecord(folder) == nil { edit(folder); return }
+            }
+            let chat = try await apiCreateVault(userID: userID, scope: scope)
+            guard chatModel.currentUser?.userId == userID, xauXatStorageScope() == scope,
+                  chatModel.chatRunning == true, case let .local(folder) = chat.chatInfo else { return }
+            if chatModel.getChat(chat.id) == nil { chatModel.addChat(chat) }
+            if phase == .active { edit(folder) }
+        } catch {
+            AlertManager.shared.showAlert(mkAlert(title: "Could not create vault."))
+        }
+    }
+
+    private func edit(_ folder: NoteFolder) {
+        chatModel.requestVaultPIN(folder.id) {
+            guard let userID = chatModel.currentUser?.userId else { return }
+            let scope = xauXatStorageScope()
+            do {
+                let storage = try XauXatVaultStorage(userID: userID, scope: scope,
+                                                    additionalFolderID: folder.additionalFolderID)
+                guard let original = try storage.read() else { throw CancellationError() }
+                let record = try JSONDecoder().decode(VaultPINRecord.self, from: original)
+                editing = VaultEditSession(userID: userID, scope: scope, chatID: folder.id,
+                                           storage: storage, original: original, record: record)
+            } catch { chatModel.showVaultError() }
+        }
     }
 }
 

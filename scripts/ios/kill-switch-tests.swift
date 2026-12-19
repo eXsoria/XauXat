@@ -242,6 +242,27 @@ func testVaultPINs() throws {
     try b.replace(nil, with: initial)
     try decoy.replace(nil, with: initial)
 
+    let extra = try XauXatVaultStorage(userID: 1, scope: .primary, additionalFolderID: 2)
+    let third = try XauXatVaultStorage(userID: 1, scope: .primary, additionalFolderID: 3)
+    let otherExtra = try XauXatVaultStorage(userID: 2, scope: .primary, additionalFolderID: 2)
+    let decoyExtra = try XauXatVaultStorage(userID: 1, scope: .decoy, additionalFolderID: 2)
+    var configuration = record
+    configuration.vaultName = "Work"
+    configuration.vaultColor = "blue"
+    configuration.faceIDState = Data([3, 5, 7])
+    let configured = try JSONEncoder().encode(configuration)
+    try extra.replace(nil, with: configured)
+    let untouchedExtra = try third.read()
+    let untouchedProfile = try otherExtra.read()
+    let untouchedScope = try decoyExtra.read()
+    expect(untouchedExtra == nil && untouchedProfile == nil && untouchedScope == nil,
+           "additional vault keys are scoped to folder, user and database")
+    try third.replace(nil, with: initial)
+    try otherExtra.replace(nil, with: configured)
+    try decoyExtra.replace(nil, with: configured)
+    let legacy = try a.read()
+    expect(legacy == initial, "primary vault still uses the original record")
+
     var previous = initial
     let now = Date(timeIntervalSince1970: 12345)
     for _ in 1...3 {
@@ -273,9 +294,20 @@ func testVaultPINs() throws {
     }
     failedReads = []
     try a.replace(previous, with: nil)
+    let independent = try extra.read()
+    expect(independent == configured, "PIN changes and lockouts do not cross vaults")
+    try a.removeDeletedProfile()
+    let removedExtra = try extra.read()
+    let removedThird = try third.read()
+    let keptExtra = try otherExtra.read()
+    expect(removedExtra == nil && removedThird == nil && keptExtra == configured,
+           "removing a profile clears all and only its vaults")
     let other = try b.read()
     expect(other == initial, "deleting one profile keeps the other vault")
     xauXatRemoveVaultPINs(.primary)
+    let clearedExtra = try otherExtra.read()
+    let preservedExtra = try decoyExtra.read()
+    expect(clearedExtra == nil && preservedExtra == configured, "scope cleanup covers additional vaults")
     let removed = try b.read()
     let kept = try decoy.read()
     expect(removed == nil && kept == initial, "scope cleanup preserves the alternate vault")

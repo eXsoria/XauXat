@@ -89,6 +89,9 @@ struct VaultPINRecord: Codable {
     let salt: Data
     let verifier: Data
     var attempts = XauXatPINAttemptState()
+    var vaultName: String?
+    var vaultColor: String?
+    var faceIDState: Data?
 
     var valid: Bool { salt.count == 16 && verifier.count == 32 }
 

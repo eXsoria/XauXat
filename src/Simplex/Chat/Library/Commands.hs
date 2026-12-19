@@ -636,6 +636,11 @@ processChatCommand cxt nm = \case
   ExecAgentStoreSQL query -> CRSQLResult <$> withAgent (`execAgentStoreSQL` query)
   APISaveAppSettings as -> withFastStore' (`saveAppSettings` as) >> ok_
   APIGetAppSettings platformDefaults -> CRAppSettings <$> withFastStore' (`getAppSettings` platformDefaults)
+  APICreateNoteFolder userId -> withUserId userId $ \user -> do
+    (chat, navInfo) <- withFastStore $ \db -> do
+      folderId <- createAdditionalNoteFolder db user
+      getLocalChat db user folderId Nothing (CPLast 1) Nothing
+    pure $ CRApiChat user (AChat SCTLocal chat) navInfo
   APIGetChatTags userId -> withUserId' userId $ \user -> do
     tags <- withFastStore' (`getUserChatTags` user)
     pure $ CRChatTags user tags
@@ -5478,6 +5483,7 @@ chatCommandP =
       "/_get items " *> (APIGetChatItems <$> chatPaginationP <*> optional (" search=" *> textP)),
       "/_get item info " *> (APIGetChatItemInfo <$> chatRefP <* A.space <*> A.decimal),
       "/_send " *> (APISendMessages <$> sendRefP <*> liveMessageP <*> sendMessageTTLP <*> signMessagesP <*> (" json " *> jsonP <|> " text " *> composedMessagesTextP)),
+      "/_create vault " *> (APICreateNoteFolder <$> A.decimal),
       "/_create tag " *> (APICreateChatTag <$> jsonP),
       "/_tags " *> (APISetChatTags <$> chatRefP <*> optional _strP),
       "/_delete tag " *> (APIDeleteChatTag <$> A.decimal),
