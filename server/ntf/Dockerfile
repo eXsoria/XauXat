@@ -27,7 +27,9 @@ RUN git clone --filter=blob:none https://github.com/eXsoria/simplexmq.git /src/s
     && test -f /src/simplexmq/cbits/libbbs/CMakeLists.txt
 
 WORKDIR /src/simplexmq
-RUN cabal update \
+# GHCup already fetches the signed Hackage index. Keep the project's
+# pinned index-state and only fetch here if the bootstrap skipped it.
+RUN (test -s /root/.cabal/packages/hackage.haskell.org/01-index.tar || cabal update) \
     && cabal build -fserver_postgres exe:ntf-server \
     && install -D -m 0755 "$(cabal list-bin -fserver_postgres exe:ntf-server)" /out/ntf-server
 
