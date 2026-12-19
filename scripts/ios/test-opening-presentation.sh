@@ -336,6 +336,15 @@ struct NetworkInfo { var online = true }
 func isXauXatTorReady() -> Bool { false }
 '''
 ui += '\n' + declaration(sheet, 'struct XauXatAppSwitcherProtection: ViewModifier')
+ui += '\n' + declaration(content, 'struct XauXatMask: View')
+home = (root / 'apps/ios/Shared/Views/XauXatHomeView.swift').read_text()
+assert 'showsMask: tab != .settings,' in declaration(home, 'struct XauXatHomeView: View')
+ui += '\nlet xauXatDarkBackground = Color.black\n'
+ui += '\nextension Color { init(_ argb: UInt32) { self = .black } }\n'
+for marker in ['private struct XauXatPalette', 'private enum XauXatTab:',
+               'private struct XauXatNavigationSurface:', 'private struct XauXatHeader:',
+               'private struct XauXatBottomNavigation:']:
+    ui += '\n' + declaration(home, marker)
 ui += '\n' + declaration(content, 'struct XauXatOpeningView: View')
 ui += '''
 struct OpeningUsage: View {

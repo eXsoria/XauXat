@@ -719,6 +719,7 @@ struct XauXatHomeView: View {
             VStack(spacing: 0) {
                 XauXatHeader(
                     palette: palette,
+                    showsMask: tab != .settings,
                     action: (tab == .settings || tab == .notes)
                         ? nil
                         : { showNewChatSheet = true },
@@ -815,42 +816,73 @@ struct XauXatHomeView: View {
     }
 }
 
+private struct XauXatNavigationSurface: ViewModifier {
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+    let palette: XauXatPalette
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if reduceTransparency || contrast == .increased {
+            content.background(palette.surface, in: Capsule())
+                .overlay(Capsule().stroke(palette.muted, lineWidth: 1).allowsHitTesting(false))
+        } else {
+            #if compiler(>=6.2)
+            if #available(iOS 26.0, *) {
+                content.glassEffect(.regular, in: Capsule())
+            } else {
+                content.background(.regularMaterial, in: Capsule())
+            }
+            #else
+            content.background(.regularMaterial, in: Capsule())
+            #endif
+        }
+    }
+}
+
 private struct XauXatHeader: View {
     let palette: XauXatPalette
+    let showsMask: Bool
     let action: (() -> Void)?
     let qrAction: (() -> Void)?
 
     var body: some View {
         HStack {
+            if showsMask {
+                XauXatMask(accent: palette.ivory, eyeColor: palette.ink, compact: true)
+            }
             Spacer()
 
-            HStack(spacing: 14) {
-                if let qrAction {
-                    Button(action: qrAction) {
-                        Image(systemName: "qrcode.viewfinder")
-                            .font(.system(size: 23, weight: .medium))
-                            .foregroundStyle(palette.ink)
-                            .frame(width: 32, height: 32)
+            if qrAction != nil || action != nil {
+                HStack(spacing: 0) {
+                    if let qrAction {
+                        Button(action: qrAction) {
+                            Image(systemName: "qrcode.viewfinder")
+                                .font(.system(size: 22, weight: .medium))
+                                .foregroundStyle(palette.ink)
+                                .frame(width: 44, height: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .accessibilityLabel("Scan QR code")
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Scan QR code")
-                }
 
-                if let action {
-                    Button(action: action) {
-                        Image(systemName: "plus")
-                            .font(.system(size: 17, weight: .semibold))
-                            .foregroundStyle(palette.ivoryInk)
-                            .frame(width: 32, height: 32)
-                            .background(palette.ivory, in: Circle())
+                    if let action {
+                        Button(action: action) {
+                            Image(systemName: "plus")
+                                .font(.system(size: 17, weight: .semibold))
+                                .foregroundStyle(palette.ivoryInk)
+                                .frame(width: 32, height: 32)
+                                .background(palette.ivory, in: Circle())
+                                .frame(width: 44, height: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .accessibilityLabel("New conversation")
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("New conversation")
                 }
+                .buttonStyle(.plain)
+                .modifier(XauXatNavigationSurface(palette: palette))
             }
-            .offset(y: 7)
         }
-        .frame(height: 38)
+        .frame(height: 48)
         .padding(.horizontal, 22)
         .background(palette.background)
     }
@@ -3315,7 +3347,8 @@ private struct XauXatBottomNavigation: View {
                     .foregroundStyle(
                         selected ? palette.ink : palette.muted
                     )
-                    .frame(maxWidth: .infinity, minHeight: 58)
+                    .frame(maxWidth: .infinity, minHeight: 54)
+                    .background(selected ? palette.ivory.opacity(0.13) : Color.clear, in: Capsule())
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -3325,13 +3358,10 @@ private struct XauXatBottomNavigation: View {
                 )
             }
         }
-        .padding(.top, 3)
-        .background(palette.background)
-        .overlay(alignment: .top) {
-            Rectangle()
-                .fill(palette.line.opacity(0.65))
-                .frame(height: 0.5)
-        }
+        .padding(4)
+        .modifier(XauXatNavigationSurface(palette: palette))
+        .padding(.horizontal, 12)
+        .padding(.vertical, 4)
     }
 }
 

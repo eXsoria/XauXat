@@ -686,11 +686,6 @@ struct XauXatOpeningView: View {
         }
     }
 
-    @State private var gazeX: CGFloat = 0
-    @State private var gazeY: CGFloat = 0
-    @State private var blinking = false
-    @State private var animationTask: Task<Void, Never>?
-
     @State private var loadingMessageIndex = 0
     @State private var messageTask: Task<Void, Never>?
 
@@ -778,37 +773,7 @@ struct XauXatOpeningView: View {
                 .ignoresSafeArea()
 
             VStack(spacing: 22) {
-                ZStack {
-                    // Os olhos são desenhados primeiro para ficarem
-                    // fisicamente atrás da máscara.
-                    HStack(spacing: 39) {
-                        // Olho do lado esquerdo do ecrã.
-                        eye
-                            .offset(
-                                x: adjustedLeftEyeX,
-                                y: gazeY
-                            )
-
-                        // Olho do lado direito do ecrã.
-                        // Movimento para dentro ligeiramente limitado
-                        // para acompanhar melhor a abertura da máscara.
-                        eye
-                            .offset(
-                                x: adjustedRightEyeX,
-                                y: gazeY
-                            )
-                    }
-                    .offset(y: -2)
-
-                    // A máscara fica à frente dos olhos.
-                    Image("xauxat-mask")
-                        .renderingMode(.template)
-                        .resizable()
-                        .scaledToFit()
-                        .foregroundStyle(openingAccent)
-                        .frame(width: 132, height: 104)
-                }
-                .frame(width: 150, height: 116)
+                XauXatMask(accent: openingAccent, eyeColor: openingEye)
 
                 Text(verbatim: "xauxat")
                     .font(.custom("Courier", size: 25).weight(.bold))
@@ -875,14 +840,11 @@ struct XauXatOpeningView: View {
             Text(refreshError)
         }
         .onAppear {
-            startEyeAnimation()
             if showsProgress { startLoadingMessages() }
         }
         .onDisappear {
             refreshTask?.cancel()
             refreshTask = nil
-            animationTask?.cancel()
-            animationTask = nil
 
             messageTask?.cancel()
             messageTask = nil
@@ -903,9 +865,84 @@ struct XauXatOpeningView: View {
         }
     }
 
+    private func startLoadingMessages() {
+        messageTask?.cancel()
+
+        loadingMessageIndex = 0
+
+        messageTask = Task { @MainActor in
+            // Num arranque rápido só aparece o estado da ligação Tor.
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
+
+            while !Task.isCancelled {
+                loadingMessageIndex =
+                    (loadingMessageIndex + 1) % loadingMessages.count
+
+                // Tempo para ler antes da próxima mensagem.
+                try? await Task.sleep(nanoseconds: 4_000_000_000)
+            }
+        }
+    }
+}
+
+// Both sizes use the original opening artwork and pupil coordinates.
+struct XauXatMask: View {
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let accent: Color
+    let eyeColor: Color
+    var compact = false
+
+    @State private var gazeX: CGFloat = 0
+    @State private var gazeY: CGFloat = 0
+    @State private var blinking = false
+
+    var body: some View {
+        let scale: CGFloat = compact ? 0.30 : 1
+        let animate = scenePhase == .active && !reduceMotion
+        ZStack {
+            // Os olhos são desenhados primeiro para ficarem
+            // fisicamente atrás da máscara.
+            HStack(spacing: 39) {
+                // Olho do lado esquerdo do ecrã.
+                eye
+                    .offset(
+                        x: adjustedLeftEyeX,
+                        y: gazeY
+                    )
+
+                // Olho do lado direito do ecrã.
+                // Movimento para dentro ligeiramente limitado
+                // para acompanhar melhor a abertura da máscara.
+                eye
+                    .offset(
+                        x: adjustedRightEyeX,
+                        y: gazeY
+                    )
+            }
+            .offset(y: -2)
+
+            // A máscara fica à frente dos olhos.
+            Image("xauxat-mask")
+                .renderingMode(.template)
+                .resizable()
+                .scaledToFit()
+                .foregroundStyle(accent)
+                .frame(width: 132, height: 104)
+        }
+        .frame(width: 150, height: 116)
+        .scaleEffect(scale)
+        .frame(width: 150 * scale, height: 116 * scale)
+        .accessibilityHidden(true)
+        .allowsHitTesting(false)
+        .task(id: animate) {
+            await animateEyes(enabled: animate)
+        }
+    }
+
     private var eye: some View {
         Capsule()
-            .fill(openingEye)
+            .fill(eyeColor)
             .frame(
                 width: 9,
                 height: blinking ? 2 : 9
@@ -934,102 +971,79 @@ struct XauXatOpeningView: View {
         return gazeX
     }
 
-    private func startLoadingMessages() {
-        messageTask?.cancel()
-
-        loadingMessageIndex = 0
-
-        messageTask = Task { @MainActor in
-            // Num arranque rápido só aparece o estado da ligação Tor.
-            try? await Task.sleep(nanoseconds: 3_000_000_000)
-
-            while !Task.isCancelled {
-                loadingMessageIndex =
-                    (loadingMessageIndex + 1) % loadingMessages.count
-
-                // Tempo para ler antes da próxima mensagem.
-                try? await Task.sleep(nanoseconds: 4_000_000_000)
-            }
-        }
-    }
-
-    private func startEyeAnimation() {
-        animationTask?.cancel()
-
+    @MainActor
+    private func animateEyes(enabled: Bool) async {
         gazeX = 0
         gazeY = 0
         blinking = false
+        guard enabled else { return }
+        // Alterna a direção em cada ciclo.
+        var startsLeft = true
 
-        animationTask = Task { @MainActor in
+        while !Task.isCancelled {
 
-            // Alterna a direção em cada ciclo.
-            var startsLeft = true
+            // Olhar em frente.
+            try? await Task.sleep(nanoseconds: compact ? 6_000_000_000 : 900_000_000)
+            if Task.isCancelled { break }
 
-            while !Task.isCancelled {
+            // Blink normal no centro.
+            await blink()
+            if Task.isCancelled { break }
 
-                // Olhar em frente.
-                try? await Task.sleep(nanoseconds: 900_000_000)
-                if Task.isCancelled { break }
+            // Continua imóvel durante algum tempo.
+            try? await Task.sleep(nanoseconds: 1_250_000_000)
+            if Task.isCancelled { break }
 
-                // Blink normal no centro.
-                await blink()
-                if Task.isCancelled { break }
+            // Primeiro lado deste ciclo.
+            let firstX: CGFloat = startsLeft ? -4 : 4
+            let firstY: CGFloat = startsLeft ? -0.5 : 0.4
 
-                // Continua imóvel durante algum tempo.
-                try? await Task.sleep(nanoseconds: 1_250_000_000)
-                if Task.isCancelled { break }
-
-                // Primeiro lado deste ciclo.
-                let firstX: CGFloat = startsLeft ? -4 : 4
-                let firstY: CGFloat = startsLeft ? -0.5 : 0.4
-
-                withAnimation(.easeInOut(duration: 0.28)) {
-                    gazeX = firstX
-                    gazeY = firstY
-                }
-
-                try? await Task.sleep(nanoseconds: 620_000_000)
-                if Task.isCancelled { break }
-
-                // Cruza diretamente para o lado oposto.
-                let secondX: CGFloat = startsLeft ? 4 : -4
-                let secondY: CGFloat = startsLeft ? 0.4 : -0.5
-
-                withAnimation(.easeInOut(duration: 0.34)) {
-                    gazeX = secondX
-                    gazeY = secondY
-                }
-
-                try? await Task.sleep(nanoseconds: 700_000_000)
-                if Task.isCancelled { break }
-
-                // Blink enquanto olha para o segundo lado.
-                await blink()
-                if Task.isCancelled { break }
-
-                try? await Task.sleep(nanoseconds: 300_000_000)
-                if Task.isCancelled { break }
-
-                // Volta suavemente ao centro.
-                withAnimation(.easeInOut(duration: 0.28)) {
-                    gazeX = 0
-                    gazeY = 0
-                }
-
-                // Fica bastante tempo imóvel no centro.
-                try? await Task.sleep(nanoseconds: 1_450_000_000)
-                if Task.isCancelled { break }
-
-                // Novo blink no centro.
-                await blink()
-                if Task.isCancelled { break }
-
-                try? await Task.sleep(nanoseconds: 1_100_000_000)
-                if Task.isCancelled { break }
-
-                // Próximo ciclo começa pelo lado oposto.
-                startsLeft.toggle()
+            withAnimation(.easeInOut(duration: 0.28)) {
+                gazeX = firstX
+                gazeY = firstY
             }
+
+            try? await Task.sleep(nanoseconds: 620_000_000)
+            if Task.isCancelled { break }
+
+            // Cruza diretamente para o lado oposto.
+            let secondX: CGFloat = startsLeft ? 4 : -4
+            let secondY: CGFloat = startsLeft ? 0.4 : -0.5
+
+            withAnimation(.easeInOut(duration: 0.34)) {
+                gazeX = secondX
+                gazeY = secondY
+            }
+
+            try? await Task.sleep(nanoseconds: 700_000_000)
+            if Task.isCancelled { break }
+
+            // Blink enquanto olha para o segundo lado.
+            await blink()
+            if Task.isCancelled { break }
+
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            if Task.isCancelled { break }
+
+            // Volta suavemente ao centro.
+            withAnimation(.easeInOut(duration: 0.28)) {
+                gazeX = 0
+                gazeY = 0
+            }
+
+            // Fica bastante tempo imóvel no centro.
+            try? await Task.sleep(nanoseconds: compact ? 10_000_000_000 : 1_450_000_000)
+            if Task.isCancelled { break }
+
+            // Novo blink no centro.
+            await blink()
+            if Task.isCancelled { break }
+
+            try? await Task.sleep(nanoseconds: 1_100_000_000)
+            if Task.isCancelled { break }
+
+            // Próximo ciclo começa pelo lado oposto.
+            startsLeft.toggle()
         }
     }
 
