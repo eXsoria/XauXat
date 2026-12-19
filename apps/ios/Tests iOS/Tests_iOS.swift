@@ -107,6 +107,19 @@ class Tests_iOS: XCTestCase {
         XCTAssertFalse(rules.summary().contains("111111"))
     }
 
+    func testAppUnlockDefaultsToLockEvenWhenErasureIsAvailable() {
+        for allowed in [false, true] {
+            for requested in [false, true] {
+                let policy = XauXatPINFailurePolicy.appUnlock(eraseRequested: requested, eraseAllowed: allowed)
+                var state = XauXatPINAttemptState()
+                XCTAssertEqual(state.recordFailure(policy: policy), .retry(remainingAttempts: 2))
+                XCTAssertEqual(state.recordFailure(policy: policy), .retry(remainingAttempts: 1))
+                let expected: XauXatPINFailureOutcome = requested && allowed ? .destroy : .locked(remaining: 3_600)
+                XCTAssertEqual(state.recordFailure(policy: policy), expected)
+            }
+        }
+    }
+
     func testPINAttemptPolicyLocksAfterThirdFailure() {
         let now = Date(timeIntervalSince1970: 10_000)
         var state = XauXatPINAttemptState()

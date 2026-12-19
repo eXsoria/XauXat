@@ -10,6 +10,11 @@ import Foundation
 enum XauXatPINFailurePolicy: Equatable {
     case lock
     case destroy
+
+    // App Lock and the unlock screen must agree, including after Plus expires.
+    static func appUnlock(eraseRequested: Bool, eraseAllowed: Bool) -> Self {
+        eraseRequested && eraseAllowed ? .destroy : .lock
+    }
 }
 
 enum XauXatPINFailureOutcome: Equatable {

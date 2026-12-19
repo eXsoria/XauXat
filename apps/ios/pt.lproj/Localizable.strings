@@ -109,3 +109,10 @@
 "Done" = "Concluído";
 "Cancel" = "Cancelar";
 "Off" = "Desativado";
+"Enable automatic erasure" = "Ativar eliminação automática";
+"After 3 incorrect app PINs" = "Após 3 tentativas erradas do PIN da app";
+"Erase all XauXat data on this device" = "Apagar todos os dados do XauXat neste dispositivo";
+"By default, XauXat blocks PIN entry for 1 hour and keeps your data." = "Por predefinição, o XauXat bloqueia novas tentativas durante 1 hora e mantém os teus dados.";
+"Erasing is on. The third incorrect PIN permanently destroys all local encryption keys, including those for the decoy profile. This cannot be undone." = "Eliminação ativa. O terceiro PIN errado destrói de forma irreversível todas as chaves de encriptação locais, incluindo as do perfil de disfarce.";
+"Destroy all data after 3 failed PINs?" = "Eliminar todos os dados após 3 PINs errados?";
+"The third incorrect PIN will permanently destroy every local encryption key, including any decoy environment. XauXat cannot recover the data." = "O terceiro PIN errado destruirá todas as chaves de encriptação locais, incluindo as do perfil de disfarce. O XauXat não pode recuperar os dados.";

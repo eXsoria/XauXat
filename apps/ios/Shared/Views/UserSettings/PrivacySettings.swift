@@ -531,24 +531,27 @@ struct SimplexLockView: View {
                 if performLA && laMode == .passcode {
                     Section {
                         if plusEntitlements.isAuthorized(for: .duressPIN) {
-                            Toggle("Destroy data after 3 failed PINs", isOn: destroyAfterFailedAttemptsBinding)
+                            Toggle("Erase all XauXat data on this device", isOn: destroyAfterFailedAttemptsBinding)
                         } else {
                             NavigationLink {
                                 XauXatPlusView()
                                     .navigationTitle("XauXat Plus")
                                     .navigationBarTitleDisplayMode(.inline)
                             } label: {
-                                XauXatPlusLockedLabel(title: "Destroy data after 3 failed PINs", systemImage: "exclamationmark.shield")
+                                XauXatPlusLockedLabel(title: "Erase all XauXat data on this device", systemImage: "exclamationmark.shield")
                             }
                         }
                     } header: {
-                        Text("Failed PIN attempts")
+                        Text("After 3 incorrect app PINs")
                             .foregroundColor(theme.colors.secondary)
                     } footer: {
-                        if destroyAfterFailedAttempts && plusEntitlements.isAuthorized(for: .duressPIN) {
-                            Text("The third incorrect PIN permanently destroys all local encryption keys. Recovery is impossible.")
+                        if XauXatPINFailurePolicy.appUnlock(
+                            eraseRequested: destroyAfterFailedAttempts,
+                            eraseAllowed: plusEntitlements.isAuthorized(for: .duressPIN)
+                        ) == .destroy {
+                            Text("Erasing is on. The third incorrect PIN permanently destroys all local encryption keys, including those for the decoy profile. This cannot be undone.")
                         } else {
-                            Text("After the third incorrect PIN, XauXat blocks all new attempts for one hour.")
+                            Text("By default, XauXat blocks PIN entry for 1 hour and keeps your data.")
                         }
                     }
                 }
@@ -718,7 +721,10 @@ struct SimplexLockView: View {
                 return Alert(
                     title: Text("Destroy all data after 3 failed PINs?"),
                     message: Text("The third incorrect PIN will permanently destroy every local encryption key, including any decoy environment. XauXat cannot recover the data."),
-                    primaryButton: .destructive(Text("Enable")) { destroyAfterFailedAttempts = true },
+                    primaryButton: .destructive(Text("Enable automatic erasure")) {
+                        guard performLA, laMode == .passcode, plusEntitlements.isAuthorized(for: .duressPIN) else { return }
+                        destroyAfterFailedAttempts = true
+                    },
                     secondaryButton: .cancel()
                 )
             }
