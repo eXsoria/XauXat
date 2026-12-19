@@ -3064,10 +3064,18 @@ private struct XauXatNotificationsView: View {
 
                 Text(registrationStatus)
                     .font(.system(size: 11, weight: .regular, design: .default))
-                    .foregroundStyle(errorMessage == nil ? palette.muted : palette.danger)
+                    .foregroundStyle(chatModel.notificationRegistrationError == nil ? palette.muted : palette.danger)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 5)
                     .padding(.top, 10)
+
+                if chatModel.notificationRegistrationError != nil && !chatModel.notificationRegistrationInFlight {
+                    Button("Try again") {
+                        reconcileXauXatNotificationRegistration(token: chatModel.deviceToken)
+                    }
+                    .padding(.horizontal, 5)
+                    .padding(.top, 10)
+                }
             }
             .padding(22)
         }
@@ -3090,7 +3098,6 @@ private struct XauXatNotificationsView: View {
         .onChange(of: chatModel.notificationRegistrationInFlight) { inFlight in
             if !inFlight {
                 mode = xauXatNotificationModeIntent() ?? chatModel.notificationMode
-                errorMessage = chatModel.notificationRegistrationError
             }
         }
         .alert("Notification error", isPresented: Binding(
@@ -3137,7 +3144,7 @@ private struct XauXatNotificationsView: View {
     }
 
     private var registrationStatus: String {
-        if let errorMessage { return String(localized: "Registration failed: \(errorMessage)") }
+        if let errorMessage = chatModel.notificationRegistrationError { return String(localized: "Registration failed: \(errorMessage)") }
         if chatModel.notificationRegistrationInFlight { return String(localized: "Updating notification registration…") }
         if mode == .off { return String(localized: "Notifications are off.") }
         if chatModel.deviceToken == nil { return String(localized: "Waiting for an APNs token from iOS. This choice will be applied automatically.") }

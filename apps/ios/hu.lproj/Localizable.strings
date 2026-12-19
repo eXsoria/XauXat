@@ -8112,3 +8112,7 @@ alert title */
 "Save this code before creating the QR. Share it separately." = "Mentsd el ezt a kódot a QR-kód létrehozása előtt. Külön oszd meg.";
 "Allow sharing with App Lock enabled" = "Megosztás engedélyezése bekapcsolt alkalmazászár mellett";
 "Turning this off blocks sharing even when XauXat is unlocked." = "Kikapcsolt állapotban a megosztás a XauXat feloldása után sem működik.";
+"Send messages" = "Üzenetek küldése";
+"Members can send messages to this group." = "A tagok küldhetnek üzeneteket ebbe a csoportba.";
+"Only admins can send messages to this group." = "Csak az adminisztrátorok küldhetnek üzeneteket ebbe a csoportba.";
+"Check your private connection and try again." = "Ellenőrizd a privát kapcsolatot, és próbáld újra.";

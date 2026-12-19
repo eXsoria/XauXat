@@ -8008,3 +8008,7 @@ alert title */
 "Save this code before creating the QR. Share it separately." = "请先保存此访问码，再创建二维码。请单独分享访问码。";
 "Allow sharing with App Lock enabled" = "启用应用锁时允许分享";
 "Turning this off blocks sharing even when XauXat is unlocked." = "关闭此选项后，即使解锁 XauXat 也无法分享。";
+"Send messages" = "发送消息";
+"Members can send messages to this group." = "成员可以在此群组中发送消息。";
+"Only admins can send messages to this group." = "只有管理员可以在此群组中发送消息。";
+"Check your private connection and try again." = "请检查你的私密连接，然后重试。";

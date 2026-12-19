@@ -7021,3 +7021,7 @@ server test failure */
 "Save this code before creating the QR. Share it separately." = "Sla deze code op voordat je de QR-code maakt. Deel de code afzonderlijk.";
 "Allow sharing with App Lock enabled" = "Delen toestaan bij ingeschakelde appvergrendeling";
 "Turning this off blocks sharing even when XauXat is unlocked." = "Als deze optie uitstaat, kun je ook na het ontgrendelen van XauXat niets delen.";
+"Send messages" = "Berichten versturen";
+"Members can send messages to this group." = "Leden kunnen berichten naar deze groep sturen.";
+"Only admins can send messages to this group." = "Alleen beheerders kunnen berichten naar deze groep sturen.";
+"Check your private connection and try again." = "Controleer je privéverbinding en probeer het opnieuw.";

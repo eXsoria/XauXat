@@ -7661,3 +7661,7 @@ server test failure */
 "Save this code before creating the QR. Share it separately." = "Enregistrez ce code avant de créer le QR code. Partagez-le séparément.";
 "Allow sharing with App Lock enabled" = "Autoriser le partage avec le verrouillage de l’app activé";
 "Turning this off blocks sharing even when XauXat is unlocked." = "Si cette option est désactivée, le partage est bloqué même quand XauXat est déverrouillé.";
+"Send messages" = "Envoyer des messages";
+"Members can send messages to this group." = "Les membres peuvent envoyer des messages dans ce groupe.";
+"Only admins can send messages to this group." = "Seuls les administrateurs peuvent envoyer des messages dans ce groupe.";
+"Check your private connection and try again." = "Vérifiez votre connexion privée et réessayez.";

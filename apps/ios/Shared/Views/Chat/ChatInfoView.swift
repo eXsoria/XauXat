@@ -835,25 +835,64 @@ struct ChatRetentionQuery {
 
 struct ChatAutoDeleteSheet: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     @ObservedObject var chat: Chat
     let retentionQuery: ChatRetentionQuery
     @State private var changing = false
+    @State private var original: ChatTTL
+    @State private var selection: ChatTTL
+    @State private var choices: [ChatTTL]
+
+    init(chat: Chat, retentionQuery: ChatRetentionQuery) {
+        self.chat = chat
+        self.retentionQuery = retentionQuery
+        let global = ChatModel.shared.chatItemTTL
+        let current = chat.chatInfo.ttl(global)
+        let options = ChatTTL.timerOptions(defaultTTL: global)
+        _original = State(initialValue: current)
+        _selection = State(initialValue: current)
+        // Keep a legacy duration visible until replaced, without offering custom input.
+        _choices = State(initialValue: options.contains(current) ? options : options + [current])
+    }
 
     var body: some View {
+        if #available(iOS 16.0, *) {
+            timer
+                .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.height(370), .large])
+                .presentationDragIndicator(.visible)
+        } else {
+            timer
+        }
+    }
+
+    private var timer: some View {
         NavigationView {
-            Form {
-                Section {
-                    ChatTTLOption(chat: chat, progressIndicator: $changing, retentionQuery: retentionQuery)
-                } footer: {
-                    Text("Delete chat messages from your device.")
+            VStack(spacing: 8) {
+                Text("Delete messages after")
+                    .font(.headline)
+                Picker("Delete messages after", selection: $selection) {
+                    ForEach(choices) { option in
+                        Text(option.text).tag(option)
+                    }
                 }
+                .labelsHidden()
+                .pickerStyle(.wheel)
+                .disabled(changing)
+                Text("Delete chat messages from your device.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal)
             }
             .navigationTitle("Auto-delete")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }.disabled(changing)
+                }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
-                        .disabled(changing)
+                    Button("Done") { confirm(selection) }
+                        .disabled(changing || selection == original)
                 }
             }
             .overlay { if changing { ProgressView() } }
@@ -861,89 +900,94 @@ struct ChatAutoDeleteSheet: View {
         .navigationViewStyle(.stack)
         .interactiveDismissDisabled(changing)
     }
+
+    private func confirm(_ ttl: ChatTTL) {
+        let m = ChatModel.shared
+        let userID = m.currentUser?.userId
+        let scope = xauXatStorageScope()
+        // The confirmation may outlive this sheet after a notification or profile change.
+        @MainActor func current() -> Bool {
+            userID != nil && m.currentUser?.userId == userID && xauXatStorageScope() == scope
+                && m.chatId == chat.id && m.getChat(chat.id) === chat
+                && ChatRetentionQuery.canChange(
+                    historyDeleted: chat.chatInfo.chatDeleted,
+                    activeContact: chat.chatInfo.contact?.active,
+                    deleting: m.deletedChats.contains(chat.id)
+                )
+        }
+        guard !changing, ttl != original else { return }
+        confirmChatTTL(ttl, hasPreviousTTL: !original.neverExpires) {
+            changing = true
+            Task { @MainActor in
+                defer { changing = false }
+                guard current(), UIApplication.shared.applicationState == .active else { return }
+                guard chat.chatInfo.ttl(m.chatItemTTL) == original,
+                      ChatTTL.timerOptions(defaultTTL: m.chatItemTTL).contains(ttl) else {
+                    dismiss()
+                    return
+                }
+                do {
+                    try await setChatTTL(chatType: chat.chatInfo.chatType, id: chat.chatInfo.apiId, ttl)
+                    guard current() else { return }
+                    // Refresh may be interrupted. Record the accepted value first.
+                    switch chat.chatInfo {
+                    case var .direct(contact):
+                        contact.chatItemTTL = ttl.value
+                        chat.chatInfo = .direct(contact: contact)
+                    case let .group(group, groupScope):
+                        var updated = group
+                        updated.chatItemTTL = ttl.value
+                        chat.chatInfo = .group(groupInfo: updated, groupChatScope: groupScope)
+                    default: return
+                    }
+                    if await retentionQuery.refreshAndShouldClearPreview(chatId: chat.id, items: ItemsModel.shared), current() {
+                        chat.chatItems = []
+                        m.replaceChat(chat.id, chat)
+                    }
+                    if current() { dismiss() }
+                } catch {
+                    logger.error("setChatTTL error \(responseError(error))")
+                    guard current() else { return }
+                    AlertManager.shared.showAlertMsg(title: "Could not change automatic deletion")
+                }
+            }
+        }
+    }
 }
 
 struct ChatTTLOption: View {
     @ObservedObject var chat: Chat
     @Binding var progressIndicator: Bool
     var retentionQuery: ChatRetentionQuery
-    @State private var currentChatItemTTL: ChatTTL = ChatTTL.userDefault(.seconds(0))
-    @State private var chatItemTTL: ChatTTL = ChatTTL.chat(.seconds(0))
+    @State private var showingTimer = false
 
     var body: some View {
-        WrappedPicker("Delete messages after", selection: $chatItemTTL) {
-            ForEach(ChatItemTTL.values) { ttl in
-                Text(ttl.deleteAfterText).tag(ChatTTL.chat(ttl))
+        Button {
+            showingTimer = true
+        } label: {
+            HStack {
+                Label {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Delete messages after")
+                        Text(chat.chatInfo.ttl(ChatModel.shared.chatItemTTL).text)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                } icon: {
+                    Image(systemName: "timer")
+                }
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+                    .accessibilityHidden(true)
             }
-            let defaultTTL = ChatTTL.userDefault(ChatModel.shared.chatItemTTL)
-            Text(defaultTTL.text).tag(defaultTTL)
-
-            if case .chat(let ttl) = chatItemTTL, case .seconds = ttl {
-                Text(ttl.deleteAfterText).tag(chatItemTTL)
-            }
+            .foregroundStyle(.primary)
+            .contentShape(Rectangle())
         }
         .disabled(progressIndicator)
-        .onChange(of: chatItemTTL) { ttl in
-            if ttl == currentChatItemTTL { return }
-            let m = ChatModel.shared
-            let userID = m.currentUser?.userId
-            let scope = xauXatStorageScope()
-            // The confirmation may outlive this sheet after a notification or profile change.
-            @MainActor func current() -> Bool {
-                userID != nil && m.currentUser?.userId == userID && xauXatStorageScope() == scope
-                    && m.chatId == chat.id && m.getChat(chat.id) === chat
-                    && ChatRetentionQuery.canChange(
-                        historyDeleted: chat.chatInfo.chatDeleted,
-                        activeContact: chat.chatInfo.contact?.active,
-                        deleting: m.deletedChats.contains(chat.id)
-                    )
-            }
-            setChatTTL(
-                ttl,
-                hasPreviousTTL: !currentChatItemTTL.neverExpires,
-                onCancel: { chatItemTTL = currentChatItemTTL }
-            ) {
-                progressIndicator = true
-                Task { @MainActor in
-                    defer { progressIndicator = false }
-                    guard current(), UIApplication.shared.applicationState == .active else {
-                        chatItemTTL = currentChatItemTTL
-                        return
-                    }
-                    do {
-                        try await setChatTTL(chatType: chat.chatInfo.chatType, id: chat.chatInfo.apiId, ttl)
-                        guard current() else { return }
-                        currentChatItemTTL = ttl
-                        // A history refresh can be interrupted. Keep the menu in sync with
-                        // the accepted setting even if the refresh cannot complete.
-                        switch chat.chatInfo {
-                        case var .direct(contact):
-                            contact.chatItemTTL = ttl.value
-                            chat.chatInfo = .direct(contact: contact)
-                        case let .group(group, groupScope):
-                            var updated = group
-                            updated.chatItemTTL = ttl.value
-                            chat.chatInfo = .group(groupInfo: updated, groupChatScope: groupScope)
-                        default: return
-                        }
-                        if await retentionQuery.refreshAndShouldClearPreview(chatId: chat.id, items: ItemsModel.shared), current() {
-                            chat.chatItems = []
-                            m.replaceChat(chat.id, chat)
-                        }
-                    } catch {
-                        logger.error("setChatTTL error \(responseError(error))")
-                        guard current() else { return }
-                        chatItemTTL = currentChatItemTTL
-                        AlertManager.shared.showAlertMsg(title: "Could not change automatic deletion")
-                    }
-                }
-            }
-        }
-        .onAppear {
-            let sm = ChatModel.shared
-            let ttl = chat.chatInfo.ttl(sm.chatItemTTL)
-            chatItemTTL = ttl
-            currentChatItemTTL = ttl
+        .appSheet(isPresented: $showingTimer) {
+            ChatAutoDeleteSheet(chat: chat, retentionQuery: retentionQuery)
         }
     }
 }
@@ -1352,7 +1396,7 @@ func deleteContactDialog(
     }
 }
 
-func setChatTTL(_ ttl: ChatTTL, hasPreviousTTL: Bool, onCancel: @escaping () -> Void, onConfirm: @escaping () -> Void) {
+private func confirmChatTTL(_ ttl: ChatTTL, hasPreviousTTL: Bool, onConfirm: @escaping () -> Void) {
     let title = if ttl.neverExpires {
         NSLocalizedString("Disable automatic message deletion?", comment: "alert title")
     } else if ttl.usingDefault || hasPreviousTTL {
@@ -1367,14 +1411,14 @@ func setChatTTL(_ ttl: ChatTTL, hasPreviousTTL: Bool, onCancel: @escaping () -> 
         NSLocalizedString("This action cannot be undone - the messages sent and received in this chat earlier than selected will be deleted.", comment: "alert message")
     }
 
-    showAlert(title, message: message) {
+    showAlert(title, message: "\(ttl.text)\n\n\(message)") {
         [
             UIAlertAction(
                 title: ttl.neverExpires ?  NSLocalizedString("Disable delete messages", comment: "alert button") : NSLocalizedString("Delete messages", comment: "alert button"),
                 style: .destructive,
                 handler: { _ in onConfirm() }
             ),
-            UIAlertAction(title: NSLocalizedString("Cancel", comment: "alert button"), style: .cancel, handler: { _ in onCancel() })
+            UIAlertAction(title: NSLocalizedString("Cancel", comment: "alert button"), style: .cancel)
         ]
     }
 }

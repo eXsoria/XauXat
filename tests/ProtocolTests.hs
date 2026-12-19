@@ -27,6 +27,19 @@ protocolTests :: Spec
 protocolTests = do
   decodeChatMessageTest
   shortLinkDataTests
+  describe "Group posting permissions" $ do
+    it "keeps legacy groups writable without enabling private messages" $ do
+      let legacy = J.decode "{}" :: Maybe GroupPreferences
+      legacy `shouldBe` Just emptyGroupPrefs
+      mergeGroupPreferences legacy `shouldBe` defaultGroupPrefs
+    it "preserves admin-only posting across storage and other preference changes" $ do
+      let locked = emptyGroupPrefs {membersCanSend = Just False} :: GroupPreferences
+          changed = setGroupPreference SGFReactions FEOff (Just locked)
+      J.decode (J.encode locked) `shouldBe` Just locked
+      case mergeGroupPreferences (Just changed) of
+        FullGroupPreferences {membersCanSend = enabled, directMessages = dm} -> do
+          enabled `shouldBe` Just False
+          dm `shouldBe` DirectMessagesGroupPreference FEOff Nothing
 
 srv :: SMPServer
 srv = SMPServer "smp.simplex.im" "5223" (C.KeyHash "\215m\248\251")
@@ -105,7 +118,7 @@ testChatPreferences :: Maybe Preferences
 testChatPreferences = Just Preferences {voice = Just VoicePreference {allow = FAYes}, files = Nothing, fullDelete = Nothing, timedMessages = Nothing, calls = Nothing, reactions = Just ReactionsPreference {allow = FAYes}, sessions = Nothing, commands = Nothing}
 
 testGroupPreferences :: Maybe GroupPreferences
-testGroupPreferences = Just GroupPreferences {timedMessages = Nothing, directMessages = Nothing, reactions = Just ReactionsGroupPreference {enable = FEOn}, voice = Just VoiceGroupPreference {enable = FEOn, role = Nothing}, files = Nothing, fullDelete = Nothing, simplexLinks = Nothing, history = Nothing, reports = Nothing, support = Nothing, sessions = Nothing, comments = Nothing, signMessages = Nothing, commands = Nothing}
+testGroupPreferences = Just GroupPreferences {membersCanSend = Nothing, timedMessages = Nothing, directMessages = Nothing, reactions = Just ReactionsGroupPreference {enable = FEOn}, voice = Just VoiceGroupPreference {enable = FEOn, role = Nothing}, files = Nothing, fullDelete = Nothing, simplexLinks = Nothing, history = Nothing, reports = Nothing, support = Nothing, sessions = Nothing, comments = Nothing, signMessages = Nothing, commands = Nothing}
 
 testProfile :: Profile
 testProfile = Profile {displayName = "alice", fullName = "Alice", shortDescr = Nothing, description = Nothing, image = Just (ImageData "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAIAQMAAAD+wSzIAAAABlBMVEX///+/v7+jQ3Y5AAAADklEQVQI12P4AIX8EAgALgAD/aNpbtEAAAAASUVORK5CYII="), peerType = Nothing, contactLink = Nothing, preferences = testChatPreferences, badge = Nothing, contactDomain = Nothing}

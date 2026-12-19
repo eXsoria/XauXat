@@ -3662,11 +3662,9 @@ getGroupChatTTL db gId =
   fmap join . maybeFirstRow fromOnly $
     DB.query db "SELECT chat_item_ttl FROM groups WHERE group_id = ? LIMIT 1" (Only gId)
 
-getUserGroupsToExpire :: DB.Connection -> User -> Int64 -> IO [GroupId]
-getUserGroupsToExpire db User {userId} globalTTL =
-  map fromOnly <$> DB.query db ("SELECT group_id FROM groups WHERE user_id = ? AND chat_item_ttl > 0" <> cond) (Only userId)
-  where
-    cond = if globalTTL == 0 then "" else " OR chat_item_ttl IS NULL"
+getUserGroupsToExpire :: DB.Connection -> User -> Int64 -> Int64 -> IO [GroupId]
+getUserGroupsToExpire db User {userId} globalTTL maxTTL =
+  map fromOnly <$> DB.query db "SELECT group_id FROM groups WHERE user_id = ? AND COALESCE(chat_item_ttl, ?) BETWEEN 1 AND ?" (userId, globalTTL, maxTTL)
 
 updateGroupAlias :: DB.Connection -> UserId -> GroupInfo -> LocalAlias -> IO GroupInfo
 updateGroupAlias db userId g@GroupInfo {groupId} localAlias = do

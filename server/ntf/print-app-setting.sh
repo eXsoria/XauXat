@@ -5,7 +5,12 @@ set -eu
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 cd "$SCRIPT_DIR"
 
-address=$(docker compose exec -T ntf sh -c 'printf "ntf://%s@%s" "$(cat "$NTF_SERVER_CFG_PATH/fingerprint")" "$NTF_PUBLIC_HOST"')
+if [ "$#" -ne 1 ] || [ "${#1}" -ne 62 ] || ! printf '%s' "${1:-}" | grep -Eq '^[a-z2-7]{56}[.]onion$'; then
+  echo "Usage: $0 <v3-service-hostname.onion>" >&2
+  exit 1
+fi
+fingerprint=$(docker compose exec -T ntf sh -c 'cat "${NTF_SERVER_CFG_PATH:-/etc/opt/simplex-notifications}/fingerprint"' </dev/null)
+address="ntf://$fingerprint@$1:8443"
 encoded=$(printf '%s' "$address" | base64 | tr -d '\n')
 
 printf 'Notification server: %s\n' "$address"

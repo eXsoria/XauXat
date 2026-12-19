@@ -4959,3 +4959,7 @@ server test failure */
 "Save this code before creating the QR. Share it separately." = "Tallenna tämä koodi ennen QR-koodin luomista. Jaa se erikseen.";
 "Allow sharing with App Lock enabled" = "Salli jakaminen, kun sovelluslukitus on käytössä";
 "Turning this off blocks sharing even when XauXat is unlocked." = "Jos tämä asetus on pois käytöstä, jakaminen on estetty myös lukituksen avaamisen jälkeen.";
+"Send messages" = "Lähetä viestejä";
+"Members can send messages to this group." = "Jäsenet voivat lähettää viestejä tähän ryhmään.";
+"Only admins can send messages to this group." = "Vain ylläpitäjät voivat lähettää viestejä tähän ryhmään.";
+"Check your private connection and try again." = "Tarkista yksityinen yhteys ja yritä uudelleen.";

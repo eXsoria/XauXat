@@ -359,6 +359,7 @@ instance GroupPreferenceI FullGroupPreferences where
 -- collection of optional group preferences
 data GroupPreferences = GroupPreferences
   { timedMessages :: Maybe TimedMessagesGroupPreference,
+    membersCanSend :: Maybe Bool,
     directMessages :: Maybe DirectMessagesGroupPreference,
     fullDelete :: Maybe FullDeleteGroupPreference,
     reactions :: Maybe ReactionsGroupPreference,
@@ -457,6 +458,7 @@ instance FromJSON a => FromJSON (ListDef a) where
 -- if some of the preferences are not defined in GroupPreferences, defaults from defaultGroupPrefs are used here.
 data FullGroupPreferences = FullGroupPreferences
   { timedMessages :: TimedMessagesGroupPreference,
+    membersCanSend :: Maybe Bool,
     directMessages :: DirectMessagesGroupPreference,
     fullDelete :: FullDeleteGroupPreference,
     reactions :: ReactionsGroupPreference,
@@ -529,6 +531,7 @@ defaultGroupPrefs :: FullGroupPreferences
 defaultGroupPrefs =
   FullGroupPreferences
     { timedMessages = TimedMessagesGroupPreference {enable = FEOff, ttl = Just 86400},
+      membersCanSend = Nothing,
       directMessages = DirectMessagesGroupPreference {enable = FEOff, role = Nothing},
       fullDelete = FullDeleteGroupPreference {enable = FEOff, role = Nothing},
       reactions = ReactionsGroupPreference {enable = FEOn},
@@ -545,7 +548,7 @@ defaultGroupPrefs =
     }
 
 emptyGroupPrefs :: GroupPreferences
-emptyGroupPrefs = GroupPreferences Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing
+emptyGroupPrefs = GroupPreferences Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing
 
 businessGroupPrefs :: Preferences -> GroupPreferences
 businessGroupPrefs Preferences {timedMessages, fullDelete, reactions, voice, files, sessions, commands} =
@@ -568,6 +571,7 @@ defaultBusinessGroupPrefs :: GroupPreferences
 defaultBusinessGroupPrefs =
   GroupPreferences
     { timedMessages = Just $ TimedMessagesGroupPreference FEOff Nothing,
+      membersCanSend = Nothing,
       directMessages = Just $ DirectMessagesGroupPreference FEOff Nothing,
       fullDelete = Just $ FullDeleteGroupPreference FEOn (Just GRModerator),
       reactions = Just $ ReactionsGroupPreference FEOn,
@@ -1058,6 +1062,7 @@ mergeGroupPreferences :: Maybe GroupPreferences -> FullGroupPreferences
 mergeGroupPreferences groupPreferences =
   FullGroupPreferences
     { timedMessages = pref SGFTimedMessages,
+      membersCanSend = sendSetting,
       directMessages = pref SGFDirectMessages,
       fullDelete = pref SGFFullDelete,
       reactions = pref SGFReactions,
@@ -1073,13 +1078,15 @@ mergeGroupPreferences groupPreferences =
       commands = ListDef $ fromMaybe [] $ groupPreferences >>= commands_
     }
   where
+    sendSetting = groupPreferences >>= \GroupPreferences {membersCanSend} -> membersCanSend
     pref :: SGroupFeature f -> GroupFeaturePreference f
     pref pt = fromMaybe (getGroupPreference pt defaultGroupPrefs) (groupPreferences >>= groupPrefSel pt)
 
 toGroupPreferences :: FullGroupPreferences -> GroupPreferences
-toGroupPreferences groupPreferences@FullGroupPreferences {commands = ListDef cmds} =
+toGroupPreferences groupPreferences@FullGroupPreferences {membersCanSend = sendSetting, commands = ListDef cmds} =
   GroupPreferences
     { timedMessages = pref SGFTimedMessages,
+      membersCanSend = sendSetting,
       directMessages = pref SGFDirectMessages,
       fullDelete = pref SGFFullDelete,
       reactions = pref SGFReactions,
