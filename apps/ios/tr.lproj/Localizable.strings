@@ -7352,3 +7352,7 @@ alert title */
 "Save this code before creating the QR. Share it separately." = "QR kodunu oluşturmadan önce bu kodu kaydedin. Kodu ayrı olarak paylaşın.";
 "Allow sharing with App Lock enabled" = "Uygulama kilidi etkinken paylaşıma izin ver";
 "Turning this off blocks sharing even when XauXat is unlocked." = "Bu seçenek kapalıyken XauXat kilidini açtıktan sonra bile paylaşım yapılamaz.";
+"Send messages" = "Mesaj gönderme";
+"Members can send messages to this group." = "Üyeler bu gruba mesaj gönderebilir.";
+"Only admins can send messages to this group." = "Bu gruba yalnızca yöneticiler mesaj gönderebilir.";
+"Check your private connection and try again." = "Özel bağlantınızı kontrol edip tekrar deneyin.";

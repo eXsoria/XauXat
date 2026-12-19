@@ -1,0 +1,66 @@
+diff --git a/src/Simplex/Messaging/Agent/Client.hs b/src/Simplex/Messaging/Agent/Client.hs
+index a0e107b4..1f4357f4 100644
+--- a/src/Simplex/Messaging/Agent/Client.hs
++++ b/src/Simplex/Messaging/Agent/Client.hs
+@@ -45,4 +45,5 @@ module Simplex.Messaging.Agent.Client
+     runXFTPServerTest,
+     runNTFServerTest,
++    ntfOnionServer,
+     getXFTPWorkPath,
+     newRcvQueue,
+@@ -880,6 +881,14 @@ notifySub c = notifySub' c ""
+ {-# INLINE notifySub #-}
+
++-- XauXat saves the server before the first registration request. Reuse those
++-- token and subscription records without changing the database or its session
++-- keys. Only the transport address changes, and only for the same pinned CA.
++ntfOnionServer :: [NtfServer] -> NtfServer -> NtfServer
++ntfOnionServer [onion@(ProtocolServer _ (THOnionHost _ :| []) "8443" newPin)] (ProtocolServer _ (THDomainName "nft.exsoria.pt" :| []) "8443" savedPin)
++  | newPin == savedPin = onion
++ntfOnionServer _ saved = saved
++
+ getNtfServerClient :: AgentClient -> NetworkRequestMode -> NtfTransportSession -> AM NtfClient
+-getNtfServerClient c@AgentClient {active, ntfClients, workerSeq, proxySessTs, presetDomains} nm tSess@(_, srv, _) = do
++getNtfServerClient c@AgentClient {active, ntfClients, workerSeq, proxySessTs, presetDomains} nm tSess@(uid, srv, entity) = do
+   unlessM (readTVarIO active) $ throwE INACTIVE
+   ts <- liftIO getCurrentTime
+@@ -891,6 +900,8 @@ getNtfServerClient c@AgentClient {active, ntfClients, workerSeq, proxySessTs, pr
+       g <- asks random
+       ts <- readTVarIO proxySessTs
++      configured <- readTVarIO (ntfServers c)
++      let route = (uid, ntfOnionServer configured srv, entity)
+       liftError' (protocolClientError NTF $ B.unpack $ strEncode srv) $
+-        getProtocolClient g nm tSess cfg presetDomains Nothing ts $
++        getProtocolClient g nm route cfg presetDomains Nothing ts $
+           clientDisconnected v
+
+diff --git a/tests/AgentTests/FunctionalAPITests.hs b/tests/AgentTests/FunctionalAPITests.hs
+index aacfba23..1a5098ee 100644
+--- a/tests/AgentTests/FunctionalAPITests.hs
++++ b/tests/AgentTests/FunctionalAPITests.hs
+@@ -85,5 +85,5 @@ import SMPClient
+ import Simplex.Messaging.Agent hiding (acceptContact, createConnection, deleteConnection, deleteConnections, getConnShortLink, joinConnection, sendMessage, setConnShortLink, subscribeConnection, suspendConnection)
+ import qualified Simplex.Messaging.Agent as A
+-import Simplex.Messaging.Agent.Client (ProtocolTestFailure (..), ProtocolTestStep (..), ServerQueueInfo (..), UserNetworkInfo (..), UserNetworkType (..), waitForUserNetwork)
++import Simplex.Messaging.Agent.Client (ntfOnionServer, ProtocolTestFailure (..), ProtocolTestStep (..), ServerQueueInfo (..), UserNetworkInfo (..), UserNetworkType (..), waitForUserNetwork)
+ import Simplex.Messaging.Agent.Env.SQLite (AgentConfig (..), Env (..), InitialAgentServers (..), createAgentStore)
+ import Simplex.Messaging.Agent.Protocol hiding (CON, CONF, INFO, REQ, SENT)
+@@ -323,4 +323,18 @@ suspendConnection c = A.suspendConnection c NRMInteractive
+ functionalAPITests :: (ASrvTransport, AStoreType) -> Spec
+ functionalAPITests ps = do
++  describe "XauXat NTF onion" $ do
++    let legacy = "ntf://Q__L3KOO1Oqe7_3Cgg0q6mwpVE6Rd2FAAGdGWZegmjQ=@nft.exsoria.pt:8443" :: SMP.NtfServer
++        onion = "ntf://Q__L3KOO1Oqe7_3Cgg0q6mwpVE6Rd2FAAGdGWZegmjQ=@pu3uz3ghvhv2m4yonybzgstsxht4bvkw7gjga2waexfd2hcrpj6664id.onion:8443" :: SMP.NtfServer
++        other = "ntf://Q__L3KOO1Oqe7_3Cgg0q6mwpVE6Rd2FAAGdGWZegmjQ=@other.example.org:8443" :: SMP.NtfServer
++        rotated = "ntf://A__L3KOO1Oqe7_3Cgg0q6mwpVE6Rd2FAAGdGWZegmjQ=@pu3uz3ghvhv2m4yonybzgstsxht4bvkw7gjga2waexfd2hcrpj6664id.onion:8443" :: SMP.NtfServer
++    it "routes pending registrations and saved subscriptions to the same pinned server" $ do
++      ntfOnionServer [onion] legacy `shouldBe` onion
++      ntfOnionServer [onion] onion `shouldBe` onion
++    it "does not replace a different identity, port or host" $ do
++      ntfOnionServer [rotated] legacy `shouldBe` legacy
++      ntfOnionServer [onion {port = "443"}] legacy `shouldBe` legacy
++      ntfOnionServer [onion] other `shouldBe` other
++      ntfOnionServer [other] legacy `shouldBe` legacy
++      ntfOnionServer [] legacy `shouldBe` legacy
+   describe "Establishing duplex connection" $ do
+     testMatrix2 ps runAgentClientTest

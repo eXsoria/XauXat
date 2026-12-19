@@ -5488,3 +5488,7 @@ server test failure */
 "Save this code before creating the QR. Share it separately." = "QR コードを作成する前に、このコードを保存してください。QR コードとは別に共有してください。";
 "Allow sharing with App Lock enabled" = "アプリロック有効時にも共有を許可";
 "Turning this off blocks sharing even when XauXat is unlocked." = "オフにすると、XauXat のロックを解除しても共有できません。";
+"Send messages" = "メッセージを送信";
+"Members can send messages to this group." = "メンバーはこのグループにメッセージを送信できます。";
+"Only admins can send messages to this group." = "このグループにメッセージを送信できるのは管理者だけです。";
+"Check your private connection and try again." = "プライベート接続を確認して、もう一度お試しください。";

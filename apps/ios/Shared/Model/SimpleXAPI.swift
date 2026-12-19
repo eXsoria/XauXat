@@ -1360,11 +1360,10 @@ func reconcileXauXatNotificationRegistration(token: DeviceToken? = nil, retryAtt
                 scheduleXauXatNotificationRegistrationRetry(retryAttempt: retryAttempt + 1)
             }
         } catch {
-            let message = responseError(error)
             logger.error("Notification registration failed")
             m.tokenRegistered = false
+            m.notificationRegistrationError = NSLocalizedString("Check your private connection and try again.", comment: "notification registration")
             m.notificationRegistrationInFlight = false
-            m.notificationRegistrationError = message
 
             let latestToken = m.deviceToken ?? m.savedToken
             if (xauXatNotificationModeIntent() ?? mode) != mode || latestToken?.cmdString != currentToken?.cmdString {
@@ -1411,12 +1410,12 @@ func reRegisterToken(token: DeviceToken) {
                     message: tokenStatusInfo(status, register: false)
                 )
             }
-        } catch let error {
+        } catch {
             logger.error("Notification re-registration failed")
             await MainActor.run {
                 showAlert(
                     NSLocalizedString("Error registering for notifications", comment: "alert title"),
-                    message: responseError(error)
+                    message: NSLocalizedString("Check your private connection and try again.", comment: "notification registration")
                 )
             }
         }

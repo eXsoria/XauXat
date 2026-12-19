@@ -8112,3 +8112,7 @@ alert title */
 "Save this code before creating the QR. Share it separately." = "Salva questo codice prima di creare il codice QR. Condividilo separatamente.";
 "Allow sharing with App Lock enabled" = "Consenti la condivisione con il blocco app attivo";
 "Turning this off blocks sharing even when XauXat is unlocked." = "Se disattivi questa opzione, la condivisione è bloccata anche quando XauXat è sbloccata.";
+"Send messages" = "Inviare messaggi";
+"Members can send messages to this group." = "I membri possono inviare messaggi in questo gruppo.";
+"Only admins can send messages to this group." = "Solo gli amministratori possono inviare messaggi in questo gruppo.";
+"Check your private connection and try again." = "Controlla la connessione privata e riprova.";

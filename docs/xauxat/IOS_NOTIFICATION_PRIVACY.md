@@ -54,9 +54,13 @@ profile does not include the filtering entitlement. It also rejects missing or
 inconsistent notification endpoints across the app and both extensions. An
 unsigned CI build does not prove that Apple provisioning is correct.
 
-Release builds default to the public XauXat notification endpoint at
-`nft.exsoria.pt:8443`, with its CA fingerprint pinned in `Release.xcconfig`.
-The endpoint is public configuration; APNs signing keys stay on the server.
+Release builds connect to the XauXat notification service through a Tor v3
+onion on port 8443. The app and both extensions share the address and CA
+fingerprint in `Release.xcconfig`. The NTF client also uses this route for
+existing records saved with `nft.exsoria.pt:8443` when the CA and port match.
+This includes pending registrations created before the first network request.
+The database and token keys are unchanged. The server still contacts APNs
+over TLS. APNs signing keys stay on the server.
 Debug builds keep the endpoint empty unless explicitly configured locally:
 their sandbox APNs tokens cannot use the production-only APNs key.
 
