@@ -685,8 +685,8 @@ struct SimplexLockView: View {
                 toggleSelfDestruct()
             }
         }
-        .onChange(of: plusEntitlements.status) { _ in
-            guard !plusEntitlements.hasAccess else { return }
+        .onChange(of: plusEntitlements.status) { status in
+            guard status.shouldEnforceFreeDefaults(includedInBuild: plusEntitlements.hasIncludedAccess) else { return }
             decoyEnabled = false
             decoyDisplayName = "Alex"
             currentSelfDestruct = false
