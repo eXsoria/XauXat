@@ -2658,7 +2658,7 @@
 "Confirm deletion with your app PIN." = "Confirma a eliminação com o PIN da app.";
 "Wait until the app PIN lockout ends." = "Aguarda até terminar o bloqueio do PIN da app.";
 
-/* Formatting and call status. */
+/* Preserve the development language's substitutions for untranslated strings. */
 "_italic_" = "\\_italic_";
 "*bold*" = "\\*bold*";
 "`a + b`" = "\\`a + b`";
