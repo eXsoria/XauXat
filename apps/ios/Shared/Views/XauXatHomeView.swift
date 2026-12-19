@@ -12,6 +12,7 @@ import SimpleXChat
 
 private enum XauXatTab: String, CaseIterable, Identifiable {
     case chats
+    case groups
     case contacts
     case notes
     case settings
@@ -21,6 +22,7 @@ private enum XauXatTab: String, CaseIterable, Identifiable {
     var title: LocalizedStringKey {
         switch self {
         case .chats: "Chats"
+        case .groups: "Groups"
         case .contacts: "Contacts"
         case .notes: "Vault"
         case .settings: "Settings"
@@ -30,6 +32,7 @@ private enum XauXatTab: String, CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .chats: "bubble.left"
+        case .groups: "person.3"
         case .contacts: "person.2"
         case .notes: "lock.square"
         case .settings: "gearshape"
@@ -736,6 +739,14 @@ struct XauXatHomeView: View {
                             showNewChatSheet: $showNewChatSheet,
                             relayNotice: relayNotice
                         )
+                    case .groups:
+                        XauXatChatsView(
+                            palette: palette,
+                            parentSheet: $parentSheet,
+                            showNewChatSheet: $showNewChatSheet,
+                            relayNotice: relayNotice,
+                            groupsOnly: true
+                        )
                     case .contacts:
                         XauXatContactsView(
                             palette: palette,
@@ -790,7 +801,7 @@ struct XauXatHomeView: View {
         .environmentObject(chatTagsModel)
         .onChange(of: connectionRecovery.relayStatus) { status in
             // A status message has to reach VoiceOver without taking focus.
-            guard status == .unstable, tab == .chats, chatModel.chatId == nil else { return }
+            guard status == .unstable, tab == .chats || tab == .groups, chatModel.chatId == nil else { return }
             UIAccessibility.post(
                 notification: .announcement,
                 argument: NSLocalizedString(
@@ -988,6 +999,7 @@ private struct XauXatChatsView: View {
     @Binding var parentSheet: SomeSheet<AnyView>?
     @Binding var showNewChatSheet: Bool
     var relayNotice: XauXatRelayNotice.Level? = nil
+    var groupsOnly = false
 
     @State private var searchText = ""
     @State private var searchRevealed = false
@@ -1002,6 +1014,11 @@ private struct XauXatChatsView: View {
                 return false
             }
 
+            if groupsOnly {
+                // Secondary conversations (support and reports) belong to their parent.
+                guard case let .group(info, nil) = chat.chatInfo else { return false }
+                return !info.isChannel
+            }
             if case .local = chat.chatInfo {
                 return false
             }
@@ -1026,7 +1043,7 @@ private struct XauXatChatsView: View {
                 .font(.system(size: 15, weight: .regular))
                 .foregroundStyle(palette.muted)
 
-            TextField("Search conversations", text: $searchText)
+            TextField(groupsOnly ? LocalizedStringKey("Search groups") : "Search conversations", text: $searchText)
                 .font(.system(size: 15, weight: .regular))
                 .foregroundStyle(palette.ink)
                 .tint(palette.ink)
@@ -1056,7 +1073,8 @@ private struct XauXatChatsView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Text("Chats")
+            Text(groupsOnly ? LocalizedStringKey("Groups") : "Chats")
+                .accessibilityAddTraits(.isHeader)
                 .font(.system(size: 32, weight: .bold))
                 .foregroundStyle(palette.ink)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -1085,8 +1103,9 @@ private struct XauXatChatsView: View {
             if chats.isEmpty && searchText.isEmpty {
                 XauXatEmptyState(
                     palette: palette,
-                    title: "No conversations yet.",
-                    subtitle: "Your private space starts here.",
+                    title: groupsOnly ? "No groups yet." : "No conversations yet.",
+                    subtitle: groupsOnly ? "Use + to create a group or scan a group QR code to join." : "Your private space starts here.",
+                    actionTitle: groupsOnly ? "New group or invitation" : "Start a conversation",
                     action: { showNewChatSheet = true }
                 )
                 .contentShape(Rectangle())
@@ -1100,7 +1119,7 @@ private struct XauXatChatsView: View {
                                     .font(.system(size: 16, weight: .semibold))
                                     .foregroundStyle(palette.ink)
 
-                                Text("No conversations match your search.")
+                                Text(groupsOnly ? LocalizedStringKey("No groups match your search.") : "No conversations match your search.")
                                     .font(.system(size: 14, weight: .regular))
                                     .foregroundStyle(palette.muted)
                             }
@@ -2516,6 +2535,7 @@ private struct XauXatEmptyState: View {
     let palette: XauXatPalette
     let title: LocalizedStringKey
     let subtitle: LocalizedStringKey
+    var actionTitle: LocalizedStringKey = "Start a conversation"
     let action: (() -> Void)?
 
     var body: some View {
@@ -2529,7 +2549,7 @@ private struct XauXatEmptyState: View {
                 .multilineTextAlignment(.center)
             if let action {
                 Button(action: action) {
-                    Text("Start a conversation")
+                    Text(actionTitle)
                         .font(.system(size: 14, weight: .bold, design: .default))
                         .foregroundStyle(palette.ivoryInk)
                         .frame(maxWidth: 250, minHeight: 52)
@@ -3829,6 +3849,8 @@ private struct XauXatBottomNavigation: View {
                             .frame(height: 25)
 
                         Text(tab.title)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
                             .font(.system(
                                 size: 11,
                                 weight: selected ? .semibold : .regular
@@ -3842,6 +3864,7 @@ private struct XauXatBottomNavigation: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(tab.title)
+                .accessibilityIdentifier("xauxat.tab.\(tab.rawValue)")
                 .accessibilityAddTraits(
                     selection == tab ? .isSelected : []
                 )
@@ -3886,6 +3909,21 @@ private struct XauXatNewChatSheet: View {
                                 value: "Private chat"
                             )
                         }
+
+                        NavigationLink {
+                            AddGroupView()
+                                .navigationTitle("Create group")
+                                .navigationBarTitleDisplayMode(.inline)
+                                .modifier(ThemedBackground(grouped: true))
+                        } label: {
+                            XauXatSettingsRow(
+                                palette: palette,
+                                symbol: "person.3",
+                                title: "Create group",
+                                value: String(localized: "Invite members")
+                            )
+                        }
+                        .accessibilityIdentifier("xauxat.newGroup")
 
                         Button {
                             destination = .privateLink

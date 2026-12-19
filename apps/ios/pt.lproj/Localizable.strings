@@ -89,6 +89,15 @@
 "Private connection unavailable" = "Ligação privada indisponível";
 "XauXat is waiting for its local Tor controller and will retry while the app is open." = "O XauXat aguarda uma resposta do controlador Tor local. Voltará a tentar enquanto a aplicação estiver aberta.";
 
+"Groups" = "Grupos";
+"Create group" = "Criar grupo";
+"Search groups" = "Pesquisar grupos";
+"Invite members" = "Convidar membros";
+"No groups yet." = "Ainda não tens grupos.";
+"New group or invitation" = "Novo grupo ou convite";
+"Use + to create a group or scan a group QR code to join." = "Usa o + para criar um grupo ou lê o código QR de um grupo para entrar.";
+"No groups match your search." = "Não há grupos que correspondam à pesquisa.";
+
 "Intermediate message relay" = "Relay intermédio de mensagens";
 "Always use an intermediate relay" = "Usar sempre um relay intermédio";
 "For unknown servers" = "Para servidores desconhecidos";

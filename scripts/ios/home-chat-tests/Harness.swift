@@ -11,9 +11,16 @@ struct Contact {
     var isContactCard = false
     var chatDeleted = false
 }
+struct TestGroup {
+    let id: String
+    var isChannel = false
+}
 enum ChatInfo {
-    case direct(contact: Contact), group, local, contactConnection
-    var id: String { contact.map { "@\($0.contactId)" } ?? "#7" }
+    case direct(contact: Contact), group(TestGroup, String?), local, contactConnection
+    var id: String {
+        if case let .group(info, _) = self { return info.id }
+        return contact.map { "@\($0.contactId)" } ?? "*7"
+    }
     var apiId: Int64 { contact?.contactId ?? 7 }
     enum ChatType { case direct, local, group }
     var chatType: ChatType { contact == nil ? .group : .direct }
@@ -164,7 +171,7 @@ func chatPreviewText(_ chat: Chat) -> String {
     return "Message preview"
 }
 func xauXatIsChatLocked(_ id: String) -> Bool { false }
-func xauXatIsChatHidden(_ id: String) -> Bool { false }
+func xauXatIsChatHidden(_ id: String) -> Bool { id == "#8" }
 func reconnectAllServers() async throws {}
 func xauXatSetChatLocked(_ id: String, locked: Bool) -> Bool { true }
 func toggleNotifications(_ chat: Chat, enableNtfs: NtfMode) {}
@@ -236,8 +243,16 @@ func clearChat(_ chat: Chat) async {
             ChatModel.shared.chats = (1...40).map {
                 Chat(chatInfo: .direct(contact: Contact(contactStatus: .active, contactId: Int64($0))))
             }
+        } else if args.contains("groups-only") {
+            ChatModel.shared.chats = [
+                contact, Chat(chatInfo: .local),
+                Chat(chatInfo: .group(TestGroup(id: "#7"), nil)),
+                Chat(chatInfo: .group(TestGroup(id: "#8"), nil)),
+                Chat(chatInfo: .group(TestGroup(id: "#9", isChannel: true), nil)),
+                Chat(chatInfo: .group(TestGroup(id: "#10"), "reports"))
+            ]
         } else if args.contains("group-and-contact") {
-            ChatModel.shared.chats = [Chat(chatInfo: .group), contact]
+            ChatModel.shared.chats = [Chat(chatInfo: .group(TestGroup(id: "#7"), nil)), contact]
         } else {
             ChatModel.shared.chats = UserDefaults.standard.bool(forKey: "fixture.deleted") ? [] : [contact]
         }
