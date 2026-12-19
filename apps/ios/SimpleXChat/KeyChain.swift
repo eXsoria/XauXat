@@ -265,6 +265,22 @@ private var kcHiddenChats: KeyChainItem {
     xauXatStorageScope() == .decoy ? kcDecoyHiddenChats : kcPrimaryHiddenChats
 }
 
+// Pickers must distinguish an empty exclusion list from an unavailable Keychain.
+public func xauXatPickerExclusions() -> Set<String>? {
+    xauXatStorageRolesLock.lock()
+    defer { xauXatStorageRolesLock.unlock() }
+    let scope = xauXatStorageScope()
+    func read(_ item: KeyChainItem) throws -> Set<String> {
+        guard let key = xauXatResolvedKeychainName(item.forKey) else { throw VaultStorageError.unavailable }
+        guard let data = try readItemData(forKey: key) else { return [] }
+        return try JSONDecoder().decode(Set<String>.self, from: data)
+    }
+    do {
+        let excluded = try read(kcConversationLocks).union(read(kcHiddenChats))
+        return scope == xauXatStorageScope() ? excluded : nil
+    } catch { return nil }
+}
+
 public func xauXatHiddenChatIDs() -> Set<String> {
     guard let value = kcHiddenChats.get(),
           let data = value.data(using: .utf8),

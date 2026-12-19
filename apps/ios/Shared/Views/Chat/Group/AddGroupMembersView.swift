@@ -183,23 +183,31 @@ struct AddGroupMembersViewCommon: View {
     }
 
     private func inviteMembers() {
-        Task {
+        guard let owner = chatModel.currentUser?.userId else { return }
+        let scope = xauXatStorageScope()
+        let targets = selectedContacts
+        Task { @MainActor in
             do {
                 _ = try await apiRequireXauXatGroupCapacity(
                     groupInfo.groupId,
-                    adding: selectedContacts.count,
+                    adding: targets.count,
                     allowLargeGroup: canUseLargeGroups
                 )
-                for contactId in selectedContacts {
+                for contactId in targets {
                     let member = try await apiAddMember(
                         groupInfo.groupId,
                         contactId,
                         selectedRole,
-                        allowLargeGroup: canUseLargeGroups
+                        allowLargeGroup: canUseLargeGroups,
+                        stillEligible: {
+                            owner == chatModel.currentUser?.userId && scope == xauXatStorageScope()
+                                && filterMembersToAdd(chatModel.groupMembers).contains { $0.apiId == contactId }
+                        }
                     )
-                    await MainActor.run { _ = chatModel.upsertGroupMember(groupInfo, member) }
+                    guard owner == chatModel.currentUser?.userId, scope == xauXatStorageScope() else { return }
+                    _ = chatModel.upsertGroupMember(groupInfo, member)
                 }
-                addedMembersCb(selectedContacts)
+                addedMembersCb(targets)
             } catch {
                 await MainActor.run {
                     showErrorAlert(error, NSLocalizedString("Error adding member(s)", comment: ""))

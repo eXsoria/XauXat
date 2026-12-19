@@ -2837,8 +2837,12 @@ func apiEnsureXauXatGroupAdmission(_ groupInfo: GroupInfo) async throws -> Group
     return try await apiUpdateGroup(groupInfo.groupId, groupInfo.groupProfile)
 }
 
-func apiAddMember(_ groupId: Int64, _ contactId: Int64, _ memberRole: GroupMemberRole, allowLargeGroup: Bool = false) async throws -> GroupMember {
+func apiAddMember(
+    _ groupId: Int64, _ contactId: Int64, _ memberRole: GroupMemberRole,
+    allowLargeGroup: Bool = false, stillEligible: @MainActor () -> Bool = { true }
+) async throws -> GroupMember {
     _ = try await apiRequireXauXatGroupCapacity(groupId, allowLargeGroup: allowLargeGroup)
+    guard await stillEligible() else { throw CancellationError() }
     let r: ChatResponse2 = try await chatSendCmd(.apiAddMember(groupId: groupId, contactId: contactId, memberRole: memberRole))
     if case let .sentGroupInvitation(_, _, _, member) = r { return member }
     throw r.unexpected
@@ -2915,9 +2919,10 @@ func apiListMembers(_ groupId: Int64) async -> [GroupMember] {
 
 func filterMembersToAdd(_ ms: [GMember]) -> [Contact] {
     let memberContactIds = ms.compactMap{ m in m.wrapped.memberCurrent ? m.wrapped.memberContactId : nil }
+    guard let excluded = xauXatPickerExclusions() else { return [] }
     return ChatModel.shared.chats
         .compactMap{ c in c.chatInfo.sendMsgEnabled ? c.chatInfo.contact : nil }
-        .filter{ c in !c.sendMsgToConnect && !memberContactIds.contains(c.apiId) }
+        .filter{ c in !excluded.contains(c.id) && !c.sendMsgToConnect && !memberContactIds.contains(c.apiId) }
         .sorted{ $0.displayName.lowercased() < $1.displayName.lowercased() }
 }
 
