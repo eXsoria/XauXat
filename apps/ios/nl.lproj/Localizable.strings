@@ -7010,3 +7010,14 @@ server test failure */
 "Lock" = "Vergrendelen";
 "Registration failed: %@" = "Registratie mislukt: %@";
 "APNs token status: %@." = "Status van APNs-token: %@.";
+
+/* Vaults, protected invitations and sharing. */
+"Primary vault" = "Primaire kluis";
+"Show access code" = "Toegangscode tonen";
+"Hide access code" = "Toegangscode verbergen";
+"Link protection was interrupted. Revoke the link before creating a new one." = "Het beveiligen van de link is onderbroken. Trek de link in voordat je een nieuwe maakt.";
+"Revoke interrupted link" = "Onvoltooide link intrekken";
+"I saved the code" = "Ik heb de code opgeslagen";
+"Save this code before creating the QR. Share it separately." = "Sla deze code op voordat je de QR-code maakt. Deel de code afzonderlijk.";
+"Allow sharing with App Lock enabled" = "Delen toestaan bij ingeschakelde appvergrendeling";
+"Turning this off blocks sharing even when XauXat is unlocked." = "Als deze optie uitstaat, kun je ook na het ontgrendelen van XauXat niets delen.";

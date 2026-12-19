@@ -8101,3 +8101,14 @@ alert title */
 "Lock" = "Blocca";
 "Registration failed: %@" = "Registrazione non riuscita: %@";
 "APNs token status: %@." = "Stato del token APNs: %@.";
+
+/* Vaults, protected invitations and sharing. */
+"Primary vault" = "Cassaforte principale";
+"Show access code" = "Mostra codice di accesso";
+"Hide access code" = "Nascondi codice di accesso";
+"Link protection was interrupted. Revoke the link before creating a new one." = "La protezione del link è stata interrotta. Revoca il link prima di crearne un altro.";
+"Revoke interrupted link" = "Revoca link incompleto";
+"I saved the code" = "Ho salvato il codice";
+"Save this code before creating the QR. Share it separately." = "Salva questo codice prima di creare il codice QR. Condividilo separatamente.";
+"Allow sharing with App Lock enabled" = "Consenti la condivisione con il blocco app attivo";
+"Turning this off blocks sharing even when XauXat is unlocked." = "Se disattivi questa opzione, la condivisione è bloccata anche quando XauXat è sbloccata.";

@@ -8101,3 +8101,14 @@ alert title */
 "Lock" = "Zárolás";
 "Registration failed: %@" = "Sikertelen regisztráció: %@";
 "APNs token status: %@." = "Az APNs-token állapota: %@.";
+
+/* Vaults, protected invitations and sharing. */
+"Primary vault" = "Elsődleges széf";
+"Show access code" = "Hozzáférési kód megjelenítése";
+"Hide access code" = "Hozzáférési kód elrejtése";
+"Link protection was interrupted. Revoke the link before creating a new one." = "A hivatkozás védelmének beállítása megszakadt. Új hivatkozás létrehozása előtt vond vissza a régit.";
+"Revoke interrupted link" = "Félkész hivatkozás visszavonása";
+"I saved the code" = "Mentettem a kódot";
+"Save this code before creating the QR. Share it separately." = "Mentsd el ezt a kódot a QR-kód létrehozása előtt. Külön oszd meg.";
+"Allow sharing with App Lock enabled" = "Megosztás engedélyezése bekapcsolt alkalmazászár mellett";
+"Turning this off blocks sharing even when XauXat is unlocked." = "Kikapcsolt állapotban a megosztás a XauXat feloldása után sem működik.";

@@ -4948,3 +4948,14 @@ server test failure */
 "Lock" = "Lukitse";
 "Registration failed: %@" = "Rekisteröinti epäonnistui: %@";
 "APNs token status: %@." = "APNs-tunnisteen tila: %@.";
+
+/* Vaults, protected invitations and sharing. */
+"Primary vault" = "Ensisijainen holvi";
+"Show access code" = "Näytä pääsykoodi";
+"Hide access code" = "Piilota pääsykoodi";
+"Link protection was interrupted. Revoke the link before creating a new one." = "Linkin suojaaminen keskeytyi. Poista linkki käytöstä ennen uuden luomista.";
+"Revoke interrupted link" = "Poista keskeneräinen linkki käytöstä";
+"I saved the code" = "Tallensin koodin";
+"Save this code before creating the QR. Share it separately." = "Tallenna tämä koodi ennen QR-koodin luomista. Jaa se erikseen.";
+"Allow sharing with App Lock enabled" = "Salli jakaminen, kun sovelluslukitus on käytössä";
+"Turning this off blocks sharing even when XauXat is unlocked." = "Jos tämä asetus on pois käytöstä, jakaminen on estetty myös lukituksen avaamisen jälkeen.";

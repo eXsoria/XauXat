@@ -6083,3 +6083,14 @@ server test failure */
 "Lock" = "Заключване";
 "Registration failed: %@" = "Неуспешна регистрация: %@";
 "APNs token status: %@." = "Състояние на токена за APNs: %@.";
+
+/* Vaults, protected invitations and sharing. */
+"Primary vault" = "Основно хранилище";
+"Show access code" = "Показване на кода за достъп";
+"Hide access code" = "Скриване на кода за достъп";
+"Link protection was interrupted. Revoke the link before creating a new one." = "Защитата на връзката беше прекъсната. Отменете връзката, преди да създадете нова.";
+"Revoke interrupted link" = "Отмяна на прекъснатата връзка";
+"I saved the code" = "Запазих кода";
+"Save this code before creating the QR. Share it separately." = "Запазете този код, преди да създадете QR кода. Споделете го отделно.";
+"Allow sharing with App Lock enabled" = "Разрешаване на споделянето при включено заключване на приложението";
+"Turning this off blocks sharing even when XauXat is unlocked." = "Когато опцията е изключена, не можете да споделяте дори при отключен XauXat.";

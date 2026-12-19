@@ -5491,3 +5491,14 @@ server test failure */
 "Lock" = "Zamknout";
 "Registration failed: %@" = "Registrace se nezdařila: %@";
 "APNs token status: %@." = "Stav tokenu APNs: %@.";
+
+/* Vaults, protected invitations and sharing. */
+"Primary vault" = "Hlavní trezor";
+"Show access code" = "Zobrazit přístupový kód";
+"Hide access code" = "Skrýt přístupový kód";
+"Link protection was interrupted. Revoke the link before creating a new one." = "Nastavení ochrany odkazu bylo přerušeno. Před vytvořením nového odkazu tento odkaz zrušte.";
+"Revoke interrupted link" = "Zrušit nedokončený odkaz";
+"I saved the code" = "Kód mám uložený";
+"Save this code before creating the QR. Share it separately." = "Před vytvořením QR kódu si tento kód uložte. Sdílejte jej samostatně.";
+"Allow sharing with App Lock enabled" = "Povolit sdílení se zapnutým zámkem aplikace";
+"Turning this off blocks sharing even when XauXat is unlocked." = "Vypnutá možnost blokuje sdílení i po odemčení XauXatu.";

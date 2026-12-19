@@ -111,5 +111,6 @@
 
 
 /* Vault, invitation and privacy controls. */
+"Primary vault" = "Основное хранилище";
 "Free includes 5 files. Remove files or use XauXat Plus to save more. You can still add text notes." = "Бесплатная версия включает 5 файлов. Удалить файлы или использовать XauXat Plus, чтобы сохранить больше. Вы можете добавлять текстовые заметки.";
 "Vault file limit reached" = "Выполнен предел файлов хранилища";

@@ -5477,3 +5477,14 @@ server test failure */
 "Lock" = "ロック";
 "Registration failed: %@" = "登録に失敗しました：%@";
 "APNs token status: %@." = "APNsトークンの状態：%@。";
+
+/* Vaults, protected invitations and sharing. */
+"Primary vault" = "メインの保管庫";
+"Show access code" = "アクセスコードを表示";
+"Hide access code" = "アクセスコードを隠す";
+"Link protection was interrupted. Revoke the link before creating a new one." = "リンクの保護設定が中断されました。新しいリンクを作成する前に、このリンクを無効にしてください。";
+"Revoke interrupted link" = "設定が中断されたリンクを無効にする";
+"I saved the code" = "コードを保存しました";
+"Save this code before creating the QR. Share it separately." = "QR コードを作成する前に、このコードを保存してください。QR コードとは別に共有してください。";
+"Allow sharing with App Lock enabled" = "アプリロック有効時にも共有を許可";
+"Turning this off blocks sharing even when XauXat is unlocked." = "オフにすると、XauXat のロックを解除しても共有できません。";

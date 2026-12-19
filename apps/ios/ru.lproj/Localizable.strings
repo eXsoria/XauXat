@@ -8103,3 +8103,14 @@ alert title */
 "Lock" = "Заблокировать";
 "Registration failed: %@" = "Ошибка регистрации: %@";
 "APNs token status: %@." = "Состояние токена APNs: %@.";
+
+/* Vaults, protected invitations and sharing. */
+"Primary vault" = "Основное хранилище";
+"Show access code" = "Показать код доступа";
+"Hide access code" = "Скрыть код доступа";
+"Link protection was interrupted. Revoke the link before creating a new one." = "Настройка защиты ссылки прервана. Отзовите ссылку, прежде чем создавать новую.";
+"Revoke interrupted link" = "Отозвать незавершённую ссылку";
+"I saved the code" = "Код сохранён";
+"Save this code before creating the QR. Share it separately." = "Сохраните этот код до создания QR-кода. Отправьте его отдельно.";
+"Allow sharing with App Lock enabled" = "Разрешить отправку при включённой блокировке приложения";
+"Turning this off blocks sharing even when XauXat is unlocked." = "Если опция выключена, отправка из других приложений недоступна даже после разблокировки XauXat.";

@@ -7299,3 +7299,14 @@ alert title */
 "Lock" = "Заблокувати";
 "Registration failed: %@" = "Помилка реєстрації: %@";
 "APNs token status: %@." = "Стан токена APNs: %@.";
+
+/* Vaults, protected invitations and sharing. */
+"Primary vault" = "Основне сховище";
+"Show access code" = "Показати код доступу";
+"Hide access code" = "Приховати код доступу";
+"Link protection was interrupted. Revoke the link before creating a new one." = "Налаштування захисту посилання перервано. Відкличте посилання, перш ніж створювати нове.";
+"Revoke interrupted link" = "Відкликати незавершене посилання";
+"I saved the code" = "Код збережено";
+"Save this code before creating the QR. Share it separately." = "Збережіть цей код перед створенням QR-коду. Поділіться ним окремо.";
+"Allow sharing with App Lock enabled" = "Дозволити поширення за ввімкненого блокування застосунку";
+"Turning this off blocks sharing even when XauXat is unlocked." = "Якщо вимкнути цю опцію, поширення буде недоступне навіть після розблокування XauXat.";

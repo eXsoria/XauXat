@@ -4849,3 +4849,14 @@ server test failure */
 "Lock" = "ล็อก";
 "Registration failed: %@" = "ลงทะเบียนไม่สำเร็จ: %@";
 "APNs token status: %@." = "สถานะโทเค็น APNs: %@";
+
+/* Vaults, protected invitations and sharing. */
+"Primary vault" = "ตู้นิรภัยหลัก";
+"Show access code" = "แสดงรหัสเข้าใช้";
+"Hide access code" = "ซ่อนรหัสเข้าใช้";
+"Link protection was interrupted. Revoke the link before creating a new one." = "การตั้งค่าการป้องกันลิงก์ถูกขัดจังหวะ โปรดยกเลิกลิงก์ก่อนสร้างลิงก์ใหม่";
+"Revoke interrupted link" = "ยกเลิกลิงก์ที่ตั้งค่าไม่เสร็จ";
+"I saved the code" = "บันทึกรหัสแล้ว";
+"Save this code before creating the QR. Share it separately." = "บันทึกรหัสนี้ก่อนสร้างคิวอาร์โค้ด แล้วแชร์รหัสแยกต่างหาก";
+"Allow sharing with App Lock enabled" = "อนุญาตให้แชร์เมื่อเปิดใช้การล็อกแอป";
+"Turning this off blocks sharing even when XauXat is unlocked." = "หากปิดตัวเลือกนี้ จะแชร์ไม่ได้แม้จะปลดล็อก XauXat แล้ว";

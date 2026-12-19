@@ -45,5 +45,6 @@
 "File error" = "ข้อผิดพลาดของไฟล์";
 
 /* Vault, invitation and privacy controls. */
+"Primary vault" = "ตู้นิรภัยหลัก";
 "Free includes 5 files. Remove files or use XauXat Plus to save more. You can still add text notes." = "ฟรี มีแฟ้ม5แฟ้ม ลบแฟ้มหรือใช้ XauXat Plus เพื่อประหยัดมากขึ้น คุณยังสามารถเพิ่มข้อความได้";
 "Vault file limit reached" = "ถึงขอบเขตของแฟ้มในวอลล์เปเปอร์";

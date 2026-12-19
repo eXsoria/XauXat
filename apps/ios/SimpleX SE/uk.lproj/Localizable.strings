@@ -1,6 +1,7 @@
 "You can allow sharing in Your privacy / SimpleX Lock settings." = "Дозволити поширення можна в налаштуваннях блокування застосунку.";
 
 /* Vault, invitation and privacy controls. */
+"Primary vault" = "Основне сховище";
 "Free includes 5 files. Remove files or use XauXat Plus to save more. You can still add text notes." = "Безкоштовний включає 5 файлів. Вилучити файли або скористатися XauXat Plus, щоб зберегти більше. Ви все ще можете додавати текстові нотатки.";
 "Vault file limit reached" = "Досягнуто обмеження на кількість файлів у сховищі";
 

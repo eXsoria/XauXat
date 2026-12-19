@@ -45,5 +45,6 @@
 "Open the app to upgrade the database." = "アプリを開いてデータベースを更新してください。";
 
 /* Vault, invitation and privacy controls. */
+"Primary vault" = "メインの保管庫";
 "Free includes 5 files. Remove files or use XauXat Plus to save more. You can still add text notes." = "無料は5ファイルを含む。 ファイルを削除するか、より多くの保存を行うために XauXat Plus を使用してください。 テキストメモを追加できます。";
 "Vault file limit reached" = "Vault ファイルの制限に達しました";

@@ -45,5 +45,6 @@
 "Open the app to upgrade the database." = "Pro aktualizaci databáze otevřete aplikaci.";
 
 /* Vault, invitation and privacy controls. */
+"Primary vault" = "Hlavní trezor";
 "Free includes 5 files. Remove files or use XauXat Plus to save more. You can still add text notes." = "Zdarma obsahuje 5 souborů. Odstraňte soubory nebo použijte XauXat Plus ušetřit více. Stále můžete přidávat textové poznámky.";
 "Vault file limit reached" = "Dosáhnuto limitu souborů úschovny";

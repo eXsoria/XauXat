@@ -7341,3 +7341,14 @@ alert title */
 "Lock" = "Kilitle";
 "Registration failed: %@" = "Kayıt başarısız oldu: %@";
 "APNs token status: %@." = "APNs belirteci durumu: %@.";
+
+/* Vaults, protected invitations and sharing. */
+"Primary vault" = "Ana kasa";
+"Show access code" = "Erişim kodunu göster";
+"Hide access code" = "Erişim kodunu gizle";
+"Link protection was interrupted. Revoke the link before creating a new one." = "Bağlantı koruması kesintiye uğradı. Yeniden oluşturmadan önce bağlantıyı iptal edin.";
+"Revoke interrupted link" = "Yarım kalan bağlantıyı iptal et";
+"I saved the code" = "Kodu kaydettim";
+"Save this code before creating the QR. Share it separately." = "QR kodunu oluşturmadan önce bu kodu kaydedin. Kodu ayrı olarak paylaşın.";
+"Allow sharing with App Lock enabled" = "Uygulama kilidi etkinken paylaşıma izin ver";
+"Turning this off blocks sharing even when XauXat is unlocked." = "Bu seçenek kapalıyken XauXat kilidini açtıktan sonra bile paylaşım yapılamaz.";

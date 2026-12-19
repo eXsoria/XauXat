@@ -7650,3 +7650,14 @@ server test failure */
 "Lock" = "Verrouiller";
 "Registration failed: %@" = "Échec de l’inscription : %@";
 "APNs token status: %@." = "État du jeton APNs : %@.";
+
+/* Vaults, protected invitations and sharing. */
+"Primary vault" = "Coffre principal";
+"Show access code" = "Afficher le code d’accès";
+"Hide access code" = "Masquer le code d’accès";
+"Link protection was interrupted. Revoke the link before creating a new one." = "La protection du lien a été interrompue. Révoquez le lien avant d’en créer un autre.";
+"Revoke interrupted link" = "Révoquer le lien inachevé";
+"I saved the code" = "J’ai enregistré le code";
+"Save this code before creating the QR. Share it separately." = "Enregistrez ce code avant de créer le QR code. Partagez-le séparément.";
+"Allow sharing with App Lock enabled" = "Autoriser le partage avec le verrouillage de l’app activé";
+"Turning this off blocks sharing even when XauXat is unlocked." = "Si cette option est désactivée, le partage est bloqué même quand XauXat est déverrouillé.";

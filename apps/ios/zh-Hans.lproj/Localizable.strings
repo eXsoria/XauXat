@@ -7997,3 +7997,14 @@ alert title */
 "Lock" = "锁定";
 "Registration failed: %@" = "注册失败：%@";
 "APNs token status: %@." = "APNs 令牌状态：%@。";
+
+/* Vaults, protected invitations and sharing. */
+"Primary vault" = "主保险箱";
+"Show access code" = "显示访问码";
+"Hide access code" = "隐藏访问码";
+"Link protection was interrupted. Revoke the link before creating a new one." = "链接保护设置已中断。请先撤销该链接，再创建新链接。";
+"Revoke interrupted link" = "撤销未完成的链接";
+"I saved the code" = "我已保存访问码";
+"Save this code before creating the QR. Share it separately." = "请先保存此访问码，再创建二维码。请单独分享访问码。";
+"Allow sharing with App Lock enabled" = "启用应用锁时允许分享";
+"Turning this off blocks sharing even when XauXat is unlocked." = "关闭此选项后，即使解锁 XauXat 也无法分享。";

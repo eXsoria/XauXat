@@ -45,5 +45,6 @@
 "Open the app to upgrade the database." = "Отворете приложението за обновяване на базата данни.";
 
 /* Vault, invitation and privacy controls. */
+"Primary vault" = "Основно хранилище";
 "Free includes 5 files. Remove files or use XauXat Plus to save more. You can still add text notes." = "Безплатният план включва 5 файла. Изтрийте файлове или използвайте XauXat Plus за повече. Може да добавяте текстови бележки.";
 "Vault file limit reached" = "Лимитът на файловете в хранилището е достигнат";
