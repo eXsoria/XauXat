@@ -50,7 +50,7 @@ import qualified Data.Set as S
 import Data.Text (Text)
 import qualified Data.Text as T
 import Data.Text.Encoding (decodeLatin1, encodeUtf8)
-import Data.Time (NominalDiffTime, addUTCTime, defaultTimeLocale, formatTime)
+import Data.Time (addUTCTime, defaultTimeLocale, formatTime)
 import Data.Time.Clock (UTCTime, getCurrentTime, nominalDay)
 import Data.Type.Equality
 import qualified Data.UUID as UUID
@@ -1811,14 +1811,10 @@ processChatCommand cxt nm = \case
           GroupInfo {groupId} <- getGroupInfo db cxt currentUser chatId
           liftIO $ getGroupChatTTL db groupId <* setGroupChatTTL db groupId newTTL_
         _ -> pure Nothing
-      expireChat user globalTTL = do
-        currentTs <- liftIO getCurrentTime
-        case cType of
-          CTDirect -> expireContactChatItems user cxt globalTTL chatId
-          CTGroup | isNothing scope ->
-            let createdAtCutoff = addUTCTime (-43200 :: NominalDiffTime) currentTs
-              in expireGroupChatItems user cxt globalTTL createdAtCutoff chatId
-          _ -> throwCmdError "not supported"
+      expireChat user globalTTL = case cType of
+        CTDirect -> expireContactChatItems user cxt globalTTL chatId
+        CTGroup | isNothing scope -> expireGroupChatItems user cxt globalTTL chatId
+        _ -> throwCmdError "not supported"
   SetChatTTL chatName newTTL -> withUser' $ \user@User {userId} -> do
     chatRef <- getChatRef user chatName
     processChatCommand cxt nm $ APISetChatTTL userId chatRef newTTL
@@ -1837,7 +1833,7 @@ processChatCommand cxt nm = \case
           (,) <$> getChatItemTTL db user <* setChatItemTTL db user newTTL <*> getChatTTLCount db user
         when (newTTL > 0 && (newTTL < oldTTL || oldTTL == 0)) $ do
           lift $ setExpireCIFlag user False
-          expireChatItems user newTTL True
+          expireChatItems user newTTL maxBound True
         lift $ setChatItemsExpiration user newTTL ttlCount
         ok user
   SetChatItemTTL newTTL_ -> withUser' $ \User {userId} -> do
@@ -5178,14 +5174,22 @@ startExpireCIThread user@User {userId} = do
       delay <- asks (initialCleanupManagerDelay . config)
       liftIO $ threadDelay' delay
       interval <- asks $ ciExpirationInterval . config
-      forever $ do
-        flip catchAllErrors' (eToView') $ do
-          expireFlags <- asks expireCIFlags
-          atomically $ TM.lookup userId expireFlags >>= \b -> unless (b == Just True) retry
-          lift waitChatStartedAndActivated
-          ttl <- withStore' (`getChatItemTTL` user)
-          expireChatItems user ttl False
-        liftIO $ threadDelay' interval
+      -- Keep the normal sweep for long timers. Between sweeps, only load
+      -- short-lived chats, including timers enabled while the worker was asleep.
+      let run remaining = do
+            let fullSweep = remaining <= 0
+                maxTTL = if fullSweep then maxBound else 12 * 3600
+                untilFull = if fullSweep then interval else remaining
+                delayUs = min (60 * 1000000) untilFull
+            flip catchAllErrors' (eToView') $ do
+              expireFlags <- asks expireCIFlags
+              atomically $ TM.lookup userId expireFlags >>= \b -> unless (b == Just True) retry
+              lift waitChatStartedAndActivated
+              ttl <- withStore' (`getChatItemTTL` user)
+              expireChatItems user ttl maxTTL False
+            liftIO $ threadDelay' delayUs
+            run (untilFull - delayUs)
+      run 0
 
 setChatItemsExpiration :: User -> Int64 -> Int -> CM' ()
 setChatItemsExpiration user newTTL ttlCount
@@ -5358,18 +5362,15 @@ runRelayGroupLinkChecks user = do
       forM_ inactiveGroups $ \gInfo -> flip catchAllErrors eToView $
         deleteGroupConnections user gInfo False
 
-expireChatItems :: User -> Int64 -> Bool -> CM ()
-expireChatItems user@User {userId} globalTTL sync = do
-  currentTs <- liftIO getCurrentTime
+expireChatItems :: User -> Int64 -> Int64 -> Bool -> CM ()
+expireChatItems user@User {userId} globalTTL maxTTL sync = do
   cxt <- chatStoreCxt
-  -- this is to keep group messages created during last 12 hours even if they're expired according to item_ts
-  let createdAtCutoff = addUTCTime (-43200 :: NominalDiffTime) currentTs
   lift waitChatStartedAndActivated
-  contactIds <- withStore' $ \db -> getUserContactsToExpire db user globalTTL
+  contactIds <- withStore' $ \db -> getUserContactsToExpire db user globalTTL maxTTL
   loop contactIds $ expireContactChatItems user cxt globalTTL
   lift waitChatStartedAndActivated
-  groupIds <- withStore' $ \db -> getUserGroupsToExpire db user globalTTL
-  loop groupIds $ expireGroupChatItems user cxt globalTTL createdAtCutoff
+  groupIds <- withStore' $ \db -> getUserGroupsToExpire db user globalTTL maxTTL
+  loop groupIds $ expireGroupChatItems user cxt globalTTL
   where
     loop :: [Int64] -> (Int64 -> CM ()) -> CM ()
     loop [] _ = pure ()
@@ -5392,18 +5393,21 @@ expireContactChatItems user cxt globalTTL ctId =
   tryAllErrors (withStore $ \db -> getContact db cxt user ctId) >>= mapM_ process
   where
     process ct@Contact {chatItemTTL} =
-      withExpirationDate globalTTL chatItemTTL $ \expirationDate -> do
+      withExpirationDate globalTTL chatItemTTL $ \_ expirationDate -> do
         lift waitChatStartedAndActivated
         filesInfo <- withStore' $ \db -> getContactExpiredFileInfo db user ct expirationDate
         deleteCIFiles user filesInfo
         withStore' $ \db -> deleteContactExpiredCIs db user ct expirationDate
 
-expireGroupChatItems :: User -> StoreCxt -> Int64 -> UTCTime -> GroupId -> CM ()
-expireGroupChatItems user cxt globalTTL createdAtCutoff groupId =
+expireGroupChatItems :: User -> StoreCxt -> Int64 -> GroupId -> CM ()
+expireGroupChatItems user cxt globalTTL groupId =
   tryAllErrors (withStore $ \db -> getGroupInfo db cxt user groupId) >>= mapM_ process
   where
     process gInfo@GroupInfo {chatItemTTL} =
-      withExpirationDate globalTTL chatItemTTL $ \expirationDate -> do
+      withExpirationDate globalTTL chatItemTTL $ \now expirationDate -> do
+        -- Give late arrivals up to 12 hours from local insertion, capped
+        -- at the chosen retention time for short timers.
+        let createdAtCutoff = max expirationDate (addUTCTime (-43200) now)
         lift waitChatStartedAndActivated
         filesInfo <- withStore' $ \db -> getGroupExpiredFileInfo db user gInfo expirationDate createdAtCutoff
         deleteCIFiles user filesInfo
@@ -5411,11 +5415,11 @@ expireGroupChatItems user cxt globalTTL createdAtCutoff groupId =
         membersToDelete <- withStore' $ \db -> getGroupMembersForExpiration db cxt user gInfo
         forM_ membersToDelete $ \m -> withStore' $ \db -> deleteGroupMember db user m
 
-withExpirationDate :: Int64 -> Maybe Int64 -> (UTCTime -> CM ()) -> CM ()
+withExpirationDate :: Int64 -> Maybe Int64 -> (UTCTime -> UTCTime -> CM ()) -> CM ()
 withExpirationDate globalTTL chatItemTTL action = do
   currentTs <- liftIO getCurrentTime
   let ttl = fromMaybe globalTTL chatItemTTL
-  when (ttl > 0) $ action $ addUTCTime (-1 * fromIntegral ttl) currentTs
+  when (ttl > 0) $ action currentTs $ addUTCTime (-1 * fromIntegral ttl) currentTs
 
 chatCommandP :: Parser ChatCommand
 chatCommandP =

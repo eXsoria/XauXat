@@ -6053,7 +6053,7 @@ public enum ChatItemTTL: Identifiable, Comparable, Hashable {
         case .week: return NSLocalizedString("1 week", comment: "delete after time")
         case .month: return NSLocalizedString("1 month", comment: "delete after time")
         case .year: return NSLocalizedString("1 year", comment: "delete after time")
-        case let .seconds(seconds): return String.localizedStringWithFormat(NSLocalizedString("%d seconds(s)", comment: "delete after time"), seconds)
+        case let .seconds(seconds): return CustomTimeUnit.toText(seconds: Int(seconds))
         case .none: return NSLocalizedString("never", comment: "delete after time")
         }
     }
@@ -6087,6 +6087,14 @@ public enum ChatTTL: Identifiable, Hashable {
     case chat(ChatItemTTL)
 
     public var id: Self { self }
+
+    public static func timerOptions(defaultTTL: ChatItemTTL) -> [ChatTTL] {
+        let intervals: [ChatItemTTL] = [
+            .seconds(15 * 60), .seconds(30 * 60), .seconds(60 * 60), .seconds(5 * 60 * 60),
+            .day, .week, .month, .year, .none
+        ]
+        return intervals.map(ChatTTL.chat) + [.userDefault(defaultTTL)]
+    }
 
     public var text: String {
         switch self {

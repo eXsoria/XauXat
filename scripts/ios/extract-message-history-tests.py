@@ -37,4 +37,7 @@ assert "guard shouldRetryMessageHistory(chat: chat, im: im)" in view
 chat_overload = "\n@MainActor\n" + declaration(api, "func loadChat(chat:") + "\n"
 details = (root / "apps/ios/Shared/Views/Chat/ChatInfoView.swift").read_text(encoding="utf-8")
 retention = details[details.index("struct ChatRetentionQuery {"):details.index("struct ChatAutoDeleteSheet:")]
-output.write_text("import Foundation\n" + api[start:end] + chat_overload + loader + navigation + retention, encoding="utf-8")
+types = (root / "apps/ios/SimpleXChat/ChatTypes.swift").read_text(encoding="utf-8")
+time_units = types[types.index("public enum CustomTimeUnit:"):types.index("    public static func toShortText(seconds:")] + "}\n"
+timers = types[types.index("public enum ChatItemTTL:"):types.index("public struct ChatTag:")]
+output.write_text("import Foundation\n" + api[start:end] + chat_overload + loader + navigation + retention + time_units + timers, encoding="utf-8")

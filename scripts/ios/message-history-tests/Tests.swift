@@ -156,6 +156,14 @@ func apiGetChat(chatId: ChatId, scope: GroupChatScope?, contentTag: MsgContentTa
             (Chat(chatInfo: ChatInfo(id: id), chatItems: items.map { ChatItem(id: $0) }), NavigationInfo())
         }
 
+        let timers = ChatTTL.timerOptions(defaultTTL: .none)
+        let durations: [Int64] = [900, 1800, 3600, 18000, 86400, 604800, 2592000, 31536000, 0]
+        expect(timers == durations.map { .chat(ChatItemTTL($0)) } + [.userDefault(.none)], "Only preset intervals in ascending order, then never and default")
+        expect(timers.map(\.value) == durations.map(Optional.some) + [nil], "Seconds, explicit never and inheritance must remain distinct")
+        expect(timers.prefix(4).map(\.text) == ["15 min", "30 min", "1 hour", "5 hours"], "Short timers use human-readable units")
+        let inherited = ChatTTL.timerOptions(defaultTTL: .seconds(900))
+        expect(Set(inherited).count == 10 && inherited.last?.value == nil && inherited.last?.neverExpires == false, "Inherited and explicit timers have separate identities")
+
         expect(ChatRetentionQuery.canChange(historyDeleted: true, activeContact: true, deleting: false), "A cleared active contact can set a timer before sending again")
         expect(!ChatRetentionQuery.canChange(historyDeleted: true, activeContact: false, deleting: false), "A removed contact stays unavailable")
         expect(!ChatRetentionQuery.canChange(historyDeleted: false, activeContact: true, deleting: true), "Do not race deletion")
