@@ -55,6 +55,27 @@
 "Copy connection diagnostics" = "Copiar diagnóstico da ligação";
 "Copies connection states, recovery blockers and Tor failure stages from this app session. No messages, contacts, server addresses or keys are included. Nothing is uploaded automatically." = "Copia os estados da ligação, os impedimentos à recuperação e as etapas em que o Tor falhou nesta sessão. O diagnóstico exclui mensagens, contactos, endereços de servidores e chaves. A aplicação não envia o diagnóstico automaticamente.";
 
+"Auto-delete" = "Auto-apagar";
+"Auto-delete: %@ (default)" = "Auto-apagar: %@ (predefinição)";
+"Auto-delete: %@" = "Auto-apagar: %@";
+"Delete messages after" = "Apagar mensagens após";
+"Delete chat messages from your device." = "Apaga apenas as mensagens desta conversa guardadas neste dispositivo.";
+"never" = "nunca";
+"1 day" = "1 dia";
+"1 week" = "1 semana";
+"1 month" = "1 mês";
+"1 year" = "1 ano";
+"default (%@)" = "predefinição (%@)";
+"Enable automatic message deletion?" = "Ativar a eliminação automática de mensagens?";
+"Disable automatic message deletion?" = "Desativar a eliminação automática de mensagens?";
+"Change automatic message deletion?" = "Alterar a eliminação automática de mensagens?";
+"Messages in this chat will never be deleted." = "As mensagens desta conversa deixam de ser apagadas automaticamente.";
+"This action cannot be undone - the messages sent and received in this chat earlier than selected will be deleted." = "As mensagens enviadas e recebidas nesta conversa há mais tempo do que o período escolhido serão apagadas. Esta ação é irreversível.";
+"Delete messages" = "Apagar mensagens";
+"Disable delete messages" = "Desativar a eliminação";
+"Could not change automatic deletion" = "Não foi possível alterar a eliminação automática";
+"%d seconds(s)" = "%d segundos";
+
 "The embedded Tor process stopped. Close XauXat completely and reopen it." = "O Tor parou. Fecha completamente o XauXat e volta a abri-lo.";
 
 "Private connection unavailable" = "Ligação privada indisponível";
@@ -109,23 +130,3 @@
 "Done" = "Concluído";
 "Cancel" = "Cancelar";
 "Off" = "Desativado";
-"Auto-delete" = "Auto-apagar";
-"Auto-delete: %@ (default)" = "Auto-apagar: %@ (predefinição)";
-"Auto-delete: %@" = "Auto-apagar: %@";
-"Delete messages after" = "Apagar mensagens após";
-"Delete chat messages from your device." = "Apaga apenas as mensagens desta conversa guardadas neste dispositivo.";
-"never" = "nunca";
-"1 day" = "1 dia";
-"1 week" = "1 semana";
-"1 month" = "1 mês";
-"1 year" = "1 ano";
-"default (%@)" = "predefinição (%@)";
-"Enable automatic message deletion?" = "Ativar a eliminação automática de mensagens?";
-"Disable automatic message deletion?" = "Desativar a eliminação automática de mensagens?";
-"Change automatic message deletion?" = "Alterar a eliminação automática de mensagens?";
-"Messages in this chat will never be deleted." = "As mensagens desta conversa deixam de ser apagadas automaticamente.";
-"This action cannot be undone - the messages sent and received in this chat earlier than selected will be deleted." = "As mensagens enviadas e recebidas nesta conversa há mais tempo do que o período escolhido serão apagadas. Esta ação é irreversível.";
-"Delete messages" = "Apagar mensagens";
-"Disable delete messages" = "Desativar a eliminação";
-"Could not change automatic deletion" = "Não foi possível alterar a eliminação automática";
-"%d seconds(s)" = "%d segundos";

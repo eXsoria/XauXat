@@ -345,7 +345,7 @@ struct ChatView: View {
             }
         }
         .appSheet(item: $autoDeleteChat) { target in
-            ChatAutoDeleteSheet(chat: target)
+            ChatAutoDeleteSheet(chat: target, contentTag: contentFilter?.contentTag, search: searchText)
         }
         .appSheet(isPresented: $showGroupLinkSheet) {
             if case let .group(groupInfo, _) = cInfo {

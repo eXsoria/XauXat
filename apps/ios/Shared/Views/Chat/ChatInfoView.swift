@@ -823,13 +823,15 @@ struct SubStatusRow: View {
 struct ChatAutoDeleteSheet: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject var chat: Chat
+    let contentTag: MsgContentTag?
+    let search: String
     @State private var changing = false
 
     var body: some View {
         NavigationView {
             Form {
                 Section {
-                    ChatTTLOption(chat: chat, progressIndicator: $changing)
+                    ChatTTLOption(chat: chat, progressIndicator: $changing, contentTag: contentTag, search: search)
                 } footer: {
                     Text("Delete chat messages from your device.")
                 }
@@ -852,6 +854,8 @@ struct ChatAutoDeleteSheet: View {
 struct ChatTTLOption: View {
     @ObservedObject var chat: Chat
     @Binding var progressIndicator: Bool
+    var contentTag: MsgContentTag? = nil
+    var search: String = ""
     @State private var currentChatItemTTL: ChatTTL = ChatTTL.userDefault(.seconds(0))
     @State private var chatItemTTL: ChatTTL = ChatTTL.chat(.seconds(0))
 
@@ -876,7 +880,10 @@ struct ChatTTLOption: View {
             // The confirmation may outlive this sheet after a notification or profile change.
             @MainActor func current() -> Bool {
                 userID != nil && m.currentUser?.userId == userID && xauXatStorageScope() == scope
-                    && m.chatId == chat.id && m.getChat(chat.id) === chat && !chat.chatInfo.chatDeleted
+                    && m.chatId == chat.id && m.getChat(chat.id) === chat
+                    // An active contact can have a cleared history until the next message.
+                    && (!chat.chatInfo.chatDeleted || chat.chatInfo.contact?.active == true)
+                    && !m.deletedChats.contains(chat.id)
             }
             setChatTTL(
                 ttl,
@@ -907,8 +914,8 @@ struct ChatTTLOption: View {
                         default: return
                         }
                         let items = ItemsModel.shared
-                        if await loadChat(chatId: chat.id, im: items, clearItems: true),
-                           current(), items.reversedChatItems.isEmpty {
+                        if await loadChat(chatId: chat.id, im: items, contentTag: contentTag, search: search, clearItems: true),
+                           current(), contentTag == nil, search.isEmpty, items.reversedChatItems.isEmpty {
                             chat.chatItems = []
                             m.replaceChat(chat.id, chat)
                         }
