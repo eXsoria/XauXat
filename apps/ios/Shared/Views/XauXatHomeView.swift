@@ -31,11 +31,11 @@ private enum XauXatTab: String, CaseIterable, Identifiable {
 
     var symbol: String {
         switch self {
-        case .chats: "bubble.left"
-        case .groups: "person.3"
-        case .contacts: "person.2"
-        case .notes: "lock.square"
-        case .settings: "gearshape"
+        case .chats: "bubble.left.and.bubble.right.fill"
+        case .groups: "person.3.fill"
+        case .contacts: "person.crop.circle.fill"
+        case .notes: "lock.square.fill"
+        case .settings: "gear"
         }
     }
 }
@@ -673,65 +673,69 @@ struct XauXatHomeView: View {
             ),
             destination: chatView
         ) {
-            VStack(spacing: 0) {
-                XauXatHeader(
-                    showsMask: tab != .settings,
-                    palette: palette,
-                    action: tab == .settings
-                        ? nil
-                        : { showNewChatSheet = true },
-                    qrAction: tab == .settings
-                        ? nil
-                        : { showQRScanner = true }
-                )
+            XauXatBottomNavigation(
+                palette: palette,
+                selection: $tab,
+                unreadCount: chatModel.xauXatVisibleUnreadCountForCurrentUser(excludingLocked: true)
+            ) { tab in
+                VStack(spacing: 0) {
+                    XauXatHeader(
+                        showsMask: tab != .settings,
+                        palette: palette,
+                        action: tab == .settings
+                            ? nil
+                            : { showNewChatSheet = true },
+                        qrAction: tab == .settings
+                            ? nil
+                            : { showQRScanner = true }
+                    )
 
-                Group {
-                    switch tab {
-                    case .chats:
-                        XauXatChatsView(
-                            palette: palette,
-                            parentSheet: $parentSheet,
-                            showNewChatSheet: $showNewChatSheet,
-                            relayNotice: relayNotice
-                        )
-                    case .groups:
-                        XauXatChatsView(
-                            palette: palette,
-                            parentSheet: $parentSheet,
-                            showNewChatSheet: $showNewChatSheet,
-                            relayNotice: relayNotice,
-                            groupsOnly: true
-                        )
-                    case .contacts:
-                        XauXatContactsView(
-                            palette: palette,
-                            parentSheet: $parentSheet,
-                            showNewChatSheet: $showNewChatSheet
-                        )
-                    case .notes:
-                        XauXatNotesView(palette: palette)
-                            .safeAreaInset(edge: .bottom) {
-                                if !plusEntitlements.hasAccess {
-                                    Text("Free includes one local vault with 5 files and unlimited text notes. Files stay on this iPhone.")
-                                        .font(.footnote)
-                                        .foregroundStyle(palette.muted)
-                                        .frame(maxWidth: .infinity, alignment: .leading)
-                                        .padding(.horizontal, 22)
-                                        .padding(.bottom, 12)
+                    Group {
+                        switch tab {
+                        case .chats:
+                            XauXatChatsView(
+                                palette: palette,
+                                parentSheet: $parentSheet,
+                                showNewChatSheet: $showNewChatSheet,
+                                relayNotice: relayNotice
+                            )
+                        case .groups:
+                            XauXatChatsView(
+                                palette: palette,
+                                parentSheet: $parentSheet,
+                                showNewChatSheet: $showNewChatSheet,
+                                relayNotice: relayNotice,
+                                groupsOnly: true
+                            )
+                        case .contacts:
+                            XauXatContactsView(
+                                palette: palette,
+                                parentSheet: $parentSheet,
+                                showNewChatSheet: $showNewChatSheet
+                            )
+                        case .notes:
+                            XauXatNotesView(palette: palette)
+                                .safeAreaInset(edge: .bottom) {
+                                    if !plusEntitlements.hasAccess {
+                                        Text("Free includes one local vault with 5 files and unlimited text notes. Files stay on this iPhone.")
+                                            .font(.footnote)
+                                            .foregroundStyle(palette.muted)
+                                            .frame(maxWidth: .infinity, alignment: .leading)
+                                            .padding(.horizontal, 22)
+                                            .padding(.bottom, 12)
+                                    }
                                 }
-                            }
-                    case .settings:
-                        XauXatSettingsHome(
-                            palette: palette,
-                            activeUserPickerSheet: $activeUserPickerSheet
-                        )
+                        case .settings:
+                            XauXatSettingsHome(
+                                palette: palette,
+                                activeUserPickerSheet: $activeUserPickerSheet
+                            )
+                        }
                     }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-                XauXatBottomNavigation(palette: palette, selection: $tab)
+                .background(palette.background.ignoresSafeArea())
             }
-            .background(palette.background.ignoresSafeArea())
             .navigationBarHidden(true)
         }
         .tint(palette.ink)
@@ -3904,53 +3908,92 @@ private struct XauXatValueRow: View {
     }
 }
 
-private struct XauXatBottomNavigation: View {
+private struct XauXatBottomNavigation<Content: View>: View {
     let palette: XauXatPalette
     @Binding var selection: XauXatTab
+    let unreadCount: Int
+    let content: (XauXatTab) -> Content
+
+    @Namespace private var indicator
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
+        if #available(iOS 26.0, *) {
+            // The system owns the glass lens, interactive drag and scroll edge.
+            TabView(selection: $selection) {
+                ForEach(XauXatTab.allCases) { tab in
+                    Tab(value: tab) {
+                        content(tab)
+                            .tint(palette.ink)
+                    } label: {
+                        Label(tab.title, systemImage: tab.symbol)
+                    }
+                    .badge(tab == .chats ? unreadCount : 0)
+                    .accessibilityIdentifier("xauxat.tab.\(tab.rawValue)")
+                }
+            }
+            .tint(Color(uiColor: .systemBlue))
+        } else {
+            content(selection)
+                .safeAreaInset(edge: .bottom, spacing: 0) { floatingBar }
+        }
+    }
+
+    private var floatingBar: some View {
         HStack(spacing: 0) {
             ForEach(XauXatTab.allCases) { tab in
+                let selected = selection == tab
+                let count = tab == .chats ? unreadCount : 0
                 Button {
                     selection = tab
                 } label: {
-                    let selected = selection == tab
-
-                    VStack(spacing: 4) {
+                    VStack(spacing: 3) {
                         Image(systemName: tab.symbol)
-                            .font(.system(
-                                size: 22,
-                                weight: selected ? .semibold : .regular
-                            ))
+                            .font(.system(size: 22))
                             .frame(height: 25)
-
+                            .overlay(alignment: .topTrailing) {
+                                if count > 0 {
+                                    Text(verbatim: count > 99 ? "99+" : String(count))
+                                        .font(.system(size: 11, weight: .semibold))
+                                        .foregroundStyle(.white)
+                                        .padding(.horizontal, 4)
+                                        .frame(minWidth: 18, minHeight: 18)
+                                        .background(Color(uiColor: .systemRed), in: Capsule())
+                                        .fixedSize()
+                                        .offset(x: 12, y: -4)
+                                }
+                            }
                         Text(tab.title)
                             .lineLimit(1)
                             .minimumScaleFactor(0.75)
-                            .font(.system(
-                                size: 11,
-                                weight: selected ? .semibold : .regular
-                            ))
+                            .font(.system(size: 10, weight: selected ? .semibold : .medium))
                     }
-                    .foregroundStyle(
-                        selected ? palette.ink : palette.muted
-                    )
+                    .foregroundStyle(selected ? Color(uiColor: .systemBlue) : Color.primary)
                     .frame(maxWidth: .infinity, minHeight: 54)
-                    .background(selected ? palette.ivory.opacity(0.13) : Color.clear, in: Capsule())
+                    .background {
+                        if selected {
+                            Capsule()
+                                .fill(Color.black.opacity(colorScheme == .dark ? 0.48 : 0.09))
+                                .matchedGeometryEffect(id: "selection", in: indicator)
+                        }
+                    }
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(tab.title)
+                .accessibilityValue(Text(verbatim: count > 0 ? String(count) : ""))
                 .accessibilityIdentifier("xauxat.tab.\(tab.rawValue)")
-                .accessibilityAddTraits(
-                    selection == tab ? .isSelected : []
-                )
+                .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
+        .animation(reduceMotion ? nil : .spring(response: 0.36, dampingFraction: 0.78), value: selection)
         .padding(4)
         .modifier(XauXatNavigationSurface(palette: palette))
-        .padding(.horizontal, 12)
-        .padding(.vertical, 4)
+        .overlay(Capsule().stroke(Color.primary.opacity(0.10), lineWidth: 0.5).allowsHitTesting(false))
+        .shadow(color: .black.opacity(0.12), radius: 12, y: 4)
+        .padding(.horizontal, 18)
+        .padding(.vertical, 6)
     }
 }
 

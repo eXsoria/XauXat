@@ -24,8 +24,20 @@ struct Contact {
     var displayName: String { id }
     var sendMsgToConnect = false
 }
-struct Info { let contact: Contact?; var sendMsgEnabled = true }
-struct Chat { let chatInfo: Info }
+enum MsgFilter { case all, mentions, none }
+struct Settings { let enableNtfs: MsgFilter }
+struct Info {
+    let contact: Contact?
+    var sendMsgEnabled = true
+    var chatSettings: Settings? {
+        Settings(enableNtfs: contact?.apiId == 3 ? .none : contact?.apiId == 4 ? .mentions : .all)
+    }
+}
+struct Chat {
+    let chatInfo: Info
+    var id: String { chatInfo.contact!.id }
+    let chatStats = (unreadCount: 7, unreadMentions: 2)
+}
 struct GroupMember { let memberContactId: Int64?; var memberCurrent = true }
 struct GMember { let wrapped: GroupMember }
 struct ChatModel {
@@ -55,15 +67,22 @@ func chatSendCmd(_ cmd: Command) async throws -> ChatResponse2 {
         let members = [GMember(wrapped: GroupMember(memberContactId: 3))]
         func available() -> [Int64] { filterMembersToAdd(members).map(\.apiId) }
         precondition(available() == [1, 2, 4])
+        let model = ChatModel.shared
+        precondition(model.xauXatVisibleUnreadCountForCurrentUser(excludingLocked: true) == 16)
         records["locks"] = Data(#"["@1"]"#.utf8)
         records["hidden"] = Data("invalid".utf8)
         precondition(available().isEmpty)
         records["hidden"] = Data(#"["@2"]"#.utf8)
         unavailable = true
+        precondition(model.xauXatVisibleUnreadCountForCurrentUser(excludingLocked: true) == 0)
         precondition(available().isEmpty)
         unavailable = false
         precondition(available() == [4])
         records["locks"] = try JSONEncoder().encode(["@1": Data([1])])
+        // Locked and hidden contacts cannot change the tab badge. Muted
+        // conversations contribute nothing and mentions-only contributes two.
+        precondition(model.xauXatVisibleUnreadCountForCurrentUser(excludingLocked: true) == 2)
+        precondition(model.xauXatVisibleUnreadCountForCurrentUser() == 9)
         precondition(available() == [4])
         _ = try await apiAddMember(5, 4, .member, stillEligible: { available().contains(4) })
         precondition(sent == 1)

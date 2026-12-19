@@ -65,6 +65,24 @@ final class HomeChatTests: XCTestCase {
         XCTAssertTrue(app.buttons["Accept PIN"].waitForExistence(timeout: 5))
     }
 
+    func testBottomNavigationSwitchesAllFivePages() {
+        app.launchArguments.append("tab-navigation")
+        for appearance in ["light-bar", "dark-bar"] {
+            app.launchArguments.append(appearance)
+            app.launch()
+            XCTAssertTrue(app.staticTexts["page.chats"].waitForExistence(timeout: 5))
+            for tab in ["groups", "contacts", "notes", "settings", "chats"] {
+                let item = app.buttons["xauxat.tab.\(tab)"]
+                XCTAssertTrue(item.waitForExistence(timeout: 5))
+                item.tap()
+                XCTAssertTrue(app.staticTexts["page.\(tab)"].waitForExistence(timeout: 5))
+                if tab == "settings" || tab == "chats" { proof("\(appearance)-\(tab)") }
+            }
+            app.terminate()
+            app.launchArguments.removeLast()
+        }
+    }
+
     func testOneAuthorizationForTheConfirmedSetOnly() {
         app.launchArguments += ["manual-pin", "group-and-contact", "active"]
         app.launch()
