@@ -83,6 +83,7 @@ struct ChatView: View {
     @State private var availableContent: [ContentFilter] = [.images, .files, .links]
     // opening GroupMemberInfoView on member icon
     @State private var selectedMember: GMember? = nil
+    @State private var autoDeleteChat: Chat?
     // opening GroupLinkView on link button (incognito)
     @State private var showGroupLinkSheet: Bool = false
     @State private var groupLink: GroupLink?
@@ -343,6 +344,9 @@ struct ChatView: View {
                 AddGroupMembersView(chat: chat, groupInfo: groupInfo)
             }
         }
+        .appSheet(item: $autoDeleteChat) { target in
+            ChatAutoDeleteSheet(chat: target)
+        }
         .appSheet(isPresented: $showGroupLinkSheet) {
             if case let .group(groupInfo, _) = cInfo {
                 GroupLinkView(
@@ -425,6 +429,7 @@ struct ChatView: View {
         .onChange(of: chatModel.chatId) { cId in
             ConnectProgressManager.shared.cancelConnectProgress()
             showChatInfoSheet = false
+            autoDeleteChat = nil
             selectedChatItems = nil
             revealedItems = Set()
             stopAudioPlayer()
@@ -672,6 +677,7 @@ struct ChatView: View {
                     }
                     Menu {
                         searchButton()
+                        autoDeleteButton()
                         ToggleNtfsButton(chat: chat)
                             .disabled(!contact.ready || !contact.active)
                         // Filter options in menu when call button is shown (or during any active call)
@@ -708,6 +714,7 @@ struct ChatView: View {
                             }
                         }
                         searchButton()
+                        autoDeleteButton()
                         ToggleNtfsButton(chat: chat)
                     } label: {
                         Image(systemName: "ellipsis")
@@ -1462,6 +1469,28 @@ struct ChatView: View {
             }
         } label: {
             Image(systemName: "phone.down.fill").tint(.red)
+        }
+    }
+
+    private func autoDeleteButton() -> some View {
+        let ttl = chat.chatInfo.ttl(chatModel.chatItemTTL)
+        let title: String
+        switch ttl {
+        case let .userDefault(duration):
+            title = String.localizedStringWithFormat(
+                NSLocalizedString("Auto-delete: %@ (default)", comment: "Inherited local retention timer"),
+                duration.deleteAfterText
+            )
+        case let .chat(duration):
+            title = String.localizedStringWithFormat(
+                NSLocalizedString("Auto-delete: %@", comment: "Local retention timer"),
+                duration.deleteAfterText
+            )
+        }
+        return Button {
+            autoDeleteChat = chat
+        } label: {
+            Label(title, systemImage: "clock.arrow.circlepath")
         }
     }
 
