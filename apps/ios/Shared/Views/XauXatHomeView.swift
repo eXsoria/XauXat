@@ -718,8 +718,8 @@ struct XauXatHomeView: View {
         ) {
             VStack(spacing: 0) {
                 XauXatHeader(
-                    palette: palette,
                     showsMask: tab != .settings,
+                    palette: palette,
                     action: (tab == .settings || tab == .notes)
                         ? nil
                         : { showNewChatSheet = true },
@@ -840,8 +840,8 @@ private struct XauXatNavigationSurface: ViewModifier {
 }
 
 private struct XauXatHeader: View {
-    let palette: XauXatPalette
     let showsMask: Bool
+    let palette: XauXatPalette
     let action: (() -> Void)?
     let qrAction: (() -> Void)?
 
