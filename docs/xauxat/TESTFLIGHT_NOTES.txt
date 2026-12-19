@@ -1,11 +1,14 @@
-XauXat 0.0.1 (363)
+XauXat 0.0.1 (364)
 
-- Improves recovery when a direct message stalls and refreshes conversation previews after unlock.
-- Keeps relay sessions connected when a Wi-Fi update leaves the route unchanged.
-- Adds a separate six-digit PIN for each profile's vault. Existing vaults require authentication before PIN setup.
-- Adds 1x, 1.5x and 2x voice message playback and local previews for voice effects.
+- The app and its extensions follow the device language. The main tabs have a refreshed appearance.
+- Change the auto-delete timer from the chat menu. Create groups from Chats and find them in the Groups tab. Group and individual invitations can be protected with a code.
+- Use the app PIN, a separate PIN or Face ID for a vault. Plus supports multiple named vaults with individual locks and colors. This beta includes Plus.
+- Select multiple chats, contacts or vaults for deletion. App Lock explains the default one-hour lockout after three incorrect PINs and the optional data erasure setting.
+- The vault has add and QR actions. Sharing from other apps explains the App Lock restriction. Existing desktop links can be revoked.
 
 What to test
-- On two iPhones, send a message on Wi-Fi, then switch to mobile data. Check delivery on both phones and look for duplicates. Unlock the receiving phone and check the preview and unread count without replying.
-- Set different vault PINs in two profiles. Open a saved message, put the app in the background, then check that the vault locks again.
-- Change playback speed midway through a voice message. Compare the original and processed sound of a paused recording, close the preview and check that the draft is still there.
+- Switch the iPhone language, reopen the app and check the chat menu and share extension.
+- On two iPhones, create a group, scan a protected invitation and enter the code separately. Check the timer in a conversation.
+- Create two test vaults with different locks. Restart the app and check that opening one leaves the other locked.
+- With disposable test data, long-press a contact, select more items, cancel deletion and check that all items remain. Repeat and confirm with the PIN.
+- Keep the default one-hour lockout unless you intend to erase all local data. Test destructive settings only on a disposable installation.
