@@ -2166,6 +2166,7 @@ data XGrpMemIntroCont = XGrpMemIntroCont
 -- | Entity for local chats
 data NoteFolder = NoteFolder
   { noteFolderId :: NoteFolderId,
+    primaryVault :: Maybe Bool,
     userId :: UserId,
     createdAt :: UTCTime,
     updatedAt :: UTCTime,

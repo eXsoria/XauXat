@@ -64,6 +64,7 @@ struct VaultPINRequest: Identifiable {
     let initialRecord: Data?
     let change: Bool
     let choice: VaultLockChoice?
+    let prepareNewVault: ((VaultPINRecord) -> Void)?
     let authorized: () -> Void
     var ready: Bool
 
@@ -75,7 +76,31 @@ struct VaultPINRequest: Identifiable {
     }
 }
 
+extension NoteFolder {
+    func vaultTitle(_ record: VaultPINRecord?) -> String {
+        if let name = record?.vaultName { return name }
+        if let additionalFolderID {
+            return String(format: NSLocalizedString("Vault %lld", comment: "Unnamed vault"), additionalFolderID)
+        }
+        return displayName
+    }
+}
+
 extension ChatModel {
+    func vaultRecord(_ folder: NoteFolder) throws -> VaultPINRecord? {
+        guard let userID = currentUser?.userId else { throw CancellationError() }
+        let storage = try XauXatVaultStorage(userID: userID, scope: xauXatStorageScope(),
+                                            additionalFolderID: folder.additionalFolderID)
+        guard let data = try storage.read() else { return nil }
+        return try JSONDecoder().decode(VaultPINRecord.self, from: data)
+    }
+
+
+    func vaultLockRecord(for chatID: ChatId) -> VaultPINRecord? {
+        guard let chat = getChat(chatID), case let .local(folder) = chat.chatInfo else { return nil }
+        return try? vaultRecord(folder)
+    }
+
     var vaultLockRecord: VaultPINRecord? {
         guard let userID = currentUser?.userId,
               let data = try? XauXatVaultStorage(userID: userID, scope: xauXatStorageScope()).read(),
@@ -102,18 +127,23 @@ extension ChatModel {
         } catch { return true }
     }
 
-    func requestVaultPIN(_ chatID: ChatId, change: Bool = false, choice: VaultLockChoice? = nil, authorized: @escaping () -> Void) {
+    func requestVaultPIN(_ chatID: ChatId, change: Bool = false, choice: VaultLockChoice? = nil,
+                         prepareNewVault: ((VaultPINRecord) -> Void)? = nil, authorized: @escaping () -> Void) {
         guard vaultPINRequest == nil, laRequest == nil, let userID = currentUser?.userId,
               let chat = getChat(chatID), case let .local(folder) = chat.chatInfo,
               folder.ready, !chat.chatInfo.chatDeleted, chatRunning == true else { return }
         let scope = xauXatStorageScope()
         do {
-            let storage = try XauXatVaultStorage(userID: userID, scope: scope)
-            let initialRecord = try storage.read()
+            let storage = try XauXatVaultStorage(userID: userID, scope: scope, additionalFolderID: folder.additionalFolderID)
+            // For a new vault the primary folder anchors the profile and shares
+            // the setup attempt budget. Never read or overwrite its credential.
+            guard prepareNewVault == nil || (!change && choice == nil && folder.additionalFolderID == nil) else { return }
+            let initialRecord = prepareNewVault == nil ? try storage.read() : nil
             let configured = initialRecord != nil
             guard configured || !change else { return }
             let request = VaultPINRequest(userID: userID, scope: scope, chatID: chatID, storage: storage,
-                                          initialRecord: initialRecord, change: change, choice: choice, authorized: authorized, ready: configured)
+                                          initialRecord: initialRecord, change: change, choice: choice,
+                                          prepareNewVault: prepareNewVault, authorized: authorized, ready: configured)
             vaultPINRequest = request
             guard !configured else { return }
 
@@ -320,6 +350,12 @@ struct VaultPINView: View {
             let verifier = try await derive(pin, salt: salt)
             guard request.isCurrent(model) else { cancel(); return }
             var replacement = VaultPINRecord(salt: salt, verifier: verifier)
+            if let prepare = request.prepareNewVault {
+                replacement.individual = true
+                cancel()
+                prepare(replacement)
+                return
+            }
             replacement.individual = request.choice?.individual ?? record?.individual
             try persist(replacement)
             finish()
@@ -416,7 +452,10 @@ struct VaultPINView: View {
     }
 
     private func persist(_ value: VaultPINRecord) throws {
-        guard request.isCurrent(model), value.valid else { throw RuntimeError("Invalid vault lock") }
+        guard request.prepareNewVault == nil, request.isCurrent(model), value.valid else { throw RuntimeError("Invalid vault lock") }
+        var value = value
+        value.vaultName = record?.vaultName
+        value.vaultColor = record?.vaultColor
         let data = try JSONEncoder().encode(value)
         try request.storage.replace(original, with: data)
         if let old = record?.faceIDItem, old != value.faceIDItem {
@@ -478,7 +517,7 @@ struct VaultLockOptions: View {
     @State private var confirmFaceID = false
 
     var body: some View {
-        let current = model.vaultLockRecord?.lock
+        let current = model.vaultLockRecord(for: chatID)?.lock
         VStack(spacing: 0) {
             ForEach(VaultLockMethod.allCases, id: \.self) { method in
                 Button {
@@ -525,12 +564,15 @@ struct VaultLockSection: View {
 
     var body: some View {
         let record = model.vaultLockRecord
-        let individual = record?.individual == true
+        let vaults = model.chats.compactMap { chat -> NoteFolder? in
+            guard case let .local(folder) = chat.chatInfo, folder.ready,
+                  !chat.chatInfo.chatDeleted else { return nil }
+            return folder
+        }.sorted { $0.noteFolderId < $1.noteFolderId }
+        // Never replace another folder’s credential when the primary one changes.
+        let individual = record?.individual == true || vaults.count > 1
         Section {
-            if let vault = model.chats.first(where: { chat in
-                guard case let .local(folder) = chat.chatInfo else { return false }
-                return folder.ready && !chat.chatInfo.chatDeleted
-            }) {
+            if let vault = vaults.first {
                 Toggle("Set individually for each vault", isOn: Binding(
                     get: { individual },
                     set: { enabled in
@@ -539,13 +581,24 @@ struct VaultLockSection: View {
                         )) {}
                     }
                 ))
+                .disabled(vaults.count > 1)
                 if individual {
-                    Text("Choose the lock in each vault’s settings.")
+                    ForEach(vaults) { folder in
+                        let saved = try? model.vaultRecord(folder)
+                        DisclosureGroup {
+                            VaultLockOptions(chatID: folder.id, individual: true)
+                            if saved?.lock == .separatePIN {
+                                Button("Change vault PIN") { model.requestVaultPIN(folder.id, change: true) {} }
+                            }
+                        } label: {
+                            Text(folder.vaultTitle(saved))
+                        }
+                    }
                 } else {
                     VaultLockOptions(chatID: vault.id, individual: false)
-                }
-                if record?.lock == .separatePIN {
-                    Button("Change vault PIN") { model.requestVaultPIN(vault.id, change: true) {} }
+                    if record?.lock == .separatePIN {
+                        Button("Change vault PIN") { model.requestVaultPIN(vault.id, change: true) {} }
+                    }
                 }
             } else {
                 Text("Vault unavailable")

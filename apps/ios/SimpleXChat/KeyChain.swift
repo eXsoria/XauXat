@@ -1375,7 +1375,11 @@ public struct XauXatVaultStorage {
     private let userID: Int64
     private let scope: XauXatStorageScope
 
-    public init(userID: Int64, scope: XauXatStorageScope) throws {
+    private let additionalFolderID: Int64?
+
+    public init(userID: Int64, scope: XauXatStorageScope, additionalFolderID: Int64? = nil) throws {
+        guard userID > 0, (additionalFolderID ?? 1) > 0 else { throw VaultStorageError.unavailable }
+        self.additionalFolderID = additionalFolderID
         self.userID = userID
         self.scope = scope
         self.key = try Self.resolvedKey(scope)
@@ -1399,7 +1403,26 @@ public struct XauXatVaultStorage {
     public func read() throws -> Data? {
         xauXatStorageRolesLock.lock()
         defer { xauXatStorageRolesLock.unlock() }
-        return try records()[userID]
+        let values = try records()
+        if let additionalFolderID { return try additional(in: values)[additionalFolderID] }
+        return values[userID]
+    }
+
+    // Existing positive keys keep the exact original PIN bytes. The paired
+    // negative key holds a folderID -> record map for this profile only.
+    private func additional(in values: [Int64: Data]) throws -> [Int64: Data] {
+        guard let data = values[-userID] else { return [:] }
+        return try JSONDecoder().decode([Int64: Data].self, from: data)
+    }
+
+    public func removeDeletedProfile() throws {
+        xauXatStorageRolesLock.lock()
+        defer { xauXatStorageRolesLock.unlock() }
+        var values = try records()
+        guard values[userID] != nil || values[-userID] != nil else { return }
+        values[userID] = nil
+        values[-userID] = nil
+        try write(values)
     }
 
     // App PIN attempts belong to the physical store, never a particular
@@ -1439,16 +1462,34 @@ public struct XauXatVaultStorage {
     public func containsRecord(where predicate: (Data) throws -> Bool) throws -> Bool {
         xauXatStorageRolesLock.lock()
         defer { xauXatStorageRolesLock.unlock() }
-        return try records().values.contains(where: predicate)
+        for (key, data) in try records() {
+            if key < 0 {
+                let folders = try JSONDecoder().decode([Int64: Data].self, from: data)
+                if try folders.values.contains(where: predicate) { return true }
+            } else if try predicate(data) { return true }
+        }
+        return false
     }
 
     public func replace(_ previous: Data?, with value: Data?) throws {
         xauXatStorageRolesLock.lock()
         defer { xauXatStorageRolesLock.unlock() }
         var values = try records()
-        guard values[userID] == previous else { throw VaultStorageError.unavailable }
-        if previous == value { return }
-        values[userID] = value
+        if let additionalFolderID {
+            var folders = try additional(in: values)
+            guard folders[additionalFolderID] == previous else { throw VaultStorageError.unavailable }
+            if previous == value { return }
+            folders[additionalFolderID] = value
+            values[-userID] = folders.isEmpty ? nil : try JSONEncoder().encode(folders)
+        } else {
+            guard values[userID] == previous else { throw VaultStorageError.unavailable }
+            if previous == value { return }
+            values[userID] = value
+        }
+        try write(values)
+    }
+
+    private func write(_ values: [Int64: Data]) throws {
         if values.isEmpty {
             guard deleteItem(forKey: key) else { throw VaultStorageError.unavailable }
         } else {

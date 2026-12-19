@@ -671,7 +671,7 @@ func apiDeleteUser(_ userId: Int64, _ delSMPQueues: Bool, viewPwd: String?) asyn
     xauXatRemoveExpressionLibraryKey(userID: userId, scope: scope)
     do {
         let vault = try XauXatVaultStorage(userID: userId, scope: scope)
-        try vault.replace(vault.read(), with: nil)
+        try vault.removeDeletedProfile()
     } catch {
         logger.error("Could not remove deleted profile's vault PIN")
     }
@@ -771,6 +771,19 @@ func apiStorageEncryption(currentKey: String = "", newKey: String = "") async th
 
 func testStorageEncryption(key: String, ctrl: chat_ctrl? = nil) async throws {
     try await sendCommandOkResp(.testStorageEncryption(key: key), ctrl: ctrl)
+}
+
+@MainActor
+func apiCreateVault(userID: Int64, scope: XauXatStorageScope) async throws -> Chat {
+    guard XauXatPlusEntitlements.shared.isAuthorized(for: .multipleVaults),
+          ChatModel.shared.currentUser?.userId == userID, xauXatStorageScope() == scope,
+          ChatModel.shared.chatRunning == true else { throw CancellationError() }
+    let response: ChatResponse0 = try await chatSendCmd(.apiCreateNoteFolder(userId: userID))
+    guard case let .apiChat(user, chat, _) = response, user.userId == userID,
+          case let .local(folder) = chat.chatInfo, folder.additionalFolderID != nil else {
+        throw response.unexpected
+    }
+    return Chat(chat)
 }
 
 func apiGetChats() throws -> [ChatData] {

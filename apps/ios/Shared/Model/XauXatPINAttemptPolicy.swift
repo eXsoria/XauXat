@@ -93,6 +93,8 @@ struct VaultPINRecord: Codable {
     let salt: Data
     let verifier: Data
     var attempts = XauXatPINAttemptState()
+    var vaultName: String?
+    var vaultColor: String?
 
     // Fields absent in a pre-policy record always mean a dedicated PIN.
     var method: VaultLockMethod?

@@ -3316,6 +3316,9 @@ public enum GroupMemberStatus: String, Decodable, Hashable {
 
 public struct NoteFolder: Identifiable, Decodable, NamedChat, Hashable {
     public var noteFolderId: Int64
+    // Older cores only support one local chat.
+    public var primaryVault: Bool?
+    public var additionalFolderID: Int64? { primaryVault == false ? noteFolderId : nil }
     public var favorite: Bool
     public var unread: Bool
     var createdAt: Date

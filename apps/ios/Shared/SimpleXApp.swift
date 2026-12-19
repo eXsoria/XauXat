@@ -382,6 +382,7 @@ enum XauXatPlusFeature: String, CaseIterable {
     case realTimeVoiceMasking
     case advancedContactInvites
     case multipleIdentities
+    case multipleVaults
     case largeGroups
     case secureGroupAccess
     case oneTimeGroupInvites
