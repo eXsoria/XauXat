@@ -109,3 +109,23 @@
 "Done" = "Concluído";
 "Cancel" = "Cancelar";
 "Off" = "Desativado";
+
+/* Protected group QR codes */
+"Choose my own group PIN" = "Escolher um PIN para o grupo";
+"12-digit group PIN" = "PIN do grupo com 12 dígitos";
+"Confirm group PIN" = "Confirmar PIN do grupo";
+"Short PINs are easy to guess. Use 12 digits with at least four different digits. Avoid sequences, repeated patterns and your device PIN." = "Os PINs curtos são fáceis de adivinhar. Usa 12 dígitos, pelo menos quatro deles diferentes. Evita sequências, padrões repetidos e o PIN do dispositivo.";
+"Choose a less predictable 12-digit PIN." = "Escolhe um PIN de 12 dígitos menos previsível.";
+"PINs do not match." = "Os PINs não coincidem.";
+"XauXat will generate a random access code." = "O XauXat vai gerar um código de acesso aleatório.";
+"Protecting this QR code revokes the previous link. Send the code separately." = "Ao protegeres o código QR, a ligação anterior deixa de funcionar. Envia o código de acesso em separado.";
+"Ask a group admin for the access code." = "Pede o código de acesso a um administrador do grupo.";
+"Require access code" = "Exigir código de acesso";
+"Access code" = "Código de acesso";
+"Copy access code" = "Copiar código de acesso";
+"Revoke link and code" = "Revogar ligação e código";
+"Share this code separately. It is never included in the protected link." = "Partilha este código em separado. A ligação protegida nunca inclui o código.";
+"Group access code" = "Código de acesso ao grupo";
+"Enter the code shared separately by the group admin. The code is checked locally and is never sent." = "Introduz o código que o administrador do grupo partilhou em separado. O código é verificado neste dispositivo e nunca é enviado.";
+"Couldn't protect group link" = "Não foi possível proteger a ligação do grupo";
+"Protection failed. Check the current group link and revoke it before sharing a new QR code." = "A proteção falhou. Verifica a ligação atual do grupo e revoga-a antes de partilhares um novo código QR.";

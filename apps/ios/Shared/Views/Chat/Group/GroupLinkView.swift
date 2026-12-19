@@ -31,6 +31,9 @@ struct GroupLinkView: View {
     @State private var loadingGroupCapacity = false
     @State private var groupAccessPolicy: XauXatGroupAccessPolicy?
     @State private var preparingProtectedAccess = false
+    @State private var choosePIN = false
+    @State private var customPIN = ""
+    @State private var confirmPIN = ""
     @State private var oneTimeInvites: [XauXatOneTimeGroupInvite] = []
     @State private var creatingOneTimeInvite = false
     @State private var protectOneTimeInviteWithCode = false
@@ -129,7 +132,7 @@ struct GroupLinkView: View {
                         }
                         .frame(height: 36)
                     }
-                    if canOfferGroupAccess {
+                    if canOfferGroupAccess && !choosePIN && !preparingProtectedAccess {
                         if let groupAccessPolicy, !groupAccessPolicy.isExpired() {
                             QRCode(uri: groupAccessPolicy.protectedLink)
                                 .id("xauxat-protected-group-qr-\(groupAccessPolicy.rawLinkFingerprint)")
@@ -163,7 +166,7 @@ struct GroupLinkView: View {
                     }
 
                     if !isChannel {
-                        secureGroupAccessRows(groupLink)
+                        secureGroupAccessRows()
                     }
 
                     if !creatingGroup && !isChannel {
@@ -247,6 +250,12 @@ struct GroupLinkView: View {
                 }
             }
         }
+        .disabled(preparingProtectedAccess)
+        .onChange(of: choosePIN) { _ in clearPINDraft() }
+        .onDisappear { clearPINDraft() }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
+            clearPINDraft()
+        }
         .modifier(ThemedBackground(grouped: true))
         .onReceive(NotificationCenter.default.publisher(for: .xauXatOneTimeGroupInvitesChanged)) { _ in
             refreshOneTimeInvites()
@@ -272,6 +281,16 @@ struct GroupLinkView: View {
         plusEntitlements.isAuthorized(for: .largeGroups)
     }
 
+    private var canManageGroupCode: Bool {
+        let info = ChatModel.shared.getGroupChat(groupId)?.chatInfo.groupInfo ?? groupInfo
+        return !isChannel && info?.groupId == groupId && info?.canManageInvitePermissions == true
+    }
+
+    private func clearPINDraft() {
+        customPIN = ""
+        confirmPIN = ""
+    }
+
     private var canUseSecureGroupAccess: Bool {
         plusEntitlements.isAuthorized(for: .secureGroupAccess)
     }
@@ -285,8 +304,12 @@ struct GroupLinkView: View {
     }
 
     @ViewBuilder
-    private func secureGroupAccessRows(_ link: GroupLink) -> some View {
-        if let groupAccessPolicy, groupAccessPolicy.isExpired() {
+    private func secureGroupAccessRows() -> some View {
+        if !canManageGroupCode {
+            if groupAccessPolicy != nil {
+                Text("Ask a group admin for the access code.")
+            }
+        } else if let groupAccessPolicy, groupAccessPolicy.isExpired() {
             HStack {
                 Text("Protected access")
                 Spacer()
@@ -332,14 +355,34 @@ struct GroupLinkView: View {
             }
         } else if canUseSecureGroupAccess {
             groupAccessExpiryPicker(lifetime: $groupAccessLifetime, customExpiry: $customGroupAccessExpiry)
+            Toggle("Choose my own group PIN", isOn: $choosePIN)
+            if choosePIN {
+                SecureField("12-digit group PIN", text: $customPIN)
+                    .keyboardType(.numberPad)
+                SecureField("Confirm group PIN", text: $confirmPIN)
+                    .keyboardType(.numberPad)
+                Text("Short PINs are easy to guess. Use 12 digits with at least four different digits. Avoid sequences, repeated patterns and your device PIN.")
+                    .font(.caption)
+                    .foregroundColor(theme.colors.secondary)
+                if !customPIN.isEmpty && !xauXatValidGroupPIN(customPIN) {
+                    Text("Choose a less predictable 12-digit PIN.").foregroundColor(.red)
+                } else if !confirmPIN.isEmpty && customPIN != confirmPIN {
+                    Text("PINs do not match.").foregroundColor(.red)
+                }
+            } else {
+                Text("XauXat will generate a random access code.")
+                    .font(.caption)
+                    .foregroundColor(theme.colors.secondary)
+            }
+            Text("Protecting this QR code revokes the previous link. Send the code separately.")
+                .font(.caption)
+                .foregroundColor(theme.colors.secondary)
             Button {
-                enableProtectedGroupAccess(link)
+                enableProtectedGroupAccess()
             } label: {
                 Label("Require access code", systemImage: "lock")
             }
-            Text("XauXat generates a strong code. The protected link cannot reveal the underlying group invitation without it.")
-                .font(.caption)
-                .foregroundColor(theme.colors.secondary)
+            .disabled(!canEnableProtection)
         } else {
             NavigationLink {
                 XauXatPlusView()
@@ -640,14 +683,29 @@ struct GroupLinkView: View {
         }
     }
 
-    private func enableProtectedGroupAccess(_: GroupLink) {
-        guard canUseSecureGroupAccess else { return }
+    private var canEnableProtection: Bool {
+        canManageGroupCode && canUseSecureGroupAccess && canOfferGroupAccess
+            && !preparingProtectedAccess && !creatingLink && groupAccessPolicy == nil
+            && (groupAccessLifetime != .custom || customGroupAccessExpiry > Date.now)
+            && (!choosePIN || (xauXatValidGroupPIN(customPIN) && customPIN == confirmPIN))
+    }
+
+    private func enableProtectedGroupAccess() {
+        guard canEnableProtection, let userID = ChatModel.shared.currentUser?.userId else { return }
+        let scope = xauXatStorageScope()
+        let pin = choosePIN ? customPIN : nil
+        let expiresAt = groupAccessLifetime.expiresAt(custom: customGroupAccessExpiry)
         preparingProtectedAccess = true
+        clearPINDraft()
         Task {
             do {
                 // Rotate first so any previously shared unprotected copy stops
                 // working as soon as protection is enabled.
+                guard scope == xauXatStorageScope(), userID == ChatModel.shared.currentUser?.userId,
+                      canManageGroupCode else { throw XauXatGroupAccessSetupError.linkCreationFailed }
                 try await apiDeleteGroupLink(groupId)
+                guard scope == xauXatStorageScope(), userID == ChatModel.shared.currentUser?.userId,
+                      canManageGroupCode else { throw XauXatGroupAccessSetupError.linkCreationFailed }
                 guard let freshLink = try await apiCreateGroupLink(
                     groupId,
                     memberRole: groupLinkMemberRole,
@@ -657,26 +715,30 @@ struct GroupLinkView: View {
                     throw XauXatGroupAccessSetupError.linkCreationFailed
                 }
                 let rawLink = freshLink.connLinkContact.simplexChatUri(short: showShortLink)
-                let expiresAt = groupAccessLifetime.expiresAt(custom: customGroupAccessExpiry)
                 let policy = await Task.detached {
-                    xauXatCreateGroupAccessPolicy(groupId: groupId, rawLink: rawLink, expiresAt: expiresAt)
+                    xauXatCreateGroupAccessPolicy(groupId: groupId, rawLink: rawLink, expiresAt: expiresAt, customPIN: pin)
                 }.value
-                guard let policy, xauXatSaveGroupAccessPolicy(policy) else {
+                guard scope == xauXatStorageScope(), userID == ChatModel.shared.currentUser?.userId else {
+                    throw XauXatGroupAccessSetupError.encryptionFailed
+                }
+                guard canManageGroupCode, let policy, !policy.isExpired(), xauXatSaveGroupAccessPolicy(policy) else {
                     try? await apiDeleteGroupLink(groupId)
                     throw XauXatGroupAccessSetupError.encryptionFailed
                 }
                 await MainActor.run {
                     preparingProtectedAccess = false
-                    groupLink = freshLink
                     groupAccessPolicy = policy
+                    groupLink = freshLink
+                    choosePIN = false
                 }
             } catch {
                 await MainActor.run {
                     preparingProtectedAccess = false
+                    guard scope == xauXatStorageScope(), userID == ChatModel.shared.currentUser?.userId else { return }
                     groupLink = nil
                     showAlert(
                         NSLocalizedString("Couldn't protect group link", comment: "alert title"),
-                        message: NSLocalizedString("The previous link was revoked, but XauXat could not create the protected replacement. Create a new link and try again.", comment: "alert message")
+                        message: NSLocalizedString("Protection failed. Check the current group link and revoke it before sharing a new QR code.", comment: "alert message")
                     )
                 }
             }
@@ -1032,7 +1094,10 @@ struct GroupLinkView: View {
                     }
                     await MainActor.run { showShareSheet(items: [policy.protectedLink]) }
                 } else {
-                    await MainActor.run { link.shareAddress(short: showShortLink) }
+                    await MainActor.run {
+                        guard !choosePIN, !preparingProtectedAccess, groupAccessPolicy == nil else { return }
+                        link.shareAddress(short: showShortLink)
+                    }
                 }
             } catch {
                 await MainActor.run {
@@ -1048,7 +1113,10 @@ struct GroupLinkView: View {
                 if !isChannel {
                     groupCapacity = try await apiRequireXauXatGroupCapacity(groupId, allowLargeGroup: canUseLargeGroups)
                 }
-                await MainActor.run { showSharePicker = true }
+                await MainActor.run {
+                    guard !choosePIN, !preparingProtectedAccess, groupAccessPolicy == nil else { return }
+                    showSharePicker = true
+                }
             } catch {
                 await MainActor.run {
                     showErrorAlert(error, NSLocalizedString("Group link unavailable", comment: ""))

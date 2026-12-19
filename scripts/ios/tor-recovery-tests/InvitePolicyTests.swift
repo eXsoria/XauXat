@@ -144,6 +144,11 @@ func dismissAllSheets(animated: Bool, completion: (() -> Void)? = nil) { complet
 
     static func main() async {
         defer { try? FileManager.default.removeItem(at: policyTestDirectory) }
+        require(xauXatValidGroupPIN("037914625820"), "Preserve leading zeroes in group PINs")
+        for invalid in ["", "123456", "012345678901", "987654321098", "000000000000", "123412341234",
+                        "123456123456", "03791462582x", "0379146258200", "0379-1462-5820", "０37914625820"] {
+            require(!xauXatValidGroupPIN(invalid), "Reject weak or ambiguous group PINs")
+        }
         let now = Date(timeIntervalSince1970: 1_000)
         let old = XauXatContactInvitePolicy(connectionId: 7, createdAt: now, bundleId: "old-bundle", maxUses: 2)
         require(xauXatSaveContactInvitePolicy(old), "Store the old database's restricted invite")

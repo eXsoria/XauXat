@@ -1185,9 +1185,30 @@ public func xauXatGenerateGroupAccessCode() -> String? {
     }.joined(separator: "-")
 }
 
-public func xauXatCreateGroupAccessPolicy(groupId: Int64, rawLink: String, expiresAt: Date? = nil) -> XauXatGroupAccessPolicy? {
-    guard let code = xauXatGenerateGroupAccessCode(),
-          let protectedLink = xauXatProtectedGroupInviteLink(rawLink: rawLink, accessCode: code, expiresAt: expiresAt) else { return nil }
+// Keep the existing 12-character encrypted envelope and receiver. Never
+// silently truncate or strip punctuation from a PIN chosen by the sender.
+public func xauXatValidGroupPIN(_ pin: String) -> Bool {
+    let digits = Array(pin.utf8)
+    guard digits.count == 12, digits.allSatisfy({ (48...57).contains($0) }),
+          Set(digits).count >= 4 else { return false }
+    for period in [4, 6] where digits.indices.allSatisfy({ digits[$0] == digits[$0 % period] }) {
+        return false
+    }
+    return !"012345678901234567890".contains(pin) && !"987654321098765432109".contains(pin)
+}
+
+public func xauXatCreateGroupAccessPolicy(
+    groupId: Int64, rawLink: String, expiresAt: Date? = nil, customPIN: String? = nil
+) -> XauXatGroupAccessPolicy? {
+    let code: String
+    if let customPIN {
+        guard xauXatValidGroupPIN(customPIN) else { return nil }
+        code = customPIN
+    } else {
+        guard let generated = xauXatGenerateGroupAccessCode() else { return nil }
+        code = generated
+    }
+    guard let protectedLink = xauXatProtectedGroupInviteLink(rawLink: rawLink, accessCode: code, expiresAt: expiresAt) else { return nil }
     return XauXatGroupAccessPolicy(
         groupId: groupId,
         accessCode: code,
