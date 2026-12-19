@@ -109,3 +109,7 @@
 /* No comment provided by engineer. */
 "You can allow sharing in Your privacy / SimpleX Lock settings." = "你可以在“你的隐私”/“SimpleX 锁定”设置中允许共享。";
 
+
+/* Vault, invitation and privacy controls. */
+"Free includes 5 files. Remove files or use XauXat Plus to save more. You can still add text notes." = "免费包括5个文件。 删除文件或使用XauXat Plus来节省更多。 您仍然可以添加文本注释。";
+"Vault file limit reached" = "已达到库文件限制";

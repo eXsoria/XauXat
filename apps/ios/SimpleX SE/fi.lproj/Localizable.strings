@@ -43,3 +43,7 @@
 "Database downgrade required" = "Tietokannan vanhempi versio on palautettava";
 "Open the app to upgrade the database." = "Päivitä tietokanta avaamalla sovellus.";
 "Selected chat preferences prohibit this message." = "Valitun keskustelun asetukset estävät tämän viestin.";
+
+/* Vault, invitation and privacy controls. */
+"Free includes 5 files. Remove files or use XauXat Plus to save more. You can still add text notes." = "Vapaa sisältää 5 tiedostoja. Poista tiedostot tai käytä XauXat Plus säästää enemmän. Voit edelleen lisätä tekstimuistiinpanoja.";
+"Vault file limit reached" = "Varaston tiedostoraja saavutettu";

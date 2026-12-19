@@ -109,3 +109,7 @@
 /* No comment provided by engineer. */
 "You can allow sharing in Your privacy / SimpleX Lock settings." = "A megosztást az Adatvédelem / SimpleX-zár menüben engedélyezheti.";
 
+
+/* Vault, invitation and privacy controls. */
+"Free includes 5 files. Remove files or use XauXat Plus to save more. You can still add text notes." = "Ingyenes tartalmaz 5 fájlokat. Távolítsa el a fájlokat, vagy használja XauXat Plus, hogy mentse többet. Továbbra is hozzáadhat szöveges jegyzeteket.";
+"Vault file limit reached" = "Elérte a Vault fájlkorlátot";

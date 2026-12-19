@@ -109,3 +109,7 @@
 /* No comment provided by engineer. */
 "You can allow sharing in Your privacy / SimpleX Lock settings." = "Vous pouvez autoriser le partage dans Votre vie privée / Réglages de verrouillage SimpleX.";
 
+
+/* Vault, invitation and privacy controls. */
+"Free includes 5 files. Remove files or use XauXat Plus to save more. You can still add text notes." = "Gratuit comprend 5 fichiers. Supprimer les fichiers ou utiliser XauXat Plus pour économiser plus. Vous pouvez toujours ajouter des notes de texte.";
+"Vault file limit reached" = "Limite de fichiers Vault atteinte";

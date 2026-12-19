@@ -43,3 +43,7 @@
 "Sending a message takes longer than expected." = "Odesílání zprávy trvá déle než obvykle.";
 "Database downgrade required" = "Je nutný návrat ke starší verzi databáze";
 "Open the app to upgrade the database." = "Pro aktualizaci databáze otevřete aplikaci.";
+
+/* Vault, invitation and privacy controls. */
+"Free includes 5 files. Remove files or use XauXat Plus to save more. You can still add text notes." = "Zdarma obsahuje 5 souborů. Odstraňte soubory nebo použijte XauXat Plus ušetřit více. Stále můžete přidávat textové poznámky.";
+"Vault file limit reached" = "Dosáhnuto limitu souborů úschovny";

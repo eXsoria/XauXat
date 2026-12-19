@@ -2762,3 +2762,6 @@
 "you accepted this member" = "você aceitou este membro";
 "you removed %@" = "você removeu %@";
 "⚠️ Signature verification failed: %@." = "⚠️ Falha na verificação da assinatura: %@.";
+
+/* Vault, invitation and privacy controls. */
+"Face ID" = "Face ID";

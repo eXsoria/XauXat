@@ -43,3 +43,7 @@
 "Open the app to upgrade the database." = "เปิดแอปเพื่ออัปเกรดฐานข้อมูล";
 "Selected chat preferences prohibit this message." = "การตั้งค่าแชทที่เลือกไม่อนุญาตข้อความนี้";
 "File error" = "ข้อผิดพลาดของไฟล์";
+
+/* Vault, invitation and privacy controls. */
+"Free includes 5 files. Remove files or use XauXat Plus to save more. You can still add text notes." = "ฟรี มีแฟ้ม5แฟ้ม ลบแฟ้มหรือใช้ XauXat Plus เพื่อประหยัดมากขึ้น คุณยังสามารถเพิ่มข้อความได้";
+"Vault file limit reached" = "ถึงขอบเขตของแฟ้มในวอลล์เปเปอร์";

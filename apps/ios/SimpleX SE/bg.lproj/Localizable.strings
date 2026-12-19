@@ -43,3 +43,7 @@
 "Sending a message takes longer than expected." = "Изпращането отнема повече време от очакваното.";
 "Database downgrade required" = "Нужно е връщане на предишната версия на базата данни";
 "Open the app to upgrade the database." = "Отворете приложението за обновяване на базата данни.";
+
+/* Vault, invitation and privacy controls. */
+"Free includes 5 files. Remove files or use XauXat Plus to save more. You can still add text notes." = "Безплатният план включва 5 файла. Изтрийте файлове или използвайте XauXat Plus за повече. Може да добавяте текстови бележки.";
+"Vault file limit reached" = "Лимитът на файловете в хранилището е достигнат";

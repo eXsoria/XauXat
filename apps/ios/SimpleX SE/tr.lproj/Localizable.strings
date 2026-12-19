@@ -107,3 +107,7 @@
 "Wrong database passphrase" = "Yanlış veritabanı parolası";
 
 "You can allow sharing in Your privacy / SimpleX Lock settings." = "Uygulama kilidi ayarlarından paylaşıma izin verebilirsin.";
+
+/* Vault, invitation and privacy controls. */
+"Free includes 5 files. Remove files or use XauXat Plus to save more. You can still add text notes." = "Bedava 5 dosya içerir. Dosyaları kaldırın veya daha fazlasını saklamak için XauXat Plus kullanın. Hâlâ metin notları ekleyebilirsiniz.";
+"Vault file limit reached" = "Kapı dosya limitine ulaşıldı";
