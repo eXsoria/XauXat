@@ -57,6 +57,24 @@
 
 "The embedded Tor process stopped. Close XauXat completely and reopen it." = "O Tor parou. Fecha completamente o XauXat e volta a abri-lo.";
 
+
+/* Protected contact invitations. */
+"Require an invite code" = "Exigir código de convite";
+"One use only. Send the generated code separately from the QR image. Anyone with both can accept, even without Plus." = "Uma única utilização. Envia o código gerado separadamente da imagem QR. Quem tiver ambos pode aceitar o convite, mesmo sem Plus.";
+"Show invite code" = "Mostrar código de convite";
+"Invite code" = "Código de convite";
+"Share the code separately. It is only available here until you close this screen." = "Partilha o código em separado. Só fica disponível aqui até fechares este ecrã.";
+"This QR code requires the original invite code. If you lost it, revoke the invitation and create another." = "Este QR requer o código de convite original. Se o perdeste, revoga o convite e cria outro.";
+"Could not protect this invitation" = "Não foi possível proteger este convite";
+"Create a new invitation and try again." = "Cria um novo convite e tenta novamente.";
+"Enter the code shared separately by the sender. The code is checked locally and is never sent." = "Introduz o código partilhado em separado por quem te convidou. O código é verificado neste dispositivo e nunca é enviado.";
+"Invite expired" = "Convite expirado";
+"Ask the sender for a new invitation." = "Pede um novo convite a quem o enviou.";
+"This protected invitation is damaged or unsupported." = "Este convite protegido está danificado ou é incompatível.";
+"Invitation QR code unavailable" = "Código QR de convite indisponível";
+"I saved the code" = "Guardei o código";
+"Save this code before creating the QR. Share it separately." = "Guarda este código antes de criares o QR. Partilha-o em separado.";
+
 "Private connection unavailable" = "Ligação privada indisponível";
 "XauXat is waiting for its local Tor controller and will retry while the app is open." = "O XauXat aguarda uma resposta do controlador Tor local. Voltará a tentar enquanto a aplicação estiver aberta.";
 
@@ -109,20 +127,3 @@
 "Done" = "Concluído";
 "Cancel" = "Cancelar";
 "Off" = "Desativado";
-
-/* Protected contact invitations. */
-"Require an invite code" = "Exigir código de convite";
-"One use only. Send the generated code separately from the QR image. Anyone with both can accept, even without Plus." = "Uma única utilização. Envia o código gerado separadamente da imagem QR. Quem tiver ambos pode aceitar o convite, mesmo sem Plus.";
-"Show invite code" = "Mostrar código de convite";
-"Invite code" = "Código de convite";
-"Share the code separately. It is only available here until you close this screen." = "Partilha o código em separado. Só fica disponível aqui até fechares este ecrã.";
-"This QR code requires the original invite code. If you lost it, revoke the invitation and create another." = "Este QR requer o código de convite original. Se o perdeste, revoga o convite e cria outro.";
-"Could not protect this invitation" = "Não foi possível proteger este convite";
-"Create a new invitation and try again." = "Cria um novo convite e tenta novamente.";
-"Enter the code shared separately by the sender. The code is checked locally and is never sent." = "Introduz o código partilhado em separado por quem te convidou. O código é verificado neste dispositivo e nunca é enviado.";
-"Invite expired" = "Convite expirado";
-"Ask the sender for a new invitation." = "Pede um novo convite a quem o enviou.";
-"This protected invitation is damaged or unsupported." = "Este convite protegido está danificado ou é incompatível.";
-"Invitation QR code unavailable" = "Código QR de convite indisponível";
-"I saved the code" = "Guardei o código";
-"Save this code before creating the QR. Share it separately." = "Guarda este código antes de criares o QR. Partilha-o em separado.";
