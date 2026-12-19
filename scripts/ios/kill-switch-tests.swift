@@ -240,13 +240,16 @@ func testSharedVaultBudget() throws {
         fatalError("available PIN ignored failed lockout read")
     } catch {}
     failedReads = []
-    let first = try VaultAppPIN.validate("000000", expected: "111111", storage: a)
+    let anotherFolder = try XauXatVaultStorage(userID: 1, scope: .primary, additionalFolderID: 7)
+    let first = try VaultAppPIN.validate("000000", expected: "111111", storage: anotherFolder)
     let second = try VaultAppPIN.validate("000000", expected: "111111", storage: b)
     let third = try VaultAppPIN.validate("000000", expected: "111111", storage: a)
     expect(first == .retry(remainingAttempts: 2) && second == .retry(remainingAttempts: 1), "one app PIN counter per store")
     guard case .some(.locked) = third else { fatalError("vault PIN failures must lock, never destroy") }
     let remaining = try VaultAppPIN.lockRemaining(b)
     expect(remaining != nil, "setup must also observe the lockout")
+    let blockedFolder = try VaultAppPIN.validate("111111", expected: "111111", storage: anotherFolder)
+    guard case .some(.locked) = blockedFolder else { fatalError("switching folder bypassed lockout") }
     let blocked = try VaultAppPIN.validate("111111", expected: "111111", storage: b)
     guard case .some(.locked) = blocked else { fatalError("switching profile bypassed lockout") }
     let isolated = try VaultAppPIN.validate("222222", expected: "222222", storage: decoy)
@@ -256,6 +259,7 @@ func testSharedVaultBudget() throws {
     let app = try JSONEncoder().encode(VaultPINRecord(salt: Data(), verifier: Data(), method: .appPIN))
     try a.replace(nil, with: app)
     try b.replace(nil, with: app)
+    try anotherFolder.replace(nil, with: app)
     try a.reconcileProfiles([1, 2])
     let hidden = try b.read()
     expect(hidden == app, "inactive and hidden profiles survive")
@@ -272,7 +276,8 @@ func testSharedVaultBudget() throws {
     try a.reconcileProfiles([1])
     let kept = try a.read()
     let removed = try b.read()
-    expect(kept == app && removed == nil, "retry removes only orphaned profile")
+    let keptFolder = try anotherFolder.read()
+    expect(kept == app && keptFolder == app && removed == nil, "retry removes only orphaned profile")
     xauXatRemoveVaultPINs(.primary)
 }
 

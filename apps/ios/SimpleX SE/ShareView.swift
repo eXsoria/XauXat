@@ -28,7 +28,7 @@ struct ShareView: View {
                                 iconName: chatIconName(chat.chatInfo),
                                 size: 30
                             )
-                            Text(chat.chatInfo.displayName).foregroundStyle(
+                            (chat.chatInfo.chatType == .local ? Text("Primary vault") : Text(chat.chatInfo.displayName)).foregroundStyle(
                                 isProhibited ? .secondary : .primary
                             )
                             Spacer()

@@ -153,3 +153,4 @@
 "Authenticate to set up your vault lock" = "Autentica-te para configurar o bloqueio do cofre";
 "Change the vault lock in every profile using the app PIN before turning off or switching App Lock." = "Antes de desativares ou alterares o bloqueio da app, muda o bloqueio do cofre em cada perfil que usa o PIN da app.";
 "The app PIN option requires App Lock in passcode mode. Face ID requires an enrolled face." = "Para usares o PIN da app, ativa o bloqueio da app por código. Para usares o Face ID, regista o rosto no iPhone.";
+"Primary vault" = "Cofre principal";

@@ -64,6 +64,7 @@ struct VaultPINRequest: Identifiable {
     let initialRecord: Data?
     let change: Bool
     let choice: VaultLockChoice?
+    let prepareNewVault: ((VaultPINRecord) -> Void)?
     let authorized: () -> Void
     var ready: Bool
 
@@ -126,18 +127,23 @@ extension ChatModel {
         } catch { return true }
     }
 
-    func requestVaultPIN(_ chatID: ChatId, change: Bool = false, choice: VaultLockChoice? = nil, authorized: @escaping () -> Void) {
+    func requestVaultPIN(_ chatID: ChatId, change: Bool = false, choice: VaultLockChoice? = nil,
+                         prepareNewVault: ((VaultPINRecord) -> Void)? = nil, authorized: @escaping () -> Void) {
         guard vaultPINRequest == nil, laRequest == nil, let userID = currentUser?.userId,
               let chat = getChat(chatID), case let .local(folder) = chat.chatInfo,
               folder.ready, !chat.chatInfo.chatDeleted, chatRunning == true else { return }
         let scope = xauXatStorageScope()
         do {
             let storage = try XauXatVaultStorage(userID: userID, scope: scope, additionalFolderID: folder.additionalFolderID)
-            let initialRecord = try storage.read()
+            // For a new vault the primary folder anchors the profile and shares
+            // the setup attempt budget. Never read or overwrite its credential.
+            guard prepareNewVault == nil || (!change && choice == nil && folder.additionalFolderID == nil) else { return }
+            let initialRecord = prepareNewVault == nil ? try storage.read() : nil
             let configured = initialRecord != nil
             guard configured || !change else { return }
             let request = VaultPINRequest(userID: userID, scope: scope, chatID: chatID, storage: storage,
-                                          initialRecord: initialRecord, change: change, choice: choice, authorized: authorized, ready: configured)
+                                          initialRecord: initialRecord, change: change, choice: choice,
+                                          prepareNewVault: prepareNewVault, authorized: authorized, ready: configured)
             vaultPINRequest = request
             guard !configured else { return }
 
@@ -344,6 +350,12 @@ struct VaultPINView: View {
             let verifier = try await derive(pin, salt: salt)
             guard request.isCurrent(model) else { cancel(); return }
             var replacement = VaultPINRecord(salt: salt, verifier: verifier)
+            if let prepare = request.prepareNewVault {
+                replacement.individual = true
+                cancel()
+                prepare(replacement)
+                return
+            }
             replacement.individual = request.choice?.individual ?? record?.individual
             try persist(replacement)
             finish()
@@ -440,7 +452,7 @@ struct VaultPINView: View {
     }
 
     private func persist(_ value: VaultPINRecord) throws {
-        guard request.isCurrent(model), value.valid else { throw RuntimeError("Invalid vault lock") }
+        guard request.prepareNewVault == nil, request.isCurrent(model), value.valid else { throw RuntimeError("Invalid vault lock") }
         var value = value
         value.vaultName = record?.vaultName
         value.vaultColor = record?.vaultColor
