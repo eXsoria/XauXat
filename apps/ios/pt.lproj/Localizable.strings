@@ -124,3 +124,5 @@
 "Ask the sender for a new invitation." = "Pede um novo convite a quem o enviou.";
 "This protected invitation is damaged or unsupported." = "Este convite protegido está danificado ou é incompatível.";
 "Invitation QR code unavailable" = "Código QR de convite indisponível";
+"I saved the code" = "Guardei o código";
+"Save this code before creating the QR. Share it separately." = "Guarda este código antes de criares o QR. Partilha-o em separado.";

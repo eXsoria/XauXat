@@ -660,11 +660,14 @@ struct NewChatView: View {
     }
 
     private func authorizeAndCreateInvitation() {
+        guard let owner = m.currentUser?.userId else { return }
+        let scope = xauXatStorageScope()
         if !requireInviteCode && inviteLifetime == .never && allowInviteMessages && allowInviteCalls && inviteMaximumUses == 1 {
             createInvitation()
             return
         }
         authenticate(reason: NSLocalizedString("Create an advanced contact invite", comment: "authentication reason")) { result in
+            guard m.currentUser?.userId == owner, scope == xauXatStorageScope() else { return }
             switch result {
             case .success:
                 createInvitation()
@@ -676,9 +679,29 @@ struct NewChatView: View {
         }
     }
 
-    private func createInvitation() {
+    private func createInvitation(savedCode: String? = nil) {
         let advancedInvites = hasAdvancedContactInvites
         guard advancedInvites || (!requireInviteCode && canCreateFreeInvite) else { return }
+        // No native allocation until the creator has saved the only copy.
+        // Cancelling this alert cannot leave behind a usable invitation.
+        if requireInviteCode && savedCode == nil {
+            guard let owner = m.currentUser?.userId, let code = xauXatGenerateGroupAccessCode() else {
+                AlertManager.shared.showAlertMsg(title: "Could not protect this invitation", message: "Create a new invitation and try again.")
+                return
+            }
+            let scope = xauXatStorageScope()
+            alert = .newChatSomeAlert(alert: SomeAlert(alert: Alert(
+                title: Text("Invite code"),
+                message: Text(verbatim: code + "\n\n") + Text("Save this code before creating the QR. Share it separately."),
+                primaryButton: .default(Text("I saved the code")) {
+                    guard requireInviteCode, owner == m.currentUser?.userId,
+                          scope == xauXatStorageScope(), hasAdvancedContactInvites else { return }
+                    createInvitation(savedCode: code)
+                },
+                secondaryButton: .cancel()
+            ), id: "confirmInviteCode"))
+            return
+        }
         if connLinkInvitation.connFullLink == "" && contactConnections.isEmpty && !creatingConnReq {
             creatingConnReq = true
             generatedInviteCode = nil
@@ -691,6 +714,10 @@ struct NewChatView: View {
             let messagesAllowed = advancedInvites ? allowInviteMessages : true
             let callsAllowed = advancedInvites ? allowInviteCalls : true
             Task { @MainActor in
+                if let lockToken { InvitePreparations.active.insert(lockToken) }
+                defer {
+                    if let lockToken { InvitePreparations.active.remove(lockToken) }
+                }
                 _ = try? await Task.sleep(nanoseconds: 250_000000)
                 guard owner != nil, m.currentUser?.userId == owner, xauXatStorageScope() == storageScope,
                       lockToken == nil || hasAdvancedContactInvites else {
@@ -721,7 +748,7 @@ struct NewChatView: View {
                         let rawLink = first.0.simplexChatUri(short: true)
                         let protectedInvite = await Task.detached(priority: .userInitiated) { () -> (String, String)? in
                             guard let signed = xauXatSignedContactInviteLink(link: rawLink, expiresAt: expiresAt, permissions: permissions),
-                                  let code = xauXatGenerateGroupAccessCode(),
+                                  let code = savedCode,
                                   let sealed = xauXatProtectedGroupInviteLink(rawLink: signed, accessCode: code, expiresAt: expiresAt),
                                   sealed.utf8.count <= 2953 else { return nil } // QR v40-L byte capacity
                             return (sealed, code)
@@ -895,7 +922,6 @@ private struct InviteView: View {
                     Section {
                         Button {
                             revealingCode = true
-                            setInvitationUsed()
                         } label: {
                             Label("Show invite code", systemImage: "key")
                         }
@@ -1005,7 +1031,10 @@ private struct InviteView: View {
     private func qrCodeView() -> some View {
         Section {
             if let authenticatedShareLink {
-                QRCode(uri: authenticatedShareLink, withLogo: false, onShare: setInvitationUsed)
+                QRCode(uri: authenticatedShareLink, withLogo: false, onShare: {
+                    // Presenting the share sheet does not mean the invitation was sent.
+                    if generatedInviteCode == nil { setInvitationUsed() }
+                })
                     .id("xauxat-invitation-qr-\(authenticatedShareLink)")
                 .padding()
                 .background(

@@ -398,6 +398,7 @@ public struct XauXatContactInvitePolicy: Codable, Hashable, Sendable {
     public var bundleId: String?
     public var maxUses: Int?
     public var inviteLock: XauXatContactInviteLock?
+    public var preparingUserID: Int64?
 
     public init(
         connectionId: Int64,
@@ -406,7 +407,8 @@ public struct XauXatContactInvitePolicy: Codable, Hashable, Sendable {
         permissions: XauXatContactInvitePermissions? = nil,
         bundleId: String? = nil,
         maxUses: Int? = nil,
-        inviteLock: XauXatContactInviteLock? = nil
+        inviteLock: XauXatContactInviteLock? = nil,
+        preparingUserID: Int64? = nil
     ) {
         self.connectionId = connectionId
         self.createdAt = createdAt
@@ -417,6 +419,7 @@ public struct XauXatContactInvitePolicy: Codable, Hashable, Sendable {
         self.bundleId = bundleId
         self.maxUses = maxUses
         self.inviteLock = inviteLock
+        self.preparingUserID = preparingUserID
     }
 
     public var isExpired: Bool { state == .expired }
@@ -512,6 +515,19 @@ public func xauXatSaveContactInvitePolicy(_ policy: XauXatContactInvitePolicy) -
     defer { xauXatContactInvitePoliciesLock.unlock() }
     var policies = readXauXatContactInvitePolicies()
     policies[policy.connectionId] = policy
+    return writeXauXatContactInvitePolicies(policies)
+}
+
+// Do not revoke a replacement that reused the same numeric connection ID.
+public func xauXatAbandonInvitePreparation(connectionId: Int64, token: UUID, userID: Int64) -> Bool {
+    xauXatContactInvitePoliciesLock.lock()
+    defer { xauXatContactInvitePoliciesLock.unlock() }
+    var policies = readXauXatContactInvitePolicies()
+    guard var current = policies[connectionId], current.inviteLock == .preparing(token),
+          current.preparingUserID == nil || current.preparingUserID == userID,
+          current.state == .active || current.state == .revoked else { return false }
+    current.state = .revoked
+    policies[connectionId] = current
     return writeXauXatContactInvitePolicies(policies)
 }
 

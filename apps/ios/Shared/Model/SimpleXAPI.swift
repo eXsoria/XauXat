@@ -1694,19 +1694,25 @@ func apiAddContact(incognito: Bool, preparingLock: UUID? = nil) async -> (Create
     let scope = xauXatStorageScope()
     let r: APIResult<ChatResponse1>? = await chatApiSendCmdWithRetry(.apiAddContact(userId: userId, incognito: incognito), bgTask: false)
     if case let .result(.invitation(_, connLinkInv, connection)) = r {
-        guard xauXatStorageScope() == scope, ChatModel.shared.currentUser?.userId == userId else { return nil }
+        // The same store can switch profiles while allocation is in flight.
+        // Persist the original owner's pending token so their next reload can clean up.
+        guard xauXatStorageScope() == scope,
+              preparingLock != nil || ChatModel.shared.currentUser?.userId == userId else { return nil }
         // Every newly allocated native ID replaces any stale Keychain policy,
         // including ordinary Free invites without advanced restrictions.
         guard xauXatSaveContactInvitePolicy(XauXatContactInvitePolicy(
             connectionId: connection.pccConnId, createdAt: .now,
-            inviteLock: preparingLock.map(XauXatContactInviteLock.preparing)
+            inviteLock: preparingLock.map(XauXatContactInviteLock.preparing),
+            preparingUserID: preparingLock == nil ? nil : userId
         )) else {
+            guard xauXatStorageScope() == scope, ChatModel.shared.currentUser?.userId == userId else { return nil }
             try? await apiDeleteChat(type: .contactConnection, id: connection.apiId)
             await MainActor.run {
                 AlertManager.shared.showAlertMsg(title: "Error creating invitation", message: "Could not securely save the invitation. Please retry.")
             }
             return nil
         }
+        guard xauXatStorageScope() == scope, ChatModel.shared.currentUser?.userId == userId else { return nil }
         return (connLinkInv, connection)
     }
     if let r { await MainActor.run { showAlert(connectionErrorAlert(r)) } }
@@ -3982,18 +3988,37 @@ private func rejectExpiredContactInvite(_ contact: Contact) async -> Bool {
     return true
 }
 
+// Only preparations owned by a running operation survive a foreground reload.
+// A process restart clears this set without persisting an access code.
+@MainActor
+enum InvitePreparations {
+    static var active = Set<UUID>()
+}
+
+@MainActor
 func expirePendingXauXatContactInvites() async {
+    guard let owner = ChatModel.shared.currentUser?.userId else { return }
+    let scope = xauXatStorageScope()
+    func current() -> Bool {
+        owner == ChatModel.shared.currentUser?.userId && scope == xauXatStorageScope()
+    }
     let policies = xauXatContactInvitePolicies()
     guard !policies.isEmpty else { return }
     let policiesById = Dictionary(uniqueKeysWithValues: policies.map { ($0.connectionId, $0) })
-    let (pendingConnections, contacts) = await MainActor.run {
+    let (pendingConnections, contacts) = {
         var pendingConnections: [PendingContactConnection] = []
         var contacts: [Contact] = []
         for chat in ChatModel.shared.chats {
             switch chat.chatInfo {
-            case let .contactConnection(connection)
-                where policiesById[connection.pccConnId]?.state == .expired || policiesById[connection.pccConnId]?.state == .revoked:
-                pendingConnections.append(connection)
+            case let .contactConnection(connection):
+                guard let policy = policiesById[connection.pccConnId] else { continue }
+                if case let .preparing(token)? = policy.inviteLock {
+                    if connection.initiated && !InvitePreparations.active.contains(token) {
+                        pendingConnections.append(connection)
+                    }
+                } else if policy.state == .expired || policy.state == .revoked {
+                    pendingConnections.append(connection)
+                }
             case let .direct(contact):
                 if let connectionId = contact.activeConn?.connId, policiesById[connectionId] != nil {
                     contacts.append(contact)
@@ -4003,22 +4028,31 @@ func expirePendingXauXatContactInvites() async {
             }
         }
         return (pendingConnections, contacts)
-    }
+    }()
     for connection in pendingConnections {
-        try? await apiDeleteChat(type: .contactConnection, id: connection.apiId)
-        await MainActor.run {
-            ChatModel.shared.removeChat(connection.id)
-            if ChatModel.shared.showingInvitation?.pcc.pccConnId == connection.pccConnId {
-                ChatModel.shared.showingInvitation = nil
-            }
+        guard current() else { return }
+        guard let policy = policiesById[connection.pccConnId] else { continue }
+        if case let .preparing(token)? = policy.inviteLock {
+            guard !InvitePreparations.active.contains(token),
+                  xauXatAbandonInvitePreparation(connectionId: connection.pccConnId, token: token, userID: owner) else { continue }
+        }
+        do { try await apiDeleteChat(type: .contactConnection, id: connection.apiId) }
+        catch { continue } // Keep the pending record visible to the next cleanup.
+        guard current() else { return }
+        ChatModel.shared.removeChat(connection.id)
+        if ChatModel.shared.showingInvitation?.pcc.pccConnId == connection.pccConnId {
+            ChatModel.shared.showingInvitation = nil
         }
     }
     for contact in contacts {
+        guard current() else { return }
         guard let connectionId = contact.activeConn?.connId,
               let policy = policiesById[connectionId] else { continue }
+        if case .preparing? = policy.inviteLock { continue }
         if policy.state == .expired || policy.state == .revoked {
             try? await apiDeleteChat(type: .direct, id: contact.apiId)
-            await MainActor.run { ChatModel.shared.removeChat(contact.id) }
+            guard current() else { return }
+            ChatModel.shared.removeChat(contact.id)
         } else if policy.state == .active {
             _ = xauXatSetContactInviteState(connectionId: connectionId, state: .used)
         }

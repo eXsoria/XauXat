@@ -80,11 +80,18 @@ keychain = (root / "apps/ios/SimpleXChat/KeyChain.swift").read_text(encoding="ut
 start = keychain.index("public enum XauXatContactInviteState:")
 policy = "import Foundation\n" + keychain[start:keychain.index("private var kcContactInvitePolicies:", start)]
 policy += "\nprivate var kcContactInvitePolicies: KeyChainItem { xauXatStorageScope() == .decoy ? kcDecoyContactInvitePolicies : kcPrimaryContactInvitePolicies }\n"
-for name in ["contactInvitePolicyRecoveryURL", "writeContactInvitePolicyRecovery", "xauXatRemoveContactInvitePolicies", "readXauXatContactInvitePolicies", "writeXauXatContactInvitePolicies", "xauXatSaveContactInvitePolicy", "xauXatFinishContactInviteLock", "xauXatObserveContactInvitePolicy", "xauXatSetContactInviteState", "xauXatContactInvitePolicies"]:
+for name in ["contactInvitePolicyRecoveryURL", "writeContactInvitePolicyRecovery", "xauXatRemoveContactInvitePolicies", "readXauXatContactInvitePolicies", "writeXauXatContactInvitePolicies", "xauXatSaveContactInvitePolicy", "xauXatAbandonInvitePreparation", "xauXatFinishContactInviteLock", "xauXatObserveContactInvitePolicy", "xauXatSetContactInviteState", "xauXatContactInvitePolicies"]:
     policy += "\n" + function("apps/ios/SimpleXChat/KeyChain.swift", name)
 for name in ["connectViaLink", "saveXauXatIncomingInvitePolicy", "xauXatContactInviteShareLink"]:
     policy += "\n" + function("apps/ios/Shared/Views/NewChat/NewChatView.swift", name)
-for name in ["apiConnect", "apiConnectPreparedContact", "saveFreshXauXatContactInvitePolicy", "expirePendingXauXatContactInvites"]:
+invite_ui = (root / "apps/ios/Shared/Views/NewChat/NewChatView.swift").read_text(encoding="utf-8")
+creation = invite_ui.split("private func createInvitation(savedCode:", 1)[1].split("private func creatingLinkProgressView", 1)[0]
+assert creation.index('Text("I saved the code")') < creation.index("createInvitation(savedCode: code)") < creation.index("await apiAddContact(")
+assert "let code = savedCode," in creation and "secondaryButton: .cancel()" in creation
+assert "if generatedInviteCode == nil { setInvitationUsed() }" in invite_ui
+policy += "\n" + api[api.index("@MainActor\nenum InvitePreparations"):api.index("func expirePendingXauXatContactInvites(")]
+policy += function("apps/ios/Shared/Model/SimpleXAPI.swift", "expirePendingXauXatContactInvites")
+for name in ["apiConnect", "apiConnectPreparedContact", "saveFreshXauXatContactInvitePolicy"]:
     policy += "\n" + function("apps/ios/Shared/Model/SimpleXAPI.swift", name)
 Path(sys.argv[2]).with_name("InvitePolicy.swift").write_text(policy, encoding="utf-8")
 
