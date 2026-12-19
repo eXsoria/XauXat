@@ -8094,3 +8094,10 @@ alert title */
 "Wait until the app PIN lockout ends." = "Várjon, amíg az alkalmazás PIN-kódjának zárolása befejeződik.";
 "When enabled, anyone using this iPhone can choose a conversation and send text, links, photos or files from the iOS share sheet without unlocking XauXat. Hidden and locked chats stay out of the list." = "Ha engedélyezve van, bárki, aki ezt az iPhone-t használja, választhat egy beszélgetést, és szöveget, hivatkozásokat, fényképeket vagy fájlokat küldhet az iOS megosztási lapjáról a XauXat feloldása nélkül. A rejtett és zárolt csevegések nem jelennek meg a listában.";
 "XauXat will generate a random access code." = "XauXat generál egy véletlenszerű hozzáférési kódot.";
+
+/* Onboarding, conversation actions and notification status. */
+"Finish" = "Befejezés";
+"Finishing…" = "Befejezés…";
+"Lock" = "Zárolás";
+"Registration failed: %@" = "Sikertelen regisztráció: %@";
+"APNs token status: %@." = "Az APNs-token állapota: %@.";

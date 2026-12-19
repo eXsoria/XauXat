@@ -7312,7 +7312,7 @@ alert title */
 "Set individually for each vault" = "Her kasa için ayrı olarak ayarlansın";
 "Share from other apps" = "Diğer uygulamalardan paylaş";
 "Share the code separately. It is only available here until you close this screen." = "Kodları ayrı ayrı paylaşın. Bu ekranı kapatıncaya kadar sadece burada kullanılabilir.";
-"Short PINs are easy to guess. Use 12 digits with at least four different digits. Avoid sequences, repeated patterns and your device PIN." = "Kısa PIN'ler tahmin etmek kolaydır. En az dört farklı rakamdan oluşan 12 rakam kullanın. Dizilimlerden, tekrarlanan paternlerden ve cihaz PIN'inizden kaçının.";
+"Short PINs are easy to guess. Use 12 digits with at least four different digits. Avoid sequences, repeated patterns and your device PIN." = "Kısa PIN’leri tahmin etmek kolaydır. En az dört farklı rakam içeren 12 haneli bir PIN seçin. Ardışık rakamlardan ve tekrarlanan desenlerden kaçının. Cihazınızın PIN’ini kullanmayın.";
 "Show invite code" = "Davet kodunu göster";
 "Teal" = "Turkuaz";
 "The app PIN option requires App Lock in passcode mode. Face ID requires an enrolled face." = "Uygulama PIN seçeneği, parola modunda App Lock'u gerektirir. Face ID kayıtlı bir yüz gerektirir.";
@@ -7334,3 +7334,10 @@ alert title */
 "Wait until the app PIN lockout ends." = "Uygulama PIN kilidi kapanana kadar bekleyin.";
 "When enabled, anyone using this iPhone can choose a conversation and send text, links, photos or files from the iOS share sheet without unlocking XauXat. Hidden and locked chats stay out of the list." = "Etkinleştirildiğinde, bu iPhone'u kullanan herkes bir konuşma seçebilir ve XauXat'ın kilidini açmadan iOS paylaşım sayfasından metin, bağlantılar, fotoğraflar veya dosyalar gönderebilir. Gizli ve kilitlenmiş sohbetler listenin dışında kalır.";
 "XauXat will generate a random access code." = "XauXat rastgele bir erişim kodu üretecek.";
+
+/* Onboarding, conversation actions and notification status. */
+"Finish" = "Bitir";
+"Finishing…" = "Tamamlanıyor…";
+"Lock" = "Kilitle";
+"Registration failed: %@" = "Kayıt başarısız oldu: %@";
+"APNs token status: %@." = "APNs belirteci durumu: %@.";

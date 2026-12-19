@@ -7643,3 +7643,10 @@ server test failure */
 "Wait until the app PIN lockout ends." = "Attendez que le verrouillage du code PIN de l'application se termine.";
 "When enabled, anyone using this iPhone can choose a conversation and send text, links, photos or files from the iOS share sheet without unlocking XauXat. Hidden and locked chats stay out of the list." = "Lorsqu'il est activé, toute personne utilisant cet iPhone peut choisir une conversation et envoyer du texte, des liens, des photos ou des fichiers à partir de la feuille de partage iOS sans déverrouiller XauXat. Les conversations cachées et verrouillées restent hors de la liste.";
 "XauXat will generate a random access code." = "XauXat va générer un code d'accès aléatoire.";
+
+/* Onboarding, conversation actions and notification status. */
+"Finish" = "Terminer";
+"Finishing…" = "Finalisation…";
+"Lock" = "Verrouiller";
+"Registration failed: %@" = "Échec de l’inscription : %@";
+"APNs token status: %@." = "État du jeton APNs : %@.";

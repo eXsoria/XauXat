@@ -4941,3 +4941,10 @@ server test failure */
 "Wait until the app PIN lockout ends." = "Odota, kunnes sovelluksen PIN-lukitus päättyy.";
 "When enabled, anyone using this iPhone can choose a conversation and send text, links, photos or files from the iOS share sheet without unlocking XauXat. Hidden and locked chats stay out of the list." = "Kun se on käytössä, kuka tahansa tämän iPhonen käyttäjä voi valita keskustelun ja lähettää tekstiä, linkkejä, valokuvia tai tiedostoja iOS-jakoarkistosta avaamatta XauXat. Piilotetut ja lukitut keskustelut eivät näy luettelossa.";
 "XauXat will generate a random access code." = "XauXat luo satunnaisen pääsykoodin.";
+
+/* Onboarding, conversation actions and notification status. */
+"Finish" = "Valmis";
+"Finishing…" = "Viimeistellään…";
+"Lock" = "Lukitse";
+"Registration failed: %@" = "Rekisteröinti epäonnistui: %@";
+"APNs token status: %@." = "APNs-tunnisteen tila: %@.";

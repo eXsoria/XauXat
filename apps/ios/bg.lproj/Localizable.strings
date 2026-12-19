@@ -6054,7 +6054,7 @@ server test failure */
 "Set individually for each vault" = "Задайте индивидуално за всеки трезор";
 "Share from other apps" = "Споделяне от други приложения";
 "Share the code separately. It is only available here until you close this screen." = "Споделете кода отделно. Тя е достъпна само тук, докато не затворите този екран.";
-"Short PINs are easy to guess. Use 12 digits with at least four different digits. Avoid sequences, repeated patterns and your device PIN." = "Кратки ПИН кодове са лесни за отгатване. Използвайте 12 цифри с поне четири различни цифри. Избягвайте последователности, повтарящи се модели и ПИН кода на устройството.";
+"Short PINs are easy to guess. Use 12 digits with at least four different digits. Avoid sequences, repeated patterns and your device PIN." = "Кратките ПИН кодове са лесни за отгатване. Използвайте 12 цифри, от които поне четири различни. Избягвайте поредици, повтарящи се комбинации и ПИН кода на устройството.";
 "Show invite code" = "Показване на кода за покана";
 "Teal" = "Синьо-зелено";
 "The app PIN option requires App Lock in passcode mode. Face ID requires an enrolled face." = "За PIN на приложението изберете заключване с код. Face ID изисква регистрирано лице.";
@@ -6076,3 +6076,10 @@ server test failure */
 "Wait until the app PIN lockout ends." = "Изчакайте заключването на приложението с ПИН код да приключи.";
 "When enabled, anyone using this iPhone can choose a conversation and send text, links, photos or files from the iOS share sheet without unlocking XauXat. Hidden and locked chats stay out of the list." = "Ако разрешите споделянето, всеки с този iPhone може да избере разговор и да изпраща текст, връзки, снимки или файлове от менюто за споделяне на iOS, без да отключва XauXat. Скритите и заключените разговори не се показват.";
 "XauXat will generate a random access code." = "XauXat ще генерира случаен код за достъп.";
+
+/* Onboarding, conversation actions and notification status. */
+"Finish" = "Завършване";
+"Finishing…" = "Завършване…";
+"Lock" = "Заключване";
+"Registration failed: %@" = "Неуспешна регистрация: %@";
+"APNs token status: %@." = "Състояние на токена за APNs: %@.";

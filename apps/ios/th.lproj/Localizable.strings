@@ -294,7 +294,7 @@ swipe action */
 "Allow disappearing messages only if your contact allows it to you." = "อนุญาตให้ข้อความที่หายไปเฉพาะในกรณีที่ผู้ติดต่อของคุณอนุญาตเท่านั้น.";
 
 /* No comment provided by engineer. */
-"Allow irreversible message deletion only if your contact allows it to you. (24 hours)" = "อนุญาตให้ลบข้อความแบบถาวรเฉพาะในกรณีที่ผู้ติดต่อของคุณอนุญาตให้คุณเท่านั้น";
+"Allow irreversible message deletion only if your contact allows it to you. (24 hours)" = "อนุญาตให้ลบข้อความแบบถาวรเฉพาะในกรณีที่ผู้ติดต่อของคุณอนุญาตให้คุณเท่านั้น (24 ชั่วโมง)";
 
 /* No comment provided by engineer. */
 "Allow message reactions only if your contact allows them." = "อนุญาตการแสดงปฏิกิริยาต่อข้อความเฉพาะเมื่อผู้ติดต่อของคุณอนุญาตเท่านั้น";
@@ -309,7 +309,7 @@ swipe action */
 "Allow sending disappearing messages." = "อนุญาตให้ส่งข้อความที่จะหายไปหลังปิดแชท (disappearing message)";
 
 /* No comment provided by engineer. */
-"Allow to irreversibly delete sent messages. (24 hours)" = "อนุญาตให้ลบข้อความที่ส่งไปแล้วอย่างถาวร";
+"Allow to irreversibly delete sent messages. (24 hours)" = "อนุญาตให้ลบข้อความที่ส่งไปแล้วอย่างถาวร (24 ชั่วโมง)";
 
 /* No comment provided by engineer. */
 "Allow to send files and media." = "อนุญาตให้ส่งไฟล์และสื่อ";
@@ -330,7 +330,7 @@ swipe action */
 "Allow your contacts to call you." = "อนุญาตให้ผู้ติดต่อของคุณโทรหาคุณ";
 
 /* No comment provided by engineer. */
-"Allow your contacts to irreversibly delete sent messages. (24 hours)" = "อนุญาตให้ผู้ติดต่อของคุณลบข้อความที่ส่งแล้วอย่างถาวร";
+"Allow your contacts to irreversibly delete sent messages. (24 hours)" = "อนุญาตให้ผู้ติดต่อของคุณลบข้อความที่ส่งแล้วอย่างถาวร (24 ชั่วโมง)";
 
 /* No comment provided by engineer. */
 "Allow your contacts to send disappearing messages." = "อนุญาตให้ผู้ติดต่อของคุณส่งข้อความที่จะหายไปหลังปิดแชท (disappearing messages)";
@@ -438,7 +438,7 @@ swipe action */
 "Both you and your contact can add message reactions." = "ทั้งคุณและผู้ติดต่อของคุณสามารถเพิ่มปฏิกิริยาของข้อความได้";
 
 /* No comment provided by engineer. */
-"Both you and your contact can irreversibly delete sent messages. (24 hours)" = "ทั้งคุณและผู้ติดต่อของคุณสามารถลบข้อความที่ส่งแล้วอย่างถาวรได้";
+"Both you and your contact can irreversibly delete sent messages. (24 hours)" = "ทั้งคุณและผู้ติดต่อของคุณสามารถลบข้อความที่ส่งแล้วอย่างถาวรได้ (24 ชั่วโมง)";
 
 /* No comment provided by engineer. */
 "Both you and your contact can make calls." = "ทั้งคุณและผู้ติดต่อของคุณสามารถโทรออกได้";
@@ -1790,7 +1790,7 @@ server test error */
 "Members can add message reactions." = "สมาชิกกลุ่มสามารถเพิ่มการแสดงปฏิกิริยาต่อข้อความได้";
 
 /* No comment provided by engineer. */
-"Members can irreversibly delete sent messages. (24 hours)" = "สมาชิกกลุ่มสามารถลบข้อความที่ส่งแล้วอย่างถาวร";
+"Members can irreversibly delete sent messages. (24 hours)" = "สมาชิกกลุ่มสามารถลบข้อความที่ส่งแล้วอย่างถาวร (24 ชั่วโมง)";
 
 /* No comment provided by engineer. */
 "Members can send direct messages." = "สมาชิกกลุ่มสามารถส่งข้อความโดยตรงได้";
@@ -2035,7 +2035,7 @@ new chat action */
 "Only you can add message reactions." = "มีเพียงคุณเท่านั้นที่สามารถแสดงปฏิกิริยาต่อข้อความได้";
 
 /* No comment provided by engineer. */
-"Only you can irreversibly delete messages (your contact can mark them for deletion). (24 hours)" = "มีเพียงคุณเท่านั้นที่สามารถลบข้อความแบบย้อนกลับไม่ได้ (ผู้ติดต่อของคุณสามารถทำเครื่องหมายเพื่อลบได้)";
+"Only you can irreversibly delete messages (your contact can mark them for deletion). (24 hours)" = "มีเพียงคุณเท่านั้นที่สามารถลบข้อความแบบย้อนกลับไม่ได้ (ผู้ติดต่อของคุณสามารถทำเครื่องหมายเพื่อลบได้) (24 ชั่วโมง)";
 
 /* No comment provided by engineer. */
 "Only you can make calls." = "มีเพียงคุณเท่านั้นที่โทรออกได้";
@@ -2050,7 +2050,7 @@ new chat action */
 "Only your contact can add message reactions." = "เฉพาะผู้ติดต่อของคุณเท่านั้นที่สามารถเพิ่มการโต้ตอบข้อความได้";
 
 /* No comment provided by engineer. */
-"Only your contact can irreversibly delete messages (you can mark them for deletion). (24 hours)" = "เฉพาะผู้ติดต่อของคุณเท่านั้นที่สามารถลบข้อความแบบย้อนกลับไม่ได้ (คุณสามารถทำเครื่องหมายเพื่อลบได้)";
+"Only your contact can irreversibly delete messages (you can mark them for deletion). (24 hours)" = "เฉพาะผู้ติดต่อของคุณเท่านั้นที่สามารถลบข้อความแบบย้อนกลับไม่ได้ (คุณสามารถทำเครื่องหมายเพื่อลบได้) (24 ชั่วโมง)";
 
 /* No comment provided by engineer. */
 "Only your contact can make calls." = "ผู้ติดต่อของคุณเท่านั้นที่สามารถโทรออกได้";
@@ -4820,7 +4820,7 @@ server test failure */
 "Set individually for each vault" = "ตั้งค่าสำหรับแต่ละแฟ้ม";
 "Share from other apps" = "แชร์จากโปรแกรมอื่น";
 "Share the code separately. It is only available here until you close this screen." = "แบ่งปันรหัสแยกกัน มันมีอยู่ที่นี่เท่านั้น จนกว่าคุณจะปิดหน้าจอนี้";
-"Short PINs are easy to guess. Use 12 digits with at least four different digits. Avoid sequences, repeated patterns and your device PIN." = "หมายเลข PIN สักระยะ จะเดาได้ง่าย ใช้ตัวเลข 12 หลัก โดยมีตัวเลขที่แตกต่างกันอย่างน้อย4ตัว หลีกเลี่ยงลำดับ รูปแบบซ้ำ ๆ และ PIN ของอุปกรณ์ของคุณ";
+"Short PINs are easy to guess. Use 12 digits with at least four different digits. Avoid sequences, repeated patterns and your device PIN." = "PIN สั้น ๆ คาดเดาได้ง่าย ใช้ PIN 12 หลักที่มีตัวเลขต่างกันอย่างน้อย 4 ตัว หลีกเลี่ยงเลขเรียงและรูปแบบซ้ำ ๆ อย่าใช้ PIN ของอุปกรณ์";
 "Show invite code" = "แสดงรหัสเชิญ";
 "Teal" = "สีเขียวอมฟ้า";
 "The app PIN option requires App Lock in passcode mode. Face ID requires an enrolled face." = "ตัวเลือก PIN ของแอพพลิเคชัน จะต้องใช้แอพล็อคในโหมดรหัสผ่าน Face ID จำเป็นต้องมีใบหน้าที่ลงทะเบียน";
@@ -4842,3 +4842,10 @@ server test failure */
 "Wait until the app PIN lockout ends." = "รอจนกว่าการล็อค PIN ของแอพจะสิ้นสุด";
 "When enabled, anyone using this iPhone can choose a conversation and send text, links, photos or files from the iOS share sheet without unlocking XauXat. Hidden and locked chats stay out of the list." = "เมื่อเปิดใช้งานแล้ว ทุกคนที่ใช้ iPhone นี้ จะสามารถเลือกการสนทนาและส่งข้อความ, ลิงก์, รูปภาพ หรือแฟ้มจากแผ่นแบ่งปัน iOS โดยไม่ต้องปลดล็อค XauXat การสนทนาที่ซ่อนและล็อคไว้ จะไม่ปรากฏในรายการ";
 "XauXat will generate a random access code." = "XauXat จะสร้างรหัสเข้าถึงแบบสุจริต";
+
+/* Onboarding, conversation actions and notification status. */
+"Finish" = "เสร็จสิ้น";
+"Finishing…" = "กำลังดำเนินการให้เสร็จสิ้น…";
+"Lock" = "ล็อก";
+"Registration failed: %@" = "ลงทะเบียนไม่สำเร็จ: %@";
+"APNs token status: %@." = "สถานะโทเค็น APNs: %@";

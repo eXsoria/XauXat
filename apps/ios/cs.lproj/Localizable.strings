@@ -5484,3 +5484,10 @@ server test failure */
 "Wait until the app PIN lockout ends." = "Počkejte, až uzamčení PIN kódu aplikace skončí.";
 "When enabled, anyone using this iPhone can choose a conversation and send text, links, photos or files from the iOS share sheet without unlocking XauXat. Hidden and locked chats stay out of the list." = "Pokud je povoleno, každý, kdo používá tento iPhone může vybrat konverzaci a posílat text, odkazy, fotografie nebo soubory z iOS share listu bez odemknutí XauXat. Skryté a zamčené chaty zůstávají mimo seznam.";
 "XauXat will generate a random access code." = "XauXat vygeneruje náhodný přístupový kód.";
+
+/* Onboarding, conversation actions and notification status. */
+"Finish" = "Dokončit";
+"Finishing…" = "Dokončování…";
+"Lock" = "Zamknout";
+"Registration failed: %@" = "Registrace se nezdařila: %@";
+"APNs token status: %@." = "Stav tokenu APNs: %@.";

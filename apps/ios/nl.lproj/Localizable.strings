@@ -7003,3 +7003,10 @@ server test failure */
 "Wait until the app PIN lockout ends." = "Wacht tot de app-pincodevergrendeling is beëindigd.";
 "When enabled, anyone using this iPhone can choose a conversation and send text, links, photos or files from the iOS share sheet without unlocking XauXat. Hidden and locked chats stay out of the list." = "Wanneer dit is ingeschakeld, kan iedereen die deze iPhone gebruikt een gesprek kiezen en tekst, links, foto's of bestanden verzenden vanuit de iOS-deelblad zonder XauXat te ontgrendelen. Verborgen en vergrendelde chats blijven buiten de lijst.";
 "XauXat will generate a random access code." = "XauXat zal een willekeurige toegangscode genereren.";
+
+/* Onboarding, conversation actions and notification status. */
+"Finish" = "Voltooien";
+"Finishing…" = "Bezig met voltooien…";
+"Lock" = "Vergrendelen";
+"Registration failed: %@" = "Registratie mislukt: %@";
+"APNs token status: %@." = "Status van APNs-token: %@.";

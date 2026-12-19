@@ -7270,7 +7270,7 @@ alert title */
 "Set individually for each vault" = "Встановити окремо для кожного сховища";
 "Share from other apps" = "Спільний доступ з інших програм";
 "Share the code separately. It is only available here until you close this screen." = "Поділитися кодом окремо. Його можна використовувати лише тут, доки ви не закриєте це вікно.";
-"Short PINs are easy to guess. Use 12 digits with at least four different digits. Avoid sequences, repeated patterns and your device PIN." = "Короткі PIN- коди легко вгадати. Використовуйте 12 цифр з принаймні чотирма різними цифрами. Уникайте послідовностей, повторюваних шаблонів і PIN- коду пристрою.";
+"Short PINs are easy to guess. Use 12 digits with at least four different digits. Avoid sequences, repeated patterns and your device PIN." = "Короткі PIN-коди легко вгадати. Використовуйте 12 цифр, серед яких принаймні чотири різні. Уникайте послідовностей, повторів і PIN-коду пристрою.";
 "Show invite code" = "Показати код запрошення";
 "Teal" = "Бірюзовий";
 "The app PIN option requires App Lock in passcode mode. Face ID requires an enrolled face." = "Параметр PIN програми вимагає блокування програм у режимі коду. Face ID вимагає реєстрації обличчя.";
@@ -7292,3 +7292,10 @@ alert title */
 "Wait until the app PIN lockout ends." = "Зачекайте, поки не закінчиться блокування PIN- коду програми.";
 "When enabled, anyone using this iPhone can choose a conversation and send text, links, photos or files from the iOS share sheet without unlocking XauXat. Hidden and locked chats stay out of the list." = "Якщо буде позначено цей пункт, будь- хто з користувачів цього iPhone зможе вибирати розмову і надсилати текстові повідомлення, посилання, фотографії або файли з аркуша спільного доступу iOS без розблокування XauXat. Приховані та заблоковані балачки залишаються поза списком.";
 "XauXat will generate a random access code." = "XauXat створить випадковий код доступу.";
+
+/* Onboarding, conversation actions and notification status. */
+"Finish" = "Завершити";
+"Finishing…" = "Завершення…";
+"Lock" = "Заблокувати";
+"Registration failed: %@" = "Помилка реєстрації: %@";
+"APNs token status: %@." = "Стан токена APNs: %@.";

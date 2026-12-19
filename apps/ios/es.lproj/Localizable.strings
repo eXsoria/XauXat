@@ -8094,3 +8094,10 @@ alert title */
 "Wait until the app PIN lockout ends." = "Espere hasta que finalice el bloqueo del PIN de la aplicación.";
 "When enabled, anyone using this iPhone can choose a conversation and send text, links, photos or files from the iOS share sheet without unlocking XauXat. Hidden and locked chats stay out of the list." = "Cuando está habilitado, cualquier persona que use este iPhone puede elegir una conversación y enviar texto, enlaces, fotos o archivos desde la hoja de compartir iOS sin desbloquear XauXat. Los chats ocultos y bloqueados permanecen fuera de la lista.";
 "XauXat will generate a random access code." = "XauXat generará un código de acceso aleatorio.";
+
+/* Onboarding, conversation actions and notification status. */
+"Finish" = "Finalizar";
+"Finishing…" = "Finalizando…";
+"Lock" = "Bloquear";
+"Registration failed: %@" = "Error de registro: %@";
+"APNs token status: %@." = "Estado del token de APNs: %@.";

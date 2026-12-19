@@ -8096,3 +8096,10 @@ alert title */
 "Wait until the app PIN lockout ends." = "Подождите, пока блокировка PIN-кода приложения не закончится.";
 "When enabled, anyone using this iPhone can choose a conversation and send text, links, photos or files from the iOS share sheet without unlocking XauXat. Hidden and locked chats stay out of the list." = "При включении любой пользователь, использующий этот iPhone, может выбрать разговор и отправить текст, ссылки, фотографии или файлы из листка iOS без разблокировки XauXat. Скрытые и заблокированные чаты остаются вне списка.";
 "XauXat will generate a random access code." = "XauXat сгенерирует случайный код доступа.";
+
+/* Onboarding, conversation actions and notification status. */
+"Finish" = "Завершить";
+"Finishing…" = "Завершение…";
+"Lock" = "Заблокировать";
+"Registration failed: %@" = "Ошибка регистрации: %@";
+"APNs token status: %@." = "Состояние токена APNs: %@.";

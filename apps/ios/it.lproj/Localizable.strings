@@ -8072,7 +8072,7 @@ alert title */
 "Set individually for each vault" = "Impostare individualmente per ogni vault";
 "Share from other apps" = "Condividere da altre app";
 "Share the code separately. It is only available here until you close this screen." = "Condividi il codice separatamente. È disponibile solo qui fino alla chiusura di questa schermata.";
-"Short PINs are easy to guess. Use 12 digits with at least four different digits. Avoid sequences, repeated patterns and your device PIN." = "I PIN brevi sono facili da indovinare. Utilizzare 12 cifre con almeno quattro cifre diverse. Evita sequenze, schemi ripetuti e il PIN del dispositivo.";
+"Short PINs are easy to guess. Use 12 digits with at least four different digits. Avoid sequences, repeated patterns and your device PIN." = "I PIN brevi sono facili da indovinare. Usa 12 cifre, di cui almeno quattro diverse. Evita sequenze, schemi ripetuti e il PIN del dispositivo.";
 "Show invite code" = "Mostra il codice di invito";
 "Teal" = "Verde petrolio";
 "The app PIN option requires App Lock in passcode mode. Face ID requires an enrolled face." = "L'opzione PIN dell'app richiede App Lock in modalità codice. Face ID richiede un volto registrato.";
@@ -8094,3 +8094,10 @@ alert title */
 "Wait until the app PIN lockout ends." = "Attendere fino alla fine del blocco PIN dell'app.";
 "When enabled, anyone using this iPhone can choose a conversation and send text, links, photos or files from the iOS share sheet without unlocking XauXat. Hidden and locked chats stay out of the list." = "Quando è abilitato, chiunque utilizzi questo iPhone può scegliere una conversazione e inviare testo, link, foto o file dal foglio di condivisione iOS senza sbloccare XauXat. Le chat nascoste e bloccate rimangono fuori dall'elenco.";
 "XauXat will generate a random access code." = "XauXat genererà un codice di accesso casuale.";
+
+/* Onboarding, conversation actions and notification status. */
+"Finish" = "Fine";
+"Finishing…" = "Completamento…";
+"Lock" = "Blocca";
+"Registration failed: %@" = "Registrazione non riuscita: %@";
+"APNs token status: %@." = "Stato del token APNs: %@.";

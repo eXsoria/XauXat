@@ -5448,7 +5448,7 @@ server test failure */
 "Set individually for each vault" = "各ヴォルテージに個別に設定";
 "Share from other apps" = "他のアプリケーションから共有";
 "Share the code separately. It is only available here until you close this screen." = "コードを別々に共有する このスクリーンを閉じるまでは、ここでのみ利用できます。";
-"Short PINs are easy to guess. Use 12 digits with at least four different digits. Avoid sequences, repeated patterns and your device PIN." = "短いPINは推測しやすい。 少なくとも4桁が異なる12桁を使用します。 順番やパターンを避けて デバイスのPINを入力して";
+"Short PINs are easy to guess. Use 12 digits with at least four different digits. Avoid sequences, repeated patterns and your device PIN." = "短いPINは推測されやすいため、異なる数字を4種類以上含む12桁のPINを設定してください。連続した数字や同じパターンの繰り返しは避け、端末のPINは使用しないでください。";
 "Show invite code" = "招待コードを表示";
 "Teal" = "青緑";
 "The app PIN option requires App Lock in passcode mode. Face ID requires an enrolled face." = "アプリケーション PIN オプションは、パスコードモードでのアプリロックを必要とします。 Face IDは登録された顔を必要とします。";
@@ -5470,3 +5470,10 @@ server test failure */
 "Wait until the app PIN lockout ends." = "アプリケーションの PIN ロックが終了するまで待ってください。";
 "When enabled, anyone using this iPhone can choose a conversation and send text, links, photos or files from the iOS share sheet without unlocking XauXat. Hidden and locked chats stay out of the list." = "有効にすると、このiPhoneを使っている誰もが会話を選択し、XauXatのロックを解除することなくiOS共有シートからテキスト、リンク、写真またはファイルを送信できます。 隠しチャットとロックされたチャットはリストから除外されます。";
 "XauXat will generate a random access code." = "XauXatはランダムアクセスコードを生成します。";
+
+/* Onboarding, conversation actions and notification status. */
+"Finish" = "完了";
+"Finishing…" = "完了処理中…";
+"Lock" = "ロック";
+"Registration failed: %@" = "登録に失敗しました：%@";
+"APNs token status: %@." = "APNsトークンの状態：%@。";

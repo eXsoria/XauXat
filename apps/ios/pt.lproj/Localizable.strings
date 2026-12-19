@@ -439,7 +439,7 @@
 "Allow voice messages?" = "Permitir mensagens de voz?";
 "Allow your contacts adding message reactions." = "Permitir que os seus contactos adicionem reações de mensagens.";
 "Allow your contacts to call you." = "Permitir que os seus contactos liguem para si.";
-"Allow your contacts to irreversibly delete sent messages. (24 hours)" = "Permitir que seus contactos eliminem de forma irreversível mensagens enviadas.";
+"Allow your contacts to irreversibly delete sent messages. (24 hours)" = "Permitir que os teus contactos apaguem definitivamente as mensagens enviadas. (24 horas)";
 "Allow your contacts to send disappearing messages." = "Permitir que seus contactos enviem mensagens que desaparecem.";
 "Allow your contacts to send voice messages." = "Permitir que seus contactos enviem mensagens de voz.";
 "Already connected?" = "Já conectado?";
@@ -505,7 +505,7 @@
 "Blur for better privacy." = "Borrar para melhor privacidade.";
 "Blur media" = "Borrar conteúdo";
 "Both you and your contact can add message reactions." = "Você e o seu contacto podem adicionar reações de mensagens.";
-"Both you and your contact can irreversibly delete sent messages. (24 hours)" = "Você e o seu contacto podem eliminar irreversivelmente as mensagens enviadas.";
+"Both you and your contact can irreversibly delete sent messages. (24 hours)" = "Tu e o teu contacto podem apagar definitivamente as mensagens enviadas. (24 horas)";
 "Both you and your contact can make calls." = "Você e o seu contacto podem fazer chamadas.";
 "Both you and your contact can send disappearing messages." = "Você e o seu contacto podem enviar mensagens que desaparecem.";
 "Both you and your contact can send voice messages." = "Tanto você como o seu contacto podem enviar mensagens de voz.";

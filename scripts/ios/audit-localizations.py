@@ -9,11 +9,17 @@ from pathlib import Path
 IOS = Path(__file__).resolve().parents[2] / "apps" / "ios"
 ENTRY = re.compile(r'^("(?:[^"\\]|\\.)*")\s*=\s*("(?:[^"\\]|\\.)*");$')
 FORMAT = re.compile(r'%(?:[1-9]\d*\$)?(?:l{1,2}|z)?[@diufs]')
-# Literal UI keys only. Swift interpolations require type information from Xcode.
+# Swift interpolations generally require type information from Xcode. These
+# notification values in XauXatHomeView are both Strings and use %@.
+HOME_STRING_ARGUMENT = re.compile(r'\\\((?:errorMessage|status\.text)\)')
+HOME_CONDITIONAL = re.compile(
+    r'(?:\bprimaryButton\(\s*|\btitle:\s*)[^"\n?]*\?\s*'
+    r'("(?:[^"\\]|\\.)*")\s*:\s*("(?:[^"\\]|\\.)*")'
+)
 LITERAL = re.compile(
     r'(?:\b(?:Text|Button|Label|Toggle|Picker|Section|TextField|SecureField|'
     r'NSLocalizedString|accessibilityLabel|accessibilityHint|alert|navigationTitle|'
-    r'XauXatSectionTitle)\(\s*|\b(?:localized|title|subtitle):\s*)'
+    r'XauXatSectionTitle|primaryButton)\(\s*|\b(?:localized|title|subtitle):\s*)'
     r'("(?:[^"\\]|\\.)*")'
 )
 BASE = {"Chats", "Contacts", "Vault", "Settings", "App Lock", "Private connection",
@@ -45,7 +51,13 @@ def keys(paths):
     found = set()
     for folder in paths:
         for path in folder.rglob("*.swift"):
-            for literal in LITERAL.findall(path.read_text(encoding="utf-8")):
+            source = path.read_text(encoding="utf-8")
+            literals = LITERAL.findall(source)
+            if path.name == "XauXatHomeView.swift":
+                for choices in HOME_CONDITIONAL.findall(source):
+                    literals.extend(choices)
+                literals = [HOME_STRING_ARGUMENT.sub("%@", value) for value in literals]
+            for literal in literals:
                 if r"\(" in literal or not re.search("[A-Za-z]", literal):
                     continue
                 try:
@@ -84,6 +96,10 @@ def main():
             if translated.get("https://", "https://") != "https://":
                 print("    translated URL scheme")
                 errors += 1
+            for key, value in translated.items():
+                if key.endswith("(24 hours)") and "24" not in value:
+                    print(f"    missing deletion window in {key!r}")
+                    errors += 1
             for key in required & missing:
                 print(f"    required key absent: {key!r}")
                 errors += 1

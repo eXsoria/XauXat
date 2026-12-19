@@ -674,7 +674,7 @@ swipe action */
 "Allow files and media only if your contact allows them." = "只有你的联系人允许的情况下才允许文件和媒体。";
 
 /* No comment provided by engineer. */
-"Allow irreversible message deletion only if your contact allows it to you. (24 hours)" = "仅有您的联系人许可后才允许不可撤回消息移除";
+"Allow irreversible message deletion only if your contact allows it to you. (24 hours)" = "仅有您的联系人许可后才允许不可撤回消息移除（24 小时）";
 
 /* No comment provided by engineer. */
 "Allow members to chat with admins." = "允许成员与管理员聊天。";
@@ -701,7 +701,7 @@ swipe action */
 "Allow subscribers to chat with admins." = "允许订阅者与管理员聊天。";
 
 /* No comment provided by engineer. */
-"Allow to irreversibly delete sent messages. (24 hours)" = "允许不可撤回地删除已发送消息";
+"Allow to irreversibly delete sent messages. (24 hours)" = "允许不可撤回地删除已发送消息（24 小时）";
 
 /* No comment provided by engineer. */
 "Allow to report messsages to moderators." = "允许向 moderators 举报消息。";
@@ -728,7 +728,7 @@ swipe action */
 "Allow your contacts to call you." = "允许您的联系人给您打电话。";
 
 /* No comment provided by engineer. */
-"Allow your contacts to irreversibly delete sent messages. (24 hours)" = "允许您的联系人不可撤回地删除已发送消息";
+"Allow your contacts to irreversibly delete sent messages. (24 hours)" = "允许您的联系人不可撤回地删除已发送消息（24 小时）";
 
 /* No comment provided by engineer. */
 "Allow your contacts to send disappearing messages." = "允许您的联系人发送限时消息。";
@@ -1017,7 +1017,7 @@ marked deleted chat item preview text */
 "Both you and your contact can add message reactions." = "您和您的联系人都可以添加消息回应。";
 
 /* No comment provided by engineer. */
-"Both you and your contact can irreversibly delete sent messages. (24 hours)" = "您和您的联系人都可以不可逆转地删除已发送的消息";
+"Both you and your contact can irreversibly delete sent messages. (24 hours)" = "您和您的联系人都可以不可逆转地删除已发送的消息（24 小时）";
 
 /* No comment provided by engineer. */
 "Both you and your contact can make calls." = "您和您的联系人都可以拨打电话。";
@@ -3742,7 +3742,7 @@ servers warning */
 "Members can chat with admins." = "成员可以与管理员聊天。";
 
 /* No comment provided by engineer. */
-"Members can irreversibly delete sent messages. (24 hours)" = "群组成员可以不可撤回地删除已发送的消息";
+"Members can irreversibly delete sent messages. (24 hours)" = "群组成员可以不可撤回地删除已发送的消息（24 小时）";
 
 /* No comment provided by engineer. */
 "Members can report messsages to moderators." = "成员可以向 moderators 举报消息。";
@@ -4332,7 +4332,7 @@ new chat action */
 "Only you can add message reactions." = "只有您可以添加消息回应。";
 
 /* No comment provided by engineer. */
-"Only you can irreversibly delete messages (your contact can mark them for deletion). (24 hours)" = "只有您可以不可撤回地删除消息（您的联系人可以将它们标记为删除）";
+"Only you can irreversibly delete messages (your contact can mark them for deletion). (24 hours)" = "只有您可以不可撤回地删除消息（您的联系人可以将它们标记为删除）（24 小时）";
 
 /* No comment provided by engineer. */
 "Only you can make calls." = "只有您可以拨打电话。";
@@ -4350,7 +4350,7 @@ new chat action */
 "Only your contact can add message reactions." = "只有您的联系人可以添加消息回应。";
 
 /* No comment provided by engineer. */
-"Only your contact can irreversibly delete messages (you can mark them for deletion). (24 hours)" = "只有您的联系人才能不可撤回地删除消息（您可以将它们标记为删除）";
+"Only your contact can irreversibly delete messages (you can mark them for deletion). (24 hours)" = "只有您的联系人才能不可撤回地删除消息（您可以将它们标记为删除）（24 小时）";
 
 /* No comment provided by engineer. */
 "Only your contact can make calls." = "只有您的联系人可以拨打电话。";
@@ -7968,7 +7968,7 @@ alert title */
 "Set individually for each vault" = "为每个保管库单独设置";
 "Share from other apps" = "从其他应用程序共享";
 "Share the code separately. It is only available here until you close this screen." = "分别共享代码。 在您关闭此屏幕之前,它只在此处可用。";
-"Short PINs are easy to guess. Use 12 digits with at least four different digits. Avoid sequences, repeated patterns and your device PIN." = "短PIN码很容易猜到。 使用12位数字,至少有四个不同的数字。 避免序列、重复模式和您的设备 PIN。";
+"Short PINs are easy to guess. Use 12 digits with at least four different digits. Avoid sequences, repeated patterns and your device PIN." = "短 PIN 码容易猜到。请使用包含至少 4 种不同数字的 12 位 PIN 码。请避免使用连续数字、重复组合或设备的 PIN 码。";
 "Show invite code" = "显示邀请代码";
 "Teal" = "青色";
 "The app PIN option requires App Lock in passcode mode. Face ID requires an enrolled face." = "使用应用 PIN 码需要将应用锁设为密码模式。使用面容 ID 需要先录入面容。";
@@ -7990,3 +7990,10 @@ alert title */
 "Wait until the app PIN lockout ends." = "等待应用程序 PIN 锁定结束。";
 "When enabled, anyone using this iPhone can choose a conversation and send text, links, photos or files from the iOS share sheet without unlocking XauXat. Hidden and locked chats stay out of the list." = "启用后,任何使用此 iPhone 的人都可以选择对话并发送文本、链接、照片或 iOS 共享表中的文件,而无需解锁 XauXat。 隐藏和锁定的聊天不会出现在列表中。";
 "XauXat will generate a random access code." = "XauXat 会生成一个随机的访问代码。";
+
+/* Onboarding, conversation actions and notification status. */
+"Finish" = "完成";
+"Finishing…" = "正在完成…";
+"Lock" = "锁定";
+"Registration failed: %@" = "注册失败：%@";
+"APNs token status: %@." = "APNs 令牌状态：%@。";
