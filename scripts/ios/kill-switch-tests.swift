@@ -3,6 +3,7 @@ import Foundation
 // Only OS Keychain and native-core services are replaced. Role mapping,
 // erasure, paths, policy/key cleanup and the app's promotion sequence are the
 // extracted production implementations.
+func deleteVaultFaceItems(_ key: String) {}
 var secrets: [String: String] = [:]
 var failedWrites: Set<String> = []
 var failedDeletes: Set<String> = []
@@ -223,7 +224,60 @@ func apiCreateActiveUser(_ profile: Profile, pastTimestamp: Bool) throws -> User
 }
 func startChat() throws { ChatModel.shared.chatRunning = true }
 
+func testSharedVaultBudget() throws {
+    let a = try XauXatVaultStorage(userID: 1, scope: .primary)
+    let b = try XauXatVaultStorage(userID: 2, scope: .primary)
+    let decoy = try XauXatVaultStorage(userID: 1, scope: .decoy)
+    failedWrites = ["vaultPINs.v1.appAttempts"]
+    do {
+        _ = try VaultAppPIN.validate("000000", expected: "111111", storage: a)
+        fatalError("failed attempt write accepted")
+    } catch {}
+    failedWrites = []
+    failedReads = ["vaultPINs.v1.appAttempts"]
+    do {
+        _ = try VaultAppPIN.validate("111111", expected: "111111", storage: b)
+        fatalError("available PIN ignored failed lockout read")
+    } catch {}
+    failedReads = []
+    let first = try VaultAppPIN.validate("000000", expected: "111111", storage: a)
+    let second = try VaultAppPIN.validate("000000", expected: "111111", storage: b)
+    let third = try VaultAppPIN.validate("000000", expected: "111111", storage: a)
+    expect(first == .retry(remainingAttempts: 2) && second == .retry(remainingAttempts: 1), "one app PIN counter per store")
+    guard case .some(.locked) = third else { fatalError("vault PIN failures must lock, never destroy") }
+    let remaining = try VaultAppPIN.lockRemaining(b)
+    expect(remaining != nil, "setup must also observe the lockout")
+    let blocked = try VaultAppPIN.validate("111111", expected: "111111", storage: b)
+    guard case .some(.locked) = blocked else { fatalError("switching profile bypassed lockout") }
+    let isolated = try VaultAppPIN.validate("222222", expected: "222222", storage: decoy)
+    expect(isolated == nil, "alternate store has an independent budget")
+    xauXatRemoveVaultPINs(.primary)
+
+    let app = try JSONEncoder().encode(VaultPINRecord(salt: Data(), verifier: Data(), method: .appPIN))
+    try a.replace(nil, with: app)
+    try b.replace(nil, with: app)
+    try a.reconcileProfiles([1, 2])
+    let hidden = try b.read()
+    expect(hidden == app, "inactive and hidden profiles survive")
+    do {
+        try a.reconcileProfiles([2])
+        fatalError("incomplete list accepted")
+    } catch {}
+    failedWrites = ["vaultPINs.v1"]
+    do {
+        try a.reconcileProfiles([1])
+        fatalError("failed cleanup was accepted")
+    } catch {}
+    failedWrites = []
+    try a.reconcileProfiles([1])
+    let kept = try a.read()
+    let removed = try b.read()
+    expect(kept == app && removed == nil, "retry removes only orphaned profile")
+    xauXatRemoveVaultPINs(.primary)
+}
+
 func testVaultPINs() throws {
+    try testSharedVaultBudget()
     let reserved = ["111111", "222222", "333333"]
     expect(VaultPINRecord.accepts("001234", excluding: reserved), "leading zeroes retained")
     for invalid in reserved + ["12345", "1234567", "12a456", ""] {
@@ -235,6 +289,32 @@ func testVaultPINs() throws {
     let decoy = try XauXatVaultStorage(userID: 1, scope: .decoy)
     var record = VaultPINRecord(salt: Data(repeating: 1, count: 16), verifier: Data(repeating: 2, count: 32))
     let initial = try JSONEncoder().encode(record)
+    let legacy = try JSONDecoder().decode(VaultPINRecord.self, from: initial)
+    expect(legacy.valid && legacy.lock == .separatePIN && legacy.individual == nil, "old PIN records stay protected")
+    var biometric = VaultPINRecord(salt: Data(), verifier: Data(), method: .faceID, individual: true)
+    expect(!biometric.valid && !biometric.acceptsFaceID(nil), "missing biometric state never grants access")
+    biometric.faceIDState = Data([1, 2, 3])
+    expect(!biometric.acceptsFaceID(Data([1, 2, 4])) && !biometric.acceptsFaceID(nil), "changed or unavailable Face ID is denied")
+    let resume = try JSONDecoder().decode(VaultPINRecord.self, from: JSONEncoder().encode(biometric))
+    expect(resume.individual == true && resume.acceptsFaceID(Data([1, 2, 3])), "Face ID enrollment survives relaunch")
+    var migrated = resume
+    migrated.faceIDItem = UUID()
+    expect(!migrated.valid, "mixed Face ID formats fail closed")
+    migrated.faceIDState = nil
+    let restoredFace = try JSONDecoder().decode(VaultPINRecord.self, from: JSONEncoder().encode(migrated))
+    expect(restoredFace.valid && restoredFace.faceIDItem == migrated.faceIDItem && !restoredFace.acceptsFaceID(nil),
+           "new enrollments require their Keychain marker")
+    var conflicting = legacy
+    conflicting.method = .appPIN
+    expect(!conflicting.valid, "a dedicated PIN record cannot silently downgrade to the app PIN")
+    let appPIN = VaultPINRecord(salt: Data(), verifier: Data(), method: .appPIN)
+    expect(appPIN.valid && !appPIN.acceptsFaceID(Data([1, 2, 3])), "app PIN has no biometric fallback")
+    let shared = try JSONEncoder().encode(appPIN)
+    try b.replace(nil, with: shared)
+    let primaryNeedsPIN = try a.containsRecord(where: VaultPINRecord.usesAppPIN)
+    let decoyNeedsPIN = try decoy.containsRecord(where: VaultPINRecord.usesAppPIN)
+    expect(primaryNeedsPIN && !decoyNeedsPIN, "an inactive profile can require a PIN only in its own scope")
+    try b.replace(shared, with: nil)
     try a.replace(nil, with: initial)
     let untouched = try b.read()
     let alternate = try decoy.read()
@@ -249,7 +329,7 @@ func testVaultPINs() throws {
     var configuration = record
     configuration.vaultName = "Work"
     configuration.vaultColor = "blue"
-    configuration.faceIDState = Data([3, 5, 7])
+    expect(configuration.valid, "named PIN records remain usable")
     let configured = try JSONEncoder().encode(configuration)
     try extra.replace(nil, with: configured)
     let untouchedExtra = try third.read()
@@ -257,11 +337,14 @@ func testVaultPINs() throws {
     let untouchedScope = try decoyExtra.read()
     expect(untouchedExtra == nil && untouchedProfile == nil && untouchedScope == nil,
            "additional vault keys are scoped to folder, user and database")
-    try third.replace(nil, with: initial)
+    try third.replace(nil, with: shared)
+    let secondaryNeedsPIN = try a.containsRecord(where: VaultPINRecord.usesAppPIN)
+    expect(secondaryNeedsPIN, "an additional vault can require the app PIN")
+    try third.replace(shared, with: initial)
     try otherExtra.replace(nil, with: configured)
     try decoyExtra.replace(nil, with: configured)
-    let legacy = try a.read()
-    expect(legacy == initial, "primary vault still uses the original record")
+    let originalBytes = try a.read()
+    expect(originalBytes == initial, "primary vault still uses the original record")
 
     var previous = initial
     let now = Date(timeIntervalSince1970: 12345)

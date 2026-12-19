@@ -1141,7 +1141,6 @@ private struct VaultEditor: View {
     let session: VaultEditSession
     @State private var name = ""
     @State private var tint = VaultTint.blue
-    @State private var faceID = false
     @State private var saving = false
     @State private var failed = false
 
@@ -1162,12 +1161,6 @@ private struct VaultEditor: View {
                     }
                 }
                 .disabled(!plus.isAuthorized(for: .multipleVaults))
-                Section {
-                    Toggle("Unlock with Face ID", isOn: $faceID)
-                        .disabled(!faceID && (!plus.isAuthorized(for: .multipleVaults) || VaultFaceID.context() == nil))
-                } footer: {
-                    Text("Your vault PIN is still required to change these settings.")
-                }
             }
             .navigationTitle("Edit vault")
             .navigationBarTitleDisplayMode(.inline)
@@ -1186,7 +1179,6 @@ private struct VaultEditor: View {
             .onAppear {
                 name = session.record.vaultName ?? ""
                 tint = VaultTint(rawValue: session.record.vaultColor ?? "") ?? .blue
-                faceID = session.record.faceIDState != nil
             }
         }
         .navigationViewStyle(.stack)
@@ -1194,17 +1186,6 @@ private struct VaultEditor: View {
 
     private func save() {
         saving = true
-        if faceID {
-            VaultFaceID.verify(NSLocalizedString("Enable Face ID for this vault", comment: "Vault")) { state in
-                guard let state else { saving = false; failed = true; return }
-                persist(state)
-            }
-        } else {
-            persist(nil)
-        }
-    }
-
-    private func persist(_ state: Data?) {
         defer { saving = false }
         guard editing?.id == session.id, model.currentUser?.userId == session.userID,
               session.scope == xauXatStorageScope(), model.chatRunning == true,
@@ -1215,12 +1196,10 @@ private struct VaultEditor: View {
             let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
             record.vaultName = trimmed.isEmpty ? nil : trimmed
             record.vaultColor = tint.rawValue
-        } else if state != nil {
+        } else {
             failed = true
             return
         }
-        // A lapsed subscription must never prevent revoking biometric access.
-        record.faceIDState = state
         do {
             try session.storage.replace(session.original, with: JSONEncoder().encode(record))
             model.objectWillChange.send()
@@ -1326,11 +1305,11 @@ private struct XauXatNotesView: View {
             }
             Menu {
                 Button {
-                    if plus.isAuthorized(for: .multipleVaults) || record?.faceIDState != nil {
+                    if plus.isAuthorized(for: .multipleVaults) {
                         edit(folder)
                     } else { showPlus = true }
                 } label: { Label("Edit vault", systemImage: "pencil") }
-                if record != nil {
+                if record?.lock == .separatePIN {
                     Button {
                         chatModel.requestVaultPIN(folder.id, change: true) {}
                     } label: { Label("Change vault PIN", systemImage: "key") }
