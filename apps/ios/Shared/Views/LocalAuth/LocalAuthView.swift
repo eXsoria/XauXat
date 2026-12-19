@@ -44,6 +44,10 @@ struct LocalAuthView: View {
         }
     }
 
+    private var attempts: XauXatPINAttemptStore {
+        authRequest.isDeletion ? .deletion : .shared
+    }
+
     private var displayedReason: String {
         if let lockRemaining {
             return String(
@@ -52,7 +56,7 @@ struct LocalAuthView: View {
             )
         }
         if let feedbackMessage { return feedbackMessage }
-        if authRequest.isAppUnlock, failedAttempts > 0 {
+        if authRequest.isAppUnlock || authRequest.isDeletion, failedAttempts > 0 {
             return String(
                 format: NSLocalizedString("%d attempts remaining.", comment: "PIN attempts remaining"),
                 XauXatPINAttemptState.maximumAttempts - failedAttempts
@@ -146,7 +150,7 @@ struct LocalAuthView: View {
             }
             r = .success
         } else {
-            if authRequest.isAppUnlock {
+            if authRequest.isAppUnlock || authRequest.isDeletion {
                 handleFailedAppUnlock()
                 return
             }
@@ -157,12 +161,12 @@ struct LocalAuthView: View {
     }
 
     private func handleFailedAppUnlock() {
-        let destructivePolicyEnabled =
+        let destructivePolicyEnabled = authRequest.isAppUnlock &&
             UserDefaults.standard.bool(forKey: DEFAULT_LA_DESTROY_AFTER_FAILED_ATTEMPTS) &&
             XauXatPlusEntitlements.shared.isAuthorized(for: .duressPIN)
         let policy: XauXatPINFailurePolicy = destructivePolicyEnabled ? .destroy : .lock
 
-        switch XauXatPINAttemptStore.shared.recordFailure(policy: policy) {
+        switch attempts.recordFailure(policy: policy) {
         case let .retry(remainingAttempts):
             failedAttempts = XauXatPINAttemptState.maximumAttempts - remainingAttempts
             feedbackMessage = String(
@@ -190,8 +194,8 @@ struct LocalAuthView: View {
     }
 
     private func refreshAttemptStatus() {
-        guard authRequest.isAppUnlock else { return }
-        let status = XauXatPINAttemptStore.shared.status()
+        guard authRequest.isAppUnlock || authRequest.isDeletion else { return }
+        let status = attempts.status()
         failedAttempts = status.failedAttempts
         lockRemaining = status.lockRemaining
         allowToReact = status.lockRemaining == nil
@@ -201,7 +205,7 @@ struct LocalAuthView: View {
     }
 
     private func resetAttemptProtection() {
-        XauXatPINAttemptStore.shared.reset()
+        attempts.reset()
         failedAttempts = 0
         lockRemaining = nil
         feedbackMessage = nil

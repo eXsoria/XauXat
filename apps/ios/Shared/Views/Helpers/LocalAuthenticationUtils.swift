@@ -85,6 +85,7 @@ struct LocalAuthRequest {
     var password: String
     var isAppUnlock: Bool
     var selfDestruct: Bool
+    var isDeletion = false
     var completed: (LAResult) -> Void
 
     static var sample = LocalAuthRequest(title: "Enter Passcode", reason: "Authenticate", password: "", isAppUnlock: true, selfDestruct: false, completed: { _ in })
@@ -96,7 +97,12 @@ struct XauXatPINAttemptStatus {
 }
 
 final class XauXatPINAttemptStore {
-    static let shared = XauXatPINAttemptStore()
+    static let shared = XauXatPINAttemptStore(kcAppPINAttemptState)
+    // An incorrect deletion PIN must never count towards destructive app unlock.
+    static let deletion = XauXatPINAttemptStore(kcDeletionPINAttemptState)
+    private let item: KeyChainItem
+
+    private init(_ item: KeyChainItem) { self.item = item }
 
     private let lock = NSLock()
 
@@ -131,11 +137,11 @@ final class XauXatPINAttemptStore {
     func reset() {
         lock.lock()
         defer { lock.unlock() }
-        _ = kcAppPINAttemptState.remove()
+        _ = item.remove()
     }
 
     private func load() -> XauXatPINAttemptState {
-        guard let value = kcAppPINAttemptState.get(),
+        guard let value = item.get(),
               let data = value.data(using: .utf8),
               let state = try? JSONDecoder().decode(XauXatPINAttemptState.self, from: data) else {
             return XauXatPINAttemptState()
@@ -147,10 +153,10 @@ final class XauXatPINAttemptStore {
         guard state != XauXatPINAttemptState(),
               let data = try? JSONEncoder().encode(state),
               let value = String(data: data, encoding: .utf8) else {
-            _ = kcAppPINAttemptState.remove()
+            _ = item.remove()
             return
         }
-        _ = kcAppPINAttemptState.set(value)
+        _ = item.set(value)
     }
 }
 

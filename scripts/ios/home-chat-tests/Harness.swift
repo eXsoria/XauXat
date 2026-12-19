@@ -9,17 +9,20 @@ struct Contact {
     var contactId: Int64 = 7
     var active: Bool { contactStatus == .active }
     var isContactCard = false
+    var chatDeleted = false
 }
 enum ChatInfo {
     case direct(contact: Contact), group, local, contactConnection
     var id: String { contact.map { "@\($0.contactId)" } ?? "#7" }
     var apiId: Int64 { contact?.contactId ?? 7 }
+    enum ChatType { case direct, local, group }
+    var chatType: ChatType { contact == nil ? .group : .direct }
     var contact: Contact? {
         if case let .direct(contact) = self { return contact }
         return nil
     }
     var chatViewName: String { contact == nil ? "Test group" : "Test contact" }
-    var chatDeleted: Bool { false }
+    var chatDeleted: Bool { contact?.chatDeleted ?? false }
     var contactCard: Bool { false }
     var shortDescr: String? { nil }
     var chatTs: Date { Date(timeIntervalSince1970: 1_800_000_000) }
@@ -56,11 +59,66 @@ final class ChatModel: ObservableObject {
     @Published var chats: [Chat] = []
     @Published var result = "No deletion"
     @Published var opens = 0
+    struct User { var userId: Int64 }
+    @Published var userID: Int64 = 1
+    var currentUser: User? { User(userId: userID) }
+    var vaultPINRequest: String?
+    struct TestLock {
+        enum Method { case faceID, separatePIN }
+        let lock = Method.separatePIN
+        let valid = true
+    }
+    func vaultLockRecord(for id: String) -> TestLock? { nil }
+    func requestVaultPIN(_ id: String, authorized: @escaping () -> Void) {
+        fatalError("Vault challenge on a contact or group")
+    }
+    var laRequest: LocalAuthRequest? {
+        didSet {
+            guard let request = laRequest else { return }
+            precondition(!request.isAppUnlock && !request.selfDestruct && request.isDeletion)
+            precondition(request.password == "123456")
+            prompts += 1
+            if ProcessInfo.processInfo.arguments.contains("manual-pin") {
+                pendingPIN = { [weak self] in
+                    self?.laRequest = nil
+                    request.completed(.success)
+                }
+            } else {
+                laRequest = nil
+                request.completed(.success)
+            }
+        }
+    }
+    @Published var pendingPIN: (() -> Void)?
+    @Published var prompts = 0
     var failOnce = false
     var clearCalls = 0
     var deleteCalls = 0
+    func getChat(_ id: String) -> Chat? { chats.first { $0.id == id } }
     func removeChat(_ id: String) { chats.removeAll { $0.id == id } }
     func addChat(_ chat: Chat) { chats.append(chat) }
+}
+enum XauXatStorageScope { case primary, decoy }
+func xauXatStorageScope() -> XauXatStorageScope { .primary }
+enum SceneDelegate { static let windowStatic: UIWindow? = nil }
+func dismissAllSheets(animated: Bool, completion: () -> Void) { completion() }
+struct FixtureKey {
+    let password: String
+    func get() -> String? { password }
+}
+let kcAppPassword = FixtureKey(password: "123456")
+let kcDecoyPassword = FixtureKey(password: "987654")
+struct XauXatPINAttemptStore {
+    static let shared = XauXatPINAttemptStore()
+    let lockRemaining: TimeInterval? = nil
+    func status() -> Self { self }
+}
+extension XauXatDeleteOwner {
+    @MainActor
+    func clear(_ chat: Chat) async -> Alert? {
+        await clearChat(chat)
+        return nil
+    }
 }
 final class ItemsModel {
     static let shared = ItemsModel()
@@ -74,6 +132,7 @@ struct XauXatPlusView: View { var body: some View { Text("Plus") } }
 struct SomeAlert: Identifiable { var alert: Alert; var id: String }
 final class AlertManager {
     static let shared = AlertManager()
+    func showAlert(_ alert: Alert) {}
     func showAlertMsg(title: LocalizedStringKey, message: LocalizedStringKey? = nil) {}
 }
 struct SomeSheet<Content: View>: Identifiable {
@@ -158,6 +217,7 @@ func clearChat(_ chat: Chat) async {
     @StateObject private var entitlements = XauXatPlusEntitlements()
     @State private var parentSheet: SomeSheet<AnyView>?
     @State private var showNewChatSheet = false
+    @StateObject private var deletion = XauXatDeletion()
 
     init() {
         let args = ProcessInfo.processInfo.arguments
@@ -167,7 +227,12 @@ func clearChat(_ chat: Chat) async {
             UserDefaults.standard.removeObject(forKey: "fixture.deleted")
         }
         let contact = Chat(chatInfo: .direct(contact: Contact(contactStatus: status)))
-        if args.contains("many-chats") {
+        if args.contains("named-vault") {
+            ChatModel.shared.chats = [Chat(chatInfo: .local)]
+        } else if args.contains("archived-contact") {
+            let archived = Contact(contactStatus: .active, contactId: 8, chatDeleted: true)
+            ChatModel.shared.chats = [contact, Chat(chatInfo: .direct(contact: archived))]
+        } else if args.contains("many-chats") {
             ChatModel.shared.chats = (1...40).map {
                 Chat(chatInfo: .direct(contact: Contact(contactStatus: .active, contactId: Int64($0))))
             }
@@ -189,10 +254,43 @@ func clearChat(_ chat: Chat) async {
     var body: some Scene {
         WindowGroup {
             VStack {
-                XauXatChatsView(palette: XauXatPalette(.light), parentSheet: $parentSheet,
-                    showNewChatSheet: $showNewChatSheet, relayNotice: relayNotice)
+                if ProcessInfo.processInfo.arguments.contains("named-vault"), let vault = model.chats.first {
+                    XauXatDeletionBar(deletion: deletion, kind: .vault, visible: [vault],
+                                      selectedName: { _ in "Travel docs" })
+                    XauXatSelectableRow(deletion: deletion, chat: vault, kind: .vault,
+                                        selectionLabel: "Travel docs") {
+                        Button("Open vault") {}
+                    }
+                } else if ProcessInfo.processInfo.arguments.contains("archived-contact") {
+                    XauXatDeletionBar(deletion: deletion, kind: .contacts, visible: model.chats)
+                    ForEach(model.chats, id: \.viewId) { chat in
+                        XauXatSelectableRow(deletion: deletion, chat: chat, kind: .contacts) {
+                            Button(chat.id) {}
+                        }
+                    }
+                } else {
+                    XauXatChatsView(palette: XauXatPalette(.light), parentSheet: $parentSheet,
+                        showNewChatSheet: $showNewChatSheet, relayNotice: relayNotice)
+                }
+                if ProcessInfo.processInfo.arguments.contains("detail-clear"), let chat = model.chats.first {
+                    Button("Clear from details") { XauXatDeleteOwner.requestClear(chat) }
+                }
                 Text(model.result).accessibilityIdentifier("delete.result")
                 Text("Opened \(model.opens)").accessibilityIdentifier("open.result")
+                if ProcessInfo.processInfo.arguments.contains("manual-pin") {
+                    Text("Prompts \(model.prompts), deletions \(model.deleteCalls), clears \(model.clearCalls)")
+                        .accessibilityIdentifier("pin.count")
+                    if let authorize = model.pendingPIN {
+                        Button("Accept PIN") { model.pendingPIN = nil; authorize() }
+                        Button("Cancel PIN") {
+                            let request = model.laRequest
+                            model.laRequest = nil
+                            model.pendingPIN = nil
+                            request?.completed(.failed(authError: nil))
+                        }
+                        Button("Change owner") { model.userID += 1 }
+                    }
+                }
                 if ProcessInfo.processInfo.arguments.contains("group-and-contact") {
                     Button("Check contact-only API") {
                         guard let group = model.chats.first(where: { $0.chatInfo.contact == nil }) else { return }

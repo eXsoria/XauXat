@@ -877,18 +877,7 @@ struct GroupChatInfoView: View {
             title: Text(label),
             message: Text(chat.chatInfo.displayName + "\n\n") + deleteGroupAlertMessage(groupInfo),
             primaryButton: .destructive(Text("Delete")) {
-                Task {
-                    do {
-                        try await apiDeleteChat(type: chat.chatInfo.chatType, id: chat.chatInfo.apiId)
-                        await MainActor.run {
-                            dismiss()
-                            chatModel.chatId = nil
-                            chatModel.removeChat(chat.chatInfo.id)
-                        }
-                    } catch let error {
-                        logger.error("deleteGroupAlert apiDeleteChat error: \(error.localizedDescription)")
-                    }
-                }
+                XauXatDeleteOwner.requestGroupDeletion(chat)
             },
             secondaryButton: .cancel()
         )
@@ -899,10 +888,7 @@ struct GroupChatInfoView: View {
             title: Text("Clear conversation?"),
             message: Text(chat.chatInfo.displayName + "\n\n") + Text("All messages will be deleted - this cannot be undone! The messages will be deleted ONLY for you."),
             primaryButton: .destructive(Text("Clear")) {
-                Task {
-                    await clearChat(chat)
-                    await MainActor.run { dismiss() }
-                }
+                XauXatDeleteOwner.requestClear(chat)
             },
             secondaryButton: .cancel()
         )

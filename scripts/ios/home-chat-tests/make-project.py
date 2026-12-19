@@ -10,13 +10,21 @@ for name in ("Harness.swift", "UITests.swift"):
     shutil.copyfile(fixtures / name, out / name)
 source = (root / "apps/ios/Shared/Views/XauXatHomeView.swift").read_text(encoding="utf-8")
 palette = source[source.index("private struct XauXatPalette {"):source.index("private enum XauXatOnboardingField:")]
-rows = source[source.index("private struct XauXatChatDestination:"):source.index("private struct XauXatEmptyState:")]
+rows = source[source.index("private enum XauXatDeleteKind"):source.index("private struct XauXatEmptyState:")]
 # Exercise the real scroll container and search gesture together with its rows.
 chats = source[source.index("private struct XauXatChatsView:"):source.index("private enum VaultTint:")]
 empty = source[source.index("private struct XauXatEmptyState:"):source.index("private struct XauXatSettingsHome:")]
-rows = chats + rows + empty
+# Keep real authorization (including the Keychain scope and request flags).
+# Replace only the chat core used to clear local history.
+auth = (root / "apps/ios/Shared/Views/Helpers/LocalAuthenticationUtils.swift").read_text(encoding="utf-8")
+auth_types = auth[auth.index("enum LAResult {"):auth.index("@MainActor")] + auth[auth.index("struct LocalAuthRequest {"):auth.index("struct XauXatPINAttemptStatus")]
+owner = source[source.index("struct XauXatDeleteOwner:"):source.index("    @MainActor\n    func clear(_ chat: Chat)")]
+owner += source[source.index("    static func request(_ chat: Chat, action:"):source.index("    static func requestGroupDeletion(")] + "}\n"
+rows = auth_types + owner + chats + rows + empty
 # File-level access only; leave the implementation and nested private members intact.
 rows = rows.replace("private struct ", "struct ")
+rows = rows.replace("private enum XauXatDeleteKind", "enum XauXatDeleteKind")
+rows = rows.replace("private final class XauXatDeletion", "final class XauXatDeletion")
 palette = palette.replace("private struct ", "struct ")
 theme = root / "apps/ios/SimpleXChat/Theme"
 theme_types = (theme / "ThemeTypes.swift").read_text(encoding="utf-8")

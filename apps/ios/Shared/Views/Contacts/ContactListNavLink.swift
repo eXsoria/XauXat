@@ -64,7 +64,6 @@ struct ContactListNavLink: View {
                     chat,
                     contact,
                     dismissToChatList: false,
-                    showAlert: { alert = $0 },
                     showActionSheet: { actionSheet = $0 },
                     showSheetContent: { sheet = $0 }
                 )
@@ -124,7 +123,6 @@ struct ContactListNavLink: View {
                         chat,
                         contact,
                         dismissToChatList: false,
-                        showAlert: { alert = $0 },
                         showActionSheet: { actionSheet = $0 },
                         showSheetContent: { sheet = $0 }
                     )
@@ -154,7 +152,6 @@ struct ContactListNavLink: View {
                     chat,
                     contact,
                     dismissToChatList: false,
-                    showAlert: { alert = $0 },
                     showActionSheet: { actionSheet = $0 },
                     showSheetContent: { sheet = $0 }
                 )
@@ -226,7 +223,6 @@ struct ContactListNavLink: View {
                     chat,
                     contact,
                     dismissToChatList: false,
-                    showAlert: { alert = $0 },
                     showActionSheet: { actionSheet = $0 },
                     showSheetContent: { sheet = $0 }
                 )

@@ -199,6 +199,7 @@ public var kcDatabasePassword: KeyChainItem {
 public let kcAppPassword = KeyChainItem(forKey: APP_PASSWORD_ITEM)
 
 public let kcAppPINAttemptState = KeyChainItem(forKey: APP_PIN_ATTEMPT_STATE_ITEM)
+public let kcDeletionPINAttemptState = KeyChainItem(forKey: "deletionPINAttemptState")
 
 public let kcSelfDestructPassword = KeyChainItem(forKey: SELF_DESTRUCT_PASSWORD_ITEM)
 
