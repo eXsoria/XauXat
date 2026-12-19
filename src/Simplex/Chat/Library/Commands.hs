@@ -739,9 +739,9 @@ processChatCommand cxt nm = \case
   APIReorderChatTags tagIds -> withUser $ \user -> do
     withFastStore' $ \db -> reorderChatTags db user $ L.toList tagIds
     ok user
-  APICreateChatItems folderId cms -> withUser $ \user -> do
+  APICreateChatItems freeVault folderId cms -> withUser $ \user -> do
     forM_ cms $ \cm -> assertAllowedContent' cm >> assertNoMentions cm
-    createNoteFolderContentItems user folderId (L.map composedMessageReq cms)
+    createNoteFolderContentItems freeVault False user folderId (L.map composedMessageReq cms)
   APIReportMessage gId reportedItemId reportReason reportText -> withUser $ \user ->
     withGroupLock "reportMessage" gId $ do
       gInfo <- withFastStore $ \db -> getGroupInfo db cxt user gId
@@ -1037,7 +1037,7 @@ processChatCommand cxt nm = \case
                 MCChat {} -> True
                 MCUnknown {} -> True
   -- TODO [knocking] forward from / to scope
-  APIForwardChatItems toChat@(ChatRef toCType toChatId toScope) sendAsGroup fromChat@(ChatRef fromCType fromChatId _fromScope) itemIds itemTTL -> withUser $ \user -> case toCType of
+  APIForwardChatItems freeVault toChat@(ChatRef toCType toChatId toScope) sendAsGroup fromChat@(ChatRef fromCType fromChatId _fromScope) itemIds itemTTL -> withUser $ \user -> case toCType of
     CTDirect -> do
       cmrs <- prepareForward user
       case L.nonEmpty cmrs of
@@ -1057,7 +1057,7 @@ processChatCommand cxt nm = \case
       cmrs <- prepareForward user
       case L.nonEmpty cmrs of
         Just cmrs' ->
-          createNoteFolderContentItems user toChatId cmrs'
+          createNoteFolderContentItems freeVault True user toChatId cmrs'
         Nothing -> pure $ CRNewChatItems user []
     CTContactRequest -> throwCmdError "not supported"
     CTContactConnection -> throwCmdError "not supported"
@@ -2494,19 +2494,19 @@ processChatCommand cxt nm = \case
     forwardedItemId <- withFastStore $ \db -> getDirectChatItemIdByText' db user contactId forwardedMsg
     toChatRef <- getChatRef user toChatName
     asGroup <- getSendAsGroup user toChatRef
-    processChatCommand cxt nm $ APIForwardChatItems toChatRef asGroup (ChatRef CTDirect contactId Nothing) (forwardedItemId :| []) Nothing
+    processChatCommand cxt nm $ APIForwardChatItems False toChatRef asGroup (ChatRef CTDirect contactId Nothing) (forwardedItemId :| []) Nothing
   ForwardGroupMessage toChatName fromGroupName fromMemberName_ forwardedMsg -> withUser $ \user -> do
     groupId <- withFastStore $ \db -> getGroupIdByName db user fromGroupName
     forwardedItemId <- withFastStore $ \db -> getGroupChatItemIdByText db user groupId fromMemberName_ forwardedMsg
     toChatRef <- getChatRef user toChatName
     asGroup <- getSendAsGroup user toChatRef
-    processChatCommand cxt nm $ APIForwardChatItems toChatRef asGroup (ChatRef CTGroup groupId Nothing) (forwardedItemId :| []) Nothing
+    processChatCommand cxt nm $ APIForwardChatItems False toChatRef asGroup (ChatRef CTGroup groupId Nothing) (forwardedItemId :| []) Nothing
   ForwardLocalMessage toChatName forwardedMsg -> withUser $ \user -> do
     folderId <- withFastStore (`getUserNoteFolderId` user)
     forwardedItemId <- withFastStore $ \db -> getLocalChatItemIdByText' db user folderId forwardedMsg
     toChatRef <- getChatRef user toChatName
     asGroup <- getSendAsGroup user toChatRef
-    processChatCommand cxt nm $ APIForwardChatItems toChatRef asGroup (ChatRef CTLocal folderId Nothing) (forwardedItemId :| []) Nothing
+    processChatCommand cxt nm $ APIForwardChatItems False toChatRef asGroup (ChatRef CTLocal folderId Nothing) (forwardedItemId :| []) Nothing
   SharePublicGroup shareGroupName toChatName -> withUser $ \user -> do
     groupId <- withFastStore $ \db -> getGroupIdByName db user shareGroupName
     toChatRef <- getChatRef user toChatName
@@ -2562,7 +2562,7 @@ processChatCommand cxt nm = \case
         processChatCommand cxt nm $ APISendMessages sendRef False Nothing False [ComposedMessage Nothing Nothing mc mentions]
       SNLocal -> do
         folderId <- withFastStore (`getUserNoteFolderId` user)
-        processChatCommand cxt nm $ APICreateChatItems folderId [composedMessage Nothing mc]
+        processChatCommand cxt nm $ APICreateChatItems False folderId [composedMessage Nothing mc]
   SendMemberContactMessage gName mName msg -> withUser $ \user -> do
     (gId, mId) <- getGroupAndMemberId user gName mName
     m <- withFastStore $ \db -> getGroupMember db cxt user gId mId
@@ -3439,7 +3439,7 @@ processChatCommand cxt nm = \case
   SendFile chatName f -> withUser $ \user -> do
     chatRef <- getChatRef user chatName
     case chatRef of
-      ChatRef CTLocal folderId _ -> processChatCommand cxt nm $ APICreateChatItems folderId [composedMessage (Just f) (MCFile "")]
+      ChatRef CTLocal folderId _ -> processChatCommand cxt nm $ APICreateChatItems False folderId [composedMessage (Just f) (MCFile "")]
       _ -> withSendRef user chatRef $ \sendRef -> processChatCommand cxt nm $ APISendMessages sendRef False Nothing False [composedMessage (Just f) (MCFile "")]
   SendImage chatName f@(CryptoFile fPath _) -> withUser $ \user -> do
     chatRef <- getChatRef user chatName
@@ -4948,30 +4948,41 @@ processChatCommand cxt nm = \case
     forwardMsgContent ChatItem {content = CISndMsgContent fmc} = pure $ Just fmc
     forwardMsgContent ChatItem {content = CIRcvMsgContent fmc} = pure $ Just fmc
     forwardMsgContent _ = throwChatError CEInvalidForward
-    createNoteFolderContentItems :: User -> NoteFolderId -> NonEmpty ComposedMessageReq -> CM ChatResponse
-    createNoteFolderContentItems user folderId cmrs = do
-      assertNoQuotes
+    createNoteFolderContentItems :: Bool -> Bool -> User -> NoteFolderId -> NonEmpty ComposedMessageReq -> CM ChatResponse
+    createNoteFolderContentItems freeVault forwarding user folderId cmrs = do
+      when (any (\(ComposedMessage {quotedItemId}, _, _, _) -> isJust quotedItemId) cmrs) $
+        throwCmdError "createNoteFolderContentItems: quotes not supported"
       nf <- withFastStore $ \db -> getNoteFolder db user folderId
       createdAt <- liftIO getCurrentTime
-      ciFiles_ <- createLocalFiles nf createdAt
-      let itemsData = prepareLocalItemsData cmrs ciFiles_
-      cis <- createLocalChatItems user (CDLocalSnd nf) itemsData createdAt
-      pure $ CRNewChatItems user (map (AChatItem SCTLocal SMDSnd (LocalChat nf)) cis)
+      chunkSize <- asks $ fileChunkSize . config
+      -- Read files before taking the write lock. Reserve the entire batch or
+      -- none, even if the share extension saves a file at the same time.
+      files <- forM cmrs $ \(ComposedMessage {fileSource}, _, _, _) ->
+        forM fileSource $ \cf@CryptoFile {filePath, cryptoArgs} -> do
+          fsFilePath <- lift $ toFSFilePath filePath
+          fileSize <- liftIO $ CF.getFileContentsSize $ CryptoFile fsFilePath cryptoArgs
+          pure (cf, fileSize)
+      let attachments = catMaybes $ L.toList files
+      result <- withStore' $ \db -> do
+        permitted <- if freeVault && not (null attachments)
+          then freeVaultHasRoom db user folderId (length attachments)
+          else pure True
+        if not permitted
+          then pure Nothing
+          else do
+            ciFiles_ <- forM files $ mapM $ \(cf@CryptoFile {filePath}, fileSize) -> do
+              fileId <- createLocalFile CIFSSndStored db user nf createdAt cf fileSize chunkSize
+              pure CIFile {fileId, fileName = takeFileName filePath, fileSize, fileSource = Just cf, fileStatus = CIFSSndStored, fileProtocol = FPLocal}
+            Just <$> createLocalChatItems db cxt user (CDLocalSnd nf) (prepareLocalItemsData cmrs ciFiles_) createdAt
+      case result of
+        Just cis -> pure $ CRNewChatItems user (map (AChatItem SCTLocal SMDSnd (LocalChat nf)) cis)
+        Nothing -> do
+          -- Forwarding makes private copies only when filesFolder is set.
+          -- Never remove source files or files owned by the composer.
+          when forwarding $ forM_ attachments $ \(CryptoFile {filePath}, _) ->
+            whenM (isJust <$> chatReadVar filesFolder) $ removeFsFile filePath
+          throwCmdError "free vault file limit"
       where
-        assertNoQuotes :: CM ()
-        assertNoQuotes =
-          when (any (\(ComposedMessage {quotedItemId}, _, _, _) -> isJust quotedItemId) cmrs) $
-            throwCmdError "createNoteFolderContentItems: quotes not supported"
-        createLocalFiles :: NoteFolder -> UTCTime -> CM (NonEmpty (Maybe (CIFile 'MDSnd)))
-        createLocalFiles nf createdAt =
-          forM cmrs $ \(ComposedMessage {fileSource = file_}, _, _, _) ->
-            forM file_ $ \cf@CryptoFile {filePath, cryptoArgs} -> do
-              fsFilePath <- lift $ toFSFilePath filePath
-              fileSize <- liftIO $ CF.getFileContentsSize $ CryptoFile fsFilePath cryptoArgs
-              chunkSize <- asks $ fileChunkSize . config
-              withFastStore' $ \db -> do
-                fileId <- createLocalFile CIFSSndStored db user nf createdAt cf fileSize chunkSize
-                pure CIFile {fileId, fileName = takeFileName filePath, fileSize, fileSource = Just cf, fileStatus = CIFSSndStored, fileProtocol = FPLocal}
         prepareLocalItemsData ::
           NonEmpty ComposedMessageReq ->
           NonEmpty (Maybe (CIFile 'MDSnd)) ->
@@ -5483,7 +5494,7 @@ chatCommandP =
       "/_delete tag " *> (APIDeleteChatTag <$> A.decimal),
       "/_update tag " *> (APIUpdateChatTag <$> A.decimal <* A.space <*> jsonP),
       "/_reorder tags " *> (APIReorderChatTags <$> strP),
-      "/_create *" *> (APICreateChatItems <$> A.decimal <*> (" json " *> jsonP <|> " text " *> composedMessagesTextP)),
+      "/_create " *> (APICreateChatItems <$> ("free " $> True <|> pure False) <*> ("*" *> A.decimal) <*> (" json " *> jsonP <|> " text " *> composedMessagesTextP)),
       "/_report #" *> (APIReportMessage <$> A.decimal <* A.space <*> A.decimal <*> (" reason=" *> strP) <*> (A.space *> textP <|> pure "")),
       "/report #" *> (ReportMessage <$> displayNameP <*> optional (" @" *> displayNameP) <*> _strP <* A.space <*> msgTextP),
       "/_update item " *> (APIUpdateChatItem <$> chatRefP <* A.space <*> A.decimal <*> liveMessageP <*> (" json" *> jsonP <|> " text " *> updatedMessagesTextP)),
@@ -5494,7 +5505,7 @@ chatCommandP =
       "/_reaction " *> (APIChatItemReaction <$> chatRefP <* A.space <*> A.decimal <* A.space <*> onOffP <* A.space <*> (knownReaction <$?> jsonP)),
       "/_reaction members " *> (APIGetReactionMembers <$> A.decimal <* " #" <*> A.decimal <* A.space <*> A.decimal <* A.space <*> (knownReaction <$?> jsonP)),
       "/_forward plan " *> (APIPlanForwardChatItems <$> chatRefP <*> _strP),
-      "/_forward " *> (APIForwardChatItems <$> chatRefP <*> (" as_group=" *> onOffP <|> pure False) <* A.space <*> chatRefP <*> _strP <*> sendMessageTTLP),
+      "/_forward " *> (APIForwardChatItems <$> ("free " $> True <|> pure False) <*> chatRefP <*> (" as_group=" *> onOffP <|> pure False) <* A.space <*> chatRefP <*> _strP <*> sendMessageTTLP),
       "/_share chat content " *> (APIShareChatMsgContent <$> chatRefP <* A.space <*> sendRefP),
       "/_share address " *> (APIShareMyAddress <$> sendRefP),
       "/_read user " *> (APIUserRead <$> A.decimal),

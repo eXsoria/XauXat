@@ -142,7 +142,7 @@ class ShareModel: ObservableObject {
                 do {
                     SEChatState.shared.set(.sendingMessage)
                     await waitForOtherProcessesToSuspend()
-                    let chatItems = try apiSendMessages(
+                    let chatItems = try await apiSendMessages(
                         chatInfo: selected.chatInfo,
                         composedMessages: [ComposedMessage(fileSource: sharedContent.cryptoFile, msgContent: sharedContent.msgContent(comment: self.comment))]
                     )
@@ -164,9 +164,7 @@ class ShareModel: ObservableObject {
                         }
                     }
                 } catch {
-                    if let e = error as? ErrorAlert {
-                        await MainActor.run { errorAlert = e }
-                    }
+                    await MainActor.run { errorAlert = error as? ErrorAlert ?? ErrorAlert(error) }
                 }
             }
         }

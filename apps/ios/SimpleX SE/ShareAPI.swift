@@ -9,6 +9,7 @@
 import OSLog
 import Foundation
 import SimpleXChat
+import StoreKit
 
 let logger = Logger()
 
@@ -54,13 +55,27 @@ func apiGetChats(userId: User.ID) throws -> Array<SEChatData> {
     throw r.unexpected
 }
 
+// The extension has its own process. Recheck verified access rather than
+// trusting a shared flag that could remain true after expiration.
+private func requiresFreeVaultLimit() async -> Bool {
+    if XauXatPlusConfiguration.includedInBuild { return false }
+    for await result in StoreKit.Transaction.currentEntitlements {
+        if case let .verified(transaction) = result,
+           transaction.productID == XauXatPlusConfiguration.productID,
+           transaction.revocationDate == nil { return false }
+    }
+    return true
+}
+
 func apiSendMessages(
     chatInfo: ChatInfo,
     composedMessages: [ComposedMessage]
-) throws -> [AChatItem] {
+) async throws -> [AChatItem] {
+    let freeVault = chatInfo.chatType == .local ? await requiresFreeVaultLimit() : false
     let r: APIResult<SEChatResponse> = sendSimpleXCmd(
         chatInfo.chatType == .local
         ? SEChatCommand.apiCreateChatItems(
+            freeVault: freeVault,
             noteFolderId: chatInfo.apiId,
             composedMessages: composedMessages
         )
@@ -80,6 +95,7 @@ func apiSendMessages(
         for composedMessage in composedMessages {
             if let filePath = composedMessage.fileSource?.filePath { removeFile(filePath) }
         }
+        if let alert = r.unexpected.freeVaultAlert { throw alert }
         throw r.unexpected
     }
 }
@@ -124,7 +140,7 @@ enum SEChatCommand: ChatCmdProtocol {
     case apiSetAppFilePaths(filesFolder: String, tempFolder: String, assetsFolder: String)
     case apiSetEncryptLocalFiles(enable: Bool)
     case apiGetChats(userId: Int64)
-    case apiCreateChatItems(noteFolderId: Int64, composedMessages: [ComposedMessage])
+    case apiCreateChatItems(freeVault: Bool, noteFolderId: Int64, composedMessages: [ComposedMessage])
     case apiSendMessages(type: ChatType, id: Int64, scope: GroupChatScope?, sendAsGroup: Bool, live: Bool, ttl: Int?, composedMessages: [ComposedMessage])
     
     var cmdString: String {
@@ -138,9 +154,9 @@ enum SEChatCommand: ChatCmdProtocol {
             return "/set file paths \(encodeJSON(AppFilePaths(appFilesFolder: filesFolder, appTempFolder: tempFolder, appAssetsFolder: assetsFolder)))"
         case let .apiSetEncryptLocalFiles(enable): return "/_files_encrypt \(onOff(enable))"
         case let .apiGetChats(userId): return "/_get chats \(userId) pcc=on"
-        case let .apiCreateChatItems(noteFolderId, composedMessages):
+        case let .apiCreateChatItems(freeVault, noteFolderId, composedMessages):
             let msgs = encodeJSON(composedMessages)
-            return "/_create *\(noteFolderId) json \(msgs)"
+            return "/_create \(freeVault ? "free " : "")*\(noteFolderId) json \(msgs)"
         case let .apiSendMessages(type, id, scope, sendAsGroup, live, ttl, composedMessages):
             let msgs = encodeJSON(composedMessages)
             let ttlStr = ttl != nil ? "\(ttl!)" : "default"

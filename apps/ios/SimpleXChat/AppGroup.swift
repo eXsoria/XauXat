@@ -9,6 +9,26 @@
 import Foundation
 import SwiftUI
 
+public enum XauXatPlusConfiguration {
+    static let fallbackProductID = "pt.exsoria.xauxat.plus.monthly"
+    // Shared by the app and its share extension. The beta includes Plus
+    // until the subscription product is enabled in App Store Connect.
+    public static let includedInBuild = true
+
+    public static var productID: String {
+        if let override = ProcessInfo.processInfo.environment["XAUXAT_PLUS_PRODUCT_ID"],
+           !override.isEmpty {
+            return override
+        }
+        if let configured = Bundle.main.object(forInfoDictionaryKey: "XauXatPlusProductID") as? String,
+           !configured.isEmpty,
+           !configured.contains("$(") {
+            return configured
+        }
+        return fallbackProductID
+    }
+}
+
 public let appSuspendTimeout: Int = 15 // seconds
 
 public let defaultProfileImageCorner: Double = 22.5

@@ -53,6 +53,27 @@ getNoteFolder db User {userId} noteFolderId =
     toNoteFolder (createdAt, updatedAt, chatTs, BI favorite, BI unread) =
       NoteFolder {noteFolderId, userId, createdAt, updatedAt, chatTs, favorite, unread}
 
+-- Called inside the same write transaction as the file and chat item inserts.
+-- Count persisted attachments across this profile, not the current page or
+-- unlinked staging files. After a downgrade only the original vault accepts
+-- more files and the existing attachments still count toward the quota.
+freeVaultHasRoom :: DB.Connection -> User -> NoteFolderId -> Int -> IO Bool
+freeVaultHasRoom db User {userId} folderId incoming = do
+#if defined(dbPostgres)
+  _ <- DB.query db "SELECT note_folder_id FROM note_folders WHERE user_id = ? AND note_folder_id = ? FOR UPDATE" (userId, folderId) :: IO [Only NoteFolderId]
+#endif
+  DB.query db
+    [sql|
+      SELECT (SELECT COUNT(*) FROM files
+              WHERE user_id = ? AND note_folder_id IS NOT NULL AND chat_item_id IS NOT NULL)
+      FROM note_folders
+      WHERE note_folder_id = ?
+        AND note_folder_id = (SELECT MIN(note_folder_id) FROM note_folders WHERE user_id = ?)
+    |]
+    (userId, folderId, userId) >>= \case
+      [Only (stored :: Int)] -> pure $ incoming <= 5 - stored
+      _ -> pure False
+
 updateNoteFolderUnreadChat :: DB.Connection -> User -> NoteFolder -> Bool -> IO ()
 updateNoteFolderUnreadChat db User {userId} NoteFolder {noteFolderId} unreadChat = do
   updatedAt <- getCurrentTime

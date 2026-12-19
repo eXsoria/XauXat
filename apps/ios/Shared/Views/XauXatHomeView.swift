@@ -686,6 +686,7 @@ private func xauXatEnabledOperators(_ operators: [ServerOperator], selectedOpera
 }
 
 struct XauXatHomeView: View {
+    @EnvironmentObject private var plusEntitlements: XauXatPlusEntitlements
     @EnvironmentObject private var chatModel: ChatModel
     @Environment(\.colorScheme) private var colorScheme
     @Binding var activeUserPickerSheet: UserPickerSheet?
@@ -743,9 +744,17 @@ struct XauXatHomeView: View {
                             showNewChatSheet: $showNewChatSheet
                         )
                     case .notes:
-                        XauXatNotesView(
-                            palette: palette
-                        )
+                        XauXatNotesView(palette: palette)
+                            .safeAreaInset(edge: .bottom) {
+                                if !plusEntitlements.hasAccess {
+                                    Text("Free includes one local vault with 5 files and unlimited text notes. Files stay on this iPhone.")
+                                        .font(.footnote)
+                                        .foregroundStyle(palette.muted)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                        .padding(.horizontal, 22)
+                                        .padding(.bottom, 12)
+                                }
+                            }
                     case .settings:
                         XauXatSettingsHome(
                             palette: palette,
