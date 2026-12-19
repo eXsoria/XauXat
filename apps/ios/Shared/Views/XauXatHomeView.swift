@@ -1157,6 +1157,14 @@ private struct XauXatNotesView: View {
                 .disabled(chatModel.chatRunning != true)
                 .padding(.horizontal, 22)
 
+                if chatModel.vaultLockRecord?.individual == true {
+                    DisclosureGroup("Vault lock") {
+                        VaultLockOptions(chatID: privateNotes.id, individual: true)
+                            .padding(.vertical, 10)
+                    }
+                    .disabled(chatModel.chatRunning != true || chatModel.vaultPINRequest != nil)
+                    .padding(.horizontal, 22)
+                }
                 if hasPIN {
                     Button {
                         chatModel.requestVaultPIN(privateNotes.id, change: true) {}

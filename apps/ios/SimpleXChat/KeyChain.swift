@@ -1396,6 +1396,14 @@ public struct XauXatVaultStorage {
         return try records()[userID]
     }
 
+    // App Lock applies to every profile in this storage scope. Check even
+    // inactive profiles before allowing the shared credential to be removed.
+    public func containsRecord(where predicate: (Data) throws -> Bool) throws -> Bool {
+        xauXatStorageRolesLock.lock()
+        defer { xauXatStorageRolesLock.unlock() }
+        return try records().values.contains(where: predicate)
+    }
+
     public func replace(_ previous: Data?, with value: Data?) throws {
         xauXatStorageRolesLock.lock()
         defer { xauXatStorageRolesLock.unlock() }

@@ -1,6 +1,37 @@
 import SwiftUI
 import SimpleXChat
 import CryptoKit
+import LocalAuthentication
+
+enum VaultFaceID {
+    static func context() -> LAContext? {
+        let context = LAContext()
+        context.localizedFallbackTitle = ""
+        guard context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil),
+              context.biometryType == .faceID else { return nil }
+        return context
+    }
+
+    static func verify(_ reason: String, completion: @escaping (Data?) -> Void) {
+        guard let context = context() else { completion(nil); return }
+        context.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, localizedReason: reason) { success, _ in
+            DispatchQueue.main.async { completion(success ? context.evaluatedPolicyDomainState : nil) }
+        }
+    }
+}
+
+private func vaultAppPIN(_ scope: XauXatStorageScope) -> String? {
+    guard UserDefaults.standard.bool(forKey: DEFAULT_PERFORM_LA),
+          privacyLocalAuthModeDefault.get() == .passcode,
+          let value = (scope == .decoy ? kcDecoyPassword : kcAppPassword).get(),
+          !value.isEmpty else { return nil }
+    return value
+}
+
+struct VaultLockChoice {
+    let method: VaultLockMethod
+    let individual: Bool
+}
 
 struct VaultPINRequest: Identifiable {
     let id = UUID()
@@ -10,6 +41,7 @@ struct VaultPINRequest: Identifiable {
     let storage: XauXatVaultStorage
     let initialRecord: Data?
     let change: Bool
+    let choice: VaultLockChoice?
     let authorized: () -> Void
     var ready: Bool
 
@@ -22,12 +54,25 @@ struct VaultPINRequest: Identifiable {
 }
 
 extension ChatModel {
-    var hasVaultPIN: Bool {
-        guard let userID = currentUser?.userId else { return false }
-        return (try? XauXatVaultStorage(userID: userID, scope: xauXatStorageScope()).read()) != nil
+    var vaultLockRecord: VaultPINRecord? {
+        guard let userID = currentUser?.userId,
+              let data = try? XauXatVaultStorage(userID: userID, scope: xauXatStorageScope()).read(),
+              let record = try? JSONDecoder().decode(VaultPINRecord.self, from: data),
+              record.valid else { return nil }
+        return record
     }
 
-    func requestVaultPIN(_ chatID: ChatId, change: Bool = false, authorized: @escaping () -> Void) {
+    var hasVaultPIN: Bool { vaultLockRecord?.lock == .separatePIN }
+
+    var vaultNeedsAppPIN: Bool {
+        guard let userID = currentUser?.userId else { return false }
+        do {
+            let storage = try XauXatVaultStorage(userID: userID, scope: xauXatStorageScope())
+            return try storage.containsRecord(where: VaultPINRecord.usesAppPIN)
+        } catch { return true }
+    }
+
+    func requestVaultPIN(_ chatID: ChatId, change: Bool = false, choice: VaultLockChoice? = nil, authorized: @escaping () -> Void) {
         guard vaultPINRequest == nil, laRequest == nil, let userID = currentUser?.userId,
               let chat = getChat(chatID), case let .local(folder) = chat.chatInfo,
               folder.ready, !chat.chatInfo.chatDeleted, chatRunning == true else { return }
@@ -38,12 +83,12 @@ extension ChatModel {
             let configured = initialRecord != nil
             guard configured || !change else { return }
             let request = VaultPINRequest(userID: userID, scope: scope, chatID: chatID, storage: storage,
-                                          initialRecord: initialRecord, change: change, authorized: authorized, ready: configured)
+                                          initialRecord: initialRecord, change: change, choice: choice, authorized: authorized, ready: configured)
             vaultPINRequest = request
             guard !configured else { return }
 
             // Existing notes retain their previous protection until setup succeeds.
-            let reason = NSLocalizedString("Authenticate to set up your vault PIN", comment: "Vault setup")
+            let reason = NSLocalizedString("Authenticate to set up your vault lock", comment: "Vault setup")
             let complete: (LAResult) -> Void = { [weak self] result in
                 guard let self, self.vaultPINRequest?.id == request.id else { return }
                 guard case .success = result, request.isCurrent(self) else {
@@ -85,7 +130,7 @@ extension ChatModel {
     }
 
     func showVaultError() {
-        AlertManager.shared.showAlert(mkAlert(title: "Vault unavailable", message: "Could not access the vault PIN. Try again."))
+        AlertManager.shared.showAlert(mkAlert(title: "Vault unavailable", message: "Vault authentication failed. Check your lock settings and try again."))
     }
 }
 
@@ -98,6 +143,14 @@ struct VaultPINView: View {
     @State private var step: Step = .verify
     @State private var original: Data?
     @State private var record: VaultPINRecord?
+    @State private var started = false
+    @State private var waitingForFaceID = false
+    @State private var appPINLength = 6
+
+    private var expectedLength: Int {
+        if case .verify = step, record?.lock == .appPIN { return appPINLength }
+        return 6
+    }
 
     private enum Step {
         case verify, create, confirm(String)
@@ -105,7 +158,10 @@ struct VaultPINView: View {
 
     private var title: LocalizedStringKey {
         switch step {
-        case .verify: return request.change ? "Current vault PIN" : "Enter vault PIN"
+        case .verify:
+            if record?.lock == .appPIN { return "Enter app PIN" }
+            if record?.lock == .faceID { return "Face ID only" }
+            return request.change || request.choice != nil ? "Current vault PIN" : "Enter vault PIN"
         case .create: return "New vault PIN"
         case .confirm: return "Confirm vault PIN"
         }
@@ -121,23 +177,26 @@ struct VaultPINView: View {
 
     var body: some View {
         PasscodeView(passcode: $input, title: title, reason: reason, submitLabel: "Confirm",
-                     showsSubmitButton: false, expectedPasscodeLength: 6, buttonsEnabled: $enabled,
+                     showsSubmitButton: false, expectedPasscodeLength: expectedLength, buttonsEnabled: $enabled,
                      submit: {}, cancel: cancel)
             .onAppear(perform: start)
             .onChange(of: input) { pin in
-                guard enabled, pin.count == 6 else { return }
+                guard enabled, pin.count == expectedLength else { return }
                 enabled = false
                 input = ""
                 feedback = nil
                 Task { @MainActor in
                     do { try await submit(pin) }
                     catch { fail() }
-                    enabled = true
+                    enabled = !waitingForFaceID
                 }
             }
     }
 
     private func start() {
+        guard !started else { return }
+        guard request.isCurrent(model) else { cancel(); return }
+        started = true
         do {
             original = request.initialRecord
             if let original = request.initialRecord {
@@ -145,22 +204,38 @@ struct VaultPINView: View {
                 guard saved.valid else { fail(); return }
                 if let remaining = saved.attempts.lockRemaining() { locked(remaining); return }
                 record = saved
+                switch saved.lock {
+                case .separatePIN: break
+                case .appPIN:
+                    guard let pin = vaultAppPIN(request.scope) else { fail(); return }
+                    appPINLength = pin.count
+                case .faceID: verifyFaceID(enrolling: false)
+                }
             } else {
                 guard !request.change else { fail(); return }
-                step = .create
+                try afterVerification()
             }
         } catch { fail() }
     }
 
     @MainActor private func submit(_ pin: String) async throws {
-        guard request.isCurrent(model), pin.utf8.count == 6 else { cancel(); return }
+        guard request.isCurrent(model), pin.utf8.count == expectedLength else { cancel(); return }
         switch step {
         case .verify:
             guard var saved = record else { fail(); return }
             if let remaining = saved.attempts.lockRemaining() { locked(remaining); return }
-            let candidate = try await derive(pin, salt: saved.salt)
+            let accepted: Bool
+            switch saved.lock {
+            case .faceID: fail(); return
+            case .appPIN:
+                guard let password = vaultAppPIN(request.scope) else { fail(); return }
+                accepted = pin == password
+            case .separatePIN:
+                let candidate = try await derive(pin, salt: saved.salt)
+                accepted = SymmetricKey(data: candidate) == SymmetricKey(data: saved.verifier)
+            }
             guard request.isCurrent(model) else { cancel(); return }
-            if SymmetricKey(data: candidate) != SymmetricKey(data: saved.verifier) {
+            if !accepted {
                 let outcome = saved.attempts.recordFailure(policy: .lock)
                 try persist(saved)
                 switch outcome {
@@ -173,7 +248,7 @@ struct VaultPINView: View {
             }
             saved.attempts.reset()
             try persist(saved)
-            if request.change { step = .create } else { finish() }
+            try afterVerification()
         case .create:
             let reserved = [kcAppPassword, kcDecoyPassword, kcSelfDestructPassword].compactMap { $0.get() }
             if !VaultPINRecord.accepts(pin, excluding: reserved) {
@@ -187,7 +262,7 @@ struct VaultPINView: View {
                 step = .create
                 return
             }
-            if let record {
+            if let record, record.lock == .separatePIN {
                 let candidate = try await derive(pin, salt: record.salt)
                 guard request.isCurrent(model) else { cancel(); return }
                 if SymmetricKey(data: candidate) == SymmetricKey(data: record.verifier) {
@@ -199,8 +274,62 @@ struct VaultPINView: View {
             let salt = Data((0..<16).map { _ in UInt8.random(in: .min ... .max) })
             let verifier = try await derive(pin, salt: salt)
             guard request.isCurrent(model) else { cancel(); return }
-            try persist(VaultPINRecord(salt: salt, verifier: verifier))
+            var replacement = VaultPINRecord(salt: salt, verifier: verifier)
+            replacement.individual = request.choice?.individual ?? record?.individual
+            try persist(replacement)
             finish()
+        }
+    }
+
+    // Change the method only after the current method (or initial app
+    // authentication) succeeded. Persist the new credential in one write.
+    private func afterVerification() throws {
+        guard request.isCurrent(model) else { cancel(); return }
+        guard let choice = request.choice else {
+            if request.change || record == nil { step = .create }
+            else { finish() }
+            return
+        }
+        if var saved = record, saved.lock == choice.method {
+            saved.individual = choice.individual
+            try persist(saved)
+            finish()
+            return
+        }
+        switch choice.method {
+        case .separatePIN:
+            step = .create
+            enabled = true
+        case .appPIN:
+            guard vaultAppPIN(request.scope) != nil else { fail(); return }
+            try persist(VaultPINRecord(salt: Data(), verifier: Data(), method: .appPIN, individual: choice.individual))
+            finish()
+        case .faceID:
+            verifyFaceID(enrolling: true)
+        }
+    }
+
+    private func verifyFaceID(enrolling: Bool) {
+        waitingForFaceID = true
+        enabled = false
+        let reason = NSLocalizedString("Authenticate for this vault", comment: "Vault Face ID")
+        VaultFaceID.verify(reason) { state in
+            waitingForFaceID = false
+            guard request.isCurrent(model) else { cancel(); return }
+            guard let state, !state.isEmpty else { fail(); return }
+            do {
+                if enrolling {
+                    try persist(VaultPINRecord(salt: Data(), verifier: Data(), method: .faceID,
+                                               individual: request.choice?.individual, faceIDState: state))
+                    finish()
+                } else {
+                    guard record?.acceptsFaceID(state) == true, try request.storage.read() == original else {
+                        fail()
+                        return
+                    }
+                    try afterVerification()
+                }
+            } catch { fail() }
         }
     }
 
@@ -211,6 +340,7 @@ struct VaultPINView: View {
     }
 
     private func persist(_ value: VaultPINRecord) throws {
+        guard request.isCurrent(model), value.valid else { throw RuntimeError("Invalid vault lock") }
         let data = try JSONEncoder().encode(value)
         try request.storage.replace(original, with: data)
         record = value
@@ -220,7 +350,9 @@ struct VaultPINView: View {
     private func finish() {
         guard request.isCurrent(model) else { cancel(); return }
         cancel()
-        if request.change {
+        if request.choice != nil {
+            AlertManager.shared.showAlert(mkAlert(title: "Vault lock updated"))
+        } else if request.change {
             AlertManager.shared.showAlert(mkAlert(title: "Vault PIN changed"))
         } else {
             request.authorized()
@@ -243,5 +375,107 @@ struct VaultPINView: View {
         let time = String(format: "%02d:%02d", seconds / 60, seconds % 60)
         let message = String(format: NSLocalizedString("Too many incorrect attempts. Try again in %@.", comment: "Vault lockout"), time)
         AlertManager.shared.showAlert(Alert(title: Text("Vault locked"), message: Text(message)))
+    }
+}
+
+extension VaultLockMethod {
+    var title: LocalizedStringKey {
+        switch self {
+        case .separatePIN: "Separate vault PIN"
+        case .appPIN: "Use app PIN"
+        case .faceID: "Face ID only"
+        }
+    }
+}
+
+struct VaultLockOptions: View {
+    @EnvironmentObject private var model: ChatModel
+    let chatID: ChatId
+    let individual: Bool
+    @State private var confirmFaceID = false
+
+    var body: some View {
+        let current = model.vaultLockRecord?.lock
+        VStack(spacing: 0) {
+            ForEach(VaultLockMethod.allCases, id: \.self) { method in
+                Button {
+                    if method == .faceID { confirmFaceID = true }
+                    else { select(method) }
+                } label: {
+                    HStack {
+                        Text(method.title)
+                        Spacer()
+                        if method == current { Image(systemName: "checkmark") }
+                    }
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .disabled(method == current || !available(method))
+                .accessibilityAddTraits(method == current ? .isSelected : [])
+            }
+        }
+        .alert("Use Face ID only?", isPresented: $confirmFaceID) {
+            Button("Use Face ID") { select(.faceID) }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("There is no PIN fallback. Changing or resetting Face ID can make this vault permanently inaccessible.")
+        }
+    }
+
+    private func available(_ method: VaultLockMethod) -> Bool {
+        switch method {
+        case .separatePIN: true
+        case .appPIN: vaultAppPIN(xauXatStorageScope()) != nil
+        case .faceID: VaultFaceID.context() != nil
+        }
+    }
+
+    private func select(_ method: VaultLockMethod) {
+        model.requestVaultPIN(chatID, choice: VaultLockChoice(method: method, individual: individual)) {}
+    }
+}
+
+struct VaultLockSection: View {
+    @EnvironmentObject private var model: ChatModel
+    let needsAppPIN: Bool
+
+    var body: some View {
+        let record = model.vaultLockRecord
+        let individual = record?.individual == true
+        Section {
+            if let vault = model.chats.first(where: { chat in
+                guard case let .local(folder) = chat.chatInfo else { return false }
+                return folder.ready && !chat.chatInfo.chatDeleted
+            }) {
+                Toggle("Set individually for each vault", isOn: Binding(
+                    get: { individual },
+                    set: { enabled in
+                        model.requestVaultPIN(vault.id, choice: VaultLockChoice(
+                            method: record?.lock ?? .separatePIN, individual: enabled
+                        )) {}
+                    }
+                ))
+                if individual {
+                    Text("Choose the lock in each vault’s settings.")
+                } else {
+                    VaultLockOptions(chatID: vault.id, individual: false)
+                }
+                if record?.lock == .separatePIN {
+                    Button("Change vault PIN") { model.requestVaultPIN(vault.id, change: true) {} }
+                }
+            } else {
+                Text("Vault unavailable")
+            }
+        } header: {
+            Text("Vault lock")
+        } footer: {
+            if needsAppPIN {
+                Text("Change the vault lock in every profile using the app PIN before turning off or switching App Lock.")
+            } else {
+                Text("The app PIN option requires App Lock in passcode mode. Face ID requires an enrolled face.")
+            }
+        }
+        .disabled(model.chatRunning != true || model.vaultPINRequest != nil)
     }
 }

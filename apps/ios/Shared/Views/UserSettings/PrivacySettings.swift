@@ -453,6 +453,7 @@ struct SimplexLockView: View {
     @State private var showChangePassword = false
     @State private var decoyEnabled = kcDecoyPassword.get() != nil
     @State private var continuingDuressSetup = false
+    @State private var vaultNeedsAppPIN = true
     @State var laAlert: LASettingViewAlert? = nil
 
     enum LASettingViewAlert: Identifiable {
@@ -504,14 +505,14 @@ struct SimplexLockView: View {
             List {
                 Section("") {
                     Toggle("Enable lock", isOn: $performLA)
-                        .disabled(decoyEnabled)
+                        .disabled(decoyEnabled || vaultNeedsAppPIN)
                     Picker("Lock mode", selection: $laMode) {
                         ForEach(LAMode.allCases) { mode in
                             Text(mode.text)
                         }
                     }
                     .frame(height: 36)
-                    .disabled(decoyEnabled)
+                    .disabled(decoyEnabled || vaultNeedsAppPIN)
                     if performLA {
                         Picker("Lock after", selection: $laLockDelay) {
                             let delays = laDelays.contains(laLockDelay) ? laDelays : [laLockDelay] + laDelays
@@ -527,6 +528,8 @@ struct SimplexLockView: View {
                         }
                     }
                 }
+
+                VaultLockSection(needsAppPIN: vaultNeedsAppPIN)
 
                 if performLA && laMode == .passcode {
                     Section {
@@ -801,7 +804,10 @@ struct SimplexLockView: View {
                 }
             }
         }
+        .onChange(of: m.vaultPINRequest?.id) { _ in vaultNeedsAppPIN = m.vaultNeedsAppPIN }
+        .onChange(of: m.currentUser?.userId) { _ in vaultNeedsAppPIN = m.vaultNeedsAppPIN }
         .onAppear {
+            vaultNeedsAppPIN = m.vaultNeedsAppPIN
             showChangePassword = prefPerformLA && currentLAMode == .passcode
             decoyEnabled = kcDecoyPassword.get() != nil
             if kcSelfDestructPassword.get() == nil { selfDestruct = false }
