@@ -1010,8 +1010,24 @@ func apiShareMyAddress(toChatType: ChatType, toChatId: Int64, toScope: GroupChat
     throw r.unexpected
 }
 
+@MainActor
+private func freeVaultLimitForWrite() async -> Bool? {
+    guard let owner = ChatModel.shared.currentUser?.userId else { return nil }
+    let scope = xauXatStorageScope()
+    let limited = await XauXatPlusConfiguration.requiresFreeVaultLimit()
+    guard !Task.isCancelled, owner == ChatModel.shared.currentUser?.userId,
+          scope == xauXatStorageScope() else { return nil }
+    return limited
+}
+
 func apiForwardChatItems(toChatType: ChatType, toChatId: Int64, toScope: GroupChatScope?, sendAsGroup: Bool = false, fromChatType: ChatType, fromChatId: Int64, fromScope: GroupChatScope?, itemIds: [Int64], ttl: Int?) async -> [ChatItem]? {
-    let freeVault = await MainActor.run { toChatType == .local && !XauXatPlusEntitlements.shared.hasAccess }
+    let freeVault: Bool
+    if toChatType == .local {
+        guard let limited = await freeVaultLimitForWrite() else { return nil }
+        freeVault = limited
+    } else {
+        freeVault = false
+    }
     let cmd: ChatCommand = .apiForwardChatItems(freeVault: freeVault, toChatType: toChatType, toChatId: toChatId, toScope: toScope, sendAsGroup: sendAsGroup, fromChatType: fromChatType, fromChatId: fromChatId, fromScope: fromScope, itemIds: itemIds, ttl: ttl)
     return await processSendMessageCmd(toChatType: toChatType, cmd: cmd)
 }
@@ -1100,7 +1116,7 @@ private func processSendMessageCmd(toChatType: ChatType, cmd: ChatCommand, watch
 }
 
 func apiCreateChatItems(noteFolderId: Int64, composedMessages: [ComposedMessage]) async -> [ChatItem]? {
-    let freeVault = await MainActor.run { !XauXatPlusEntitlements.shared.hasAccess }
+    guard let freeVault = await freeVaultLimitForWrite() else { return nil }
     let r: APIResult<ChatResponse1> = await chatApiSendCmd(.apiCreateChatItems(freeVault: freeVault, noteFolderId: noteFolderId, composedMessages: composedMessages))
     if case let .result(.newChatItems(_, aChatItems)) = r { return aChatItems.map { $0.chatItem } }
     createChatItemsErrorAlert(r.unexpected)

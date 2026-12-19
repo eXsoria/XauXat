@@ -36,7 +36,7 @@ class FreeVault(unittest.TestCase):
             db.execute("BEGIN IMMEDIATE")
             if not plus:
                 row = db.execute(COUNT, (user, folder, user)).fetchone()
-                if not row or count > LIMIT - row[0]:
+                if not row or (count and count > LIMIT - row[0]):
                     return False
             db.executemany(
                 "INSERT INTO files(user_id, note_folder_id, chat_item_id, updated_at, "
@@ -60,6 +60,34 @@ class FreeVault(unittest.TestCase):
         self.assertTrue(self.add(1, 3, 6, plus=True))
         self.assertFalse(self.add(1, 1, 1))
         self.assertEqual(self.db.execute(COUNT, (1, 1, 1)).fetchone(), (6,))
+
+    def test_downgrade_text(self):
+        # A primary vault above the limit still accepts notes. Additional
+        # folders are readable but reject even an attachment-free batch.
+        self.assertTrue(self.add(1, 3, 6, plus=True))
+        self.assertTrue(self.add(1, 3, 0, plus=True))
+        self.assertFalse(self.add(1, 3, 0))
+        self.assertTrue(self.add(1, 1, 0))
+        self.assertFalse(self.add(1, 1, 1))
+        self.assertIn("incoming == 0 || incoming <= 5 - stored", SOURCE)
+        commands = (STORE.parent / "Library/Commands.hs").read_text(encoding="utf-8")
+        self.assertRegex(commands, r"permitted <- if freeVault\s+then freeVaultHasRoom")
+        self.assertIn('Nothing -> pure $ Left "free vault read only"', commands)
+
+    def test_storekit_and_forwarding(self):
+        ios = ROOT / "apps/ios"
+        api = (ios / "Shared/Model/SimpleXAPI.swift").read_text(encoding="utf-8")
+        config = (ios / "SimpleXChat/AppGroup.swift").read_text(encoding="utf-8")
+        share = (ios / "SimpleX SE/ShareAPI.swift").read_text(encoding="utf-8")
+        compose = (ios / "Shared/Views/Chat/ComposeMessage/ComposeView.swift").read_text(encoding="utf-8")
+        self.assertIn("StoreKit.Transaction.currentEntitlements", config)
+        self.assertIn("case let .verified(transaction)", config)
+        self.assertIn("transaction.revocationDate == nil", config)
+        self.assertEqual(api.count("await freeVaultLimitForWrite()"), 2)
+        for process in [api, share]:
+            self.assertIn("await XauXatPlusConfiguration.requiresFreeVaultLimit()", process)
+        self.assertIn("if let forwarded = sent, !composeState.message.isEmpty", compose)
+        self.assertIn("submittingVaultItem ? nil : forwarded.id", compose)
 
     def test_race(self):
         self.assertTrue(self.add(1, 1, 4))

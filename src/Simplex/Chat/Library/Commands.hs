@@ -4964,24 +4964,25 @@ processChatCommand cxt nm = \case
           pure (cf, fileSize)
       let attachments = catMaybes $ L.toList files
       result <- withStore' $ \db -> do
-        permitted <- if freeVault && not (null attachments)
+        permitted <- if freeVault
           then freeVaultHasRoom db user folderId (length attachments)
-          else pure True
-        if not permitted
-          then pure Nothing
-          else do
+          else pure (Just True)
+        case permitted of
+          Nothing -> pure $ Left "free vault read only"
+          Just False -> pure $ Left "free vault file limit"
+          Just True -> do
             ciFiles_ <- forM files $ mapM $ \(cf@CryptoFile {filePath}, fileSize) -> do
               fileId <- createLocalFile CIFSSndStored db user nf createdAt cf fileSize chunkSize
               pure CIFile {fileId, fileName = takeFileName filePath, fileSize, fileSource = Just cf, fileStatus = CIFSSndStored, fileProtocol = FPLocal}
-            Just <$> createLocalChatItems db cxt user (CDLocalSnd nf) (prepareLocalItemsData cmrs ciFiles_) createdAt
+            Right <$> createLocalChatItems db cxt user (CDLocalSnd nf) (prepareLocalItemsData cmrs ciFiles_) createdAt
       case result of
-        Just cis -> pure $ CRNewChatItems user (map (AChatItem SCTLocal SMDSnd (LocalChat nf)) cis)
-        Nothing -> do
+        Right cis -> pure $ CRNewChatItems user (map (AChatItem SCTLocal SMDSnd (LocalChat nf)) cis)
+        Left reason -> do
           -- Forwarding makes private copies only when filesFolder is set.
           -- Never remove source files or files owned by the composer.
           when forwarding $ forM_ attachments $ \(CryptoFile {filePath}, _) ->
             whenM (isJust <$> chatReadVar filesFolder) $ removeFsFile filePath
-          throwCmdError "free vault file limit"
+          throwCmdError reason
       where
         prepareLocalItemsData ::
           NonEmpty ComposedMessageReq ->

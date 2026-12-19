@@ -36,7 +36,9 @@ struct ComposeState {
     var editing = false, forwarding = false, reporting = false, inProgress = false
     // draft kind
 }
+enum ChatType { case direct, local }
 struct Info {
+    var chatType = ChatType.direct
     var id = "test-chat"
     func groupChatScope() -> Int { 0 }
 }
@@ -91,6 +93,18 @@ for (preview, name) in [(Preview.noPreview, "text"), (.linkPreview, "link"),
     accepted.send(result: 1)
     accepted.restore()
     check(accepted.composeState.message.isEmpty, "accepted " + name + " stays cleared after reopening")
+}
+for preview in [Preview.mediaPreviews, .filePreview, .noPreview] {
+    let rejected = Composer()
+    rejected.chat.chatInfo.chatType = .local
+    rejected.composeState.preview = preview
+    rejected.composeState.forwarding = preview == .noPreview
+    rejected.composeState.message = "caption"
+    rejected.send(result: nil)
+    check(rejected.composeState.message == "caption" && !rejected.composeState.inProgress
+          && rejected.composeState.preview == preview
+          && rejected.composeState.forwarding == (preview == .noPreview),
+          "rejected vault selection remains editable")
 }
 let other = Composer()
 other.chatModel.draftChatId = "other-chat"

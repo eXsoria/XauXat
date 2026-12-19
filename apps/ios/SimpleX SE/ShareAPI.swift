@@ -9,7 +9,6 @@
 import OSLog
 import Foundation
 import SimpleXChat
-import StoreKit
 
 let logger = Logger()
 
@@ -55,23 +54,11 @@ func apiGetChats(userId: User.ID) throws -> Array<SEChatData> {
     throw r.unexpected
 }
 
-// The extension has its own process. Recheck verified access rather than
-// trusting a shared flag that could remain true after expiration.
-private func requiresFreeVaultLimit() async -> Bool {
-    if XauXatPlusConfiguration.includedInBuild { return false }
-    for await result in StoreKit.Transaction.currentEntitlements {
-        if case let .verified(transaction) = result,
-           transaction.productID == XauXatPlusConfiguration.productID,
-           transaction.revocationDate == nil { return false }
-    }
-    return true
-}
-
 func apiSendMessages(
     chatInfo: ChatInfo,
     composedMessages: [ComposedMessage]
 ) async throws -> [AChatItem] {
-    let freeVault = chatInfo.chatType == .local ? await requiresFreeVaultLimit() : false
+    let freeVault = chatInfo.chatType == .local ? await XauXatPlusConfiguration.requiresFreeVaultLimit() : false
     let r: APIResult<SEChatResponse> = sendSimpleXCmd(
         chatInfo.chatType == .local
         ? SEChatCommand.apiCreateChatItems(
