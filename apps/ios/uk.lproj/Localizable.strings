@@ -7314,3 +7314,14 @@ alert title */
 "Members can send messages to this group." = "Учасники можуть надсилати повідомлення в цю групу.";
 "Only admins can send messages to this group." = "Лише адміністратори можуть надсилати повідомлення в цю групу.";
 "Check your private connection and try again." = "Перевірте приватне з’єднання та спробуйте ще раз.";
+"Choose how to unlock this conversation" = "Як розблокувати цей чат?";
+"Set a PIN manually" = "Встановити PIN-код вручну";
+"New conversation PIN" = "Новий PIN-код чату";
+"Confirm conversation PIN" = "Підтвердьте PIN-код чату";
+"Choose a different PIN." = "Виберіть інший PIN-код.";
+"Changing Face ID may permanently lock this conversation. There is no PIN fallback." = "Зміна Face ID може назавжди заблокувати доступ до чату. Запасного PIN-коду немає.";
+"Locked conversations hide message previews." = "У заблокованих чатах приховано попередній перегляд повідомлень.";
+"Find hidden chats in Privacy & Security under Hidden conversations." = "Приховані чати доступні в розділі «Приватність і безпека» → «Приховані чати».";
+"Remove conversation locks that use the app PIN before changing the lock mode." = "Перед зміною режиму зніміть блокування чатів, що використовують PIN-код застосунку.";
+"Remove conversation lock" = "Зняти блокування чату";
+"Show conversation" = "Показати чат";

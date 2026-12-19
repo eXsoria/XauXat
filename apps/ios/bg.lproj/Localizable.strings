@@ -6098,3 +6098,14 @@ server test failure */
 "Members can send messages to this group." = "Членовете могат да изпращат съобщения в тази група.";
 "Only admins can send messages to this group." = "Само администраторите могат да изпращат съобщения в тази група.";
 "Check your private connection and try again." = "Проверете защитената връзка и опитайте отново.";
+"Choose how to unlock this conversation" = "Как да отключвате този разговор?";
+"Set a PIN manually" = "Ръчно задаване на ПИН";
+"New conversation PIN" = "Нов ПИН за разговора";
+"Confirm conversation PIN" = "Потвърдете ПИН за разговора";
+"Choose a different PIN." = "Изберете друг ПИН.";
+"Changing Face ID may permanently lock this conversation. There is no PIN fallback." = "Промяната на Face ID може да блокира достъпа до разговора завинаги. Няма резервен ПИН.";
+"Locked conversations hide message previews." = "Заключените разговори скриват прегледа на съобщенията.";
+"Find hidden chats in Privacy & Security under Hidden conversations." = "Ще намерите скритите разговори в Поверителност и сигурност → Скрити разговори.";
+"Remove conversation locks that use the app PIN before changing the lock mode." = "Преди да смените режима, отключете разговорите, които използват ПИН на приложението.";
+"Remove conversation lock" = "Премахване на заключването";
+"Show conversation" = "Показване на разговора";

@@ -454,6 +454,7 @@ struct SimplexLockView: View {
     @State private var decoyEnabled = kcDecoyPassword.get() != nil
     @State private var continuingDuressSetup = false
     @State private var vaultNeedsAppPIN = true
+    @State private var conversationNeedsAppPIN = true
     @State var laAlert: LASettingViewAlert? = nil
 
     enum LASettingViewAlert: Identifiable {
@@ -505,14 +506,14 @@ struct SimplexLockView: View {
             List {
                 Section("") {
                     Toggle("Enable lock", isOn: $performLA)
-                        .disabled(decoyEnabled || vaultNeedsAppPIN)
+                        .disabled(decoyEnabled || vaultNeedsAppPIN || conversationNeedsAppPIN)
                     Picker("Lock mode", selection: $laMode) {
                         ForEach(LAMode.allCases) { mode in
                             Text(mode.text)
                         }
                     }
                     .frame(height: 36)
-                    .disabled(decoyEnabled || vaultNeedsAppPIN)
+                    .disabled(decoyEnabled || vaultNeedsAppPIN || conversationNeedsAppPIN)
                     if performLA {
                         Picker("Lock after", selection: $laLockDelay) {
                             let delays = laDelays.contains(laLockDelay) ? laDelays : [laLockDelay] + laDelays
@@ -526,6 +527,11 @@ struct SimplexLockView: View {
                                 changeLAPassword()
                             }
                         }
+                    }
+                    if conversationNeedsAppPIN {
+                        Text("Remove conversation locks that use the app PIN before changing the lock mode.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
                     }
                 }
 
@@ -819,6 +825,10 @@ struct SimplexLockView: View {
         .onChange(of: m.currentUser?.userId) { _ in vaultNeedsAppPIN = m.vaultNeedsAppPIN }
         .onAppear {
             vaultNeedsAppPIN = m.vaultNeedsAppPIN
+            conversationNeedsAppPIN = (try? xauXatConversationLocks().values.contains { data in
+                guard !data.isEmpty else { return false }
+                return try VaultPINRecord.usesAppPIN(data)
+            }) ?? true
             showChangePassword = prefPerformLA && currentLAMode == .passcode
             decoyEnabled = kcDecoyPassword.get() != nil
             if kcSelfDestructPassword.get() == nil { selfDestruct = false }

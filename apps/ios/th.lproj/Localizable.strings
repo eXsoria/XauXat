@@ -4864,3 +4864,14 @@ server test failure */
 "Members can send messages to this group." = "สมาชิกส่งข้อความในกลุ่มนี้ได้";
 "Only admins can send messages to this group." = "เฉพาะผู้ดูแลเท่านั้นที่ส่งข้อความในกลุ่มนี้ได้";
 "Check your private connection and try again." = "ตรวจสอบการเชื่อมต่อส่วนตัวแล้วลองอีกครั้ง";
+"Choose how to unlock this conversation" = "เลือกวิธีปลดล็อกการสนทนานี้";
+"Set a PIN manually" = "ตั้ง PIN ด้วยตนเอง";
+"New conversation PIN" = "PIN ใหม่ของการสนทนา";
+"Confirm conversation PIN" = "ยืนยัน PIN ของการสนทนา";
+"Choose a different PIN." = "เลือก PIN อื่น";
+"Changing Face ID may permanently lock this conversation. There is no PIN fallback." = "การเปลี่ยน Face ID อาจทำให้เข้าถึงการสนทนานี้ไม่ได้อีก ไม่มี PIN สำรอง";
+"Locked conversations hide message previews." = "การสนทนาที่ล็อกจะซ่อนตัวอย่างข้อความ";
+"Find hidden chats in Privacy & Security under Hidden conversations." = "ดูการสนทนาที่ซ่อนได้ในความเป็นส่วนตัวและความปลอดภัย → การสนทนาที่ซ่อน";
+"Remove conversation locks that use the app PIN before changing the lock mode." = "ก่อนเปลี่ยนโหมดล็อก ให้ปลดล็อกการสนทนาที่ใช้ PIN ของแอป";
+"Remove conversation lock" = "นำการล็อกการสนทนาออก";
+"Show conversation" = "แสดงการสนทนา";

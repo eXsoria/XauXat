@@ -5506,3 +5506,14 @@ server test failure */
 "Members can send messages to this group." = "Členové mohou do této skupiny posílat zprávy.";
 "Only admins can send messages to this group." = "Do této skupiny mohou posílat zprávy pouze správci.";
 "Check your private connection and try again." = "Zkontrolujte soukromé připojení a zkuste to znovu.";
+"Choose how to unlock this conversation" = "Jak chcete konverzaci odemykat?";
+"Set a PIN manually" = "Nastavit PIN ručně";
+"New conversation PIN" = "Nový PIN konverzace";
+"Confirm conversation PIN" = "Potvrďte PIN konverzace";
+"Choose a different PIN." = "Zvolte jiný PIN.";
+"Changing Face ID may permanently lock this conversation. There is no PIN fallback." = "Změnou Face ID můžete trvale ztratit přístup ke konverzaci. Záložní PIN není k dispozici.";
+"Locked conversations hide message previews." = "Zamčené konverzace skrývají náhledy zpráv.";
+"Find hidden chats in Privacy & Security under Hidden conversations." = "Skryté konverzace najdete v části Soukromí a zabezpečení → Skryté konverzace.";
+"Remove conversation locks that use the app PIN before changing the lock mode." = "Před změnou režimu zámku odstraňte zámky konverzací používající PIN aplikace.";
+"Remove conversation lock" = "Odstranit zámek konverzace";
+"Show conversation" = "Zobrazit konverzaci";

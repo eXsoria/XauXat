@@ -106,6 +106,7 @@ struct VaultPINRecord: Codable {
     var individual: Bool?
     var faceIDState: Data? // pre-Keychain enrollment, accepted once for migration
     var faceIDItem: UUID?
+    var conversationUserID: Int64?
 
     var lock: VaultLockMethod { method ?? .separatePIN }
     var valid: Bool {

@@ -23,7 +23,10 @@ enum ChatInfo {
     }
     var apiId: Int64 { contact?.contactId ?? 7 }
     enum ChatType { case direct, local, group }
-    var chatType: ChatType { contact == nil ? .group : .direct }
+    var chatType: ChatType {
+        if case .local = self { return .local }
+        return contact == nil ? .group : .direct
+    }
     var contact: Contact? {
         if case let .direct(contact) = self { return contact }
         return nil
@@ -173,7 +176,10 @@ func chatPreviewText(_ chat: Chat) -> String {
 func xauXatIsChatLocked(_ id: String) -> Bool { false }
 func xauXatIsChatHidden(_ id: String) -> Bool { id == "#8" }
 func reconnectAllServers() async throws {}
-func xauXatSetChatLocked(_ id: String, locked: Bool) -> Bool { true }
+enum ConversationAccess {
+    enum Action { case setup, remove }
+    static func present(_ action: Action, chatID: String) {}
+}
 func toggleNotifications(_ chat: Chat, enableNtfs: NtfMode) {}
 func authenticate(title: String, reason: String, completion: (Result<Void, Error>) -> Void) {
     completion(.success(()))

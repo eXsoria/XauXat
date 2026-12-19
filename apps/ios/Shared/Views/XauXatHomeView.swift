@@ -1926,10 +1926,11 @@ private struct XauXatChatDestination: View {
     @State private var deleteTarget: XauXatDeleteTarget?
     @State private var showDeleteContactConfirmation = false
     @State private var showPlus = false
-    @State private var locked = false
+    @State private var lockAfterDismiss = false
+    private var locked: Bool { xauXatIsChatLocked(chat.id) }
 
     private let actionWidth: CGFloat = 78
-    private let actionCount: CGFloat = 3
+    private var actionCount: CGFloat { chat.chatInfo.chatType == .local ? 2 : 3 }
 
     private var actionsWidth: CGFloat {
         actionWidth * actionCount
@@ -1987,7 +1988,12 @@ private struct XauXatChatDestination: View {
                 } message: {
                     Text("This contact and its conversation will be permanently deleted.")
                 }
-                .sheet(isPresented: $showMoreActions) {
+                .sheet(isPresented: $showMoreActions, onDismiss: {
+                    if lockAfterDismiss {
+                        lockAfterDismiss = false
+                        toggleConversationLock()
+                    }
+                }) {
                     XauXatChatMoreSheet(
                         chat: chat,
                         palette: palette,
@@ -2001,8 +2007,8 @@ private struct XauXatChatDestination: View {
                             }
                         },
                         onLock: {
+                            lockAfterDismiss = true
                             showMoreActions = false
-                            toggleConversationLock()
                         },
                         onDeleteChat: {
                             showMoreActions = false
@@ -2029,9 +2035,6 @@ private struct XauXatChatDestination: View {
                             .navigationBarTitleDisplayMode(.inline)
                     }
                     .navigationViewStyle(.stack)
-                }
-                .onAppear {
-                    locked = xauXatIsChatLocked(chat.id)
                 }
         }
     }
@@ -2113,14 +2116,16 @@ private struct XauXatChatDestination: View {
             }
             .accessibilityIdentifier("xauxat.chatAction.more.\(chat.id)")
 
-            swipeAction(
-                title: locked ? "Unlock" : "Lock",
-                systemImage: locked ? "lock.open.fill" : "lock.fill",
-                foreground: palette.ivoryInk,
-                background: palette.ivory
-            ) {
-                toggleConversationLock()
-                closeSwipe()
+            if chat.chatInfo.chatType != .local {
+                swipeAction(
+                    title: locked ? "Unlock" : "Lock",
+                    systemImage: locked ? "lock.open.fill" : "lock.fill",
+                    foreground: palette.ivoryInk,
+                    background: palette.ivory
+                ) {
+                    toggleConversationLock()
+                    closeSwipe()
+                }
             }
 
             swipeAction(
@@ -2241,32 +2246,11 @@ private struct XauXatChatDestination: View {
     }
 
     private func toggleConversationLock() {
-        guard plusEntitlements.isAuthorized(for: .conversationLock) else {
+        guard locked || plusEntitlements.isAuthorized(for: .conversationLock) else {
             showPlus = true
             return
         }
-
-        let currentlyLocked = xauXatIsChatLocked(chat.id)
-
-        authenticate(
-            title: currentlyLocked ? "Unlock conversation" : "Lock conversation",
-            reason: NSLocalizedString(
-                "Authenticate to change conversation protection",
-                comment: "conversation lock"
-            )
-        ) { result in
-            guard case .success = result else {
-                return
-            }
-
-            let next = !currentlyLocked
-
-            if xauXatSetChatLocked(chat.id, locked: next) {
-                DispatchQueue.main.async {
-                    locked = next
-                }
-            }
-        }
+        ConversationAccess.present(locked ? .remove : .setup, chatID: chat.id)
     }
 }
 
@@ -2326,21 +2310,23 @@ private struct XauXatChatMoreSheet: View {
                 insetDivider
             }
 
-            Button {
-                onLock()
-            } label: {
-                moreRow(
-                    title: locked
-                        ? String(localized: "Unlock conversation")
-                        : String(localized: "Lock conversation"),
-                    systemImage: locked
-                        ? "lock.open"
-                        : "lock"
-                )
-            }
-            .buttonStyle(.plain)
+            if chat.chatInfo.chatType != .local {
+                Button {
+                    onLock()
+                } label: {
+                    moreRow(
+                        title: locked
+                            ? String(localized: "Remove conversation lock")
+                            : String(localized: "Lock conversation"),
+                        systemImage: locked
+                            ? "lock.open"
+                            : "lock"
+                    )
+                }
+                .buttonStyle(.plain)
 
-            insetDivider
+                insetDivider
+            }
 
             Button {
                 onDeleteChat()
@@ -2847,6 +2833,7 @@ private struct XauXatHelpStep: View {
 }
 
 private struct XauXatPrivacyView: View {
+    @EnvironmentObject private var chatModel: ChatModel
     @EnvironmentObject private var plusEntitlements: XauXatPlusEntitlements
     @Environment(\.colorScheme) private var colorScheme
     @AppStorage(DEFAULT_PERFORM_LA) private var appLock = false
@@ -2874,11 +2861,8 @@ private struct XauXatPrivacyView: View {
                     }
                     if canManageHiddenConversations {
                         Button {
-                            authenticate(
-                                title: "Hidden conversations",
-                                reason: NSLocalizedString("Authenticate to manage hidden conversations", comment: "hidden conversations")
-                            ) { result in
-                                if case .success = result { showHiddenConversations = true }
+                            ConversationAccess.present(.manageHidden) {
+                                showHiddenConversations = true
                             }
                         } label: {
                             XauXatSettingsRow(
@@ -2955,10 +2939,14 @@ private struct XauXatPrivacyView: View {
         .navigationTitle("Privacy & Security")
         .navigationBarTitleDisplayMode(.inline)
         .buttonStyle(.plain)
+        .onChange(of: chatModel.currentUser?.userId) { _ in showHiddenConversations = false }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
+            showHiddenConversations = false
+        }
     }
 
     private var canManageHiddenConversations: Bool {
-        plusEntitlements.isAuthorized(for: .hiddenChats)
+        plusEntitlements.isAuthorized(for: .hiddenChats) || !xauXatHiddenChatIDs().isEmpty
     }
 
     private var canManageProtectedProfiles: Bool {
@@ -2973,7 +2961,7 @@ private struct XauXatHiddenChatsView: View {
 
     private var palette: XauXatPalette { XauXatPalette(colorScheme) }
     private var chats: [Chat] {
-        chatModel.chats.filter { hiddenIDs.contains($0.id) && !$0.chatInfo.chatDeleted }
+        chatModel.chats.filter { hiddenIDs.contains($0.id) }
     }
 
     var body: some View {
@@ -2990,6 +2978,8 @@ private struct XauXatHiddenChatsView: View {
                             Button {
                                 if chatModel.setXauXatChatHidden(chat.id, hidden: false) {
                                     hiddenIDs.remove(chat.id)
+                                } else {
+                                    showAlert(NSLocalizedString("Authentication unavailable", comment: "Hidden conversations"))
                                 }
                             } label: {
                                 HStack(spacing: 13) {
@@ -3024,6 +3014,7 @@ private struct XauXatHiddenChatsView: View {
         .background(palette.background.ignoresSafeArea())
         .navigationTitle("Hidden conversations")
         .navigationBarTitleDisplayMode(.inline)
+        .onAppear { hiddenIDs = xauXatHiddenChatIDs() }
     }
 }
 

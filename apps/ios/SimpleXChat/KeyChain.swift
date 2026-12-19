@@ -230,29 +230,36 @@ private var kcConversationLocks: KeyChainItem {
     xauXatStorageScope() == .decoy ? kcDecoyConversationLocks : kcPrimaryConversationLocks
 }
 
-public func xauXatLockedChatIDs() -> Set<String> {
-    guard let value = kcConversationLocks.get(),
-          let data = value.data(using: .utf8),
-          let ids = try? JSONDecoder().decode([String].self, from: data) else { return [] }
-    return Set(ids)
+// One atomic Keychain item per physical store. Empty records retain the
+// previous app-authentication policy for IDs saved before per-chat methods.
+public func xauXatConversationLocks() throws -> [String: Data] {
+    xauXatStorageRolesLock.lock()
+    defer { xauXatStorageRolesLock.unlock() }
+    guard let key = xauXatResolvedKeychainName(kcConversationLocks.forKey) else { throw VaultStorageError.unavailable }
+    guard let data = try readItemData(forKey: key) else { return [:] }
+    if let ids = try? JSONDecoder().decode(Set<String>.self, from: data) {
+        return Dictionary(uniqueKeysWithValues: ids.map { ($0, Data()) })
+    }
+    return try JSONDecoder().decode([String: Data].self, from: data)
 }
 
 public func xauXatIsChatLocked(_ chatID: String) -> Bool {
-    xauXatLockedChatIDs().contains(chatID)
+    do { return try xauXatConversationLocks()[chatID] != nil }
+    catch { return true }
 }
 
-@discardableResult
-public func xauXatSetChatLocked(_ chatID: String, locked: Bool) -> Bool {
-    var ids = xauXatLockedChatIDs()
-    if locked {
-        ids.insert(chatID)
-    } else {
-        ids.remove(chatID)
-    }
-    guard !ids.isEmpty else { return kcConversationLocks.remove() }
-    guard let data = try? JSONEncoder().encode(ids.sorted()),
-          let value = String(data: data, encoding: .utf8) else { return false }
-    return kcConversationLocks.set(value)
+public func xauXatReplaceConversationLock(_ chatID: String, scope: XauXatStorageScope,
+                                          previous: Data?, with next: Data?) throws {
+    xauXatStorageRolesLock.lock()
+    defer { xauXatStorageRolesLock.unlock() }
+    guard scope == xauXatStorageScope(),
+          let key = xauXatResolvedKeychainName(kcConversationLocks.forKey) else { throw VaultStorageError.unavailable }
+    var records = try xauXatConversationLocks()
+    guard records[chatID] == previous, scope == xauXatStorageScope(),
+          key == xauXatResolvedKeychainName(kcConversationLocks.forKey) else { throw VaultStorageError.unavailable }
+    records[chatID] = next
+    let ok = records.isEmpty ? deleteItem(forKey: key) : setItemData(try JSONEncoder().encode(records), forKey: key)
+    guard ok else { throw VaultStorageError.unavailable }
 }
 
 @discardableResult
@@ -275,6 +282,10 @@ public func xauXatPickerExclusions() -> Set<String>? {
     func read(_ item: KeyChainItem) throws -> Set<String> {
         guard let key = xauXatResolvedKeychainName(item.forKey) else { throw VaultStorageError.unavailable }
         guard let data = try readItemData(forKey: key) else { return [] }
+        if item.forKey == kcConversationLocks.forKey,
+           let locks = try? JSONDecoder().decode([String: Data].self, from: data) {
+            return Set(locks.keys)
+        }
         return try JSONDecoder().decode(Set<String>.self, from: data)
     }
     do {
@@ -283,25 +294,29 @@ public func xauXatPickerExclusions() -> Set<String>? {
     } catch { return nil }
 }
 
+public func xauXatReadHiddenChats() throws -> Set<String> {
+    xauXatStorageRolesLock.lock()
+    defer { xauXatStorageRolesLock.unlock() }
+    guard let key = xauXatResolvedKeychainName(kcHiddenChats.forKey) else { throw VaultStorageError.unavailable }
+    guard let data = try readItemData(forKey: key) else { return [] }
+    return try JSONDecoder().decode(Set<String>.self, from: data)
+}
+
 public func xauXatHiddenChatIDs() -> Set<String> {
-    guard let value = kcHiddenChats.get(),
-          let data = value.data(using: .utf8),
-          let ids = try? JSONDecoder().decode([String].self, from: data) else { return [] }
-    return Set(ids)
+    (try? xauXatReadHiddenChats()) ?? []
 }
 
 public func xauXatIsChatHidden(_ chatID: String) -> Bool {
-    xauXatHiddenChatIDs().contains(chatID)
+    (try? xauXatReadHiddenChats().contains(chatID)) ?? true
 }
 
 @discardableResult
 public func xauXatSetChatHidden(_ chatID: String, hidden: Bool) -> Bool {
-    var ids = xauXatHiddenChatIDs()
-    if hidden {
-        ids.insert(chatID)
-    } else {
-        ids.remove(chatID)
-    }
+    xauXatStorageRolesLock.lock()
+    defer { xauXatStorageRolesLock.unlock() }
+    let scope = xauXatStorageScope()
+    guard var ids = try? xauXatReadHiddenChats(), scope == xauXatStorageScope() else { return false }
+    if hidden { ids.insert(chatID) } else { ids.remove(chatID) }
     guard !ids.isEmpty else { return kcHiddenChats.remove() }
     guard let data = try? JSONEncoder().encode(ids.sorted()),
           let value = String(data: data, encoding: .utf8) else { return false }

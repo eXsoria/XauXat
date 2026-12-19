@@ -8116,3 +8116,14 @@ alert title */
 "Members can send messages to this group." = "A tagok küldhetnek üzeneteket ebbe a csoportba.";
 "Only admins can send messages to this group." = "Csak az adminisztrátorok küldhetnek üzeneteket ebbe a csoportba.";
 "Check your private connection and try again." = "Ellenőrizd a privát kapcsolatot, és próbáld újra.";
+"Choose how to unlock this conversation" = "Hogyan szeretnéd feloldani ezt a beszélgetést?";
+"Set a PIN manually" = "PIN-kód kézi beállítása";
+"New conversation PIN" = "Új beszélgetési PIN-kód";
+"Confirm conversation PIN" = "Beszélgetési PIN-kód megerősítése";
+"Choose a different PIN." = "Válassz másik PIN-kódot.";
+"Changing Face ID may permanently lock this conversation. There is no PIN fallback." = "A Face ID módosítása végleg kizárhat a beszélgetésből. Nincs tartalék PIN-kód.";
+"Locked conversations hide message previews." = "A zárolt beszélgetések elrejtik az üzenetek előnézetét.";
+"Find hidden chats in Privacy & Security under Hidden conversations." = "A rejtett beszélgetéseket itt találod: Adatvédelem és biztonság → Rejtett beszélgetések.";
+"Remove conversation locks that use the app PIN before changing the lock mode." = "A zárolási mód módosítása előtt távolítsd el az alkalmazás PIN-kódját használó beszélgetészárakat.";
+"Remove conversation lock" = "Beszélgetészár eltávolítása";
+"Show conversation" = "Beszélgetés megjelenítése";

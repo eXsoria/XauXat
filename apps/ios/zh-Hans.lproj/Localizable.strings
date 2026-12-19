@@ -8012,3 +8012,14 @@ alert title */
 "Members can send messages to this group." = "成员可以在此群组中发送消息。";
 "Only admins can send messages to this group." = "只有管理员可以在此群组中发送消息。";
 "Check your private connection and try again." = "请检查你的私密连接，然后重试。";
+"Choose how to unlock this conversation" = "选择解锁此对话的方式";
+"Set a PIN manually" = "手动设置 PIN 码";
+"New conversation PIN" = "设置对话 PIN 码";
+"Confirm conversation PIN" = "确认对话 PIN 码";
+"Choose a different PIN." = "请选择其他 PIN 码。";
+"Changing Face ID may permanently lock this conversation. There is no PIN fallback." = "更改面容 ID 可能导致此对话永久锁定。没有备用 PIN 码。";
+"Locked conversations hide message previews." = "已锁定的对话会隐藏消息预览。";
+"Find hidden chats in Privacy & Security under Hidden conversations." = "前往“隐私与安全”→“隐藏的对话”查看隐藏的对话。";
+"Remove conversation locks that use the app PIN before changing the lock mode." = "更改锁定模式前，请先解除使用应用 PIN 码的对话锁。";
+"Remove conversation lock" = "解除对话锁定";
+"Show conversation" = "显示对话";

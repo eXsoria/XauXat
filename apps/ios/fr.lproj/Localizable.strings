@@ -7665,3 +7665,14 @@ server test failure */
 "Members can send messages to this group." = "Les membres peuvent envoyer des messages dans ce groupe.";
 "Only admins can send messages to this group." = "Seuls les administrateurs peuvent envoyer des messages dans ce groupe.";
 "Check your private connection and try again." = "Vérifiez votre connexion privée et réessayez.";
+"Choose how to unlock this conversation" = "Comment déverrouiller cette conversation ?";
+"Set a PIN manually" = "Définir un code PIN manuellement";
+"New conversation PIN" = "Nouveau code PIN de la conversation";
+"Confirm conversation PIN" = "Confirmer le code PIN de la conversation";
+"Choose a different PIN." = "Choisissez un autre code PIN.";
+"Changing Face ID may permanently lock this conversation. There is no PIN fallback." = "Modifier Face ID peut bloquer cette conversation définitivement. Il n’y a pas de code PIN de secours.";
+"Locked conversations hide message previews." = "Les conversations verrouillées masquent les aperçus des messages.";
+"Find hidden chats in Privacy & Security under Hidden conversations." = "Retrouvez les conversations masquées dans Confidentialité et sécurité → Conversations masquées.";
+"Remove conversation locks that use the app PIN before changing the lock mode." = "Avant de changer de mode, désactivez les verrouillages qui utilisent le code PIN de l’app.";
+"Remove conversation lock" = "Retirer le verrouillage";
+"Show conversation" = "Afficher la conversation";

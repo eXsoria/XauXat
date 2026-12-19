@@ -8116,3 +8116,14 @@ alert title */
 "Members can send messages to this group." = "I membri possono inviare messaggi in questo gruppo.";
 "Only admins can send messages to this group." = "Solo gli amministratori possono inviare messaggi in questo gruppo.";
 "Check your private connection and try again." = "Controlla la connessione privata e riprova.";
+"Choose how to unlock this conversation" = "Come vuoi sbloccare questa conversazione?";
+"Set a PIN manually" = "Imposta un PIN manualmente";
+"New conversation PIN" = "Nuovo PIN della conversazione";
+"Confirm conversation PIN" = "Conferma il PIN della conversazione";
+"Choose a different PIN." = "Scegli un PIN diverso.";
+"Changing Face ID may permanently lock this conversation. There is no PIN fallback." = "Se modifichi Face ID potresti perdere per sempre l’accesso alla conversazione. Non è previsto un PIN alternativo.";
+"Locked conversations hide message previews." = "Le conversazioni bloccate nascondono le anteprime dei messaggi.";
+"Find hidden chats in Privacy & Security under Hidden conversations." = "Trovi le conversazioni nascoste in Privacy e sicurezza → Conversazioni nascoste.";
+"Remove conversation locks that use the app PIN before changing the lock mode." = "Rimuovi i blocchi delle conversazioni che usano il PIN dell’app prima di cambiare modalità.";
+"Remove conversation lock" = "Rimuovi blocco conversazione";
+"Show conversation" = "Mostra conversazione";

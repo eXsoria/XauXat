@@ -7317,3 +7317,14 @@ alert title */
 "Members can send messages to this group." = "Członkowie mogą wysyłać wiadomości do tej grupy.";
 "Only admins can send messages to this group." = "Tylko administratorzy mogą wysyłać wiadomości do tej grupy.";
 "Check your private connection and try again." = "Sprawdź połączenie prywatne i spróbuj ponownie.";
+"Choose how to unlock this conversation" = "Wybierz sposób odblokowania rozmowy";
+"Set a PIN manually" = "Ustaw PIN ręcznie";
+"New conversation PIN" = "Nowy PIN rozmowy";
+"Confirm conversation PIN" = "Potwierdź PIN rozmowy";
+"Choose a different PIN." = "Wybierz inny PIN.";
+"Changing Face ID may permanently lock this conversation. There is no PIN fallback." = "Zmiana Face ID może trwale zablokować dostęp do rozmowy. Nie ma zapasowego PIN-u.";
+"Locked conversations hide message previews." = "Zablokowane rozmowy ukrywają podgląd wiadomości.";
+"Find hidden chats in Privacy & Security under Hidden conversations." = "Ukryte rozmowy znajdziesz w sekcji Prywatność i bezpieczeństwo → Ukryte rozmowy.";
+"Remove conversation locks that use the app PIN before changing the lock mode." = "Przed zmianą trybu blokady usuń blokady rozmów używające PIN-u aplikacji.";
+"Remove conversation lock" = "Usuń blokadę rozmowy";
+"Show conversation" = "Pokaż rozmowę";

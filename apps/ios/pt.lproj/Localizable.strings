@@ -2862,7 +2862,7 @@
 "Set individually for each vault" = "Definir individualmente para cada cofre";
 "Choose the lock in each vault’s settings." = "Escolhe o método de bloqueio nas definições de cada cofre.";
 "Separate vault PIN" = "PIN próprio do cofre";
-"Use app PIN" = "Usar o PIN da app";
+"Use app PIN" = "Usar o PIN atual da app";
 "Face ID only" = "Apenas Face ID";
 "Authenticate for this vault" = "Autentica-te para aceder a este cofre";
 "Use Face ID only?" = "Usar apenas o Face ID?";
@@ -2878,3 +2878,14 @@
 "Send messages" = "Enviar mensagens";
 "Members can send messages to this group." = "Os membros podem enviar mensagens para este grupo.";
 "Only admins can send messages to this group." = "Só os administradores podem enviar mensagens para este grupo.";
+"Choose how to unlock this conversation" = "Como queres desbloquear esta conversa?";
+"Set a PIN manually" = "Definir um PIN manualmente";
+"New conversation PIN" = "Define o PIN desta conversa";
+"Confirm conversation PIN" = "Confirma o PIN desta conversa";
+"Choose a different PIN." = "Escolhe um PIN diferente.";
+"Changing Face ID may permanently lock this conversation. There is no PIN fallback." = "Se alterares o Face ID, podes perder o acesso a esta conversa para sempre. Não há um PIN alternativo.";
+"Locked conversations hide message previews." = "As conversas bloqueadas ocultam as pré-visualizações das mensagens.";
+"Find hidden chats in Privacy & Security under Hidden conversations." = "Encontras as conversas ocultas em Privacidade e segurança → Conversas ocultas.";
+"Remove conversation locks that use the app PIN before changing the lock mode." = "Antes de mudares o modo de bloqueio, remove o bloqueio das conversas que usam o PIN da app.";
+"Remove conversation lock" = "Remover bloqueio da conversa";
+"Show conversation" = "Mostrar conversa";

@@ -60,6 +60,8 @@ func chatSendCmd(_ cmd: Command) async throws -> ChatResponse2 {
         precondition(available().isEmpty)
         unavailable = false
         precondition(available() == [4])
+        records["locks"] = try JSONEncoder().encode(["@1": Data([1])])
+        precondition(available() == [4])
         _ = try await apiAddMember(5, 4, .member, stillEligible: { available().contains(4) })
         precondition(sent == 1)
         hideOnCapacityCheck = true

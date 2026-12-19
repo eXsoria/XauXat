@@ -48,25 +48,13 @@ struct XauXatConversationLockButton: View {
     }
 
     var body: some View {
-        if plusEntitlements.isAuthorized(for: .conversationLock) {
+        if locked || plusEntitlements.isAuthorized(for: .conversationLock) {
             Button {
-                authenticate(
-                    title: locked ? "Unlock conversation" : "Lock conversation",
-                    reason: NSLocalizedString("Authenticate to change conversation protection", comment: "conversation lock")
-                ) { result in
-                    guard case .success = result else { return }
-                    let next = !locked
-                    if xauXatSetChatLocked(chatID, locked: next) {
-                        locked = next
-                        if next {
-                            dismissAllSheets(animated: false) {
-                                ChatModel.shared.chatId = nil
-                            }
-                        }
-                    }
+                ConversationAccess.present(locked ? .remove : .setup, chatID: chatID) {
+                    locked = xauXatIsChatLocked(chatID)
                 }
             } label: {
-                Label(locked ? "Remove conversation lock" : "Lock conversation", systemImage: locked ? "lock.open" : "lock")
+                Label(locked ? LocalizedStringKey("Remove conversation lock") : "Lock conversation", systemImage: locked ? "lock.open" : "lock")
             }
         } else {
             NavigationLink {
@@ -91,23 +79,13 @@ struct XauXatHiddenChatButton: View {
     }
 
     var body: some View {
-        if plusEntitlements.isAuthorized(for: .hiddenChats) {
+        if hidden || plusEntitlements.isAuthorized(for: .hiddenChats) {
             Button {
-                authenticate(
-                    title: hidden ? "Show conversation" : "Hide conversation",
-                    reason: NSLocalizedString("Authenticate to change conversation visibility", comment: "hidden conversation")
-                ) { result in
-                    guard case .success = result else { return }
-                    let next = !hidden
-                    if ChatModel.shared.setXauXatChatHidden(chatID, hidden: next) {
-                        hidden = next
-                        if next {
-                            dismissAllSheets(animated: false)
-                        }
-                    }
+                ConversationAccess.present(hidden ? .show : .hide, chatID: chatID) {
+                    hidden = xauXatIsChatHidden(chatID)
                 }
             } label: {
-                Label(hidden ? "Show conversation" : "Hide conversation", systemImage: hidden ? "eye" : "eye.slash")
+                Label(hidden ? LocalizedStringKey("Show conversation") : "Hide conversation", systemImage: hidden ? "eye" : "eye.slash")
             }
         } else {
             NavigationLink {
@@ -296,13 +274,13 @@ struct ChatInfoView: View {
                     Section {
                         XauXatConversationLockButton(chatID: chat.id)
                     } footer: {
-                        Text("Locked conversations hide message previews and require the authentication mode selected in App Lock.")
+                        Text("Locked conversations hide message previews.")
                     }
 
                     Section {
                         XauXatHiddenChatButton(chatID: chat.id)
                     } footer: {
-                        Text("Hidden conversations are removed from lists, search, sharing destinations and notification badges.")
+                        Text("Find hidden chats in Privacy & Security under Hidden conversations.")
                     }
 
                     Section {

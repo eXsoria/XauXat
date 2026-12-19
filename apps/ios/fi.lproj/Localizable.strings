@@ -4963,3 +4963,14 @@ server test failure */
 "Members can send messages to this group." = "Jäsenet voivat lähettää viestejä tähän ryhmään.";
 "Only admins can send messages to this group." = "Vain ylläpitäjät voivat lähettää viestejä tähän ryhmään.";
 "Check your private connection and try again." = "Tarkista yksityinen yhteys ja yritä uudelleen.";
+"Choose how to unlock this conversation" = "Miten haluat avata keskustelun lukituksen?";
+"Set a PIN manually" = "Aseta PIN-koodi käsin";
+"New conversation PIN" = "Keskustelun uusi PIN-koodi";
+"Confirm conversation PIN" = "Vahvista keskustelun PIN-koodi";
+"Choose a different PIN." = "Valitse toinen PIN-koodi.";
+"Changing Face ID may permanently lock this conversation. There is no PIN fallback." = "Face ID:n muuttaminen voi lukita keskustelun pysyvästi. Varalla ei ole PIN-koodia.";
+"Locked conversations hide message previews." = "Lukitut keskustelut piilottavat viestien esikatselut.";
+"Find hidden chats in Privacy & Security under Hidden conversations." = "Piilotetut keskustelut löytyvät kohdasta Tietosuoja ja suojaus → Piilotetut keskustelut.";
+"Remove conversation locks that use the app PIN before changing the lock mode." = "Poista sovelluksen PIN-koodia käyttävät keskustelulukot ennen lukitustavan vaihtamista.";
+"Remove conversation lock" = "Poista keskustelun lukitus";
+"Show conversation" = "Näytä keskustelu";

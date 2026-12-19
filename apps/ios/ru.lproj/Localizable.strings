@@ -8118,3 +8118,14 @@ alert title */
 "Members can send messages to this group." = "Участники могут отправлять сообщения в эту группу.";
 "Only admins can send messages to this group." = "Только администраторы могут отправлять сообщения в эту группу.";
 "Check your private connection and try again." = "Проверьте приватное соединение и повторите попытку.";
+"Choose how to unlock this conversation" = "Как разблокировать этот чат?";
+"Set a PIN manually" = "Задать ПИН-код вручную";
+"New conversation PIN" = "Новый ПИН-код чата";
+"Confirm conversation PIN" = "Подтвердите ПИН-код чата";
+"Choose a different PIN." = "Выберите другой ПИН-код.";
+"Changing Face ID may permanently lock this conversation. There is no PIN fallback." = "При изменении Face ID можно навсегда потерять доступ к чату. Запасного ПИН-кода нет.";
+"Locked conversations hide message previews." = "В заблокированных чатах скрыт предпросмотр сообщений.";
+"Find hidden chats in Privacy & Security under Hidden conversations." = "Скрытые чаты доступны в разделе «Конфиденциальность и безопасность» → «Скрытые чаты».";
+"Remove conversation locks that use the app PIN before changing the lock mode." = "Перед сменой режима снимите блокировку чатов, использующих ПИН-код приложения.";
+"Remove conversation lock" = "Снять блокировку чата";
+"Show conversation" = "Показать чат";
