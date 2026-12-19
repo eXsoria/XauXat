@@ -115,7 +115,7 @@ struct ChatItemForwardingView: View {
             HStack {
                 ChatInfoImage(chat: chat, size: 30)
                     .padding(.trailing, 2)
-                Text(chat.chatInfo.chatViewName)
+                (chat.chatInfo.chatType == .local ? Text("Primary vault") : Text(chat.chatInfo.chatViewName))
                     .foregroundColor(prohibited ? theme.colors.secondary : theme.colors.onBackground)
                     .lineLimit(1)
                 if chat.chatInfo.incognito {

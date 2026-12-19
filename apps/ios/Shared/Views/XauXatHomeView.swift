@@ -1246,8 +1246,7 @@ private struct XauXatNotesView: View {
                         }
                         Button {
                             if plus.isAuthorized(for: .multipleVaults) {
-                                creating = true
-                                Task { await createVault() }
+                                beginVaultSetup()
                             } else {
                                 showPlus = true
                             }
@@ -1288,7 +1287,12 @@ private struct XauXatNotesView: View {
                             .font(.headline)
                             .foregroundStyle(palette.ink)
                             .lineLimit(1)
-                        if record?.faceIDState != nil {
+                        if folder.additionalFolderID == nil && folders.count > 1 {
+                            Text("Primary vault")
+                                .font(.subheadline)
+                                .foregroundStyle(palette.muted)
+                        }
+                        if record?.lock == .faceID {
                             Label("Face ID", systemImage: "faceid")
                                 .font(.subheadline)
                                 .foregroundStyle(palette.muted)
@@ -1321,38 +1325,56 @@ private struct XauXatNotesView: View {
         }
     }
 
-    @MainActor private func createVault() async {
-        defer { creating = false }
-        guard let userID = chatModel.currentUser?.userId else { return }
+    @MainActor private func beginVaultSetup() {
+        guard !creating, let userID = chatModel.currentUser?.userId,
+              let primary = folders.first(where: { $0.additionalFolderID == nil }) else { return }
         let scope = xauXatStorageScope()
         do {
-            // Resume setup if the user cancelled PIN enrollment last time.
+            // Recover a folder from an interrupted write in a previous session.
             for folder in folders where folder.additionalFolderID != nil {
                 if try chatModel.vaultRecord(folder) == nil { edit(folder); return }
             }
-            let chat = try await apiCreateVault(userID: userID, scope: scope)
-            guard chatModel.currentUser?.userId == userID, xauXatStorageScope() == scope,
-                  chatModel.chatRunning == true, case let .local(folder) = chat.chatInfo else { return }
-            if chatModel.getChat(chat.id) == nil { chatModel.addChat(chat) }
-            if phase == .active { edit(folder) }
-        } catch {
-            AlertManager.shared.showAlert(mkAlert(title: "Could not create vault."))
-        }
+        } catch { chatModel.showVaultError(); return }
+
+        // Cancellation at either the app prompt or PIN confirmation leaves
+        // the database and all existing vault credentials untouched.
+        chatModel.requestVaultPIN(primary.id, prepareNewVault: { record in
+            creating = true
+            Task { @MainActor in
+                defer { creating = false }
+                guard record.valid, phase == .active, plus.isAuthorized(for: .multipleVaults) else { return }
+                do {
+                    let data = try JSONEncoder().encode(record)
+                    let chat = try await apiCreateVault(userID: userID, scope: scope)
+                    guard chatModel.currentUser?.userId == userID, xauXatStorageScope() == scope,
+                          chatModel.chatRunning == true, case let .local(folder) = chat.chatInfo,
+                          let folderID = folder.additionalFolderID else { return }
+                    if chatModel.getChat(chat.id) == nil { chatModel.addChat(chat) }
+                    let storage = try XauXatVaultStorage(userID: userID, scope: scope, additionalFolderID: folderID)
+                    try storage.replace(nil, with: data)
+                    if phase == .active { openEditor(folder) }
+                } catch {
+                    AlertManager.shared.showAlert(mkAlert(title: "Could not create vault."))
+                }
+            }
+        }) {}
     }
 
     private func edit(_ folder: NoteFolder) {
-        chatModel.requestVaultPIN(folder.id) {
-            guard let userID = chatModel.currentUser?.userId else { return }
-            let scope = xauXatStorageScope()
-            do {
-                let storage = try XauXatVaultStorage(userID: userID, scope: scope,
-                                                    additionalFolderID: folder.additionalFolderID)
-                guard let original = try storage.read() else { throw CancellationError() }
-                let record = try JSONDecoder().decode(VaultPINRecord.self, from: original)
-                editing = VaultEditSession(userID: userID, scope: scope, chatID: folder.id,
-                                           storage: storage, original: original, record: record)
-            } catch { chatModel.showVaultError() }
-        }
+        chatModel.requestVaultPIN(folder.id) { openEditor(folder) }
+    }
+
+    private func openEditor(_ folder: NoteFolder) {
+        guard let userID = chatModel.currentUser?.userId else { return }
+        let scope = xauXatStorageScope()
+        do {
+            let storage = try XauXatVaultStorage(userID: userID, scope: scope,
+                                                additionalFolderID: folder.additionalFolderID)
+            guard let original = try storage.read() else { throw CancellationError() }
+            let record = try JSONDecoder().decode(VaultPINRecord.self, from: original)
+            editing = VaultEditSession(userID: userID, scope: scope, chatID: folder.id,
+                                       storage: storage, original: original, record: record)
+        } catch { chatModel.showVaultError() }
     }
 }
 
