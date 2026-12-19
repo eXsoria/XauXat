@@ -41,6 +41,7 @@ enum ChatCommand: ChatCmdProtocol {
     case apiSaveSettings(settings: AppSettings)
     case apiGetSettings(settings: AppSettings)
     case apiGetChatTags(userId: Int64)
+    case apiCreateNoteFolder(userId: Int64)
     case apiGetChats(userId: Int64)
     case apiGetChat(chatId: ChatId, scope: GroupChatScope?, contentTag: MsgContentTag?, pagination: ChatPagination, search: String)
     case apiGetChatContentTypes(chatId: ChatId, scope: GroupChatScope?)
@@ -236,6 +237,7 @@ enum ChatCommand: ChatCmdProtocol {
             case let .apiSaveSettings(settings): return "/_save app settings \(encodeJSON(settings))"
             case let .apiGetSettings(settings): return "/_get app settings \(encodeJSON(settings))"
             case let .apiGetChatTags(userId): return "/_get tags \(userId)"
+            case let .apiCreateNoteFolder(userId): return "/_create vault \(userId)"
             case let .apiGetChats(userId): return "/_get chats \(userId) pcc=on"
             case let .apiGetChat(chatId, scope, contentTag, pagination, search):
                 let tag = contentTag != nil ? " content=\(contentTag!.rawValue)" : ""
@@ -452,6 +454,7 @@ enum ChatCommand: ChatCmdProtocol {
             case .apiSaveSettings: return "apiSaveSettings"
             case .apiGetSettings: return "apiGetSettings"
             case .apiGetChatTags: return "apiGetChatTags"
+            case .apiCreateNoteFolder: return "apiCreateNoteFolder"
             case .apiGetChats: return "apiGetChats"
             case .apiGetChat: return "apiGetChat"
             case .apiGetChatContentTypes: return "apiGetChatContentTypes"

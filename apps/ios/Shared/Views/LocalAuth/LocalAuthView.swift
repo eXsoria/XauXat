@@ -96,6 +96,25 @@ struct LocalAuthView: View {
 
     private func submitPasscode() {
         pendingFailure?.cancel()
+        if !authRequest.isAppUnlock, let setup = m.vaultPINRequest, !setup.ready {
+            // Initial vault configuration verifies the same app PIN. Recheck
+            // the scope and credential before consuming this authorization.
+            let item = setup.scope == .decoy ? kcDecoyPassword : kcAppPassword
+            let result: LAResult
+            do {
+                guard setup.isCurrent(m), item.get() == authRequest.password else { throw CancellationError() }
+                let failure = try VaultAppPIN.validate(password, expected: authRequest.password, storage: setup.storage)
+                switch failure {
+                case nil: result = .success
+                case .some(.locked(let remaining)):
+                    result = .failed(authError: String(format: NSLocalizedString("Too many incorrect attempts. Try again in %@.", comment: "PIN lockout countdown"), lockDurationText(remaining)))
+                default: result = .failed(authError: NSLocalizedString("Incorrect passcode", comment: "PIN entry"))
+                }
+            } catch { result = .unavailable(authError: nil) }
+            m.laRequest = nil
+            authRequest.completed(result)
+            return
+        }
         if let sdPassword = kcSelfDestructPassword.get(),
            UserDefaults.standard.bool(forKey: DEFAULT_LA_SELF_DESTRUCT),
            authRequest.selfDestruct && password == sdPassword {

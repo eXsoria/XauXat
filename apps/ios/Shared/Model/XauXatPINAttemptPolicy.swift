@@ -85,12 +85,42 @@ struct XauXatPINAttemptState: Codable, Equatable {
 
 // The verifier and its own failure state are updated together, independently
 // of app unlock, the alternate profile and the duress policy.
+enum VaultLockMethod: String, Codable, CaseIterable {
+    case separatePIN, appPIN, faceID
+}
+
 struct VaultPINRecord: Codable {
     let salt: Data
     let verifier: Data
     var attempts = XauXatPINAttemptState()
+    var vaultName: String?
+    var vaultColor: String?
 
-    var valid: Bool { salt.count == 16 && verifier.count == 32 }
+    // Fields absent in a pre-policy record always mean a dedicated PIN.
+    var method: VaultLockMethod?
+    var individual: Bool?
+    var faceIDState: Data? // pre-Keychain enrollment, accepted once for migration
+    var faceIDItem: UUID?
+
+    var lock: VaultLockMethod { method ?? .separatePIN }
+    var valid: Bool {
+        switch lock {
+        case .separatePIN: return salt.count == 16 && verifier.count == 32 && faceIDState == nil && faceIDItem == nil
+        case .appPIN: return salt.isEmpty && verifier.isEmpty && faceIDState == nil && faceIDItem == nil
+        case .faceID:
+            guard salt.isEmpty && verifier.isEmpty else { return false }
+            return faceIDItem == nil ? faceIDState?.isEmpty == false : faceIDState == nil
+        }
+    }
+
+    func acceptsFaceID(_ state: Data?) -> Bool {
+        valid && lock == .faceID && faceIDItem == nil && faceIDState == state
+    }
+
+    static func usesAppPIN(_ data: Data) throws -> Bool {
+        let record = try JSONDecoder().decode(Self.self, from: data)
+        return record.lock == .appPIN
+    }
 
     static func accepts(_ pin: String, excluding reserved: [String]) -> Bool {
         pin.utf8.count == 6 && pin.utf8.allSatisfy { (48...57).contains($0) } && !reserved.contains(pin)

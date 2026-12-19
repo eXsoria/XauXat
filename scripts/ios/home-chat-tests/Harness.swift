@@ -60,7 +60,12 @@ final class ChatModel: ObservableObject {
     @Published var userID: Int64 = 1
     var currentUser: User? { User(userId: userID) }
     var vaultPINRequest: String?
-    var hasVaultPIN = false
+    struct TestLock {
+        enum Method { case faceID, separatePIN }
+        let lock = Method.separatePIN
+        let valid = true
+    }
+    func vaultLockRecord(for id: String) -> TestLock? { nil }
     func requestVaultPIN(_ id: String, authorized: @escaping () -> Void) {
         fatalError("Vault challenge on a contact or group")
     }
