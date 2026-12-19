@@ -67,7 +67,9 @@ class ShareModel: ObservableObject {
     }
 
     var filteredChats: [SEChatData] {
-        let visibleChats = chats.filter { !xauXatIsChatLocked($0.id) && !xauXatIsChatHidden($0.id) }
+        guard isChatStoreOpen(), !appLocalAuthEnabledGroupDefault.get() || allowShareExtensionGroupDefault.get(),
+              let excluded = xauXatPickerExclusions() else { return [] }
+        let visibleChats = chats.filter { !excluded.contains($0.id) }
         return search.isEmpty
         ? filterChatsToForwardTo(chats: visibleChats)
         : filterChatsToForwardTo(chats: visibleChats)
@@ -76,7 +78,12 @@ class ShareModel: ObservableObject {
 
     func setup(context: NSExtensionContext) {
         if appLocalAuthEnabledGroupDefault.get() && !allowShareExtensionGroupDefault.get() {
-            errorAlert = ErrorAlert(title: "App is locked!", message: "You can allow sharing in Your privacy / SimpleX Lock settings.")
+            // The alert's OK button calls completion even though chat never started.
+            completion = { context.completeRequest(returningItems: nil, completionHandler: nil) }
+            errorAlert = ErrorAlert(
+                title: "XauXat",
+                message: "Sharing is disabled. Open XauXat → Settings → Privacy & Security → App Lock."
+            )
             return
         }
         if let item = context.inputItems.first as? NSExtensionItem,
@@ -135,6 +142,18 @@ class ShareModel: ObservableObject {
         }
     }
 
+    private func verifiedMessage(_ content: SharedContent, for selected: SEChatData) throws -> ComposedMessage {
+        guard isChatStoreOpen() else { throw ErrorAlert(title: "Cannot forward message") }
+        guard !appLocalAuthEnabledGroupDefault.get() || allowShareExtensionGroupDefault.get(),
+              let excluded = xauXatPickerExclusions(), !excluded.contains(selected.id) else {
+            // The extension stages its own copy before the user picks a chat.
+            // This rejection happens before apiSendMessages can clean it up.
+            if let file = content.cryptoFile, isChatStoreOpen() { removeFile(file.filePath) }
+            throw ErrorAlert(title: "Cannot forward message")
+        }
+        return ComposedMessage(fileSource: content.cryptoFile, msgContent: content.msgContent(comment: comment))
+    }
+
     func send() {
         if let sharedContent, let selected {
             Task {
@@ -144,7 +163,7 @@ class ShareModel: ObservableObject {
                     await waitForOtherProcessesToSuspend()
                     let chatItems = try await apiSendMessages(
                         chatInfo: selected.chatInfo,
-                        composedMessages: [ComposedMessage(fileSource: sharedContent.cryptoFile, msgContent: sharedContent.msgContent(comment: self.comment))]
+                        composedMessages: [try verifiedMessage(sharedContent, for: selected)]
                     )
                     if selected.chatInfo.chatType == .local {
                         completion()
@@ -263,7 +282,7 @@ class ShareModel: ObservableObject {
                 return .failure(
                     ErrorAlert(
                         title: "No active profile",
-                        message: "Please create a profile in the SimpleX app"
+                        message: "Create a profile in XauXat first."
                     )
                 )
             }
