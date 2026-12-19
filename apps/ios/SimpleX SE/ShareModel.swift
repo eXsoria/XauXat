@@ -141,6 +141,14 @@ class ShareModel: ObservableObject {
         }
     }
 
+    private func verifiedDestination(_ selected: SEChatData) throws -> ChatInfo {
+        guard (!appLocalAuthEnabledGroupDefault.get() || allowShareExtensionGroupDefault.get()),
+              let excluded = xauXatPickerExclusions(), !excluded.contains(selected.id) else {
+            throw ErrorAlert(title: "Cannot forward message")
+        }
+        return selected.chatInfo
+    }
+
     func send() {
         if let sharedContent, let selected {
             Task {
@@ -148,12 +156,8 @@ class ShareModel: ObservableObject {
                 do {
                     SEChatState.shared.set(.sendingMessage)
                     await waitForOtherProcessesToSuspend()
-                    guard (!appLocalAuthEnabledGroupDefault.get() || allowShareExtensionGroupDefault.get()),
-                          let excluded = xauXatPickerExclusions(), !excluded.contains(selected.id) else {
-                        throw ErrorAlert(title: "Cannot forward message")
-                    }
                     let chatItems = try apiSendMessages(
-                        chatInfo: selected.chatInfo,
+                        chatInfo: try verifiedDestination(selected),
                         composedMessages: [ComposedMessage(fileSource: sharedContent.cryptoFile, msgContent: sharedContent.msgContent(comment: self.comment))]
                     )
                     if selected.chatInfo.chatType == .local {
