@@ -97,6 +97,8 @@ struct NewChatView: View {
     @State private var allowInviteMessages = true
     @State private var allowInviteCalls = true
     @State private var inviteMaximumUses = 1
+    @State private var requireInviteCode = false
+    @State private var generatedInviteCode: String?
     @State private var invitePolicy: XauXatContactInvitePolicy? = nil
 
     private var xauXatPageBackground: Color {
@@ -259,6 +261,7 @@ struct NewChatView: View {
         .onDisappear {
             if !choosingProfile {
                 showKeepInvitationAlert()
+                generatedInviteCode = nil
                 contactConnection = nil
                 contactConnections = []
                 connLinkInvitations = []
@@ -286,6 +289,7 @@ struct NewChatView: View {
                     connLinkInvitations: $connLinkInvitations,
                     choosingProfile: $choosingProfile,
                     invitePolicy: $invitePolicy,
+                    generatedInviteCode: generatedInviteCode,
                     onboarding: onboarding
                 )
             } else if creatingConnReq {
@@ -441,6 +445,25 @@ struct NewChatView: View {
                             .padding(.horizontal, 40)
                             .padding(.top, 7)
 
+                        Toggle("Require an invite code", isOn: $requireInviteCode)
+                            .foregroundStyle(primary)
+                            .tint(champagne)
+                            .padding(.horizontal, 20)
+                            .frame(minHeight: 50)
+                            .background(surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .padding(.horizontal, 20)
+                            .padding(.top, 24)
+                            .onChange(of: requireInviteCode) { enabled in
+                                if enabled { inviteMaximumUses = 1 }
+                            }
+                        if requireInviteCode {
+                            Text("One use only. Send the generated code separately from the QR image. Anyone with both can accept, even without Plus.")
+                                .font(.system(size: 13))
+                                .foregroundStyle(secondary)
+                                .padding(.horizontal, 40)
+                                .padding(.top, 7)
+                        }
+
                         // MARK: Usage limit
 
                         Text("USAGE LIMIT")
@@ -454,6 +477,7 @@ struct NewChatView: View {
                             value: $inviteMaximumUses,
                             in: 1...5
                         )
+                        .disabled(requireInviteCode)
                         .foregroundStyle(primary)
                         .tint(colorScheme == .dark ? champagne : primary)
                         .padding(.horizontal, 20)
@@ -533,6 +557,7 @@ struct NewChatView: View {
 
                             if canCreateFreeInvite {
                                 Button {
+                                    requireInviteCode = false
                                     createInvitation()
                                 } label: {
                                     Text("Create 1-time invite")
@@ -635,7 +660,7 @@ struct NewChatView: View {
     }
 
     private func authorizeAndCreateInvitation() {
-        if inviteLifetime == .never && allowInviteMessages && allowInviteCalls && inviteMaximumUses == 1 {
+        if !requireInviteCode && inviteLifetime == .never && allowInviteMessages && allowInviteCalls && inviteMaximumUses == 1 {
             createInvitation()
             return
         }
@@ -653,27 +678,36 @@ struct NewChatView: View {
 
     private func createInvitation() {
         let advancedInvites = hasAdvancedContactInvites
-        guard advancedInvites || canCreateFreeInvite else { return }
+        guard advancedInvites || (!requireInviteCode && canCreateFreeInvite) else { return }
         if connLinkInvitation.connFullLink == "" && contactConnections.isEmpty && !creatingConnReq {
             creatingConnReq = true
-            let maximumUses = advancedInvites ? inviteMaximumUses : 1
+            generatedInviteCode = nil
+            let lockToken = advancedInvites && requireInviteCode ? UUID() : nil
+            let owner = m.currentUser?.userId
+            let storageScope = xauXatStorageScope()
+            let maximumUses = advancedInvites && lockToken == nil ? inviteMaximumUses : 1
             let lifetime = advancedInvites ? inviteLifetime : .never
             let customExpiry = customInviteExpiry
             let messagesAllowed = advancedInvites ? allowInviteMessages : true
             let callsAllowed = advancedInvites ? allowInviteCalls : true
-            Task {
+            Task { @MainActor in
                 _ = try? await Task.sleep(nanoseconds: 250_000000)
+                guard owner != nil, m.currentUser?.userId == owner, xauXatStorageScope() == storageScope,
+                      lockToken == nil || hasAdvancedContactInvites else {
+                    creatingConnReq = false
+                    return
+                }
                 var created: [(CreatedConnLink, PendingContactConnection)] = []
                 for _ in 0..<maximumUses {
-                    guard let invitation = await apiAddContact(incognito: incognitoGroupDefault.get()) else { break }
+                    guard let invitation = await apiAddContact(incognito: incognitoGroupDefault.get(), preparingLock: lockToken) else { break }
                     created.append(invitation)
                 }
                 if created.count == maximumUses, let first = created.first {
                     let expiresAt = lifetime.expiresAt(custom: customExpiry)
                     let permissions = XauXatContactInvitePermissions(messages: messagesAllowed, calls: callsAllowed)
                     let bundleId = maximumUses > 1 ? UUID().uuidString : nil
-                    let needsPolicy = expiresAt != nil || permissions.isRestricted || maximumUses > 1
-                    let policies = created.map { _, pcc in
+                    let needsPolicy = lockToken != nil || expiresAt != nil || permissions.isRestricted || maximumUses > 1
+                    var policies = created.map { _, pcc in
                         needsPolicy ? XauXatContactInvitePolicy(
                             connectionId: pcc.pccConnId,
                             createdAt: .now,
@@ -683,26 +717,52 @@ struct NewChatView: View {
                             maxUses: maximumUses
                         ) : nil
                     }
-                    policies.compactMap { $0 }.forEach { _ = xauXatSaveContactInvitePolicy($0) }
-                    await MainActor.run {
-                        let links = created.map(\.0)
-                        let connections = created.map(\.1)
-                        invitePolicy = policies.first ?? nil
-                        connections.forEach { m.updateContactConnection($0) }
-                        m.showingInvitation = ShowingInvitation(pcc: first.1, connChatUsed: false)
-                        connLinkInvitation = first.0
-                        connLinkInvitations = links
-                        contactConnection = first.1
-                        contactConnections = connections
+                    if let lockToken {
+                        let rawLink = first.0.simplexChatUri(short: true)
+                        let protectedInvite = await Task.detached(priority: .userInitiated) { () -> (String, String)? in
+                            guard let signed = xauXatSignedContactInviteLink(link: rawLink, expiresAt: expiresAt, permissions: permissions),
+                                  let code = xauXatGenerateGroupAccessCode(),
+                                  let sealed = xauXatProtectedGroupInviteLink(rawLink: signed, accessCode: code, expiresAt: expiresAt),
+                                  sealed.utf8.count <= 2953 else { return nil } // QR v40-L byte capacity
+                            return (sealed, code)
+                        }.value
+                        guard m.currentUser?.userId == owner, xauXatStorageScope() == storageScope else {
+                            creatingConnReq = false
+                            return
+                        }
+                        if let (sealed, code) = protectedInvite, var policy = policies[0], hasAdvancedContactInvites {
+                            policy.inviteLock = .protectedLink(sealed)
+                            if xauXatFinishContactInviteLock(policy, token: lockToken) {
+                                policies[0] = policy
+                                generatedInviteCode = code
+                            }
+                        }
+                        guard generatedInviteCode != nil else {
+                            if xauXatObserveContactInvitePolicy(connectionId: first.1.pccConnId)?.inviteLock == .preparing(lockToken) {
+                                try? await apiDeleteChat(type: .contactConnection, id: first.1.apiId)
+                            }
+                            creatingConnReq = false
+                            AlertManager.shared.showAlertMsg(title: "Could not protect this invitation", message: "Create a new invitation and try again.")
+                            return
+                        }
+                    } else {
+                        policies.compactMap { $0 }.forEach { _ = xauXatSaveContactInvitePolicy($0) }
                     }
+                    let links = created.map(\.0)
+                    let connections = created.map(\.1)
+                    invitePolicy = policies.first ?? nil
+                    connections.forEach { m.updateContactConnection($0) }
+                    m.showingInvitation = ShowingInvitation(pcc: first.1, connChatUsed: false)
+                    connLinkInvitation = first.0
+                    connLinkInvitations = links
+                    contactConnection = first.1
+                    contactConnections = connections
                 } else {
                     for (_, pcc) in created {
                         try? await apiDeleteChat(type: .contactConnection, id: pcc.apiId)
                         await MainActor.run { m.removeChat(pcc.id) }
                     }
-                    await MainActor.run {
-                        creatingConnReq = false
-                    }
+                    creatingConnReq = false
                 }
             }
         }
@@ -715,7 +775,7 @@ struct NewChatView: View {
     }
 
     private func retryButton() -> some View {
-        Button(action: createInvitation) {
+        Button(action: authorizeAndCreateInvitation) {
             VStack(spacing: 6) {
                 Image(systemName: "arrow.counterclockwise")
                 Text("Retry")
@@ -725,7 +785,7 @@ struct NewChatView: View {
 
     private func refreshInvitePolicy() {
         guard let connectionId = contactConnection?.pccConnId else { return }
-        invitePolicy = xauXatObserveContactInvitePolicy(connectionId: connectionId)
+        invitePolicy = xauXatObserveContactInvitePolicy(connectionId: connectionId) ?? invitePolicy
     }
 
     private func waitForInviteExpiry() async {
@@ -806,6 +866,8 @@ private struct InviteView: View {
     @Binding var connLinkInvitations: [CreatedConnLink]
     @Binding var choosingProfile: Bool
     @Binding var invitePolicy: XauXatContactInvitePolicy?
+    let generatedInviteCode: String?
+    @State private var revealingCode = false
     var onboarding: Bool = false
     @State private var authenticatedShareLink: String?
 
@@ -829,9 +891,26 @@ private struct InviteView: View {
             }
 
             if inviteAvailable {
+                if let generatedInviteCode, observedPolicy?.inviteLock != nil {
+                    Section {
+                        Button {
+                            revealingCode = true
+                            setInvitationUsed()
+                        } label: {
+                            Label("Show invite code", systemImage: "key")
+                        }
+                        .alert("Invite code", isPresented: $revealingCode) {
+                            Button("Done", role: .cancel) {}
+                        } message: {
+                            Text(verbatim: generatedInviteCode)
+                        }
+                    } footer: {
+                        Text("Share the code separately. It is only available here until you close this screen.")
+                    }
+                }
                 qrCodeView()
             }
-            if !onboarding, contactConnections.count <= 1, let selectedProfile = chatModel.currentUser {
+            if !onboarding, observedPolicy?.inviteLock == nil, contactConnections.count <= 1, let selectedProfile = chatModel.currentUser {
                 Section {
                     NavigationLink {
                         ActiveProfilePicker(
@@ -967,26 +1046,21 @@ private struct InviteView: View {
 }
 
 func xauXatContactInviteShareLink(
-    _ connectionLink: CreatedConnLink,
-    short: Bool,
-    policy: XauXatContactInvitePolicy?
-) -> String? {
-    let link = connectionLink.simplexChatUri(short: short)
-    guard let policy else { return link }
-    return xauXatSignedContactInviteLink(
-        link: link,
-        expiresAt: policy.expiresAt,
-        permissions: policy.permissions ?? .init()
-    )
-}
-
-func xauXatContactInviteShareLink(
     _ connectionLinks: [CreatedConnLink],
     short: Bool,
     policy: XauXatContactInvitePolicy?
 ) -> String? {
+    // Every native invitation now has a policy. A missing record may mean
+    // Keychain is unavailable. Never downgrade to exposing a native link.
+    guard let policy else { return nil }
+    switch policy.inviteLock {
+    case .some(.preparing(_)): return nil
+    case let .protectedLink(link)?:
+        guard policy.state == .active, xauXatIsProtectedGroupInviteLink(link) else { return nil }
+        return link
+    case nil: break
+    }
     let links = connectionLinks.map { $0.simplexChatUri(short: short) }
-    guard let policy else { return links.first }
     return xauXatSignedContactInviteLink(
         links: links,
         expiresAt: policy.expiresAt,
@@ -2071,8 +2145,8 @@ private func requestXauXatGroupAccessCode(
         return
     }
     let alert = UIAlertController(
-        title: NSLocalizedString("Group access code", comment: "protected group invite title"),
-        message: NSLocalizedString("Enter the code shared separately by the group admin. The code is checked locally and is never sent.", comment: "protected group invite message"),
+        title: NSLocalizedString("Invite code", comment: "protected invite title"),
+        message: NSLocalizedString("Enter the code shared separately by the sender. The code is checked locally and is never sent.", comment: "protected group invite message"),
         preferredStyle: .alert
     )
     alert.addTextField { field in
@@ -2114,14 +2188,14 @@ private func requestXauXatGroupAccessCode(
                     cleanup?()
                 case .expired:
                     showAlert(
-                        NSLocalizedString("Group access expired", comment: "protected group invite error title"),
-                        message: NSLocalizedString("Ask the group admin for a new access link.", comment: "protected group invite expired message")
+                        NSLocalizedString("Invite expired", comment: "protected invite error title"),
+                        message: NSLocalizedString("Ask the sender for a new invitation.", comment: "protected group invite expired message")
                     )
                     cleanup?()
                 case .invalid:
                     showAlert(
                         NSLocalizedString("Invalid protected invite", comment: "protected group invite error title"),
-                        message: NSLocalizedString("This protected group link is damaged or unsupported.", comment: "protected group invite error message")
+                        message: NSLocalizedString("This protected invitation is damaged or unsupported.", comment: "protected group invite error message")
                     )
                     cleanup?()
                 case .notProtected:

@@ -1679,7 +1679,7 @@ func apiVerifyGroupMember(_ groupId: Int64, _ groupMemberId: Int64, connectionCo
     return nil
 }
 
-func apiAddContact(incognito: Bool) async -> (CreatedConnLink, PendingContactConnection)? {
+func apiAddContact(incognito: Bool, preparingLock: UUID? = nil) async -> (CreatedConnLink, PendingContactConnection)? {
     do { try await MainActor.run { try xauXatRequireInviteSession() } }
     catch {
         await MainActor.run {
@@ -1691,12 +1691,15 @@ func apiAddContact(incognito: Bool) async -> (CreatedConnLink, PendingContactCon
         logger.error("apiAddContact: no current user")
         return nil
     }
+    let scope = xauXatStorageScope()
     let r: APIResult<ChatResponse1>? = await chatApiSendCmdWithRetry(.apiAddContact(userId: userId, incognito: incognito), bgTask: false)
     if case let .result(.invitation(_, connLinkInv, connection)) = r {
+        guard xauXatStorageScope() == scope, ChatModel.shared.currentUser?.userId == userId else { return nil }
         // Every newly allocated native ID replaces any stale Keychain policy,
         // including ordinary Free invites without advanced restrictions.
         guard xauXatSaveContactInvitePolicy(XauXatContactInvitePolicy(
-            connectionId: connection.pccConnId, createdAt: .now
+            connectionId: connection.pccConnId, createdAt: .now,
+            inviteLock: preparingLock.map(XauXatContactInviteLock.preparing)
         )) else {
             try? await apiDeleteChat(type: .contactConnection, id: connection.apiId)
             await MainActor.run {
