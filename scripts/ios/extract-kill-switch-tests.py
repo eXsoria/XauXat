@@ -48,6 +48,19 @@ for marker in [
     "public func xauXatRemoveGroupAccessPolicies(", "public func xauXatRemoveOneTimeGroupInvites(",
 ]:
     parts.append(declaration(keychain, marker))
+group_view = (root / "apps/ios/Shared/Views/Chat/Group/GroupLinkView.swift").read_text(encoding="utf-8")
+rotation = declaration(group_view, "private func enableProtectedGroupAccess()")
+assert rotation.index("xauXatReplaceGroupAccessPolicy(nil, with: pending") < rotation.index("revokeReservedLink") < rotation.index(".apiCreateGroupLink(")
+assert rotation.index("xauXatReplaceGroupAccessPolicy(pending, with: policy") < rotation.index("groupLink = freshLink")
+recovery = declaration(group_view, "private func revokeInterruptedLink(")
+assert recovery.index("try apiGetGroupLink(groupId) == nil") < recovery.index("xauXatReplaceGroupAccessPolicy(pending, with: nil")
+qr_rows = declaration(group_view, "if canOfferGroupAccess && !choosePIN && !preparingProtectedAccess && !revealCode")
+assert "QRCode(uri: groupAccessPolicy.protectedLink)" in qr_rows
+assert "Text(groupAccessPolicy.accessCode)" in declaration(group_view, 'if revealCode {\n                Text("Access code")')
+parts.append(declaration(keychain, "public struct XauXatGroupAccessPolicy:"))
+parts.append(declaration(keychain, "private func withGroupPolicies<T>("))
+parts.append(declaration(keychain, "public func xauXatGroupAccessPolicy("))
+parts.append(declaration(keychain, "public func xauXatReplaceGroupAccessPolicy("))
 for name in ("CHAT_DB", "AGENT_DB", "CHAT_DB_BAK", "AGENT_DB_BAK", "DECOY_STORAGE_DIRECTORY", "DB_FILE_PREFIX"):
     parts.append(re.search(r"^(?:private )?let " + name + r"[^\n]+", files, re.M).group())
 for marker in [

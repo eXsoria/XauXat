@@ -86,6 +86,7 @@ for name in ["connectViaLink", "saveXauXatIncomingInvitePolicy"]:
     policy += "\n" + function("apps/ios/Shared/Views/NewChat/NewChatView.swift", name)
 for name in ["apiConnect", "apiConnectPreparedContact", "saveFreshXauXatContactInvitePolicy", "expirePendingXauXatContactInvites"]:
     policy += "\n" + function("apps/ios/Shared/Model/SimpleXAPI.swift", name)
+policy += "\n" + function("apps/ios/SimpleXChat/KeyChain.swift", "xauXatValidGroupPIN")
 Path(sys.argv[2]).with_name("InvitePolicy.swift").write_text(policy, encoding="utf-8")
 
 initialization = function("apps/ios/SimpleXChat/API.swift", "chatMigrateInit")
