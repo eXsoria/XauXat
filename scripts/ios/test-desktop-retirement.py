@@ -35,6 +35,13 @@ class DesktopRetirement(unittest.TestCase):
         for command in ("StopRemoteCtrl", "DeleteRemoteCtrl", "ListRemoteCtrls"):
             self.assertRegex(dispatch, rf"\n  {command}\b.* -> withUser_")
 
+    def test_refresh_after_delayed_start_or_busy_operation(self):
+        source = (SWIFT / "Views/RemoteAccess/LegacyDesktopRevocation.swift").read_text("utf-8")
+        self.assertIn(".onChange(of: model.chatRunning)", source)
+        self.assertIn("guard !busy else { refreshPending = true; return }", source)
+        self.assertEqual(source.count("defer { finishOperation() }"), 2)
+        self.assertIn("if refreshPending {", source)
+
     def test_revocation_is_explicit_and_scoped(self):
         source = (SWIFT / "Views/RemoteAccess/LegacyDesktopRevocation.swift").read_text("utf-8")
         body, removal = source.split("private func revoke()")

@@ -9,6 +9,7 @@ struct LegacyDesktopRevocation: View {
     @State private var records: [RemoteCtrlInfo] = []
     @State private var confirming = false
     @State private var busy = false
+    @State private var refreshPending = false
     @State private var failed = false
     @State private var owner: Int64?
     @State private var scope = xauXatStorageScope()
@@ -35,6 +36,9 @@ struct LegacyDesktopRevocation: View {
             }
         }
         .task(id: model.currentUser?.userId) { await refresh() }
+        .onChange(of: model.chatRunning) { _ in
+            Task { await refresh() }
+        }
         .onChange(of: phase) { state in
             if state == .active { Task { await refresh() } }
             else { confirming = false }
@@ -47,16 +51,27 @@ struct LegacyDesktopRevocation: View {
             model.chatRunning == true && hasChatCtrl() && isChatStoreOpen()
     }
 
+    @MainActor private func finishOperation() {
+        busy = false
+        if refreshPending {
+            refreshPending = false
+            Task { await refresh() }
+        }
+    }
+
     @MainActor private func refresh() async {
-        guard !busy else { return }
+        guard !busy else { refreshPending = true; return }
         busy = true
-        defer { busy = false }
+        defer { finishOperation() }
         records = []
         confirming = false
         failed = false
         owner = model.currentUser?.userId
         scope = xauXatStorageScope()
-        guard current else { return }
+        guard current else {
+            failed = !Task.isCancelled && phase == .active && owner != nil && model.chatRunning == true
+            return
+        }
         do {
             let saved = try await listRemoteCtrls()
             guard current else { return }
@@ -70,7 +85,7 @@ struct LegacyDesktopRevocation: View {
     @MainActor private func revoke() async {
         guard !busy, current else { return }
         busy = true
-        defer { busy = false }
+        defer { finishOperation() }
         do {
             try await stopRemoteCtrl()
             for record in records {

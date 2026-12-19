@@ -104,13 +104,14 @@
 "Previews are rendered and played only on this device. Veil is included with Free." = "A pré-escuta é processada e reproduzida apenas neste dispositivo. O plano Free inclui o Veil.";
 "Use this preset next time" = "Usar este filtro da próxima vez";
 "Your choice is saved only when this is enabled. Audio previews are never kept." = "Ativa esta opção para guardar a tua escolha. As pré-escutas são eliminadas.";
-"Paused" = "Em pausa";
-"Apply" = "Aplicar";
-"Done" = "Concluído";
-"Cancel" = "Cancelar";
-"Off" = "Desativado";
 "Forget previous desktop pairings" = "Esquecer emparelhamentos anteriores com computadores";
 "Forget all previous desktop pairings?" = "Esquecer todos os emparelhamentos anteriores com computadores?";
 "Forget" = "Esquecer";
 "Desktop access is disabled. This removes saved pairings from this iPhone. It cannot erase copies already on a computer." = "O acesso por computador está desativado. Esta ação remove os emparelhamentos guardados neste iPhone. As cópias que já estejam num computador não serão apagadas.";
 "Retry checking previous pairings" = "Voltar a verificar emparelhamentos anteriores";
+
+"Paused" = "Em pausa";
+"Apply" = "Aplicar";
+"Done" = "Concluído";
+"Cancel" = "Cancelar";
+"Off" = "Desativado";
