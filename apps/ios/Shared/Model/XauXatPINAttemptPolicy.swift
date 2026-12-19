@@ -97,19 +97,22 @@ struct VaultPINRecord: Codable {
     // Fields absent in a pre-policy record always mean a dedicated PIN.
     var method: VaultLockMethod?
     var individual: Bool?
-    var faceIDState: Data?
+    var faceIDState: Data? // pre-Keychain enrollment, accepted once for migration
+    var faceIDItem: UUID?
 
     var lock: VaultLockMethod { method ?? .separatePIN }
     var valid: Bool {
         switch lock {
-        case .separatePIN: return salt.count == 16 && verifier.count == 32 && faceIDState == nil
-        case .appPIN: return salt.isEmpty && verifier.isEmpty && faceIDState == nil
-        case .faceID: return salt.isEmpty && verifier.isEmpty && faceIDState?.isEmpty == false
+        case .separatePIN: return salt.count == 16 && verifier.count == 32 && faceIDState == nil && faceIDItem == nil
+        case .appPIN: return salt.isEmpty && verifier.isEmpty && faceIDState == nil && faceIDItem == nil
+        case .faceID:
+            guard salt.isEmpty && verifier.isEmpty else { return false }
+            return faceIDItem == nil ? faceIDState?.isEmpty == false : faceIDState == nil
         }
     }
 
     func acceptsFaceID(_ state: Data?) -> Bool {
-        valid && lock == .faceID && faceIDState == state
+        valid && lock == .faceID && faceIDItem == nil && faceIDState == state
     }
 
     static func usesAppPIN(_ data: Data) throws -> Bool {

@@ -12,10 +12,32 @@ enum VaultFaceID {
         return context
     }
 
-    static func verify(_ reason: String, completion: @escaping (Data?) -> Void) {
+    static func verify(_ reason: String, completion: @escaping (LAContext?) -> Void) {
         guard let context = context() else { completion(nil); return }
         context.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, localizedReason: reason) { success, _ in
-            DispatchQueue.main.async { completion(success ? context.evaluatedPolicyDomainState : nil) }
+            DispatchQueue.main.async { completion(success ? context : nil) }
+        }
+    }
+}
+
+// One non-destructive attempt budget for the same credential across setup,
+// profiles and additional vaults. Throw on a failed Keychain read or write.
+enum VaultAppPIN {
+    static func lockRemaining(_ storage: XauXatVaultStorage) throws -> TimeInterval? {
+        try storage.updateAppPINAttempts { raw -> (Data?, TimeInterval?) in
+            guard let raw else { return (nil, nil) }
+            var state = try JSONDecoder().decode(XauXatPINAttemptState.self, from: raw)
+            return (raw, state.lockRemaining())
+        }
+    }
+
+    static func validate(_ pin: String, expected: String, storage: XauXatVaultStorage) throws -> XauXatPINFailureOutcome? {
+        try storage.updateAppPINAttempts { raw -> (Data?, XauXatPINFailureOutcome?) in
+            var state = try raw.map { try JSONDecoder().decode(XauXatPINAttemptState.self, from: $0) } ?? XauXatPINAttemptState()
+            if let remaining = state.lockRemaining() { return (raw, .locked(remaining: remaining)) }
+            guard pin != expected else { return (nil, nil) }
+            let failure = state.recordFailure(policy: .lock)
+            return (try JSONEncoder().encode(state), failure)
         }
     }
 }
@@ -65,9 +87,17 @@ extension ChatModel {
     var hasVaultPIN: Bool { vaultLockRecord?.lock == .separatePIN }
 
     var vaultNeedsAppPIN: Bool {
-        guard let userID = currentUser?.userId else { return false }
+        guard let userID = currentUser?.userId else { return true }
         do {
-            let storage = try XauXatVaultStorage(userID: userID, scope: xauXatStorageScope())
+            let scope = xauXatStorageScope()
+            let storage = try XauXatVaultStorage(userID: userID, scope: scope)
+            guard chatRunning == true, isChatStoreOpen() else { return true }
+            // Native ListUsers includes hidden profiles. A failed or partial
+            // refresh must never allow changing the active credential.
+            let ids = Set(try listUsers().map { $0.user.userId })
+            guard isChatStoreOpen(), scope == xauXatStorageScope(),
+                  currentUser?.userId == userID, ids.contains(userID) else { return true }
+            try storage.reconcileProfiles(ids)
             return try storage.containsRecord(where: VaultPINRecord.usesAppPIN)
         } catch { return true }
     }
@@ -94,12 +124,27 @@ extension ChatModel {
                 guard case .success = result, request.isCurrent(self) else {
                     self.vaultPINRequest = nil
                     if case .unavailable = result { self.showVaultError() }
+                    if case let .failed(message?) = result, request.scope == xauXatStorageScope(),
+                       self.currentUser?.userId == userID, UIApplication.shared.applicationState == .active {
+                        AlertManager.shared.showAlert(Alert(title: Text("Vault"), message: Text(verbatim: message)))
+                    }
                     return
                 }
                 self.vaultPINRequest?.ready = true
             }
             if scope == .decoy || (privacyLocalAuthModeDefault.get() == .passcode &&
                                     UserDefaults.standard.bool(forKey: DEFAULT_PERFORM_LA)) {
+                do {
+                    if let remaining = try VaultAppPIN.lockRemaining(storage) {
+                        vaultPINRequest = nil
+                        showVaultLockout(remaining)
+                        return
+                    }
+                } catch {
+                    vaultPINRequest = nil
+                    showVaultError()
+                    return
+                }
                 let item = scope == .decoy ? kcDecoyPassword : kcAppPassword
                 guard let password = item.get(), !password.isEmpty else {
                     vaultPINRequest = nil
@@ -208,6 +253,7 @@ struct VaultPINView: View {
                 case .separatePIN: break
                 case .appPIN:
                     guard let pin = vaultAppPIN(request.scope) else { fail(); return }
+                    if let remaining = try VaultAppPIN.lockRemaining(request.storage) { locked(remaining); return }
                     appPINLength = pin.count
                 case .faceID: verifyFaceID(enrolling: false)
                 }
@@ -229,7 +275,11 @@ struct VaultPINView: View {
             case .faceID: fail(); return
             case .appPIN:
                 guard let password = vaultAppPIN(request.scope) else { fail(); return }
-                accepted = pin == password
+                if let failure = try VaultAppPIN.validate(pin, expected: password, storage: request.storage) {
+                    showFailure(failure)
+                    return
+                }
+                accepted = true
             case .separatePIN:
                 let candidate = try await derive(pin, salt: saved.salt)
                 accepted = SymmetricKey(data: candidate) == SymmetricKey(data: saved.verifier)
@@ -238,12 +288,7 @@ struct VaultPINView: View {
             if !accepted {
                 let outcome = saved.attempts.recordFailure(policy: .lock)
                 try persist(saved)
-                switch outcome {
-                case let .retry(count):
-                    feedback = String(format: NSLocalizedString("Incorrect vault PIN. Attempts left: %d", comment: "Vault PIN"), count)
-                case let .locked(remaining): locked(remaining)
-                case .destroy: fail() // Vault failures never use the app's destructive policy.
-                }
+                showFailure(outcome)
                 return
             }
             saved.attempts.reset()
@@ -313,23 +358,54 @@ struct VaultPINView: View {
         waitingForFaceID = true
         enabled = false
         let reason = NSLocalizedString("Authenticate for this vault", comment: "Vault Face ID")
-        VaultFaceID.verify(reason) { state in
-            waitingForFaceID = false
+        VaultFaceID.verify(reason) { context in
             guard request.isCurrent(model) else { cancel(); return }
-            guard let state, !state.isEmpty else { fail(); return }
-            do {
-                if enrolling {
-                    try persist(VaultPINRecord(salt: Data(), verifier: Data(), method: .faceID,
-                                               individual: request.choice?.individual, faceIDState: state))
-                    finish()
-                } else {
-                    guard record?.acceptsFaceID(state) == true, try request.storage.read() == original else {
-                        fail()
-                        return
-                    }
-                    try afterVerification()
+            guard let context else { fail(); return }
+            // LAContext verifies the face. The Keychain, not an OS-dependent
+            // policy-domain hash, enforces continuity of the enrolled set.
+            let existing = enrolling ? nil : record?.faceIDItem
+            if !enrolling && existing == nil {
+                // A legacy record can only migrate after proving the old binding.
+                guard record?.acceptsFaceID(context.evaluatedPolicyDomainState) == true else { fail(); return }
+            }
+            let id = existing ?? UUID()
+            let storage = request.storage
+            DispatchQueue.global(qos: .userInitiated).async {
+                do {
+                    if existing == nil { try storage.enrollFaceID(id, context: context) }
+                    try storage.verifyFaceID(id, context: context)
+                } catch {
+                    if existing == nil { storage.removeFaceID(id) }
+                    DispatchQueue.main.async { fail() }
+                    return
                 }
-            } catch { fail() }
+                DispatchQueue.main.async {
+                    waitingForFaceID = false
+                    var pending = existing == nil
+                    defer { if pending { storage.removeFaceID(id) } }
+                    guard request.isCurrent(model) else { cancel(); return }
+                    do {
+                        guard try storage.read() == original else { fail(); return }
+                        if pending {
+                            let individual = enrolling ? request.choice?.individual : record?.individual
+                            try persist(VaultPINRecord(salt: Data(), verifier: Data(), method: .faceID,
+                                                       individual: individual, faceIDItem: id))
+                            pending = false
+                        }
+                        if enrolling { finish() }
+                        else { try afterVerification() }
+                    } catch { fail() }
+                }
+            }
+        }
+    }
+
+    private func showFailure(_ outcome: XauXatPINFailureOutcome) {
+        switch outcome {
+        case let .retry(count):
+            feedback = String(format: NSLocalizedString("Incorrect vault PIN. Attempts left: %d", comment: "Vault PIN"), count)
+        case let .locked(remaining): locked(remaining)
+        case .destroy: fail()
         }
     }
 
@@ -343,6 +419,9 @@ struct VaultPINView: View {
         guard request.isCurrent(model), value.valid else { throw RuntimeError("Invalid vault lock") }
         let data = try JSONEncoder().encode(value)
         try request.storage.replace(original, with: data)
+        if let old = record?.faceIDItem, old != value.faceIDItem {
+            request.storage.removeFaceID(old)
+        }
         record = value
         original = data
     }
@@ -371,11 +450,15 @@ struct VaultPINView: View {
 
     private func locked(_ remaining: TimeInterval) {
         cancel()
-        let seconds = Int(ceil(remaining))
-        let time = String(format: "%02d:%02d", seconds / 60, seconds % 60)
-        let message = String(format: NSLocalizedString("Too many incorrect attempts. Try again in %@.", comment: "Vault lockout"), time)
-        AlertManager.shared.showAlert(Alert(title: Text("Vault locked"), message: Text(message)))
+        showVaultLockout(remaining)
     }
+}
+
+private func showVaultLockout(_ remaining: TimeInterval) {
+    let seconds = Int(ceil(remaining))
+    let time = String(format: "%02d:%02d", seconds / 60, seconds % 60)
+    let message = String(format: NSLocalizedString("Too many incorrect attempts. Try again in %@.", comment: "Vault lockout"), time)
+    AlertManager.shared.showAlert(Alert(title: Text("Vault locked"), message: Text(message)))
 }
 
 extension VaultLockMethod {

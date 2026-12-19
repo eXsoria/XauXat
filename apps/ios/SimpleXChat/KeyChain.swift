@@ -8,6 +8,7 @@
 
 import Foundation
 import Security
+import LocalAuthentication
 import CryptoKit
 import CommonCrypto
 
@@ -1359,6 +1360,11 @@ private func vaultPINItem(_ scope: XauXatStorageScope) -> KeyChainItem {
 }
 
 public func xauXatRemoveVaultPINs(_ scope: XauXatStorageScope) {
+    xauXatStorageRolesLock.lock()
+    defer { xauXatStorageRolesLock.unlock() }
+    guard let key = xauXatResolvedKeychainName(vaultPINItem(scope).forKey) else { return }
+    _ = deleteItem(forKey: key + ".appAttempts")
+    deleteVaultFaceItems(key)
     _ = vaultPINItem(scope).remove()
 }
 
@@ -1396,6 +1402,38 @@ public struct XauXatVaultStorage {
         return try records()[userID]
     }
 
+    // App PIN attempts belong to the physical store, never a particular
+    // profile or folder. Do not mix them with destructive app unlock attempts.
+    public func updateAppPINAttempts<T>(_ update: (Data?) throws -> (Data?, T)) throws -> T {
+        xauXatStorageRolesLock.lock()
+        defer { xauXatStorageRolesLock.unlock() }
+        guard try Self.resolvedKey(scope) == key else { throw VaultStorageError.unavailable }
+        let name = key + ".appAttempts"
+        let previous = try readItemData(forKey: name)
+        let (next, result) = try update(previous)
+        if previous != next {
+            let ok = next.map { setItemData($0, forKey: name) } ?? deleteItem(forKey: name)
+            guard ok else { throw VaultStorageError.unavailable }
+        }
+        return result
+    }
+
+    // Only reconcile against the complete native profile list (including
+    // hidden users). Never infer a deletion from a filtered UI list.
+    public func reconcileProfiles(_ ids: Set<Int64>) throws {
+        xauXatStorageRolesLock.lock()
+        defer { xauXatStorageRolesLock.unlock() }
+        guard ids.contains(userID) else { throw VaultStorageError.unavailable }
+        let values = try records()
+        let kept = values.filter { ids.contains($0.key) || ($0.key != Int64.min && ids.contains(-$0.key)) }
+        guard kept.count != values.count else { return }
+        if kept.isEmpty {
+            guard deleteItem(forKey: key) else { throw VaultStorageError.unavailable }
+        } else {
+            guard setItemData(try JSONEncoder().encode(kept), forKey: key) else { throw VaultStorageError.unavailable }
+        }
+    }
+
     // App Lock applies to every profile in this storage scope. Check even
     // inactive profiles before allowing the shared credential to be removed.
     public func containsRecord(where predicate: (Data) throws -> Bool) throws -> Bool {
@@ -1417,6 +1455,53 @@ public struct XauXatVaultStorage {
             let data = try JSONEncoder().encode(values)
             guard setItemData(data, forKey: key) else { throw VaultStorageError.unavailable }
         }
+    }
+}
+
+private func deleteVaultFaceItems(_ key: String) {
+    let query: [String: Any] = [
+        kSecClass as String: kSecClassGenericPassword,
+        kSecAttrService as String: "xauxat.biometry." + key
+    ]
+    SecItemDelete(query as CFDictionary)
+}
+
+extension XauXatVaultStorage {
+    private func faceQuery(_ id: UUID) -> [String: Any] {
+        [kSecClass as String: kSecClassGenericPassword,
+         kSecAttrService as String: "xauxat.biometry." + key,
+         kSecAttrAccount as String: id.uuidString]
+    }
+
+    public func enrollFaceID(_ id: UUID, context: LAContext) throws {
+        guard try Self.resolvedKey(scope) == key,
+              let access = SecAccessControlCreateWithFlags(nil, kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly,
+                                                           .biometryCurrentSet, nil) else {
+            throw VaultStorageError.unavailable
+        }
+        var query = faceQuery(id)
+        query[kSecAttrAccessControl as String] = access
+        query[kSecUseAuthenticationContext as String] = context
+        query[kSecValueData as String] = Data(id.uuidString.utf8)
+        guard SecItemAdd(query as CFDictionary, nil) == errSecSuccess else {
+            throw VaultStorageError.unavailable
+        }
+    }
+
+    public func verifyFaceID(_ id: UUID, context: LAContext) throws {
+        guard try Self.resolvedKey(scope) == key else { throw VaultStorageError.unavailable }
+        var query = faceQuery(id)
+        query[kSecUseAuthenticationContext as String] = context
+        query[kSecReturnData as String] = true
+        var item: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess,
+              let marker = item as? Data, marker == Data(id.uuidString.utf8) else {
+            throw VaultStorageError.unavailable
+        }
+    }
+
+    public func removeFaceID(_ id: UUID) {
+        SecItemDelete(faceQuery(id) as CFDictionary)
     }
 }
 
