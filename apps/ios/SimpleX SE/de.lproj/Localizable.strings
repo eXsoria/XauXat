@@ -109,3 +109,8 @@
 /* No comment provided by engineer. */
 "Sharing is disabled. Open XauXat → Settings → Privacy & Security → App Lock." = "Teilen ist deaktiviert. Öffne in XauXat Einstellungen → Datenschutz und Sicherheit → App-Sperre.";
 
+
+/* Vault, invitation and privacy controls. */
+"Primary vault" = "Haupttresor";
+"Free includes 5 files. Remove files or use XauXat Plus to save more. You can still add text notes." = "Kostenlos beinhaltet 5 Dateien. Dateien entfernen oder XauXat Plus verwenden, um mehr zu sparen. Sie können weiterhin Textnotizen hinzufügen.";
+"Vault file limit reached" = "Tresor-Dateilimit erreicht";

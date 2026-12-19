@@ -9,3 +9,46 @@
   Created by EP on 30/07/2024.
   Copyright © 2024 SimpleX Chat. All rights reserved.
 */
+
+"Share" = "Sdílet";
+"Cancel" = "Zrušit";
+"Comment" = "Komentář";
+"Sending message…" = "Odesílání zprávy…";
+"Wait" = "Počkat";
+"Ok" = "OK";
+"Passphrase" = "Heslo";
+"App is locked!" = "Aplikace je uzamčena!";
+"No active profile" = "Žádný aktivní profil";
+"Cannot forward message" = "Zprávu nelze přeposlat";
+"Unsupported format" = "Nepodporovaný formát";
+"Slow network?" = "Pomalá síť?";
+"Error preparing message" = "Chyba při přípravě zprávy";
+"Error preparing file" = "Chyba při přípravě souboru";
+"%@" = "%@";
+"Cannot access keychain to save database password" = "Nelze získat přístup ke klíčence pro uložení hesla databáze";
+"Currently maximum supported file size is %@." = "Aktuálně maximální podporovaná velikost souboru je %@.";
+"Database encrypted!" = "Databáze zašifrována!";
+"Database error" = "Chyba databáze";
+"Database passphrase is different from saved in the keychain." = "Přístupové heslo databáze se liší od hesla uloženého v klíčence.";
+"Database passphrase is required to open chat." = "Pro otevření chatu je vyžadována přístupová fráze databáze.";
+"Error: %@" = "Chyba: %@";
+"File error" = "Chyba souboru";
+"Incompatible database version" = "Nekompatibilní verze databáze";
+"Invalid migration confirmation" = "Neplatné potvrzení migrace";
+"Keychain error" = "Chyba klíčenky";
+"Large file!" = "Velký soubor!";
+"Selected chat preferences prohibit this message." = "Vybrané nastavení chatu zakazuje tuto zprávu.";
+"Unknown database error: %@" = "Neznámá chyba databáze: %@";
+"Wrong database passphrase" = "Špatná přístupová fráze k databázi";
+"Open the app to downgrade the database." = "Otevřete aplikaci pro návrat ke starší verzi databáze.";
+"Please create a profile in the SimpleX app" = "Vytvořte si profil v aplikaci XauXat.";
+"Database upgrade required" = "Databázi je nutné aktualizovat";
+"You can allow sharing in Your privacy / SimpleX Lock settings." = "Sdílení povolíte v nastavení zámku aplikace.";
+"Sending a message takes longer than expected." = "Odesílání zprávy trvá déle než obvykle.";
+"Database downgrade required" = "Je nutný návrat ke starší verzi databáze";
+"Open the app to upgrade the database." = "Pro aktualizaci databáze otevřete aplikaci.";
+
+/* Vault, invitation and privacy controls. */
+"Primary vault" = "Hlavní trezor";
+"Free includes 5 files. Remove files or use XauXat Plus to save more. You can still add text notes." = "Zdarma obsahuje 5 souborů. Odstraňte soubory nebo použijte XauXat Plus ušetřit více. Stále můžete přidávat textové poznámky.";
+"Vault file limit reached" = "Dosáhnuto limitu souborů úschovny";

@@ -109,3 +109,8 @@
 /* No comment provided by engineer. */
 "Sharing is disabled. Open XauXat → Settings → Privacy & Security → App Lock." = "A megosztás le van tiltva. Nyisd meg a XauXat → Beállítások → Adatvédelem és biztonság → Alkalmazászár menüt.";
 
+
+/* Vault, invitation and privacy controls. */
+"Primary vault" = "Elsődleges széf";
+"Free includes 5 files. Remove files or use XauXat Plus to save more. You can still add text notes." = "Ingyenes tartalmaz 5 fájlokat. Távolítsa el a fájlokat, vagy használja XauXat Plus, hogy mentse többet. Továbbra is hozzáadhat szöveges jegyzeteket.";
+"Vault file limit reached" = "Elérte a Vault fájlkorlátot";

@@ -109,3 +109,8 @@
 /* No comment provided by engineer. */
 "Sharing is disabled. Open XauXat → Settings → Privacy & Security → App Lock." = "分享已关闭。请打开 XauXat → 设置 → 隐私与安全 → 应用锁。";
 
+
+/* Vault, invitation and privacy controls. */
+"Primary vault" = "主保险箱";
+"Free includes 5 files. Remove files or use XauXat Plus to save more. You can still add text notes." = "免费包括5个文件。 删除文件或使用XauXat Plus来节省更多。 您仍然可以添加文本注释。";
+"Vault file limit reached" = "已达到库文件限制";

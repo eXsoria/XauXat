@@ -9,3 +9,46 @@
   Created by EP on 30/07/2024.
   Copyright © 2024 SimpleX Chat. All rights reserved.
 */
+
+"Share" = "Споделяне";
+"Cancel" = "Отказ";
+"Comment" = "Коментар";
+"Sending message…" = "Изпращане на съобщение…";
+"Wait" = "Изчакай";
+"Ok" = "ОК";
+"Passphrase" = "Парола";
+"App is locked!" = "Приложението е заключено!";
+"No active profile" = "Няма активен профил";
+"Cannot forward message" = "Съобщението не може да бъде препратено";
+"Unsupported format" = "Неподдържан формат";
+"Slow network?" = "Бавна мрежа?";
+"Error preparing message" = "Грешка при подготовката на съобщението";
+"Error preparing file" = "Грешка при подготовката на файла";
+"%@" = "%@";
+"Cannot access keychain to save database password" = "Няма достъп до Keychain за запазване на паролата за базата данни";
+"Currently maximum supported file size is %@." = "В момента максималният поддържан размер на файла е %@.";
+"Database encrypted!" = "Базата данни е криптирана!";
+"Database error" = "Грешка в базата данни";
+"Database passphrase is different from saved in the keychain." = "Паролата на базата данни е различна от записаната в Keychain.";
+"Database passphrase is required to open chat." = "Изисква се паролата за базата данни, за да се отвори чата.";
+"Error: %@" = "Грешка: %@";
+"File error" = "Файлова грешка";
+"Incompatible database version" = "Несъвместима версия на базата данни";
+"Invalid migration confirmation" = "Невалидно потвърждение за мигриране";
+"Keychain error" = "Keychain грешка";
+"Large file!" = "Голям файл!";
+"Selected chat preferences prohibit this message." = "Избраните чат настройки забраняват това съобщение.";
+"Unknown database error: %@" = "Неизвестна грешка в базата данни: %@";
+"Wrong database passphrase" = "Грешна парола за базата данни";
+"Open the app to downgrade the database." = "Отворете приложението за връщане на предишната версия на базата данни.";
+"Please create a profile in the SimpleX app" = "Създайте профил в XauXat.";
+"Database upgrade required" = "Нужно е обновяване на базата данни";
+"You can allow sharing in Your privacy / SimpleX Lock settings." = "Можете да разрешите споделянето в настройките за заключване на приложението.";
+"Sending a message takes longer than expected." = "Изпращането отнема повече време от очакваното.";
+"Database downgrade required" = "Нужно е връщане на предишната версия на базата данни";
+"Open the app to upgrade the database." = "Отворете приложението за обновяване на базата данни.";
+
+/* Vault, invitation and privacy controls. */
+"Primary vault" = "Основно хранилище";
+"Free includes 5 files. Remove files or use XauXat Plus to save more. You can still add text notes." = "Безплатният план включва 5 файла. Изтрийте файлове или използвайте XauXat Plus за повече. Може да добавяте текстови бележки.";
+"Vault file limit reached" = "Лимитът на файловете в хранилището е достигнат";

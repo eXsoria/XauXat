@@ -9,3 +9,46 @@
   Created by EP on 30/07/2024.
   Copyright © 2024 SimpleX Chat. All rights reserved.
 */
+
+"Share" = "แชร์";
+"Cancel" = "ยกเลิก";
+"Comment" = "ความคิดเห็น";
+"Sending message…" = "กำลังส่งข้อความ…";
+"Wait" = "รอ";
+"Ok" = "ตกลง";
+"Passphrase" = "วลีรหัสผ่าน";
+"App is locked!" = "แอปถูกล็อก!";
+"No active profile" = "ไม่มีโปรไฟล์ที่ใช้งานอยู่";
+"Cannot forward message" = "ไม่สามารถส่งต่อข้อความ";
+"Unsupported format" = "ไม่รองรับรูปแบบนี้";
+"Slow network?" = "เครือข่ายช้าใช่ไหม";
+"Error preparing message" = "เกิดข้อผิดพลาดในการเตรียมข้อความ";
+"Error preparing file" = "เกิดข้อผิดพลาดในการเตรียมไฟล์";
+"%@" = "%@";
+"Cannot access keychain to save database password" = "ไม่สามารถเข้าถึง keychain เพื่อบันทึกรหัสผ่านฐานข้อมูล";
+"Currently maximum supported file size is %@." = "ขนาดไฟล์ที่รองรับสูงสุดในปัจจุบันคือ %@";
+"Database encrypted!" = "ฐานข้อมูลถูก encrypt แล้ว!";
+"Database error" = "ฐานข้อมูลผิดพลาด";
+"Database passphrase is different from saved in the keychain." = "รหัสผ่านของฐานข้อมูลแตกต่างจากที่บันทึกไว้ใน keychain";
+"Database passphrase is required to open chat." = "ต้องใช้รหัสผ่านของฐานข้อมูลในการเปิดแชท";
+"Error: %@" = "ข้อผิดพลาด: %@";
+"Incompatible database version" = "เวอร์ชันฐานข้อมูลที่เข้ากันไม่ได้";
+"Invalid migration confirmation" = "การยืนยันการย้ายข้อมูลไม่ถูกต้อง";
+"Keychain error" = "ข้อผิดพลาดของ Keychain";
+"Large file!" = "ไฟล์ขนาดใหญ่!";
+"Unknown database error: %@" = "ข้อผิดพลาดของฐานข้อมูลที่ไม่รู้จัก: %@";
+"Wrong database passphrase" = "รหัสผ่านฐานข้อมูลไม่ถูกต้อง";
+"Open the app to downgrade the database." = "เปิดแอปเพื่อย้อนเวอร์ชันฐานข้อมูล";
+"Please create a profile in the SimpleX app" = "โปรดสร้างโปรไฟล์ใน XauXat";
+"Database upgrade required" = "ต้องอัปเกรดฐานข้อมูล";
+"You can allow sharing in Your privacy / SimpleX Lock settings." = "อนุญาตการแชร์ได้ในการตั้งค่าล็อกแอป";
+"Sending a message takes longer than expected." = "การส่งข้อความใช้เวลานานกว่าที่คาดไว้";
+"Database downgrade required" = "ต้องย้อนเวอร์ชันฐานข้อมูล";
+"Open the app to upgrade the database." = "เปิดแอปเพื่ออัปเกรดฐานข้อมูล";
+"Selected chat preferences prohibit this message." = "การตั้งค่าแชทที่เลือกไม่อนุญาตข้อความนี้";
+"File error" = "ข้อผิดพลาดของไฟล์";
+
+/* Vault, invitation and privacy controls. */
+"Primary vault" = "ตู้นิรภัยหลัก";
+"Free includes 5 files. Remove files or use XauXat Plus to save more. You can still add text notes." = "ฟรี มีแฟ้ม5แฟ้ม ลบแฟ้มหรือใช้ XauXat Plus เพื่อประหยัดมากขึ้น คุณยังสามารถเพิ่มข้อความได้";
+"Vault file limit reached" = "ถึงขอบเขตของแฟ้มในวอลล์เปเปอร์";

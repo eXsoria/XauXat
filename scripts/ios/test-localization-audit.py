@@ -1,0 +1,35 @@
+"""Regression checks for the home screen and privacy-sensitive prompts."""
+
+import runpy
+import unittest
+from pathlib import Path
+
+audit = runpy.run_path(str(Path(__file__).with_name("audit-localizations.py")))
+ios = audit["IOS"]
+
+
+class LocalizationAudit(unittest.TestCase):
+    def test_custom_labels_and_notification_interpolations(self):
+        labels = {"Finishing…", "Finish", "Lock", "Registration failed: %@", "APNs token status: %@."}
+        discovered = audit["keys"]([ios / "Shared" / "Views"])
+        self.assertFalse(labels - discovered)
+        for path in ios.glob("*.lproj/Localizable.strings"):
+            if path.parent.stem != "en":
+                with self.subTest(locale=path.parent.stem):
+                    self.assertFalse(labels - audit["catalog"](path).keys())
+
+    def test_japanese_pin_advice(self):
+        strings = audit["catalog"](ios / "ja.lproj/Localizable.strings")
+        key = ("Short PINs are easy to guess. Use 12 digits with at least four different digits. "
+               "Avoid sequences, repeated patterns and your device PIN.")
+        self.assertIn("端末のPINは使用しないでください", strings[key])
+
+    def test_portuguese_deletion_windows(self):
+        strings = audit["catalog"](ios / "pt.lproj/Localizable.strings")
+        for key in ("Allow your contacts to irreversibly delete sent messages. (24 hours)",
+                    "Both you and your contact can irreversibly delete sent messages. (24 hours)"):
+            self.assertIn("24 horas", strings[key])
+
+
+if __name__ == "__main__":
+    unittest.main()

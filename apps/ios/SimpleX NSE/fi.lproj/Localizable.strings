@@ -5,3 +5,13 @@
   Created by EP on 30/07/2024.
   Copyright © 2024 SimpleX Chat. All rights reserved.
 */
+
+/* XauXat */
+"XauXat call" = "XauXat-puhelu";
+"new activity" = "uutta toimintaa";
+
+"%d new events" = "%d uutta tapahtumaa";
+"From %d chat(s)" = "%d keskustelusta";
+"From: %@" = "Lähettäjä: %@";
+"New events" = "Uudet tapahtumat";
+"New messages" = "Uudet viestit";
