@@ -184,6 +184,7 @@ struct ChatInfoView: View {
     @State var featuresAllowed: ContactFeaturesAllowed
     @State var currentFeaturesAllowed: ContactFeaturesAllowed
     var onSearch: () -> Void
+    var retentionQuery = ChatRetentionQuery()
     @State private var connectionStats: ConnectionStats? = nil
     @State private var customUserProfile: Profile? = nil
     @State private var connectionCode: String? = nil
@@ -305,7 +306,7 @@ struct ChatInfoView: View {
                     }
 
                     Section {
-                        ChatTTLOption(chat: chat, progressIndicator: $progressIndicator)
+                        ChatTTLOption(chat: chat, progressIndicator: $progressIndicator, retentionQuery: retentionQuery)
                     } footer: {
                         Text("Delete chat messages from your device.")
                     }
@@ -814,9 +815,58 @@ struct SubStatusRow: View {
     }
 }
 
+// Both the overflow sheet and the contact/group details retain the original
+// conversation search, independently of any member search in the details.
+struct ChatRetentionQuery {
+    var contentTag: MsgContentTag? = nil
+    var search = ""
+
+    static func canChange(historyDeleted: Bool, activeContact: Bool?, deleting: Bool) -> Bool {
+        !deleting && (!historyDeleted || activeContact == true)
+    }
+
+    @MainActor
+    func refreshAndShouldClearPreview(chatId: ChatId, items: ItemsModel) async -> Bool {
+        let loaded = await loadChat(chatId: chatId, im: items, contentTag: contentTag, search: search, clearItems: true)
+        // No matches is not evidence that the whole history is empty.
+        return loaded && contentTag == nil && search.isEmpty && items.reversedChatItems.isEmpty
+    }
+}
+
+struct ChatAutoDeleteSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @ObservedObject var chat: Chat
+    let retentionQuery: ChatRetentionQuery
+    @State private var changing = false
+
+    var body: some View {
+        NavigationView {
+            Form {
+                Section {
+                    ChatTTLOption(chat: chat, progressIndicator: $changing, retentionQuery: retentionQuery)
+                } footer: {
+                    Text("Delete chat messages from your device.")
+                }
+            }
+            .navigationTitle("Auto-delete")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                        .disabled(changing)
+                }
+            }
+            .overlay { if changing { ProgressView() } }
+        }
+        .navigationViewStyle(.stack)
+        .interactiveDismissDisabled(changing)
+    }
+}
+
 struct ChatTTLOption: View {
     @ObservedObject var chat: Chat
     @Binding var progressIndicator: Bool
+    var retentionQuery: ChatRetentionQuery
     @State private var currentChatItemTTL: ChatTTL = ChatTTL.userDefault(.seconds(0))
     @State private var chatItemTTL: ChatTTL = ChatTTL.chat(.seconds(0))
 
@@ -835,34 +885,56 @@ struct ChatTTLOption: View {
         .disabled(progressIndicator)
         .onChange(of: chatItemTTL) { ttl in
             if ttl == currentChatItemTTL { return }
+            let m = ChatModel.shared
+            let userID = m.currentUser?.userId
+            let scope = xauXatStorageScope()
+            // The confirmation may outlive this sheet after a notification or profile change.
+            @MainActor func current() -> Bool {
+                userID != nil && m.currentUser?.userId == userID && xauXatStorageScope() == scope
+                    && m.chatId == chat.id && m.getChat(chat.id) === chat
+                    && ChatRetentionQuery.canChange(
+                        historyDeleted: chat.chatInfo.chatDeleted,
+                        activeContact: chat.chatInfo.contact?.active,
+                        deleting: m.deletedChats.contains(chat.id)
+                    )
+            }
             setChatTTL(
                 ttl,
                 hasPreviousTTL: !currentChatItemTTL.neverExpires,
                 onCancel: { chatItemTTL = currentChatItemTTL }
             ) {
                 progressIndicator = true
-                Task {
-                    let m = ChatModel.shared
+                Task { @MainActor in
+                    defer { progressIndicator = false }
+                    guard current(), UIApplication.shared.applicationState == .active else {
+                        chatItemTTL = currentChatItemTTL
+                        return
+                    }
                     do {
                         try await setChatTTL(chatType: chat.chatInfo.chatType, id: chat.chatInfo.apiId, ttl)
-                        await loadChat(chat: chat, im: ItemsModel.shared, clearItems: true)
-                        await MainActor.run {
-                            progressIndicator = false
-                            currentChatItemTTL = chatItemTTL
-                            if ItemsModel.shared.reversedChatItems.isEmpty && m.chatId == chat.id,
-                               let chat = m.getChat(chat.id) {
-                                chat.chatItems = []
-                                m.replaceChat(chat.id, chat)
-                            }
+                        guard current() else { return }
+                        currentChatItemTTL = ttl
+                        // A history refresh can be interrupted. Keep the menu in sync with
+                        // the accepted setting even if the refresh cannot complete.
+                        switch chat.chatInfo {
+                        case var .direct(contact):
+                            contact.chatItemTTL = ttl.value
+                            chat.chatInfo = .direct(contact: contact)
+                        case let .group(group, groupScope):
+                            var updated = group
+                            updated.chatItemTTL = ttl.value
+                            chat.chatInfo = .group(groupInfo: updated, groupChatScope: groupScope)
+                        default: return
                         }
-                    }
-                    catch let error {
+                        if await retentionQuery.refreshAndShouldClearPreview(chatId: chat.id, items: ItemsModel.shared), current() {
+                            chat.chatItems = []
+                            m.replaceChat(chat.id, chat)
+                        }
+                    } catch {
                         logger.error("setChatTTL error \(responseError(error))")
-                        await loadChat(chat: chat, im: ItemsModel.shared, clearItems: true)
-                        await MainActor.run {
-                            chatItemTTL = currentChatItemTTL
-                            progressIndicator = false
-                        }
+                        guard current() else { return }
+                        chatItemTTL = currentChatItemTTL
+                        AlertManager.shared.showAlertMsg(title: "Could not change automatic deletion")
                     }
                 }
             }

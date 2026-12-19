@@ -131,8 +131,11 @@ var fetch: (ChatId, ChatPagination, String) async throws -> (Chat, NavigationInf
 }
 @MainActor
 func apiGetChat(chatId: ChatId, scope: GroupChatScope?, contentTag: MsgContentTag?, pagination: ChatPagination, search: String) async throws -> (Chat, NavigationInfo) {
-    try await fetch(chatId, pagination, search)
+    lastContentTag = contentTag
+    return try await fetch(chatId, pagination, search)
 }
+
+@MainActor private var lastContentTag: MsgContentTag?
 
 @main struct HistoryTests {
     @MainActor static func main() async {
@@ -152,6 +155,23 @@ func apiGetChat(chatId: ChatId, scope: GroupChatScope?, contentTag: MsgContentTa
         func response(_ id: String, _ items: [Int64]) -> (Chat, NavigationInfo) {
             (Chat(chatInfo: ChatInfo(id: id), chatItems: items.map { ChatItem(id: $0) }), NavigationInfo())
         }
+
+        expect(ChatRetentionQuery.canChange(historyDeleted: true, activeContact: true, deleting: false), "A cleared active contact can set a timer before sending again")
+        expect(!ChatRetentionQuery.canChange(historyDeleted: true, activeContact: false, deleting: false), "A removed contact stays unavailable")
+        expect(!ChatRetentionQuery.canChange(historyDeleted: false, activeContact: true, deleting: true), "Do not race deletion")
+        let filtered = reset()
+        fetch = { id, pagination, search in
+            guard case .last = pagination else { fatalError("Timer refresh lost the active filter") }
+            expect(search == "needle", "Timer refresh preserves the search text")
+            expect(lastContentTag == .image, "Timer refresh preserves the content type")
+            return response(id, [])
+        }
+        let query = ChatRetentionQuery(contentTag: .image, search: "needle")
+        let clearFiltered = await query.refreshAndShouldClearPreview(chatId: "a", items: filtered)
+        expect(!clearFiltered && filtered.messageLoadError == nil, "An empty search must not erase the conversation preview")
+        fetch = { id, _, _ in response(id, []) }
+        let clearEmpty = await ChatRetentionQuery().refreshAndShouldClearPreview(chatId: "a", items: filtered)
+        expect(clearEmpty, "A successful empty unfiltered refresh clears the stale preview")
 
         var im = reset()
         var attempts = 0
