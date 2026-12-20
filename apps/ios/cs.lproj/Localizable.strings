@@ -5401,6 +5401,7 @@ server test failure */
 "Set a separate PIN for hidden groups before changing the lock mode." = "Před změnou režimu zámku nastavte pro skryté skupiny samostatný PIN.";
 "Shared vaults" = "Sdílené trezory";
 "Shared vault" = "Sdílený trezor";
+"Alert me whenever a file is added to this vault" = "Upozornit mě při každém přidání souboru do trezoru";
 "Create shared vault" = "Vytvořit sdílený trezor";
 "Join shared vault" = "Připojit se ke sdílenému trezoru";
 "I understand" = "Rozumím";

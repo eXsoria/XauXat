@@ -164,6 +164,7 @@ final class XauXatConnectionRecoveryManager: ObservableObject {
     private var sessionRetry: (epoch: Int, context: Context)?
     private var unchangedPathUpdates = 0
     private var wifiPathUpdates = 0
+    private var cellularPathUpdates = 0
 
     private struct Flight {
         let id: UUID
@@ -804,13 +805,14 @@ final class XauXatConnectionRecoveryManager: ObservableObject {
 
     /// Only the latest settled generation may reconfigure/reconnect the core.
     func networkChanged(online: Bool, network: Network = .unknown, ipv6Only: Bool = false,
-                        matchingWiFiRoute: Bool = false) {
+                        matchingRoute: Bool = false) {
         // Preserve the startup and resume paths. With a running core, avoid
         // cancelling a probe, resetting send deadlines or replacing a scan
         // that is already waiting for its native summary.
-        if matchingWiFiRoute, online, network == .wifi, self.network == .wifi,
+        if matchingRoute, online, network == self.network, network == .wifi || network == .cellular,
            dependencies.sessionState() == .running {
-            wifiPathUpdates += 1
+            if network == .cellular { cellularPathUpdates += 1 }
+            else { wifiPathUpdates += 1 }
             if !networkSettling, !needsSubscriptionScan, !needsRouteRetry, !needsSessionRetry {
                 requestSubscriptionScan()
             }
@@ -908,7 +910,7 @@ final class XauXatConnectionRecoveryManager: ObservableObject {
         return "Connection recovery (current app process)\n"
             + "foreground=\(context.active) online=\(context.online) network=\(network.rawValue) profile_available=\(context.userId != nil) session=\(dependencies.sessionState().rawValue) recovery=\(state.rawValue) route_retry=\(needsRouteRetry)\n"
             + "outbound_pending=\(outboundPending) subscription_pending=\(subscriptionPending) direct_commands=\(directSends.count)\n"
-            + "session_retry=\(needsSessionRetry) unchanged_path_updates=\(unchangedPathUpdates) wifi_path_updates=\(wifiPathUpdates)\n"
+            + "session_retry=\(needsSessionRetry) unchanged_path_updates=\(unchangedPathUpdates) wifi_path_updates=\(wifiPathUpdates) cellular_path_updates=\(cellularPathUpdates)\n"
             + "subscription_scan=\(needsSubscriptionScan) relays=\(unverified ? "unverified" : relayStatus.rawValue)\n"
             + events.joined(separator: "\n")
     }

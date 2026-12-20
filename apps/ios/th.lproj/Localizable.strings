@@ -4771,6 +4771,7 @@ server test failure */
 "Set a separate PIN for hidden groups before changing the lock mode." = "ตั้ง PIN แยกสำหรับกลุ่มที่ซ่อนก่อนเปลี่ยนโหมดล็อก";
 "Shared vaults" = "คลังที่แชร์ทั้งหมด";
 "Shared vault" = "คลังที่แชร์";
+"Alert me whenever a file is added to this vault" = "แจ้งเตือนทุกครั้งที่มีการเพิ่มไฟล์ลงในคลังนี้";
 "Create shared vault" = "สร้างคลังที่แชร์";
 "Join shared vault" = "เข้าร่วมคลังที่แชร์";
 "I understand" = "เข้าใจแล้ว";

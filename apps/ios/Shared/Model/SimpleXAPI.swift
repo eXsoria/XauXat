@@ -133,6 +133,7 @@ func recoverXauXatSessionAfterAuthentication() -> Task<Void, Never>? {
         guard xauXatAppIsForeground(), model.contentViewAccessAuthenticated,
               model.currentUser?.userId == userId, xauXatStorageScope() == scope else { return }
         if xauXatRecoverySessionState() == .running {
+            resumePendingNotificationRegistration()
             Task { await refreshXauXatChatList() }
         }
         do { try await XauXatConnectionRecoveryManager.shared.reconnect(.all, reason: .foreground) }
@@ -212,7 +213,10 @@ extension XauXatConnectionRecoveryManager {
                 startChatAndActivate(ifAllowed: {
                     isCurrent() && isXauXatTorReady()
                         && xauXatRecoverySessionState() == .suspended
-                }) { continuation.resume() }
+                }) {
+                    resumePendingNotificationRegistration()
+                    continuation.resume()
+                }
             }
         },
         refreshChatList: { Task { await refreshXauXatChatList() } }
@@ -1308,12 +1312,57 @@ func apiRegisterToken(token: DeviceToken, notificationMode: NotificationsMode) a
     throw r.unexpected
 }
 
+// The native token query can wait for the agent during suspension. Never
+// occupy the main actor (or a cooperative executor thread) with that wait.
+private func readNotificationToken() async -> (DeviceToken?, NtfTknStatus?, NotificationsMode, String?)? {
+    await withCheckedContinuation { continuation in
+        DispatchQueue.global(qos: .utility).async {
+            guard isChatStoreOpen(), hasChatCtrl() else {
+                continuation.resume(returning: nil)
+                return
+            }
+            continuation.resume(returning: apiGetNtfToken())
+        }
+    }
+}
+
+@MainActor
+func refreshNotificationSettings() async {
+    let m = ChatModel.shared
+    let scope = xauXatStorageScope()
+    let intent = xauXatNotificationModeIntent()
+    guard xauXatAppIsForeground(), xauXatRecoverySessionState() == .running,
+          !m.notificationRegistrationInFlight, let result = await readNotificationToken(),
+          !Task.isCancelled, xauXatAppIsForeground(), xauXatRecoverySessionState() == .running,
+          scope == xauXatStorageScope(), intent == xauXatNotificationModeIntent(),
+          !m.notificationRegistrationInFlight else { return }
+    (m.savedToken, m.tokenStatus, m.notificationMode, m.notificationServer) = result
+}
+
+@MainActor
+func resumePendingNotificationRegistration() {
+    if ChatModel.shared.notificationRegistrationPending {
+        reconcileXauXatNotificationRegistration()
+    }
+}
+
 func reconcileXauXatNotificationRegistration(token: DeviceToken? = nil, retryAttempt: Int = 0) {
     Task { @MainActor in
         let m = ChatModel.shared
         if let token { m.deviceToken = token }
 
         guard m.chatRunning == true, !m.notificationRegistrationInFlight else { return }
+        let scope = xauXatStorageScope()
+        @MainActor func available() -> Bool {
+            guard scope == xauXatStorageScope(), m.chatRunning == true else { return false }
+            guard xauXatAppIsForeground(), xauXatRecoverySessionState() == .running else {
+                m.notificationRegistrationPending = true
+                return false
+            }
+            return true
+        }
+        guard available() else { return }
+        m.notificationRegistrationPending = false
         let mode = xauXatNotificationModeIntent() ?? m.notificationMode
         let currentToken = m.deviceToken ?? m.savedToken
         let tokenChanged = if let currentToken, let savedToken = m.savedToken {
@@ -1322,11 +1371,6 @@ func reconcileXauXatNotificationRegistration(token: DeviceToken? = nil, retryAtt
             currentToken != nil && m.savedToken == nil
         }
 
-        if mode != .off, m.tokenRegistered, !tokenChanged, let currentToken {
-            let (registeredToken, status, registeredMode, _) = apiGetNtfToken()
-            if registeredMode == mode, status?.workingToken == true,
-               registeredToken?.cmdString == currentToken.cmdString { return }
-        }
         if mode != .off && currentToken == nil {
             m.notificationMode = mode
             m.notificationRegistrationError = nil
@@ -1340,6 +1384,22 @@ func reconcileXauXatNotificationRegistration(token: DeviceToken? = nil, retryAtt
         }
 
         m.notificationRegistrationInFlight = true
+        defer { m.notificationRegistrationInFlight = false }
+        if mode != .off, m.tokenRegistered, !tokenChanged, let currentToken {
+            let result = await readNotificationToken()
+            guard available() else { return }
+            guard (xauXatNotificationModeIntent() ?? m.notificationMode) == mode,
+                  (m.deviceToken ?? m.savedToken)?.cmdString == currentToken.cmdString else {
+                reconcileXauXatNotificationRegistration()
+                return
+            }
+            guard let (registeredToken, status, registeredMode, _) = result else {
+                m.notificationRegistrationPending = true
+                return
+            }
+            if registeredMode == mode, status?.workingToken == true,
+               registeredToken?.cmdString == currentToken.cmdString { return }
+        }
         m.notificationRegistrationError = nil
         logger.debug("reconcileXauXatNotificationRegistration \(mode.rawValue), attempt \(retryAttempt + 1)")
 
@@ -1356,7 +1416,18 @@ func reconcileXauXatNotificationRegistration(token: DeviceToken? = nil, retryAtt
                 status = nil
             }
 
-            let (savedToken, actualStatus, actualMode, server) = apiGetNtfToken()
+            // Remember an accepted change even if suspension delays the
+            // readback. A later opt-out must still delete the accepted token.
+            guard scope == xauXatStorageScope(), m.chatRunning == true else { return }
+            m.savedToken = mode == .off ? nil : currentToken
+            m.tokenRegistered = false
+            guard available() else { return }
+            let result = await readNotificationToken()
+            guard available() else { return }
+            guard let (savedToken, actualStatus, actualMode, server) = result else {
+                m.notificationRegistrationPending = true
+                return
+            }
             m.savedToken = mode == .off ? nil : savedToken ?? currentToken
             m.tokenStatus = mode == .off ? .new : actualStatus ?? status
             let latestMode = xauXatNotificationModeIntent() ?? mode
@@ -1365,8 +1436,6 @@ func reconcileXauXatNotificationRegistration(token: DeviceToken? = nil, retryAtt
             m.tokenRegistered = mode != .off && actualMode == mode && actualStatus?.workingToken == true
                 && savedToken?.cmdString == currentToken?.cmdString
             m.reRegisterTknStatus = m.tokenRegistered ? nil : actualStatus ?? status
-            m.notificationRegistrationInFlight = false
-
             let latestToken = m.deviceToken ?? m.savedToken
             if latestMode != mode || (mode != .off && latestToken?.cmdString != currentToken?.cmdString) {
                 reconcileXauXatNotificationRegistration(token: m.deviceToken)
@@ -1376,10 +1445,10 @@ func reconcileXauXatNotificationRegistration(token: DeviceToken? = nil, retryAtt
                 scheduleXauXatNotificationRegistrationRetry(retryAttempt: retryAttempt + 1)
             }
         } catch {
+            guard available() else { return }
             logger.error("Notification registration failed")
             m.tokenRegistered = false
             m.notificationRegistrationError = NSLocalizedString("Check your private connection and try again.", comment: "notification registration")
-            m.notificationRegistrationInFlight = false
 
             let latestToken = m.deviceToken ?? m.savedToken
             if (xauXatNotificationModeIntent() ?? mode) != mode || latestToken?.cmdString != currentToken?.cmdString {
@@ -3541,7 +3610,7 @@ func processReceivedMsg(_ res: ChatEvent) async {
                     if cItem.isActiveReport {
                         m.increaseGroupReportsCounter(cInfo.id)
                     }
-                } else if cItem.isRcvNew && cInfo.ntfsEnabled(chatItem: cItem) && !xauXatIsChatHidden(cInfo.id) && !m.xauXatIsProtectedProfile(user.userId) {
+                } else if !cInfo.isSharedVault && cItem.isRcvNew && cInfo.ntfsEnabled(chatItem: cItem) && !xauXatIsChatHidden(cInfo.id) && !m.xauXatIsProtectedProfile(user.userId) {
                     m.increaseUnreadCounter(user: user)
                 }
             }
@@ -3587,7 +3656,7 @@ func processReceivedMsg(_ res: ChatEvent) async {
         if !active(user) {
             for item in items {
                 let d = item.deletedChatItem
-                if item.toChatItem == nil && d.chatItem.isRcvNew && d.chatInfo.ntfsEnabled(chatItem: d.chatItem) && !xauXatIsChatHidden(d.chatInfo.id) {
+                if item.toChatItem == nil && !d.chatInfo.isSharedVault && d.chatItem.isRcvNew && d.chatInfo.ntfsEnabled(chatItem: d.chatItem) && !xauXatIsChatHidden(d.chatInfo.id) {
                     await MainActor.run {
                         m.decreaseUnreadCounter(user: user)
                     }
@@ -4114,7 +4183,7 @@ func chatItemSimpleUpdate(_ user: any UserLike, _ aChatItem: AChatItem) async {
     let cItem = aChatItem.chatItem
     if active(user) {
         if await MainActor.run(body: { m.upsertChatItem(cInfo, cItem) }) {
-            if cItem.showNotification {
+            if !cInfo.isSharedVault && cItem.showNotification {
                 NtfManager.shared.notifyMessageReceived(user, cInfo, cItem)
             }
         }

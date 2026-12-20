@@ -188,6 +188,7 @@ final class ChatModel {
         try await subscriptionRecoveryChecksAtTheNativeDeadline()
         try await selectiveRecoveryChecksAgainAtTheNativeDeadline()
         try await networkRecoveryChecksFromReconnectTime()
+        try await cellularUpdatesPreserveResumeAndRelayDeadline()
         try await healthyAndUnrelatedSubscriptionEventsDoNotResetTor()
         try await subscriptionEventsSurviveTemporaryInactivity()
         try await globalAcknowledgementsRetainFailedSubscriptions()
@@ -702,6 +703,32 @@ final class ChatModel {
         try await until { selectiveAt != nil && f.manager.state == .idle }
         require(abs(selectiveAt! - globalAt! - 70) < 0.01, "Count the relay budget from the network reconnect, even without a native subscription event")
         require(f.commands == [.all, .relays([f.first])], "Recheck after reconnect and repair only the stalled relay")
+    }
+
+    static func cellularUpdatesPreserveResumeAndRelayDeadline() async throws {
+        let f = RecoveryFixture()
+        f.manager.networkChanged(online: true, network: .cellular)
+        try await until { f.commands == [.all] && f.manager.state != .reconnectingRelays }
+        f.manager.pause()
+        f.sessionState = .suspended
+        f.failed = [f.first]
+        f.connectingGrace = 30
+        f.manager.networkChanged(online: true, network: .cellular, matchingRoute: true)
+        try await until { f.commands.count == 2 && f.manager.diagnosticText.contains("subscription_scan=true") }
+        require(f.resumeCount == 1 && f.sessionState == .running && f.commands == [.all, .all],
+                "Matching cellular hints must not skip the initial resume of a suspended chat")
+        let resumed = f.clock
+        for elapsed in [16, 29, 30] {
+            f.clock = resumed + TimeInterval(elapsed)
+            f.manager.networkChanged(online: true, network: .cellular, matchingRoute: true)
+            try await f.manager.reconnect(.automatic, reason: .pendingWork)
+            if elapsed < 30 {
+                require(f.commands.count == 2, "Keep the connecting relay's original time budget")
+            }
+        }
+        require(f.commands == [.all, .all, .relays([f.first])],
+                "Repeated cellular updates must not delay selective repair of a stalled relay")
+        f.manager.pause()
     }
 
     static func subscriptionEventsSurviveTemporaryInactivity() async throws {

@@ -7865,6 +7865,7 @@ alert title */
 "Set a separate PIN for hidden groups before changing the lock mode." = "Lege vor dem Wechsel des Sperrmodus eine separate PIN für ausgeblendete Gruppen fest.";
 "Shared vaults" = "Geteilte Tresore";
 "Shared vault" = "Geteilter Tresor";
+"Alert me whenever a file is added to this vault" = "Benachrichtigen, wenn eine Datei zum Tresor hinzugefügt wird";
 "Create shared vault" = "Geteilten Tresor erstellen";
 "Join shared vault" = "Geteiltem Tresor beitreten";
 "I understand" = "Verstanden";

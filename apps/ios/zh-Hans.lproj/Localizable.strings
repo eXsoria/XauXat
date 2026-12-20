@@ -7793,6 +7793,7 @@ alert title */
 "Set a separate PIN for hidden groups before changing the lock mode." = "更改锁定模式前，请为隐藏群组设置单独的 PIN 码。";
 "Shared vaults" = "共享保险库列表";
 "Shared vault" = "共享保险库";
+"Alert me whenever a file is added to this vault" = "每次有文件添加到此保险库时通知我";
 "Create shared vault" = "创建共享保险库";
 "Join shared vault" = "加入共享保险库";
 "I understand" = "我已了解";

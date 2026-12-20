@@ -4867,6 +4867,7 @@ server test failure */
 "Set a separate PIN for hidden groups before changing the lock mode." = "Aseta piilotetuille ryhmille erillinen PIN-koodi ennen lukitustilan vaihtamista.";
 "Shared vaults" = "Jaetut holvit";
 "Shared vault" = "Jaettu holvi";
+"Alert me whenever a file is added to this vault" = "Ilmoita, kun tähän holviin lisätään tiedosto";
 "Create shared vault" = "Luo jaettu holvi";
 "Join shared vault" = "Liity jaettuun holviin";
 "I understand" = "Ymmärrän";

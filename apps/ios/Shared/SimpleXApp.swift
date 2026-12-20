@@ -281,6 +281,7 @@ struct XauXatApp: App {
             if configurationReconnected || startedMessaging { XauXatConnectionRecoveryManager.shared.configurationApplied() }
             XauXatConnectionRecoveryManager.shared.subscriptionsNeedRecovery()
             XauXatConnectionRecoveryManager.shared.resume()
+            resumePendingNotificationRegistration()
             if let ntfResponse = chatModel.notificationResponse {
                 chatModel.notificationResponse = nil
                 NtfManager.shared.processNotificationResponse(ntfResponse)

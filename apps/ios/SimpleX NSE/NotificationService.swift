@@ -24,7 +24,7 @@ let appSuspendingDelay: UInt64 = 2_500_000_000
 
 typealias SuspendSchedule = (delay: TimeInterval, timeout: Int)
 
-let nseSuspendSchedule: SuspendSchedule = (2, 4)
+private let receiptGrace: TimeInterval = 2
 
 let fastNSESuspendSchedule: SuspendSchedule = (1, 1)
 
@@ -79,8 +79,16 @@ public enum NSENotificationData {
         }
     }
 
+    var isVaultMessage: Bool {
+        if case let .messageReceived(_, chat, _) = self { return chat.isSharedVault }
+        return false
+    }
+
     @inline(__always)
     var xauXatShouldSuppress: Bool {
+        // The user may have muted the vault while this push was queued.
+        if case let .messageReceived(_, chat, item) = self, chat.isSharedVault,
+           !chat.ntfsEnabled(chatItem: item) { return true }
         let protectedProfile = switch self {
         case let .connectionEvent(user, _): user.hidden
         case let .contactConnected(user, _): (user as? User)?.hidden == true
@@ -118,6 +126,7 @@ public enum NSENotificationData {
 class NSEThreads {
     static let shared = NSEThreads()
     private let queue = DispatchQueue(label: "pt.exsoria.xauxat.notification-service.threads.lock")
+    let cleanupQueue = DispatchQueue(label: "pt.exsoria.xauxat.notification-service.cleanup", qos: .userInitiated)
     private var allThreads: Set<UUID> = []
     private var activeThreads: [(threadId: UUID, nse: NotificationService)] = []
     private var droppedNotifications: [(entityId: ChatId, ntf: NSENotificationData)] = []
@@ -134,12 +143,14 @@ class NSEThreads {
     }
 
     @inline(__always)
-    func startThread(_ t: UUID, _ service: NotificationService) {
+    func startThread(_ t: UUID, _ service: NotificationService) -> Bool {
         queue.sync {
             if allThreads.contains(t) {
                 activeThreads.append((t, service))
+                return true
             } else {
                 logger.warning("NotificationService: an extension instance expired before it started")
+                return false
             }
         }
     }
@@ -249,25 +260,19 @@ class NSEThreads {
     @inline(__always)
     func endThread(_ t: UUID) -> Bool {
         queue.sync {
-            let tActive: UUID? = if let index = activeThreads.firstIndex(where: { $0.0 == t }) {
-                activeThreads.remove(at: index).0
-            } else {
-                nil
-            }
-            let t = allThreads.remove(t)
-            if tActive != nil && activeThreads.isEmpty {
-                return true
-            }
-            if t != nil && allThreads.isEmpty {
-                NSEChatState.shared.set(.suspended)
-            }
-            return false
+            guard allThreads.remove(t) != nil else { return false }
+            activeThreads.removeAll { $0.threadId == t }
+            return allThreads.isEmpty
         }
+    }
+
+    func isLastActiveThread(_ t: UUID) -> Bool {
+        queue.sync { allThreads.count == 1 && activeThreads.contains { $0.threadId == t } }
     }
 
     @inline(__always)
     var noThreads: Bool {
-        allThreads.isEmpty
+        queue.sync { allThreads.isEmpty }
     }
 }
 
@@ -321,6 +326,8 @@ struct NotificationEntity {
 // Soon after notification service delivers the last notification it is either suspended or terminated.
 // Spec: spec/services/notifications.md#NotificationService
 class NotificationService: UNNotificationServiceExtension {
+    private let deliveryLock = NSLock()
+    private var waitingForReceipts = false
     var contentHandler: ((UNNotificationContent) -> Void)?
     // served as notification if no message attempts (msgBestAttemptNtf) could be produced
     var serviceBestAttemptNtf: UNMutableNotificationContent?
@@ -350,7 +357,8 @@ class NotificationService: UNNotificationServiceExtension {
 //                return;
 //            }
             setBadgeCount()
-            contentHandler(createAppStoppedNtf(badgeCount))
+            setServiceBestAttemptNtf(createAppStoppedNtf(badgeCount))
+            deliverBestAttemptNtf()
         case .suspended:
             setExpirationTimer()
             receiveNtfMessagesViaTor(request)
@@ -382,12 +390,10 @@ class NotificationService: UNNotificationServiceExtension {
                 if state.inactive && self.contentHandler != nil {
                     receiveNtfMessagesViaTor(request)
                 } else {
-                    contentHandler(receivedNtf)
+                    deliverBestAttemptNtf()
                 }
             }
-        case .active: contentHandler(receivedNtf)
-        case .activating: contentHandler(receivedNtf)
-        case .bgRefresh: contentHandler(receivedNtf)
+        case .active, .activating, .bgRefresh: deliverBestAttemptNtf()
         }
     }
 
@@ -473,8 +479,7 @@ class NotificationService: UNNotificationServiceExtension {
            appStateGroupDefault.get().inactive {
             // thread is added to activeThreads tracking set here - if thread started chat it needs to be suspended
             guard let t = threadId else { return }
-            NSEThreads.shared.startThread(t, self)
-            let dbStatus = startChat()
+            let dbStatus = startChat(t, self)
             // If database is opened successfully, get the list of connection entities (group members, contacts)
             // that are referenced in the encrypted notification metadata.
             if case .ok = dbStatus,
@@ -565,9 +570,11 @@ class NotificationService: UNNotificationServiceExtension {
     // Processes notifications received and postponed by the previous NSE instance
     func processDroppedNotifications(_ ntfEntity: NotificationEntity, _ expectedMsg: NtfMsgInfo) -> Bool {
         var completed = false
-        while !completed {
-            if let dropped = NSEThreads.shared.takeDroppedNtf(ntfEntity) {
-                completed = processReceivedNtf(ntfEntity, expectedMsg, dropped.ntf)
+        // Processing an event updates the dictionary's value, including the
+        // best alert and remaining attempts. Read it again for each replay.
+        while !completed, let current = notificationEntities[ntfEntity.entityId] {
+            if let dropped = NSEThreads.shared.takeDroppedNtf(current) {
+                completed = processReceivedNtf(current, expectedMsg, dropped.ntf)
             } else {
                 break
             }
@@ -627,7 +634,11 @@ class NotificationService: UNNotificationServiceExtension {
         } else if ntfEntity.ntfConn.user.showNotifications {
             // This is the notification event for the user with enabled notifications.
             logger.debug("NotificationService processNtf: setting best attempt")
-            if ntf.notificationEvent != nil {
+            if case .noNtf = ntf, ntfEntity.msgBestAttemptNtf.isVaultMessage {
+                // A later non-file event in the same batch should not erase a file alert.
+                return false
+            }
+            if ntf.notificationEvent != nil && !ntf.isVaultMessage {
                 setBadgeCount()
             }
             // If previous "best attempt" is not a call, or if the current notification is a call, replace best attempt.
@@ -663,42 +674,49 @@ class NotificationService: UNNotificationServiceExtension {
     }
 
     // Spec: spec/services/notifications.md#deliverBestAttemptNtf
-    private func deliverBestAttemptNtf(urgent: Bool = false) {
-        logger.debug("NotificationService.deliverBestAttemptNtf urgent: \(urgent) expectingMoreMessages: \(self.expectingMoreMessages)")
-        if let handler = contentHandler, urgent || !expectingMoreMessages {
-            if urgent {
-                contentHandler = nil
-            }
-            logger.debug("NotificationService.deliverBestAttemptNtf")
-            // stop processing other messages
-            for (key, _) in notificationEntities {
-                notificationEntities[key]?.shouldProcessNtf = false
-            }
-
-            let suspend: Bool
-            if let t = threadId {
-                threadId = nil
-                suspend = NSEThreads.shared.endThread(t) && NSEThreads.shared.noThreads
-            } else {
-                suspend = false
-            }
-            deliverCallkitOrNotification(urgent: urgent, suspend: suspend, handler: handler)
+    private func deliverBestAttemptNtf(urgent: Bool = false, graceElapsed: Bool = false) {
+        deliveryLock.lock()
+        guard let handler = contentHandler, let t = threadId,
+              urgent || (!expectingMoreMessages && (!waitingForReceipts || graceElapsed)) else {
+            deliveryLock.unlock()
+            return
         }
-    }
-
-    @inline(__always)
-    private func deliverCallkitOrNotification(urgent: Bool, suspend: Bool = false, handler: @escaping (UNNotificationContent) -> Void) {
         let callInv = notificationEntities.lazy.compactMap { entry -> RcvCallInvitation? in
             let notification = entry.value.msgBestAttemptNtf
             guard !notification.xauXatShouldSuppress else { return nil }
             return notification.callInvitation
         }.first
-        if callInv != nil && useCallKit() && xauXatNotificationFilteringEnabled {
+        let callKit = callInv != nil && useCallKit() && xauXatNotificationFilteringEnabled
+        // iOS may freeze the extension as soon as the last handler returns.
+        // Keep the receipt window BEFORE that handoff. Expiration can claim
+        // the handler early, and the delayed callback then becomes a no-op.
+        if !urgent, !graceElapsed, !callKit, isChatStoreOpen(), NSEThreads.shared.isLastActiveThread(t) {
+            waitingForReceipts = true
+            deliveryLock.unlock()
+            DispatchQueue.global().asyncAfter(deadline: .now() + receiptGrace) {
+                self.deliverBestAttemptNtf(graceElapsed: true)
+            }
+            return
+        }
+        contentHandler = nil
+        threadId = nil
+        deliveryLock.unlock()
+        for key in notificationEntities.keys {
+            notificationEntities[key]?.shouldProcessNtf = false
+        }
+        if NSEThreads.shared.endThread(t) {
+            // The extension can expire while startup, suspension or a native
+            // close is still in flight. One worker owns cleanup after timeout.
+            let cleanup = DispatchWorkItem { finishIdleNSE() }
+            NSEThreads.shared.cleanupQueue.async(execute: cleanup)
+            _ = cleanup.wait(timeout: .now() + (urgent ? 0.05 : 0.5))
+        } else if callKit {
             logger.debug("NotificationService.deliverCallkitOrNotification: will suspend, callkit")
             // suspending NSE even though there may be other notifications
             // to allow the app to process callkit call
             if urgent {
-                suspendChat(0)
+                // Do not block an expiring CallKit handoff on suspendLock.
+                DispatchQueue.global(qos: .userInitiated).async { suspendChat(0) }
                 deliverNotification(handler, callInv)
             } else {
                 // when not "urgent", suspending NSE with delay and delivering after the suspension
@@ -711,29 +729,14 @@ class NotificationService: UNNotificationServiceExtension {
                     }
                 }
             }
-        } else {
-            if suspend {
-                logger.debug("NotificationService.deliverCallkitOrNotification: will suspend")
-                if urgent {
-                    suspendChat(0)
-                } else {
-                    // suspension is delayed to allow chat core finalise any processing
-                    // (e.g., send delivery receipts)
-                    DispatchQueue.global().asyncAfter(deadline: .now() + nseSuspendSchedule.delay) {
-                        if NSEThreads.shared.noThreads {
-                            suspendChat(nseSuspendSchedule.timeout)
-                        }
-                    }
-                }
-            }
-            deliverNotification(handler, callInv)
+            return
         }
+        deliverNotification(handler, callInv)
     }
 
     private func deliverNotification(_ handler: @escaping (UNNotificationContent) -> Void, _ callInv: RcvCallInvitation?) {
         if let serviceNtf = serviceBestAttemptNtf {
             serviceBestAttemptNtf = nil
-            contentHandler = nil
             if let callInv {
                 if xauXatIsChatHidden(callInv.contact.id) || callInv.user.hidden || xauXatIsProfileProtected(callInv.user.userId) {
                     removeHiddenEventFromBadge()
@@ -768,7 +771,7 @@ class NotificationService: UNNotificationServiceExtension {
         // logger.debug("NotificationService prepareNotification for \(String(describing: conns))")
         let allNtfs = notificationEntities.compactMap { $0.value.msgBestAttemptNtf.notificationEvent }
         let ntfs = allNtfs.filter { !$0.xauXatShouldSuppress }
-        if !allNtfs.isEmpty && ntfs.isEmpty {
+        if ntfs.isEmpty && allNtfs.contains(where: { !$0.isVaultMessage }) {
             removeHiddenEventFromBadge()
         }
         let newMsgNtfs = ntfs.compactMap({ $0.newMsgNtf })
@@ -805,6 +808,14 @@ class NotificationService: UNNotificationServiceExtension {
     // unless it is a mention, a reply or some other high priority message marked for notification delivery.
     @inline(__always)
     private func createJointNtf(_ ntfs: [NSENotificationData]) -> UNMutableNotificationContent {
+        if ntfs.contains(where: \.isVaultMessage) {
+            return createNotification(
+                categoryIdentifier: ntfCategoryManyEvents,
+                title: NSLocalizedString("XauXat", comment: "private notification fallback title"),
+                body: NSLocalizedString("new activity", comment: "private notification fallback body"),
+                badgeCount: ntfs.allSatisfy(\.isVaultMessage) ? nil : badgeCount
+            )
+        }
         let previewMode = xauXatNtfPreviewMode
         logger.debug("NotificationService.createJointNtf ntfs: \(ntfs.count)")
         let (userId, chatsNames) = newMsgsChatsNames(ntfs)
@@ -923,10 +934,11 @@ var networkConfig: NetCfg = xauXatManagedTorConfig(getNetCfg(), socksProxy: "127
 // startChat uses semaphore startLock to ensure that only one didReceive thread can start chat controller
 // Subsequent calls to didReceive will be waiting on semaphore and won't start chat again, as it will be .active
     // Spec: spec/services/notifications.md#startChat-NSE
-func startChat() -> DBMigrationResult? {
+func startChat(_ thread: UUID, _ service: NotificationService) -> DBMigrationResult? {
     logger.debug("NotificationService: startChat")
     startLock.wait()
     defer { startLock.signal() }
+    guard NSEThreads.shared.startThread(thread, service) else { return nil }
     if xauXatStoragePromotionPending() { return .errorKeychain }
 
     // The main app can promote the decoy while this extension is suspended.
@@ -1028,22 +1040,41 @@ func activateChat() -> DBMigrationResult? {
     }
 }
 
-// suspendChat uses semaphore suspendLock to ensure that only one suspension can happen.
+// Serialize the last close with new requests and asynchronous suspension.
+// A zero-timeout suspension does not send a chatSuspended event.
+private func finishIdleNSE() {
+    startLock.wait()
+    defer { startLock.signal() }
+    suspendLock.wait()
+    defer { suspendLock.signal() }
+    // A new request may have arrived while either lock was held.
+    guard NSEThreads.shared.noThreads else { return }
+    let state = NSEChatState.shared.value
+    if state == .suspended && !isChatStoreOpen() { return }
+    if hasChatCtrl() {
+        if state.canSuspend || state == .suspending {
+            NSEChatState.shared.set(.suspending)
+            _ = apiSuspendChat(timeoutMicroseconds: 0)
+        }
+        if isChatStoreOpen() { chatCloseStore() }
+    }
+    NSEChatState.shared.set(.suspended)
+}
+
 func suspendChat(_ timeout: Int) {
     logger.debug("NotificationService: suspendChat")
+    suspendLock.wait()
+    defer { suspendLock.signal() }
     let state = NSEChatState.shared.value
     if !state.canSuspend {
         logger.error("NotificationService suspendChat called, current state: \(state.rawValue)")
     } else if hasChatCtrl() {
         // only suspend if we have chat controller to avoid crashes when suspension is
         // attempted when chat controller was not created
-        suspendLock.wait()
-        defer { suspendLock.signal() }
-
         NSEChatState.shared.set(.suspending)
         if apiSuspendChat(timeoutMicroseconds: timeout * 1000000) {
             logger.debug("NotificationService: suspendChat: after apiSuspendChat")
-            DispatchQueue.global().asyncAfter(deadline: .now() + Double(timeout) + 1, execute: chatSuspended)
+            DispatchQueue.global().asyncAfter(deadline: .now() + Double(timeout) + 1) { chatSuspended() }
         } else {
             NSEChatState.shared.set(state)
         }
@@ -1052,9 +1083,13 @@ func suspendChat(_ timeout: Int) {
 
 func chatSuspended() {
     logger.debug("NotificationService chatSuspended")
+    startLock.wait()
+    defer { startLock.signal() }
+    suspendLock.wait()
+    defer { suspendLock.signal() }
     if case .suspending = NSEChatState.shared.value {
-        NSEChatState.shared.set(.suspended)
         chatCloseStore()
+        NSEChatState.shared.set(.suspended)
         logger.debug("NotificationService chatSuspended: suspended")
     }
 }
@@ -1324,7 +1359,8 @@ func defaultBestAttemptNtf(_ ntfConn: NtfConn) -> NSENotificationData {
             ? .connectionEvent(user, connEntity)
             : .noNtf
         case let .rcvGroupMsgConnection(_, groupInfo, _):
-            groupInfo.chatSettings.enableNtfs == .all && !xauXatIsChatHidden(groupInfo.id)
+            // A connection event alone cannot establish that a file was added.
+            !groupInfo.isSharedVault && groupInfo.chatSettings.enableNtfs == .all && !xauXatIsChatHidden(groupInfo.id)
             ? .connectionEvent(user, connEntity)
             : .noNtf
         case let .userContactConnection(_, userContact):

@@ -167,6 +167,7 @@ jobs:
       - run: python3 scripts/ios/test-delivery-dots.py
       - run: python3 scripts/ios/test-relay-display.py
       - run: python3 scripts/ios/test-group-posting.py
+      - run: python3 scripts/ios/test-vault-file-alerts.py
       - run: bash scripts/ios/test-device-architectures.sh
 
   kill-switch:

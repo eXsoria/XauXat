@@ -7180,6 +7180,7 @@ alert title */
 "Set a separate PIN for hidden groups before changing the lock mode." = "Kilit modunu değiştirmeden önce gizli gruplar için ayrı bir PIN belirleyin.";
 "Shared vaults" = "Paylaşılan kasalar";
 "Shared vault" = "Paylaşılan kasa";
+"Alert me whenever a file is added to this vault" = "Bu kasaya her dosya eklendiğinde bana bildir";
 "Create shared vault" = "Paylaşılan kasa oluştur";
 "Join shared vault" = "Paylaşılan kasaya katıl";
 "I understand" = "Anladım";
