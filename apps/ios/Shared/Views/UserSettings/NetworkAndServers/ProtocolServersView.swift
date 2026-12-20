@@ -42,7 +42,7 @@ struct YourServersView: View {
     private func yourServersView() -> some View {
         let duplicateHosts = findDuplicateHosts(serverErrors)
         let duplicateRelayAddresses = findDuplicateRelayAddresses(serverErrors)
-        return List {
+        return XauXatSettingsList {
             if !userServers[operatorIndex].chatRelays.filter({ !$0.deleted }).isEmpty {
                 Section {
                     ForEach(bindingForChatRelays($userServers, operatorIndex)) { relay in
@@ -158,7 +158,7 @@ struct YourServersView: View {
                     NavigationLink(isActive: $newChatRelayNavLinkActive) {
                         NewChatRelayView(userServers: $userServers, serverErrors: $serverErrors, serverWarnings: $serverWarnings)
                             .navigationTitle("New chat relay")
-                            .navigationBarTitleDisplayMode(.large)
+                            .navigationBarTitleDisplayMode(.inline)
                             .modifier(ThemedBackground(grouped: true))
                     } label: {
                         EmptyView()
@@ -220,7 +220,7 @@ struct YourServersView: View {
             serverWarnings: $serverWarnings
         )
         .navigationTitle("New server")
-        .navigationBarTitleDisplayMode(.large)
+        .navigationBarTitleDisplayMode(.inline)
         .modifier(ThemedBackground(grouped: true))
     }
 
@@ -251,7 +251,7 @@ struct ProtocolServerViewLink: View {
             )
             .navigationBarTitle("\(proto) server")
             .modifier(ThemedBackground(grouped: true))
-            .navigationBarTitleDisplayMode(.large)
+            .navigationBarTitleDisplayMode(.inline)
         } label: {
             let address = parseServerAddress(server.server)
             HStack {

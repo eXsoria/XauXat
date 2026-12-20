@@ -73,7 +73,7 @@ struct UserAddressView: View {
     }
 
     private func userAddressView() -> some View {
-        List {
+        XauXatSettingsList {
             if let userAddress = chatModel.userAddress {
                 if onboarding {
                     onboardingAddressView(userAddress)
@@ -318,7 +318,7 @@ struct UserAddressView: View {
         NavigationLink {
             NewChatView(selection: .invite)
                 .navigationTitle("New chat")
-                .navigationBarTitleDisplayMode(.large)
+                .navigationBarTitleDisplayMode(.inline)
                 .modifier(ThemedBackground(grouped: true))
         } label: {
             Label("Create 1-time link", systemImage: "link.badge.plus")
@@ -408,7 +408,7 @@ struct UserAddressView: View {
         NavigationLink {
             UserAddressSettingsView(shareViaProfile: $shareViaProfile)
                 .navigationTitle("Address settings")
-                .navigationBarTitleDisplayMode(.large)
+                .navigationBarTitleDisplayMode(.inline)
                 .modifier(ThemedBackground(grouped: true))
         } label: {
             Text("Address settings")
@@ -631,7 +631,7 @@ struct UserAddressSettingsView: View {
     }
 
     private func userAddressSettingsView() -> some View {
-        List {
+        XauXatSettingsList {
             Section {
                 shareWithContactsButton()
                 autoAcceptToggle().disabled(settings.businessAddress)
@@ -811,7 +811,7 @@ struct SetSimplexDomainView: View {
     }
 
     var body: some View {
-        List {
+        XauXatSettingsList {
             Section {
                 if editing {
                     ZStack(alignment: .trailing) {
@@ -888,7 +888,7 @@ struct SetSimplexDomainView: View {
         }
         .modifier(ThemedBackground(grouped: true))
         .navigationTitle(title)
-        .navigationBarTitleDisplayMode(.large)
+        .navigationBarTitleDisplayMode(.inline)
         .onAppear {
             if editing {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { nameFocused = true }

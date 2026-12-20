@@ -156,7 +156,7 @@ struct ChatRelayView: View {
     }
 
     private func presetRelay() -> some View {
-        List {
+        XauXatSettingsList {
             Section(header: Text("Preset relay address").foregroundColor(theme.colors.secondary)) {
                 Text(relayToEdit.address)
                     .textSelection(.enabled)
@@ -169,7 +169,7 @@ struct ChatRelayView: View {
     }
 
     private func customRelay(validName: Bool, validAddress: Bool) -> some View {
-        List {
+        XauXatSettingsList {
             Section {
                 TextEditor(text: $relayToEdit.address)
                     .multilineTextAlignment(.leading)
@@ -259,7 +259,7 @@ struct ChatRelayViewLink: View {
             )
             .navigationBarTitle("Chat relay")
             .modifier(ThemedBackground(grouped: true))
-            .navigationBarTitleDisplayMode(.large)
+            .navigationBarTitleDisplayMode(.inline)
         } label: {
             HStack {
                 Group {
@@ -304,7 +304,7 @@ struct NewChatRelayView: View {
         let validName = validRelayName(relayToEdit.displayName)
         let validAddress = validRelayAddress(relayToEdit.address)
         ZStack {
-        List {
+        XauXatSettingsList {
             Section {
                 TextEditor(text: $relayToEdit.address)
                     .multilineTextAlignment(.leading)

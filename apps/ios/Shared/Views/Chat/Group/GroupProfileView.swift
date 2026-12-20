@@ -36,7 +36,7 @@ struct GroupProfileView: View {
     @FocusState private var focusDisplayName
 
     var body: some View {
-        List {
+        XauXatSettingsList {
             EditProfileImage(profileImage: $groupProfile.image, iconName: groupInfo.chatIconName, showChooseSource: $showChooseSource)
                 .if(!focusDisplayName) { $0.padding(.top) }
 
@@ -156,8 +156,7 @@ struct GroupProfileView: View {
             }
         }
         .navigationBarTitle(groupInfo.useRelays ? "Channel profile" : "Group profile")
-        .modifier(ThemedBackground(grouped: true))
-        .navigationBarTitleDisplayMode(focusDisplayName ? .inline : .large)
+        .navigationBarTitleDisplayMode(.inline)
     }
 
     private var canUpdateProfile: Bool {

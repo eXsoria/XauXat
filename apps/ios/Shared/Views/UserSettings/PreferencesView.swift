@@ -18,7 +18,7 @@ struct PreferencesView: View {
 
     var body: some View {
         VStack {
-            List {
+            XauXatSettingsList {
                 timedMessagesFeatureSection($preferences.timedMessages.allow, $preferences.timedMessages.ttl)
                 featureSection(.fullDelete, $preferences.fullDelete.allow)
                 featureSection(.reactions, $preferences.reactions.allow)

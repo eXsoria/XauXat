@@ -26,7 +26,7 @@ struct ChannelWebAccessView: View {
     }
 
     var body: some View {
-        List {
+        XauXatSettingsList {
             if let code = embedCode {
                 webpageInfo("Create a webpage to show your channel preview to visitors before they subscribe. Host it yourself or use any static hosting.")
 

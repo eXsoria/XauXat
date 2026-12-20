@@ -75,7 +75,7 @@ struct ProtocolServerView: View {
 
     private func presetServer() -> some View {
         return VStack {
-            List {
+            XauXatSettingsList {
                 Section(header: Text("Preset server address").foregroundColor(theme.colors.secondary)) {
                     Text(serverToEdit.server)
                         .textSelection(.enabled)
@@ -92,7 +92,7 @@ struct ProtocolServerView: View {
         VStack {
             let serverAddress = parseServerAddress(serverToEdit.server)
             let valid = serverAddress?.valid == true
-            List {
+            XauXatSettingsList {
                 Section {
                     TextEditor(text: $serverToEdit.server)
                         .multilineTextAlignment(.leading)

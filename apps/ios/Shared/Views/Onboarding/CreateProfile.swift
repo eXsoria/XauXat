@@ -44,7 +44,7 @@ struct CreateProfile: View {
     @State private var profileImage: String? = nil
 
     var body: some View {
-        List {
+        XauXatSettingsPage {
             Group {
                 HStack(spacing: 0) {
                     Spacer(minLength: 0)
@@ -77,11 +77,8 @@ struct CreateProfile: View {
                     #endif
                 }
             }
-            .listRowBackground(Color.clear)
-            .listRowSeparator(.hidden)
-            .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 0, trailing: 0))
 
-            Section {
+            XauXatSettingsSection {
                 ZStack(alignment: .leading) {
                     let name = displayName.trimmingCharacters(in: .whitespaces)
                     if name != mkValidName(name) {
@@ -97,57 +94,25 @@ struct CreateProfile: View {
                         .padding(.leading, 36)
                         .focused($focusDisplayName)
                 }
+                .xauXatSettingsField()
+                XauXatSettingsDivider()
                 ZStack(alignment: .leading) {
                     Image(systemName: "pencil").foregroundColor(theme.colors.secondary)
                     TextField("Bio", text: $profileBio)
                         .padding(.leading, 36)
                 }
-                Button(action: createProfile) {
-                    Text("Create profile")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(
-                            colorScheme == .dark
-                                ? Color(red: 23 / 255, green: 19 / 255, blue: 14 / 255)
-                                : Color.white
-                        )
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 52)
-                        .background(
-                            createButtonBackground,
-                            in: RoundedRectangle(cornerRadius: 15, style: .continuous)
-                        )
-                        .contentShape(
-                            RoundedRectangle(cornerRadius: 15, style: .continuous)
-                        )
-                }
-                .buttonStyle(.plain)
-                .disabled(!canCreateProfile(displayName) || !bioFitsLimit())
-                .opacity(
-                    canCreateProfile(displayName) && bioFitsLimit()
-                        ? 1
-                        : 0.45
-                )
-                .listRowBackground(Color.clear)
-                .listRowInsets(
-                    EdgeInsets(
-                        top: 14,
-                        leading: 0,
-                        bottom: 8,
-                        trailing: 0
-                    )
-                )
+                .xauXatSettingsField()
             } footer: {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Your profile is stored on your device and only shared with your contacts.")
-                }
-                .foregroundColor(theme.colors.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                Text("Your profile is stored on your device and only shared with your contacts.")
             }
-            .compactSectionSpacing()
+
+            XauXatPrimaryButton(
+                label: "Create profile",
+                enabled: canCreateProfile(displayName) && bioFitsLimit(),
+                action: createProfile
+            )
         }
         .navigationTitle("Create your profile")
-        .modifier(XauXatListBackgroundCompat(background: xauXatBackground))
-        .tint(xauXatAccent)
         .alert(item: $alert) { a in userProfileAlert(a, $displayName) }
         .confirmationDialog("Profile image", isPresented: $showChooseSource, titleVisibility: .visible) {
             Button("Take picture") {
@@ -172,24 +137,6 @@ struct CreateProfile: View {
                 focusDisplayName = true
             }
         }
-    }
-
-    private var xauXatBackground: Color {
-        colorScheme == .dark
-            ? Color.black
-            : Color(red: 244 / 255, green: 240 / 255, blue: 232 / 255)
-    }
-
-    private var xauXatAccent: Color {
-        colorScheme == .dark
-            ? Color(red: 222 / 255, green: 206 / 255, blue: 175 / 255)
-            : Color(red: 23 / 255, green: 19 / 255, blue: 14 / 255)
-    }
-
-    private var createButtonBackground: Color {
-        colorScheme == .dark
-            ? Color(red: 222 / 255, green: 206 / 255, blue: 175 / 255)
-            : Color(red: 23 / 255, green: 19 / 255, blue: 14 / 255)
     }
 
     private func bioFitsLimit() -> Bool {

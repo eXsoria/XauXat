@@ -104,7 +104,7 @@ struct GroupMemberInfoView: View {
     private func groupMemberInfoView() -> some View {
         ZStack {
             let member = groupMember.wrapped
-            List {
+            XauXatSettingsList {
                 groupMemberInfoHeader(member)
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
@@ -359,7 +359,6 @@ struct GroupMemberInfoView: View {
                 groupInfo = gI
             }
         }
-        .modifier(ThemedBackground(grouped: true))
     }
 
     func infoActionButtons(_ member: GroupMember) -> some View {

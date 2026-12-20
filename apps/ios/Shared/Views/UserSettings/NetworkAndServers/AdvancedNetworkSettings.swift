@@ -46,10 +46,10 @@ struct AdvancedNetworkSettings: View {
 
     var body: some View {
         VStack {
-            List {
+            XauXatSettingsList {
                 Section {
                     NavigationLink {
-                        List {
+                        XauXatSettingsList {
                             Section {
                                 SelectionListView(list: SMPProxyMode.values, selection: $netCfg.smpProxyMode) { mode in
                                     netCfg.smpProxyMode = mode
@@ -72,7 +72,7 @@ struct AdvancedNetworkSettings: View {
                     }
 
                     NavigationLink {
-                        List {
+                        XauXatSettingsList {
                             Section {
                                 SelectionListView(list: SMPProxyFallback.values, selection: $netCfg.smpProxyFallback) { mode in
                                     netCfg.smpProxyFallback = mode

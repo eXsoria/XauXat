@@ -71,7 +71,7 @@ struct AddGroupView: View {
     }
 
     func createGroupView() -> some View {
-        List {
+        XauXatSettingsList {
             Group {
                 HStack(spacing: 0) {
                     Spacer(minLength: 0)
@@ -177,7 +177,6 @@ struct AddGroupView: View {
                 await MainActor.run { profile.image = resized }
             }
         }
-        .modifier(ThemedBackground(grouped: true))
     }
 
     func groupNameTextField() -> some View {

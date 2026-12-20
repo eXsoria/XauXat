@@ -33,7 +33,7 @@ struct ContactConnectionInfo: View {
 
     var body: some View {
         NavigationView {
-            let v = List {
+            let v = XauXatSettingsList {
                 Group {
                     Text(contactConnection.initiated ? "You invited a contact" : "You accepted connection")
                         .font(.largeTitle)
@@ -224,7 +224,7 @@ private func oneTimeLinkLearnMoreButton() -> some View {
         AddContactLearnMore(showTitle: false)
             .navigationTitle("Invitation QR code")
             .modifier(ThemedBackground())
-            .navigationBarTitleDisplayMode(.large)
+            .navigationBarTitleDisplayMode(.inline)
     } label: {
         Label("Learn more", systemImage: "info.circle")
     }

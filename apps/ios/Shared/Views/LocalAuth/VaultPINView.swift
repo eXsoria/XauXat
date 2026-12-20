@@ -516,12 +516,13 @@ struct VaultLockOptions: View {
                         Spacer()
                         if method == current { Image(systemName: "checkmark") }
                     }
-                    .frame(minHeight: 44)
+                    .xauXatSettingsField()
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.borderless)
                 .disabled(method == current || !available(method))
                 .accessibilityAddTraits(method == current ? .isSelected : [])
+                if method != VaultLockMethod.allCases.last { XauXatSettingsDivider() }
             }
         }
         .alert("Use Face ID only?", isPresented: $confirmFaceID) {
@@ -558,7 +559,7 @@ struct VaultLockSection: View {
         }.sorted { $0.noteFolderId < $1.noteFolderId }
         // Never replace another folder’s credential when the primary one changes.
         let individual = record?.individual == true || vaults.count > 1
-        Section {
+        XauXatSettingsSection {
             if let vault = vaults.first {
                 Toggle("Set individually for each vault", isOn: Binding(
                     get: { individual },
@@ -569,26 +570,33 @@ struct VaultLockSection: View {
                     }
                 ))
                 .disabled(vaults.count > 1)
+                .xauXatSettingsField()
+                XauXatSettingsDivider()
                 if individual {
                     ForEach(vaults) { folder in
                         let saved = try? model.vaultRecord(folder)
                         DisclosureGroup {
                             VaultLockOptions(chatID: folder.id, individual: true)
                             if saved?.lock == .separatePIN {
+                                XauXatSettingsDivider()
                                 Button("Change vault PIN") { model.requestVaultPIN(folder.id, change: true) {} }
+                                .buttonStyle(XauXatSettingsActionStyle())
                             }
                         } label: {
                             Text(folder.vaultTitle(saved))
                         }
+                        .xauXatSettingsField()
                     }
                 } else {
                     VaultLockOptions(chatID: vault.id, individual: false)
                     if record?.lock == .separatePIN {
+                        XauXatSettingsDivider()
                         Button("Change vault PIN") { model.requestVaultPIN(vault.id, change: true) {} }
+                        .buttonStyle(XauXatSettingsActionStyle())
                     }
                 }
             } else {
-                Text("Vault unavailable")
+                Text("Vault unavailable").xauXatSettingsField()
             }
         } header: {
             Text("Vault lock")

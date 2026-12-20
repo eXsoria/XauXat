@@ -76,7 +76,7 @@ struct GroupChatInfoView: View {
                 .sorted { $0.wrapped.memberRole > $1.wrapped.memberRole }
 
             ZStack {
-                List {
+                XauXatSettingsList {
                     groupInfoHeader()
                         .listRowBackground(Color.clear)
 
@@ -284,7 +284,6 @@ struct GroupChatInfoView: View {
                         }
                     }
                 }
-                .modifier(ThemedBackground(grouped: true))
                 .navigationBarHidden(true)
                 .disabled(progressIndicator)
                 .opacity(progressIndicator ? 0.6 : 1)
@@ -696,7 +695,7 @@ struct GroupChatInfoView: View {
         return NavigationLink {
             ChannelWebAccessView(groupInfo: $groupInfo)
                 .navigationBarTitle(title)
-                .navigationBarTitleDisplayMode(.large)
+                .navigationBarTitleDisplayMode(.inline)
         } label: {
             Label(title, systemImage: "globe")
         }
@@ -715,7 +714,7 @@ struct GroupChatInfoView: View {
         )
         .navigationBarTitle(groupInfo.useRelays ? "Channel link" : "Group link")
         .modifier(ThemedBackground(grouped: true))
-        .navigationBarTitleDisplayMode(.large)
+        .navigationBarTitleDisplayMode(.inline)
     }
 
     private func channelMembersButton() -> some View {
@@ -724,7 +723,7 @@ struct GroupChatInfoView: View {
             ChannelMembersView(chat: chat, groupInfo: groupInfo)
                 .navigationTitle(label)
                 .modifier(ThemedBackground(grouped: true))
-                .navigationBarTitleDisplayMode(.large)
+                .navigationBarTitleDisplayMode(.inline)
         } label: {
             Label(label, systemImage: "person.2")
         }
@@ -735,7 +734,7 @@ struct GroupChatInfoView: View {
             ChannelRelaysView(chat: chat, groupInfo: groupInfo)
                 .navigationTitle("Chat relays")
                 .modifier(ThemedBackground(grouped: true))
-                .navigationBarTitleDisplayMode(.large)
+                .navigationBarTitleDisplayMode(.inline)
         } label: {
             Label("Chat relays", systemImage: "externaldrive.connected.to.line.below")
         }
@@ -778,7 +777,7 @@ struct GroupChatInfoView: View {
             MemberSupportView(groupInfo: groupInfo, scrollToItemId: $scrollToItemId)
                 .navigationBarTitle("Chats with members")
                 .modifier(ThemedBackground())
-                .navigationBarTitleDisplayMode(.large)
+                .navigationBarTitleDisplayMode(.inline)
         } label: {
             HStack {
                 Label(
@@ -848,7 +847,7 @@ struct GroupChatInfoView: View {
             )
             .navigationTitle("Welcome message")
             .modifier(ThemedBackground(grouped: true))
-            .navigationBarTitleDisplayMode(.large)
+            .navigationBarTitleDisplayMode(.inline)
         } label: {
             groupInfo.groupProfile.description == nil
                 ? Label("Add welcome message", systemImage: "plus.message")
@@ -1083,7 +1082,7 @@ struct GroupPreferencesButton: View {
             )
             .navigationBarTitle(label)
             .modifier(ThemedBackground(grouped: true))
-            .navigationBarTitleDisplayMode(.large)
+            .navigationBarTitleDisplayMode(.inline)
             .onDisappear {
                 let saveText = NSLocalizedString(
                     creatingGroup ? "Save"

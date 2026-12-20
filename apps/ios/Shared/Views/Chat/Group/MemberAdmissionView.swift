@@ -28,7 +28,7 @@ struct MemberAdmissionView: View {
     var body: some View {
         let saveText: LocalizedStringKey = creatingGroup ? "Save" : "Save and notify group members"
         VStack {
-            List {
+            XauXatSettingsList {
                 admissionSection(
                     NSLocalizedString("Review members", comment: "admission stage"),
                     NSLocalizedString("Review members before admitting (\"knocking\").", comment: "admission stage description"),

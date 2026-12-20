@@ -29,10 +29,10 @@ struct NotificationsView: View {
     }
 
     private func viewBody() -> some View {
-        List {
+        XauXatSettingsList {
             Section {
                 NavigationLink {
-                    List {
+                    XauXatSettingsList {
                         Section {
                             SelectionListView(list: NotificationsMode.values, selection: $notificationMode) { mode in
                                 if mode != .off && !xauXatNotificationServerConfigured {

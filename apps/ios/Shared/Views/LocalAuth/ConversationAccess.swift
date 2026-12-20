@@ -261,7 +261,41 @@ final class ConversationAccess {
     }
 }
 
+struct XauXatArchivePINOptions: View {
+    @Environment(\.colorScheme) private var colorScheme
+    let title: LocalizedStringKey
+    let hasAppPIN: Bool
+    let linked: Bool
+    let useAppPIN: () -> Void
+    let setManually: () -> Void
+    let close: () -> Void
+
+    var body: some View {
+        let palette = XauXatPalette(colorScheme)
+        XauXatSettingsOptionsPage(title: title, close: close) {
+            XauXatSettingsCard(palette: palette) {
+                Button(action: useAppPIN) {
+                    XauXatSettingsRow(palette: palette, symbol: "lock", title: "Use app PIN", selected: linked)
+                }
+                .disabled(!hasAppPIN || linked)
+                .accessibilityIdentifier("xauxat.archive.useAppPIN")
+                Button(action: setManually) {
+                    XauXatSettingsRow(palette: palette, symbol: "number", title: "Set a PIN manually", showSeparator: false)
+                }
+                .accessibilityIdentifier("xauxat.archive.manualPIN")
+            }
+            XauXatSettingsFooter {
+                Text("To open groups with the app PIN, tap the archive button in group search.")
+                Text("Create one PIN for all hidden groups in this profile. Three wrong attempts lock access for one hour.")
+                Text("Enter your hidden groups PIN in group search and tap Search. Notifications stay off while the group is hidden.")
+            }
+        }
+    }
+}
+
 private struct ConversationAccessView: View {
+    @Environment(\.colorScheme) private var colorScheme
+    private var palette: XauXatPalette { XauXatPalette(colorScheme) }
     let request: ConversationAccess
     private enum Step { case choosing, archiveOptions, hiddenPIN, appPIN, separatePIN, create, confirm(String), waiting, error(String) }
     @State private var step = Step.waiting
@@ -306,7 +340,8 @@ private struct ConversationAccessView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(uiColor: .systemBackground).ignoresSafeArea())
+        .background(palette.background.ignoresSafeArea())
+        .tint(palette.ivory)
         .onAppear {
             guard !started else { return }
             started = true
@@ -320,65 +355,51 @@ private struct ConversationAccessView: View {
     }
 
     private var archiveOptions: some View {
-        NavigationView {
-            List {
-                Section {
-                    Button {
-                        linkingArchive = true
-                        beginAppPIN()
-                    } label: { Label("Use app PIN", systemImage: "lock") }
-                    .disabled(vaultAppPIN(request.scope) == nil || request.archiveUsesAppPIN)
-                } footer: {
-                    Text("To open groups with the app PIN, tap the archive button in group search.")
-                }
-                Section {
-                    Button {
-                        if request.hiddenGroups == nil { authenticateOwner() }
-                        else { beginSeparatePIN() }
-                    } label: { Label("Set a PIN manually", systemImage: "number") }
-                } footer: {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("Create one PIN for all hidden groups in this profile. Three wrong attempts lock access for one hour.")
-                        Text("Enter your hidden groups PIN in group search and tap Search. Notifications stay off while the group is hidden.")
-                    }
-                }
-            }
-            .navigationTitle(request.action == .hide ? LocalizedStringKey("Hide group") : "Hidden groups PIN")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { request.close() } } }
-        }
-        .navigationViewStyle(.stack)
+        XauXatArchivePINOptions(
+            title: request.action == .hide ? "Hide group" : "Hidden groups PIN",
+            hasAppPIN: vaultAppPIN(request.scope) != nil,
+            linked: request.archiveUsesAppPIN,
+            useAppPIN: {
+                linkingArchive = true
+                beginAppPIN()
+            },
+            setManually: {
+                if request.hiddenGroups == nil { authenticateOwner() }
+                else { beginSeparatePIN() }
+            },
+            close: { request.close() }
+        )
     }
 
     private var choices: some View {
-        NavigationView {
-            List {
-                Section {
-                    Button { beginAppPIN() } label: { Label("Use app PIN", systemImage: "lock") }
-                        .disabled(vaultAppPIN(request.scope) == nil)
-                    Button { confirmFace = true } label: { Label("Use Face ID", systemImage: "faceid") }
-                        .disabled(VaultFaceID.context() == nil)
-                    Button {
-                        manualSetup = true
-                        authenticateOwner()
-                    } label: { Label("Set a PIN manually", systemImage: "number") }
-                } header: {
-                    Text("Choose how to unlock this conversation").textCase(nil)
-                } footer: {
-                    Text("The app PIN option requires App Lock in passcode mode. Face ID requires an enrolled face.")
+        XauXatSettingsOptionsPage(title: "Lock conversation", close: { request.close() }) {
+            XauXatSectionTitle("Choose how to unlock this conversation", palette: palette)
+            XauXatSettingsCard(palette: palette) {
+                Button { beginAppPIN() } label: {
+                    XauXatSettingsRow(palette: palette, symbol: "lock", title: "Use app PIN")
+                }
+                .disabled(vaultAppPIN(request.scope) == nil)
+                Button { confirmFace = true } label: {
+                    XauXatSettingsRow(palette: palette, symbol: "faceid", title: "Use Face ID")
+                }
+                .disabled(VaultFaceID.context() == nil)
+                Button {
+                    manualSetup = true
+                    authenticateOwner()
+                } label: {
+                    XauXatSettingsRow(palette: palette, symbol: "number", title: "Set a PIN manually", showSeparator: false)
                 }
             }
-            .navigationTitle("Lock conversation")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { request.close() } } }
-            .alert("Use Face ID only?", isPresented: $confirmFace) {
-                Button("Use Face ID") { faceID(existing: nil) }
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text("Changing Face ID may permanently lock this conversation. There is no PIN fallback.")
+            XauXatSettingsFooter {
+                Text("The app PIN option requires App Lock in passcode mode. Face ID requires an enrolled face.")
             }
         }
-        .navigationViewStyle(.stack)
+        .alert("Use Face ID only?", isPresented: $confirmFace) {
+            Button("Use Face ID") { faceID(existing: nil) }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Changing Face ID may permanently lock this conversation. There is no PIN fallback.")
+        }
     }
 
     private var title: LocalizedStringKey {

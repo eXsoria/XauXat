@@ -29,7 +29,7 @@ struct TagListView: View {
     var chatTagsIds: [Int64] { chat?.chatInfo.contact?.chatTags ?? chat?.chatInfo.groupInfo?.chatTags ?? [] }
     
     var body: some View {
-        List {
+        XauXatSettingsList {
             Section {
                 ForEach(chatTagsModel.userTags, id: \.id) { tag in
                     let text = tag.chatTagText
@@ -284,7 +284,7 @@ struct TagListEditor: View {
 
     var body: some View {
         VStack {
-            List {
+            XauXatSettingsList {
                 let isDuplicateEmojiOrName = chatTagsModel.userTags.contains { tag in
                     tag.chatTagId != tagId &&
                     ((newEmoji != nil && tag.chatTagEmoji == newEmoji) || tag.chatTagText == trimmedName)

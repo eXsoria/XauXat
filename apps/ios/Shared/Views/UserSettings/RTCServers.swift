@@ -22,7 +22,7 @@ struct RTCServers: View {
     @FocusState private var keyboardVisible: Bool
 
     var body: some View {
-        List {
+        XauXatSettingsList {
             Section {
                 Toggle("Configure ICE servers", isOn: $isUserRTCServersToggle)
                     .onChange(of: isUserRTCServersToggle) { _ in

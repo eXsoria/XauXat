@@ -305,7 +305,7 @@ struct SettingsView: View {
     }
 
     func settingsView() -> some View {
-        List {
+        XauXatSettingsList {
             Section(header: Text(verbatim: "").foregroundColor(theme.colors.secondary)) {
                 if UIApplication.shared.supportsAlternateIcons {
                     NavigationLink {
@@ -359,7 +359,7 @@ struct SettingsView: View {
                             }
                         }
                         .modifier(ThemedBackground(grouped: true))
-                        .navigationBarTitleDisplayMode(.large)
+                        .navigationBarTitleDisplayMode(.inline)
                 } label: {
                     settingsRow("tray.and.arrow.up", color: theme.colors.secondary) { Text("Migrate to another device") }
                 }
@@ -416,7 +416,7 @@ struct SettingsView: View {
 
     @ViewBuilder
     private var helpAndSupportView: some View {
-        List {
+        XauXatSettingsList {
             let user = chatModel.currentUser
             Section(header: Text("Help").foregroundColor(theme.colors.secondary)) {
                 if let user = user {
@@ -577,47 +577,13 @@ struct XauXatPlusView: View {
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject var plusEntitlements: XauXatPlusEntitlements
 
-    private var background: Color {
-        colorScheme == .dark
-            ? .black
-            : Color(red: 244 / 255, green: 240 / 255, blue: 232 / 255)
-    }
-
-    private var ink: Color {
-        colorScheme == .dark
-            ? Color(red: 244 / 255, green: 240 / 255, blue: 232 / 255)
-            : Color(red: 23 / 255, green: 19 / 255, blue: 14 / 255)
-    }
-
-    private var muted: Color {
-        colorScheme == .dark
-            ? Color(red: 158 / 255, green: 151 / 255, blue: 140 / 255)
-            : Color(red: 111 / 255, green: 104 / 255, blue: 94 / 255)
-    }
-
-    private var surface: Color {
-        colorScheme == .dark
-            ? Color(red: 24 / 255, green: 23 / 255, blue: 21 / 255)
-            : Color(red: 235 / 255, green: 229 / 255, blue: 217 / 255)
-    }
-
-    private var separator: Color {
-        colorScheme == .dark
-            ? Color.white.opacity(0.09)
-            : Color.black.opacity(0.10)
-    }
-
-    private var accent: Color {
-        colorScheme == .dark
-            ? Color(red: 222 / 255, green: 206 / 255, blue: 175 / 255)
-            : Color(red: 23 / 255, green: 19 / 255, blue: 14 / 255)
-    }
-
-    private var accentForeground: Color {
-        colorScheme == .dark
-            ? Color(red: 23 / 255, green: 19 / 255, blue: 14 / 255)
-            : Color(red: 244 / 255, green: 240 / 255, blue: 232 / 255)
-    }
+    private var palette: XauXatPalette { XauXatPalette(colorScheme) }
+    private var background: Color { palette.background }
+    private var ink: Color { palette.ink }
+    private var muted: Color { palette.muted }
+    private var separator: Color { palette.line }
+    private var accent: Color { palette.ivory }
+    private var accentForeground: Color { palette.ivoryInk }
 
     var body: some View {
         ZStack {
@@ -641,7 +607,7 @@ struct XauXatPlusView: View {
                             .foregroundStyle(ink)
 
                         Text("More privacy. More control.")
-                            .font(.system(size: 15, weight: .regular))
+                            .font(.system(size: 13, weight: .regular))
                             .foregroundStyle(muted)
                     }
                     .frame(maxWidth: .infinity)
@@ -650,7 +616,7 @@ struct XauXatPlusView: View {
 
                     // MARK: Plan
 
-                    VStack(spacing: 0) {
+                    XauXatSettingsCard(palette: palette) {
                         plusRow(
                             title: "Monthly plan",
                             value: plusEntitlements.displayPrice
@@ -663,21 +629,19 @@ struct XauXatPlusView: View {
 
                         HStack(alignment: .firstTextBaseline, spacing: 16) {
                             Text("Status")
-                                .font(.system(size: 16, weight: .medium))
+                                .font(.system(size: 14, weight: .regular))
                                 .foregroundStyle(ink)
 
                             Spacer(minLength: 12)
 
                             statusText
-                                .font(.system(size: 15, weight: .regular))
+                                .font(.system(size: 13, weight: .regular))
                                 .foregroundStyle(muted)
                                 .multilineTextAlignment(.trailing)
                         }
-                        .padding(.horizontal, 18)
-                        .frame(minHeight: 58)
+                        .padding(.horizontal, 16)
+                        .frame(minHeight: 59)
                     }
-                    .background(surface)
-                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                     .padding(.horizontal, 22)
 
                     Label("Shared vaults", systemImage: "person.2.fill")
@@ -807,17 +771,17 @@ struct XauXatPlusView: View {
     private func plusRow(title: LocalizedStringKey, value: String) -> some View {
         HStack(spacing: 16) {
             Text(title)
-                .font(.system(size: 16, weight: .medium))
+                .font(.system(size: 14, weight: .regular))
                 .foregroundStyle(ink)
 
             Spacer(minLength: 12)
 
             Text(value)
-                .font(.system(size: 15, weight: .regular))
+                .font(.system(size: 13, weight: .regular))
                 .foregroundStyle(muted)
         }
-        .padding(.horizontal, 18)
-        .frame(minHeight: 58)
+        .padding(.horizontal, 16)
+        .frame(minHeight: 59)
     }
 
     @ViewBuilder

@@ -63,8 +63,8 @@ struct UserProfile: View {
                             }
                         }
                     }
-                    .frame(minHeight: 44)
-                    .padding(.horizontal, 20)
+                    .frame(minHeight: 59)
+                    .padding(.horizontal, 16)
 
                     xauXatDivider
 
@@ -74,8 +74,8 @@ struct UserProfile: View {
                             text: $profile.fullName
                         )
                         .foregroundStyle(xauXatPrimary)
-                        .frame(minHeight: 44)
-                        .padding(.horizontal, 20)
+                        .frame(minHeight: 59)
+                        .padding(.horizontal, 16)
 
                         xauXatDivider
                     }
@@ -98,15 +98,15 @@ struct UserProfile: View {
                             }
                         }
                     }
-                    .frame(minHeight: 44)
-                    .padding(.horizontal, 20)
+                    .frame(minHeight: 59)
+                    .padding(.horizontal, 16)
 
                     xauXatDivider
 
                     NavigationLink {
                         ProfileDescriptionEditor(description: $description)
                             .navigationTitle("Description")
-                            .modifier(ThemedBackground(grouped: true))
+                            .navigationBarTitleDisplayMode(.inline)
                     } label: {
                         HStack {
                             Text(
@@ -128,28 +128,23 @@ struct UserProfile: View {
                                     xauXatSecondary.opacity(0.45)
                                 )
                         }
-                        .frame(minHeight: 44)
-                        .padding(.horizontal, 20)
+                        .frame(minHeight: 59)
+                        .padding(.horizontal, 16)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                 }
-                .background(
-                    xauXatSurface,
-                    in: RoundedRectangle(
-                        cornerRadius: 12,
-                        style: .continuous
-                    )
-                )
-                .padding(.horizontal, 20)
+                .font(.system(size: 14))
+                .background(xauXatSurface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .padding(.horizontal, 22)
 
                 Text(
                     "Your profile is stored on your device and shared only with your contacts. Relay servers cannot see your profile."
                 )
-                .font(.footnote)
+                .font(.caption2)
                 .foregroundStyle(xauXatSecondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 40)
+                .padding(.horizontal, 27)
                 .padding(.top, 8)
 
                 // MARK: Actions
@@ -166,8 +161,8 @@ struct UserProfile: View {
 
                             Spacer()
                         }
-                        .frame(minHeight: 44)
-                        .padding(.horizontal, 20)
+                        .frame(minHeight: 59)
+                        .padding(.horizontal, 16)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -186,21 +181,16 @@ struct UserProfile: View {
 
                             Spacer()
                         }
-                        .frame(minHeight: 44)
-                        .padding(.horizontal, 20)
+                        .frame(minHeight: 59)
+                        .padding(.horizontal, 16)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .disabled(!canSaveProfile)
                 }
-                .background(
-                    xauXatSurface,
-                    in: RoundedRectangle(
-                        cornerRadius: 12,
-                        style: .continuous
-                    )
-                )
-                .padding(.horizontal, 20)
+                .font(.system(size: 14))
+                .background(xauXatSurface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .padding(.horizontal, 22)
                 .padding(.top, 30)
 
                 Spacer(minLength: 40)
@@ -256,42 +246,13 @@ struct UserProfile: View {
         }
     }
 
-    private var xauXatDivider: some View {
-        Rectangle()
-            .fill(xauXatSecondary.opacity(0.18))
-            .frame(height: 0.5)
-            .padding(.leading, 20)
-    }
-
-    private var xauXatBackground: Color {
-        colorScheme == .dark
-            ? Color(red: 29 / 255, green: 29 / 255, blue: 30 / 255)
-            : Color(red: 244 / 255, green: 240 / 255, blue: 232 / 255)
-    }
-
-    private var xauXatSurface: Color {
-        colorScheme == .dark
-            ? Color(red: 44 / 255, green: 44 / 255, blue: 46 / 255)
-            : Color.white
-    }
-
-    private var xauXatPrimary: Color {
-        colorScheme == .dark
-            ? Color.white
-            : Color(red: 23 / 255, green: 19 / 255, blue: 14 / 255)
-    }
-
-    private var xauXatSecondary: Color {
-        colorScheme == .dark
-            ? Color(red: 139 / 255, green: 135 / 255, blue: 127 / 255)
-            : Color(red: 105 / 255, green: 97 / 255, blue: 88 / 255)
-    }
-
-    private var xauXatAccent: Color {
-        colorScheme == .dark
-            ? Color(red: 222 / 255, green: 206 / 255, blue: 175 / 255)
-            : Color(red: 23 / 255, green: 19 / 255, blue: 14 / 255)
-    }
+    private var palette: XauXatPalette { XauXatPalette(colorScheme) }
+    private var xauXatDivider: some View { XauXatSettingsDivider().padding(.leading, 16) }
+    private var xauXatBackground: Color { palette.background }
+    private var xauXatSurface: Color { palette.surface }
+    private var xauXatPrimary: Color { palette.ink }
+    private var xauXatSecondary: Color { palette.muted }
+    private var xauXatAccent: Color { palette.ivory }
 
     private var resetDisabled: Bool {
         currentProfileHash == profile.hashValue &&
@@ -386,19 +347,8 @@ struct EditProfileImage: View {
     @EnvironmentObject var theme: AppTheme
     @AppStorage(DEFAULT_PROFILE_IMAGE_CORNER_RADIUS) private var radius = defaultProfileImageCorner
 
-    private var xauXatImageControlColor: Color {
-        colorScheme == .dark
-            ? Color(
-                red: 222 / 255,
-                green: 206 / 255,
-                blue: 175 / 255
-            )
-            : Color(
-                red: 23 / 255,
-                green: 19 / 255,
-                blue: 14 / 255
-            )
-    }
+    private var xauXatImageControlColor: Color { XauXatPalette(colorScheme).ivory }
+
     @Binding var profileImage: String?
     var iconName: String
     @Binding var showChooseSource: Bool
@@ -482,42 +432,14 @@ struct ProfileDescriptionEditor: View {
     @Binding var description: String
     @FocusState private var keyboardVisible: Bool
 
-    private var background: Color {
-        colorScheme == .dark
-            ? Color.black
-            : Color(red: 244 / 255, green: 240 / 255, blue: 232 / 255)
-    }
-
-    private var surface: Color {
-        colorScheme == .dark
-            ? Color(red: 29 / 255, green: 29 / 255, blue: 30 / 255)
-            : Color.white
-    }
-
-    private var primary: Color {
-        colorScheme == .dark
-            ? Color.white
-            : Color(red: 23 / 255, green: 19 / 255, blue: 14 / 255)
-    }
-
-    private var secondary: Color {
-        colorScheme == .dark
-            ? Color(red: 139 / 255, green: 135 / 255, blue: 127 / 255)
-            : Color(red: 105 / 255, green: 97 / 255, blue: 88 / 255)
-    }
-
-    private var accent: Color {
-        colorScheme == .dark
-            ? Color(red: 222 / 255, green: 206 / 255, blue: 175 / 255)
-            : Color(red: 23 / 255, green: 19 / 255, blue: 14 / 255)
-    }
+    private var palette: XauXatPalette { XauXatPalette(colorScheme) }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
                 Text("DESCRIPTION")
                     .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(secondary)
+                    .foregroundStyle(palette.muted)
                     .padding(.leading, 4)
 
                 Group {
@@ -533,7 +455,7 @@ struct ProfileDescriptionEditor: View {
                         ZStack(alignment: .topLeading) {
                             if description.isEmpty {
                                 Text("Enter description (optional)")
-                                    .foregroundStyle(secondary)
+                                    .foregroundStyle(palette.muted)
                                     .padding(.horizontal, 5)
                                     .padding(.vertical, 8)
                             }
@@ -545,22 +467,22 @@ struct ProfileDescriptionEditor: View {
                         }
                     }
                 }
-                .font(.system(size: 16))
-                .foregroundStyle(primary)
-                .tint(accent)
+                .font(.system(size: 14))
+                .foregroundStyle(palette.ink)
+                .tint(palette.ivory)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 14)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(
-                    surface,
-                    in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    palette.surface,
+                    in: RoundedRectangle(cornerRadius: 22, style: .continuous)
                 )
             }
             .padding(.horizontal, 22)
             .padding(.top, 18)
         }
-        .background(background.ignoresSafeArea())
-        .tint(accent)
+        .background(palette.background.ignoresSafeArea())
+        .tint(palette.ivory)
         .onAppear {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
                 keyboardVisible = true

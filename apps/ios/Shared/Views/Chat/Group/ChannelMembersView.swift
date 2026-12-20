@@ -27,7 +27,7 @@ struct ChannelMembersView: View {
         let subscriberCount = groupInfo.groupSummary.publicMemberCount ?? Int64(members.count + 1)
         let s = searchText.trimmingCharacters(in: .whitespaces).localizedLowercase
         if groupInfo.isOwner {
-            List {
+            XauXatSettingsList {
                 Section(header: Text(subscriberCountStr(subscriberCount)).foregroundColor(theme.colors.secondary)) {
                     searchFieldView(text: $searchText, focussed: $searchFocussed, theme.colors.onBackground, theme.colors.secondary)
                         .padding(.leading, 8)
@@ -43,7 +43,7 @@ struct ChannelMembersView: View {
             let contributorCount = contributors.count + (groupInfo.membership.memberRole >= .member ? 1 : 0)
             let withContributors = contributors.contains { $0.wrapped.memberRole < .owner }
                 || groupInfo.membership.memberRole >= .member
-            List {
+            XauXatSettingsList {
                 Section(header: Text(ownersContributorsCountStr(contributorCount, withContributors: withContributors)).foregroundColor(theme.colors.secondary)) {
                     searchFieldView(text: $searchText, focussed: $searchFocussed, theme.colors.onBackground, theme.colors.secondary)
                         .padding(.leading, 8)

@@ -22,7 +22,7 @@ struct AddGroupRelayView: View {
 
     var body: some View {
         NavigationView {
-            List {
+            XauXatSettingsList {
                 if isLoading {
                     Section {
                         ProgressView()

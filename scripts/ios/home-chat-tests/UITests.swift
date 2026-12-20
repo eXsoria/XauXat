@@ -12,6 +12,36 @@ final class HomeChatTests: XCTestCase {
     private var row: XCUIElement { app.buttons["xauxat.chat.@7"] }
     private var result: XCUIElement { app.staticTexts["delete.result"] }
 
+    func testArchivePINSettings() {
+        for (flags, button, expected) in [
+            (["archive-options"], "xauxat.archive.useAppPIN", "app"),
+            (["archive-options", "dark", "linked"], "xauxat.archive.manualPIN", "manual"),
+            (["archive-options", "no-app-pin"], "xauxat.settings.back", "close")
+        ] {
+            app.launchArguments += flags
+            app.launch()
+            let appPIN = app.buttons["xauxat.archive.useAppPIN"]
+            let manual = app.buttons["xauxat.archive.manualPIN"]
+            XCTAssertTrue(appPIN.waitForExistence(timeout: 5))
+            XCTAssertTrue(manual.exists)
+            XCTAssertTrue(app.navigationBars["Hidden groups PIN"].exists)
+            XCTAssertEqual(appPIN.isEnabled, expected == "app")
+            XCTAssertTrue(manual.isEnabled)
+            XCTAssertEqual(appPIN.frame.minX, manual.frame.minX, accuracy: 1)
+            XCTAssertEqual(appPIN.frame.maxY, manual.frame.minY, accuracy: 2)
+            XCTAssertGreaterThanOrEqual(appPIN.frame.height, 58)
+            let shot = XCTAttachment(screenshot: app.screenshot())
+            shot.name = flags.joined(separator: "-")
+            shot.lifetime = .keepAlways
+            add(shot)
+            app.buttons[button].tap()
+            XCTAssertTrue(app.staticTexts["archive.result"].waitForExistence(timeout: 5))
+            XCTAssertEqual(app.staticTexts["archive.result"].label, expected)
+            app.terminate()
+            app.launchArguments.removeLast(flags.count)
+        }
+    }
+
     private func swipeAction(_ action: String, on chatID: String = "@7") -> XCUIElement {
         app.buttons["xauxat.chatAction.\(action).\(chatID)"]
     }

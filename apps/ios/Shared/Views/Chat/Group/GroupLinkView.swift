@@ -94,7 +94,7 @@ struct GroupLinkView: View {
     }
 
     private func groupLinkView() -> some View {
-        List {
+        XauXatSettingsList {
             Group {
                 if showTitle {
                     Text(isChannel ? "Channel link" : "Group link")

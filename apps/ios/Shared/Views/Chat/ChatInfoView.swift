@@ -213,7 +213,7 @@ struct ChatInfoView: View {
     var body: some View {
         NavigationView {
             ZStack {
-                List {
+                XauXatSettingsList {
                     contactInfoHeader()
                         .listRowBackground(Color.clear)
                         .contentShape(Rectangle())
@@ -390,7 +390,6 @@ struct ChatInfoView: View {
                         }
                     }
                 }
-                .modifier(ThemedBackground(grouped: true))
                 .navigationBarHidden(true)
                 .disabled(progressIndicator)
                 .opacity(progressIndicator ? 0.6 : 1)
@@ -591,7 +590,7 @@ struct ChatInfoView: View {
             )
             .navigationBarTitle("Contact preferences")
             .modifier(ThemedBackground(grouped: true))
-            .navigationBarTitleDisplayMode(.large)
+            .navigationBarTitleDisplayMode(.inline)
         } label: {
             Label("Contact preferences", systemImage: "switch.2")
         }
@@ -852,22 +851,21 @@ struct ChatAutoDeleteSheet: View {
 
     private var timer: some View {
         NavigationView {
-            VStack(spacing: 8) {
-                Text("Delete messages after")
-                    .font(.headline)
-                Picker("Delete messages after", selection: $selection) {
-                    ForEach(choices) { option in
-                        Text(option.text).tag(option)
+            XauXatSettingsPage {
+                XauXatSettingsSection {
+                    Picker("Delete messages after", selection: $selection) {
+                        ForEach(choices) { option in
+                            Text(option.text).tag(option)
+                        }
                     }
+                    .labelsHidden()
+                    .pickerStyle(.wheel)
+                    .disabled(changing)
+                } header: {
+                    Text("Delete messages after")
+                } footer: {
+                    Text("Delete chat messages from your device.")
                 }
-                .labelsHidden()
-                .pickerStyle(.wheel)
-                .disabled(changing)
-                Text("Delete chat messages from your device.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal)
             }
             .navigationTitle("Auto-delete")
             .navigationBarTitleDisplayMode(.inline)
@@ -1510,7 +1508,7 @@ struct DeleteActiveContactDialog: View {
 
     var body: some View {
         NavigationView {
-            List {
+            XauXatSettingsList {
                 Section {
                     Toggle("Keep conversation", isOn: $keepConversation)
 

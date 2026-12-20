@@ -652,7 +652,7 @@ private struct XauXatRealtimeVoiceMaskingView: View {
 
     var body: some View {
         NavigationView {
-            Form {
+            XauXatSettingsList(isForm: true) {
                 Section {
                     Toggle("Stealth", isOn: Binding(
                         get: { voiceMasking.llvcEnabled },

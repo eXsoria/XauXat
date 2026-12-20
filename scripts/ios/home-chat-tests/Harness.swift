@@ -303,7 +303,9 @@ func clearChat(_ chat: Chat) async {
 
     var body: some Scene {
         WindowGroup {
-            if ProcessInfo.processInfo.arguments.contains("tab-navigation") {
+            if ProcessInfo.processInfo.arguments.contains("archive-options") {
+                ArchiveOptionsFixture()
+            } else if ProcessInfo.processInfo.arguments.contains("tab-navigation") {
                 NavigationFixture()
             } else {
                 chatFixture
@@ -388,5 +390,26 @@ private struct NavigationFixture: View {
             .background(XauXatPalette(scheme).background.ignoresSafeArea())
         }
         .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("dark-bar") ? .dark : .light)
+    }
+}
+
+private struct ArchiveOptionsFixture: View {
+    @State private var result: String?
+    private let args = ProcessInfo.processInfo.arguments
+
+    var body: some View {
+        if let result {
+            Text(result).accessibilityIdentifier("archive.result")
+        } else {
+            XauXatArchivePINOptions(
+                title: "Hidden groups PIN",
+                hasAppPIN: !args.contains("no-app-pin"),
+                linked: args.contains("linked"),
+                useAppPIN: { result = "app" },
+                setManually: { result = "manual" },
+                close: { result = "close" }
+            )
+            .preferredColorScheme(args.contains("dark") ? .dark : .light)
+        }
     }
 }

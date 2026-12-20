@@ -238,6 +238,7 @@
 		A11E000233D1000100000002 /* EmbeddedTorManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11E000133D1000100000001 /* EmbeddedTorManager.swift */; };
 		A11E020233D1000100000002 /* XauXatDirectCallTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11E020133D1000100000001 /* XauXatDirectCallTest.swift */; };
 		A11E000433D2000100000004 /* XauXatHomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11E000333D2000100000003 /* XauXatHomeView.swift */; };
+		F481DD03CF304558B5C9B384 /* XauXatSettingsStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E75F74085804BA2BD6CE144 /* XauXatSettingsStyle.swift */; };
 		A11E000533D2000200000005 /* XauXatRealtimeAudioDevice.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11E000433D2000200000004 /* XauXatRealtimeAudioDevice.swift */; };
 		A11E000B33D200020000000B /* LLVC-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = A11E000A33D200020000000A /* LLVC-LICENSE.txt */; };
 		A11E000933D2000200000009 /* XauXatLLVC.mlpackage in Resources */ = {isa = PBXBuildFile; fileRef = A11E000833D2000200000008 /* XauXatLLVC.mlpackage */; };
@@ -656,6 +657,7 @@
 		A11E000133D1000100000001 /* EmbeddedTorManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmbeddedTorManager.swift; sourceTree = "<group>"; };
 		A11E020133D1000100000001 /* XauXatDirectCallTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XauXatDirectCallTest.swift; sourceTree = "<group>"; };
 		A11E000333D2000100000003 /* XauXatHomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XauXatHomeView.swift; sourceTree = "<group>"; };
+		0E75F74085804BA2BD6CE144 /* XauXatSettingsStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XauXatSettingsStyle.swift; sourceTree = "<group>"; };
 		A11E000433D2000200000004 /* XauXatRealtimeAudioDevice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XauXatRealtimeAudioDevice.swift; sourceTree = "<group>"; };
 		A11E000A33D200020000000A /* LLVC-LICENSE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "LLVC-LICENSE.txt"; sourceTree = "<group>"; };
 		A11E000833D2000200000008 /* XauXatLLVC.mlpackage */ = {isa = PBXFileReference; lastKnownFileType = folder.mlpackage; path = XauXatLLVC.mlpackage; sourceTree = "<group>"; };
@@ -853,6 +855,7 @@
 			isa = PBXGroup;
 			children = (
 				A11E000333D2000100000003 /* XauXatHomeView.swift */,
+				0E75F74085804BA2BD6CE144 /* XauXatSettingsStyle.swift */,
 				B76E6C2F2C5C41C300EC11AA /* Contacts */,
 				5CB0BA8C282711BC00B3292C /* Onboarding */,
 				3C714775281C080100CB4D4B /* Call */,
@@ -1709,6 +1712,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A11E000433D2000100000004 /* XauXatHomeView.swift in Sources */,
+				F481DD03CF304558B5C9B384 /* XauXatSettingsStyle.swift in Sources */,
 				A11E000233D1000100000002 /* EmbeddedTorManager.swift in Sources */,
 			A11E020233D1000100000002 /* XauXatDirectCallTest.swift in Sources */,
 				A11E005233D7000100000052 /* XauXatConnectionRecoveryManager.swift in Sources */,

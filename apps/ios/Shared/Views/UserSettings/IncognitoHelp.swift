@@ -10,7 +10,7 @@ import SwiftUI
 
 struct IncognitoHelp: View {
     var body: some View {
-        List {
+        XauXatSettingsList {
             Text("Incognito mode")
                 .font(.largeTitle)
                 .bold()

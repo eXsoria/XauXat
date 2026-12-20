@@ -40,50 +40,6 @@ private enum XauXatTab: String, CaseIterable, Identifiable {
     }
 }
 
-private struct XauXatPalette {
-    let selectedTab = Color(0xFF917140)
-    let unselectedTabIcon = Color(0xFFDDD4C5)
-    let background: Color
-    let surface: Color
-    let raised: Color
-    let ink: Color
-    let muted: Color
-    let faint: Color
-    let line: Color
-    let ivory: Color
-    let ivoryInk: Color
-    let danger: Color
-    let success: Color
-
-    init(_ scheme: ColorScheme) {
-        if scheme == .dark {
-            background = xauXatDarkBackground
-            surface = Color(0xFF1C1812)
-            raised = Color(0xFF252018)
-            ink = Color(red: 244 / 255, green: 240 / 255, blue: 232 / 255)
-            muted = Color(red: 139 / 255, green: 135 / 255, blue: 127 / 255)
-            faint = Color(red: 74 / 255, green: 72 / 255, blue: 67 / 255)
-            line = Color(red: 37 / 255, green: 35 / 255, blue: 31 / 255)
-            ivory = Color(red: 222 / 255, green: 206 / 255, blue: 175 / 255)
-            ivoryInk = Color(red: 23 / 255, green: 19 / 255, blue: 14 / 255)
-            danger = Color(red: 239 / 255, green: 89 / 255, blue: 89 / 255)
-            success = Color(red: 116 / 255, green: 179 / 255, blue: 122 / 255)
-        } else {
-            background = Color(red: 244 / 255, green: 240 / 255, blue: 232 / 255)
-            surface = Color(red: 234 / 255, green: 227 / 255, blue: 215 / 255)
-            raised = Color(red: 221 / 255, green: 212 / 255, blue: 198 / 255)
-            ink = Color(red: 23 / 255, green: 19 / 255, blue: 14 / 255)
-            muted = Color(red: 105 / 255, green: 97 / 255, blue: 88 / 255)
-            faint = Color(red: 148 / 255, green: 139 / 255, blue: 128 / 255)
-            line = Color(red: 207 / 255, green: 196 / 255, blue: 180 / 255)
-            ivory = Color(red: 23 / 255, green: 19 / 255, blue: 14 / 255)
-            ivoryInk = Color(red: 244 / 255, green: 240 / 255, blue: 232 / 255)
-            danger = Color(red: 184 / 255, green: 41 / 255, blue: 41 / 255)
-            success = Color(red: 62 / 255, green: 120 / 255, blue: 71 / 255)
-        }
-    }
-}
-
 struct XauXatPrimaryButton: View {
     @Environment(\.colorScheme) private var colorScheme
     let label: LocalizedStringKey
@@ -1378,19 +1334,28 @@ private struct VaultEditor: View {
 
     var body: some View {
         NavigationView {
-            Form {
-                Section {
+            XauXatSettingsPage {
+                XauXatSettingsSection {
                     TextField("Vault name", text: $name)
                         .autocorrectionDisabled()
                         .onChange(of: name) { name = String($0.prefix(40)) }
-                    Picker("Icon color", selection: $tint) {
-                        ForEach(VaultTint.allCases, id: \.self) { choice in
-                            Label { Text(choice.label) } icon: {
-                                Image(systemName: "lock.square.fill").foregroundColor(choice.color)
+                        .xauXatSettingsField()
+                    XauXatSettingsDivider()
+                    HStack {
+                        Text("Icon color")
+                        Spacer()
+                        Picker("Icon color", selection: $tint) {
+                            ForEach(VaultTint.allCases, id: \.self) { choice in
+                                Label { Text(choice.label) } icon: {
+                                    Image(systemName: "lock.square.fill").foregroundColor(choice.color)
+                                }
+                                .tag(choice)
                             }
-                            .tag(choice)
                         }
+                        .pickerStyle(.menu)
+                        .labelsHidden()
                     }
+                    .xauXatSettingsField()
                 }
                 .disabled(!plus.isAuthorized(for: .multipleVaults))
             }
@@ -1398,7 +1363,7 @@ private struct VaultEditor: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { editing = nil }
+                    XauXatSettingsBackButton { editing = nil }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save", action: save).disabled(saving)
@@ -2926,7 +2891,7 @@ private struct XauXatSettingsHome: View {
                     NavigationLink {
                         XauXatHelpDestination()
                             .navigationTitle("XauXat support")
-                            .modifier(ThemedBackground())
+                            .navigationBarTitleDisplayMode(.inline)
                     } label: {
                         XauXatSettingsRow(palette: palette, symbol: "questionmark.circle", title: "Help & Support")
                     }
@@ -2988,7 +2953,7 @@ private struct XauXatHelpDestination: View {
                     .padding(.bottom, 30)
 
                 XauXatSectionTitle("START A CONVERSATION", palette: palette)
-                XauXatHelpCard(palette: palette) {
+                XauXatSettingsCard(palette: palette) {
                     XauXatHelpStep(
                         palette: palette,
                         number: "01",
@@ -3011,7 +2976,7 @@ private struct XauXatHelpDestination: View {
 
                 XauXatSectionTitle("MESSAGE FORMATTING", palette: palette)
                     .padding(.top, 28)
-                XauXatHelpCard(palette: palette) {
+                XauXatSettingsCard(palette: palette) {
                     MarkdownHelp()
                         .foregroundStyle(palette.ink)
                         .padding(16)
@@ -3019,16 +2984,15 @@ private struct XauXatHelpDestination: View {
 
                 XauXatSectionTitle("SUPPORT & SAFETY", palette: palette)
                     .padding(.top, 28)
-                XauXatHelpCard(palette: palette) {
+                XauXatSettingsCard(palette: palette) {
                     NavigationLink { XauXatSupportHomeView() } label: {
-                        Label("Contact XauXat support", systemImage: "bubble.left.and.bubble.right")
-                            .padding(16)
+                        XauXatSettingsRow(palette: palette, symbol: "bubble.left.and.bubble.right", title: "Contact XauXat support", showSeparator: false)
                     }
                 }
 
                 XauXatSectionTitle("BETA SUPPORT", palette: palette)
                     .padding(.top, 28)
-                XauXatHelpCard(palette: palette) {
+                XauXatSettingsCard(palette: palette) {
                     Text("For beta support, open XauXat in TestFlight and choose Send Beta Feedback.")
                         .font(.system(size: 13, weight: .regular, design: .default))
                         .foregroundStyle(palette.ink)
@@ -3039,20 +3003,6 @@ private struct XauXatHelpDestination: View {
             .padding(22)
         }
         .background(palette.background.ignoresSafeArea())
-    }
-}
-
-private struct XauXatHelpCard<Content: View>: View {
-    let palette: XauXatPalette
-    @ViewBuilder let content: () -> Content
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            content()
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(palette.surface)
-        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
 }
 
@@ -3096,128 +3046,122 @@ private struct XauXatPrivacyView: View {
     private var palette: XauXatPalette { XauXatPalette(colorScheme) }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                XauXatSectionTitle("DEVICE", palette: palette)
-                XauXatSettingsCard(palette: palette) {
-                    NavigationLink {
-                        SimplexLockView(prefPerformLA: $appLock, currentLAMode: $localAuthMode)
-                            .navigationTitle("App Lock")
-                            .modifier(ThemedBackground(grouped: true))
+        XauXatSettingsPage(spacing: 0) {
+            XauXatSectionTitle("DEVICE", palette: palette)
+            XauXatSettingsCard(palette: palette) {
+                NavigationLink {
+                    SimplexLockView(prefPerformLA: $appLock, currentLAMode: $localAuthMode)
+                        .navigationTitle("App Lock")
+                } label: {
+                    XauXatSettingsRow(
+                        palette: palette,
+                        symbol: appLock ? "lock.fill" : "lock",
+                        title: "App Lock",
+                        value: appLock ? (localAuthMode == .system ? String(localized: "System") : String(localized: "Passcode")) : String(localized: "Off")
+                    )
+                }
+                if canManageHiddenConversations {
+                    Button {
+                        ConversationAccess.present(.manageHidden) {
+                            showHiddenConversations = true
+                        }
                     } label: {
                         XauXatSettingsRow(
                             palette: palette,
-                            symbol: appLock ? "lock.fill" : "lock",
-                            title: "App Lock",
-                            value: appLock ? (localAuthMode == .system ? String(localized: "System") : String(localized: "Passcode")) : String(localized: "Off")
+                            symbol: "archivebox",
+                            title: "Hidden conversations"
                         )
                     }
-                    if canManageHiddenConversations {
-                        Button {
-                            ConversationAccess.present(.manageHidden) {
-                                showHiddenConversations = true
-                            }
-                        } label: {
-                            XauXatSettingsRow(
-                                palette: palette,
-                                symbol: "archivebox",
-                                title: "Hidden conversations"
-                            )
-                        }
-                        .background {
-                            NavigationLink(
-                                destination: XauXatHiddenChatsView(),
-                                isActive: $showHiddenConversations,
-                                label: { EmptyView() }
-                            )
-                            .hidden()
-                        }
-                    } else {
-                        NavigationLink {
-                            XauXatPlusView()
-                                .navigationTitle("XauXat Plus")
-                                .navigationBarTitleDisplayMode(.inline)
-                        } label: {
-                            XauXatSettingsRow(
-                                palette: palette,
-                                symbol: "archivebox",
-                                title: "Hidden conversations",
-                                value: "Plus"
-                            )
-                        }
+                    .background {
+                        NavigationLink(
+                            destination: XauXatHiddenChatsView(),
+                            isActive: $showHiddenConversations,
+                            label: { EmptyView() }
+                        )
+                        .hidden()
                     }
-                    if plusEntitlements.isAuthorized(for: .hiddenChats) || hasArchivePIN {
-                        Button {
-                            ConversationAccess.present(.configureArchivePIN) {
-                                showAlert(NSLocalizedString("Settings were changed.", comment: "Archive PIN saved"))
-                            }
-                        } label: {
-                            XauXatSettingsRow(
-                                palette: palette,
-                                symbol: "number",
-                                title: "Hidden groups PIN"
-                            )
-                        }
-                        .accessibilityIdentifier("xauxat.settings.archivePIN")
-                    } else {
-                        NavigationLink {
-                            XauXatPlusView()
-                                .navigationTitle("XauXat Plus")
-                                .navigationBarTitleDisplayMode(.inline)
-                        } label: {
-                            XauXatSettingsRow(
-                                palette: palette,
-                                symbol: "number",
-                                title: "Hidden groups PIN",
-                                value: "Plus"
-                            )
-                        }
-                    }
-                    if canManageProtectedProfiles {
-                        NavigationLink {
-                            UserProfilesView(
-                                allowsProfileCreation: false,
-                                title: "Protected profiles"
-                            )
-                        } label: {
-                            XauXatSettingsRow(
-                                palette: palette,
-                                symbol: "person.crop.circle.badge.checkmark",
-                                title: "Protected profiles",
-                                showSeparator: false
-                            )
-                        }
-                    } else {
-                        NavigationLink {
-                            XauXatPlusView()
-                                .navigationTitle("XauXat Plus")
-                                .navigationBarTitleDisplayMode(.inline)
-                        } label: {
-                            XauXatSettingsRow(
-                                palette: palette,
-                                symbol: "person.crop.circle.badge.checkmark",
-                                title: "Protected profiles",
-                                value: "Plus",
-                                showSeparator: false
-                            )
-                        }
+                } else {
+                    NavigationLink {
+                        XauXatPlusView()
+                            .navigationTitle("XauXat Plus")
+                            .navigationBarTitleDisplayMode(.inline)
+                    } label: {
+                        XauXatSettingsRow(
+                            palette: palette,
+                            symbol: "archivebox",
+                            title: "Hidden conversations",
+                            value: "Plus"
+                        )
                     }
                 }
-
-                LegacyDesktopRevocation()
-
-                Text("XauXat always hides its content in the App Switcher. Your security settings stay on this device.")
-                    .font(.system(size: 11, weight: .regular, design: .default))
-                    .foregroundStyle(palette.muted)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 5)
-                    .padding(.top, 18)
+                if plusEntitlements.isAuthorized(for: .hiddenChats) || hasArchivePIN {
+                    Button {
+                        ConversationAccess.present(.configureArchivePIN) {
+                            showAlert(NSLocalizedString("Settings were changed.", comment: "Archive PIN saved"))
+                        }
+                    } label: {
+                        XauXatSettingsRow(
+                            palette: palette,
+                            symbol: "number",
+                            title: "Hidden groups PIN"
+                        )
+                    }
+                    .accessibilityIdentifier("xauxat.settings.archivePIN")
+                } else {
+                    NavigationLink {
+                        XauXatPlusView()
+                            .navigationTitle("XauXat Plus")
+                            .navigationBarTitleDisplayMode(.inline)
+                    } label: {
+                        XauXatSettingsRow(
+                            palette: palette,
+                            symbol: "number",
+                            title: "Hidden groups PIN",
+                            value: "Plus"
+                        )
+                    }
+                }
+                if canManageProtectedProfiles {
+                    NavigationLink {
+                        UserProfilesView(
+                            allowsProfileCreation: false,
+                            title: "Protected profiles"
+                        )
+                    } label: {
+                        XauXatSettingsRow(
+                            palette: palette,
+                            symbol: "person.crop.circle.badge.checkmark",
+                            title: "Protected profiles",
+                            showSeparator: false
+                        )
+                    }
+                } else {
+                    NavigationLink {
+                        XauXatPlusView()
+                            .navigationTitle("XauXat Plus")
+                            .navigationBarTitleDisplayMode(.inline)
+                    } label: {
+                        XauXatSettingsRow(
+                            palette: palette,
+                            symbol: "person.crop.circle.badge.checkmark",
+                            title: "Protected profiles",
+                            value: "Plus",
+                            showSeparator: false
+                        )
+                    }
+                }
             }
-            .padding(22)
+
+            LegacyDesktopRevocation()
+
+            Text("XauXat always hides its content in the App Switcher. Your security settings stay on this device.")
+                .font(.system(size: 11, weight: .regular, design: .default))
+                .foregroundStyle(palette.muted)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 5)
+                .padding(.top, 18)
         }
-        .background(palette.background.ignoresSafeArea())
         .navigationTitle("Privacy & Security")
-        .navigationBarTitleDisplayMode(.inline)
         .buttonStyle(.plain)
         .onChange(of: chatModel.currentUser?.userId) { _ in showHiddenConversations = false }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
@@ -3250,55 +3194,50 @@ private struct XauXatHiddenChatsView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                if chats.isEmpty {
-                    Text("No hidden conversations.")
-                        .font(.system(size: 14, weight: .regular, design: .default))
-                        .foregroundStyle(palette.muted)
-                        .frame(maxWidth: .infinity, minHeight: 160)
-                } else {
-                    XauXatSettingsCard(palette: palette) {
-                        ForEach(chats, id: \.viewId) { chat in
-                            Button {
-                                if chatModel.setXauXatChatHidden(chat.id, hidden: false) {
-                                    hiddenIDs.remove(chat.id)
-                                } else {
-                                    showAlert(NSLocalizedString("Authentication unavailable", comment: "Hidden conversations"))
-                                }
-                            } label: {
-                                HStack(spacing: 13) {
-                                    ChatInfoImage(chat: chat, size: 42, color: palette.raised)
-                                    Text(chat.chatInfo.chatViewName)
-                                        .font(.system(size: 14, weight: .bold, design: .default))
-                                        .foregroundStyle(palette.ink)
-                                        .lineLimit(1)
-                                    Spacer(minLength: 12)
-                                    Text("Show")
-                                        .font(.system(size: 12, weight: .bold, design: .default))
-                                        .foregroundStyle(palette.muted)
-                                }
-                                .padding(.horizontal, 16)
-                                .frame(minHeight: 64)
-                                .contentShape(Rectangle())
+        XauXatSettingsPage(spacing: 0) {
+            if chats.isEmpty {
+                Text("No hidden conversations.")
+                    .font(.system(size: 14, weight: .regular, design: .default))
+                    .foregroundStyle(palette.muted)
+                    .frame(maxWidth: .infinity, minHeight: 160)
+            } else {
+                XauXatSettingsCard(palette: palette) {
+                    ForEach(chats, id: \.viewId) { chat in
+                        Button {
+                            if chatModel.setXauXatChatHidden(chat.id, hidden: false) {
+                                hiddenIDs.remove(chat.id)
+                            } else {
+                                showAlert(NSLocalizedString("Authentication unavailable", comment: "Hidden conversations"))
                             }
-                            .buttonStyle(.plain)
+                        } label: {
+                            HStack(spacing: 13) {
+                                ChatInfoImage(chat: chat, size: 42, color: palette.raised)
+                                Text(chat.chatInfo.chatViewName)
+                                    .font(.system(size: 14, weight: .bold, design: .default))
+                                    .foregroundStyle(palette.ink)
+                                    .lineLimit(1)
+                                Spacer(minLength: 12)
+                                Text("Show")
+                                    .font(.system(size: 12, weight: .bold, design: .default))
+                                    .foregroundStyle(palette.muted)
+                            }
+                            .padding(.horizontal, 16)
+                            .frame(minHeight: 64)
+                            .contentShape(Rectangle())
                         }
+                        .buttonStyle(.plain)
                     }
-
-                    Text("Showing a conversation returns it to the normal list without deleting messages or changing the contact.")
-                        .font(.system(size: 11, weight: .regular, design: .default))
-                        .foregroundStyle(palette.muted)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, 5)
-                        .padding(.top, 18)
                 }
+
+                Text("Showing a conversation returns it to the normal list without deleting messages or changing the contact.")
+                    .font(.system(size: 11, weight: .regular, design: .default))
+                    .foregroundStyle(palette.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 5)
+                    .padding(.top, 18)
             }
-            .padding(22)
         }
-        .background(palette.background.ignoresSafeArea())
         .navigationTitle("Hidden conversations")
-        .navigationBarTitleDisplayMode(.inline)
         .onAppear { hiddenIDs = xauXatSettingsHiddenChatIDs() }
     }
 }
@@ -3314,50 +3253,45 @@ private struct XauXatNotificationsView: View {
     private let modes: [NotificationsMode] = [.off, .instant, .periodic]
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                XauXatSectionTitle("DELIVERY", palette: palette)
-                XauXatSettingsCard(palette: palette) {
-                    ForEach(modes, id: \.self) { candidate in
-                        Button { select(candidate) } label: {
-                            XauXatSelectionRow(
-                                palette: palette,
-                                title: candidate.label,
-                                subtitle: ntfModeShortDescription(candidate),
-                                selected: mode == candidate
-                            )
-                        }
-                        .disabled(chatModel.notificationRegistrationInFlight)
+        XauXatSettingsPage(spacing: 0) {
+            XauXatSectionTitle("DELIVERY", palette: palette)
+            XauXatSettingsCard(palette: palette) {
+                ForEach(modes, id: \.self) { candidate in
+                    Button { select(candidate) } label: {
+                        XauXatSelectionRow(
+                            palette: palette,
+                            title: candidate.label,
+                            subtitle: ntfModeShortDescription(candidate),
+                            selected: mode == candidate
+                        )
                     }
-                }
-
-                Text("Notifications are off by default. Enabling them uses Apple Push Notification service, even though message content stays encrypted.")
-                    .font(.system(size: 11, weight: .regular, design: .default))
-                    .foregroundStyle(palette.muted)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 5)
-                    .padding(.top, 18)
-
-                Text(registrationStatus)
-                    .font(.system(size: 11, weight: .regular, design: .default))
-                    .foregroundStyle(chatModel.notificationRegistrationError == nil ? palette.muted : palette.danger)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 5)
-                    .padding(.top, 10)
-
-                if chatModel.notificationRegistrationError != nil && !chatModel.notificationRegistrationInFlight {
-                    Button("Try again") {
-                        reconcileXauXatNotificationRegistration(token: chatModel.deviceToken)
-                    }
-                    .padding(.horizontal, 5)
-                    .padding(.top, 10)
+                    .disabled(chatModel.notificationRegistrationInFlight)
                 }
             }
-            .padding(22)
+
+            Text("Notifications are off by default. Enabling them uses Apple Push Notification service, even though message content stays encrypted.")
+                .font(.system(size: 11, weight: .regular, design: .default))
+                .foregroundStyle(palette.muted)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 5)
+                .padding(.top, 18)
+
+            Text(registrationStatus)
+                .font(.system(size: 11, weight: .regular, design: .default))
+                .foregroundStyle(chatModel.notificationRegistrationError == nil ? palette.muted : palette.danger)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 5)
+                .padding(.top, 10)
+
+            if chatModel.notificationRegistrationError != nil && !chatModel.notificationRegistrationInFlight {
+                Button("Try again") {
+                    reconcileXauXatNotificationRegistration(token: chatModel.deviceToken)
+                }
+                .padding(.horizontal, 5)
+                .padding(.top, 10)
+            }
         }
-        .background(palette.background.ignoresSafeArea())
         .navigationTitle("Notifications")
-        .navigationBarTitleDisplayMode(.inline)
         .buttonStyle(.plain)
         .overlay {
             if chatModel.notificationRegistrationInFlight {
@@ -3559,53 +3493,48 @@ private struct XauXatAppearanceView: View {
     private var palette: XauXatPalette { XauXatPalette(colorScheme) }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
+        XauXatSettingsPage(spacing: 0) {
 
-                XauXatSectionTitle("THEME", palette: palette)
+            XauXatSectionTitle("THEME", palette: palette)
 
-                HStack(spacing: 8) {
-                    ForEach(XauXatThemeMode.allCases) { mode in
-                        Button { apply(mode) } label: {
-                            themeCard(mode)
-                        }
-                        .accessibilityLabel("\(mode.label) theme")
-                        .accessibilityAddTraits(selection == mode ? .isSelected : [])
+            HStack(spacing: 8) {
+                ForEach(XauXatThemeMode.allCases) { mode in
+                    Button { apply(mode) } label: {
+                        themeCard(mode)
                     }
+                    .accessibilityLabel("\(mode.label) theme")
+                    .accessibilityAddTraits(selection == mode ? .isSelected : [])
                 }
-
-                Text("XauXat keeps the same private, low-contrast palette across light and dark mode.")
-                    .font(.system(size: 11, weight: .regular, design: .default))
-                    .foregroundStyle(palette.muted)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 5)
-                    .padding(.top, 18)
-
-                XauXatSectionTitle("APP ICON", palette: palette)
-                    .padding(.top, 34)
-
-                HStack(spacing: 8) {
-                    ForEach(XauXatAppIconMode.allCases) { mode in
-                        Button { applyIcon(mode) } label: {
-                            iconCard(mode)
-                        }
-                        .accessibilityLabel("\(mode.label) app icon")
-                        .accessibilityAddTraits(iconSelection == mode ? .isSelected : [])
-                    }
-                }
-
-                Text("Choose whether the XauXat icon stays dark, stays light, or follows the system appearance.")
-                    .font(.system(size: 11, weight: .regular, design: .default))
-                    .foregroundStyle(palette.muted)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 5)
-                    .padding(.top, 18)
             }
-            .padding(22)
+
+            Text("XauXat keeps the same private, low-contrast palette across light and dark mode.")
+                .font(.system(size: 11, weight: .regular, design: .default))
+                .foregroundStyle(palette.muted)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 5)
+                .padding(.top, 18)
+
+            XauXatSectionTitle("APP ICON", palette: palette)
+                .padding(.top, 34)
+
+            HStack(spacing: 8) {
+                ForEach(XauXatAppIconMode.allCases) { mode in
+                    Button { applyIcon(mode) } label: {
+                        iconCard(mode)
+                    }
+                    .accessibilityLabel("\(mode.label) app icon")
+                    .accessibilityAddTraits(iconSelection == mode ? .isSelected : [])
+                }
+            }
+
+            Text("Choose whether the XauXat icon stays dark, stays light, or follows the system appearance.")
+                .font(.system(size: 11, weight: .regular, design: .default))
+                .foregroundStyle(palette.muted)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 5)
+                .padding(.top, 18)
         }
-        .background(palette.background.ignoresSafeArea())
         .navigationTitle("Appearance")
-        .navigationBarTitleDisplayMode(.inline)
         .buttonStyle(.plain)
     }
 
@@ -3942,75 +3871,6 @@ private struct XauXatAboutAnimatedLogo: View {
         withAnimation(.easeOut(duration: 0.10)) {
             blinking = false
         }
-    }
-}
-
-private struct XauXatSectionTitle: View {
-    let title: LocalizedStringKey
-    let palette: XauXatPalette
-
-    init(_ title: LocalizedStringKey, palette: XauXatPalette) {
-        self.title = title
-        self.palette = palette
-    }
-
-    var body: some View {
-        Text(title)
-            .font(.system(size: 11, weight: .bold, design: .default))
-            .foregroundStyle(palette.muted)
-            .padding(.leading, 5)
-            .padding(.bottom, 8)
-    }
-}
-
-private struct XauXatSettingsCard<Content: View>: View {
-    let palette: XauXatPalette
-    @ViewBuilder let content: () -> Content
-
-    var body: some View {
-        VStack(spacing: 0) { content() }
-            .background(palette.surface)
-            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-    }
-}
-
-private struct XauXatSettingsRow: View {
-    let palette: XauXatPalette
-    let symbol: String
-    let title: LocalizedStringKey
-    var value: String? = nil
-    var showSeparator: Bool = true
-
-    var body: some View {
-        HStack(spacing: 14) {
-            Image(systemName: symbol)
-                .font(.system(size: 18, weight: .regular))
-                .foregroundStyle(palette.muted)
-                .frame(width: 24)
-            Text(title)
-                .font(.system(size: 14, weight: .regular, design: .default))
-                .foregroundStyle(palette.ink)
-            Spacer()
-            if let value {
-                Text(value)
-                    .font(.system(size: 11, weight: .regular, design: .default))
-                    .foregroundStyle(palette.muted)
-            }
-            Image(systemName: "chevron.right")
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(palette.faint)
-        }
-        .padding(.horizontal, 16)
-        .frame(minHeight: 59)
-        .overlay(alignment: .bottom) {
-            if showSeparator {
-                Rectangle()
-                    .fill(palette.line)
-                    .frame(height: 1)
-                    .padding(.leading, 54)
-            }
-        }
-        .contentShape(Rectangle())
     }
 }
 

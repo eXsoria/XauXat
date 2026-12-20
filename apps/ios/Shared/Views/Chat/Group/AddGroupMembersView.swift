@@ -69,7 +69,7 @@ struct AddGroupMembersViewCommon: View {
         let membersToAdd = filterMembersToAdd(chatModel.groupMembers)
         let remaining = groupCapacity?.remaining ?? 0
         return VStack {
-            List {
+            XauXatSettingsList {
                 ChatInfoToolbar(chat: chat, imageSize: 48)
                 .frame(maxWidth: .infinity, alignment: .center)
                 .listRowBackground(Color.clear)
@@ -184,7 +184,6 @@ struct AddGroupMembersViewCommon: View {
         .task {
             await refreshGroupCapacity()
         }
-        .modifier(ThemedBackground(grouped: true))
     }
 
     // Resolves keyboard losing focus bug in iOS16 and iOS17,

@@ -1524,7 +1524,7 @@ struct ComposeView: View {
 
     private var voiceNoteSettings: some View {
         NavigationView {
-            Form {
+            XauXatSettingsList(isForm: true) {
                 Toggle("xauxat voice mask", isOn: $voiceNoteMaskEnabled)
                     .tint(xauXatChampagne(.light))
                 if voiceNoteMaskEnabled {
@@ -3165,7 +3165,7 @@ private struct XauXatCodeLockSetupView: View {
 
     var body: some View {
         NavigationView {
-            Form {
+            XauXatSettingsList(isForm: true) {
                 Section {
                     SecureField("Code", text: $code)
                         .textContentType(.newPassword)

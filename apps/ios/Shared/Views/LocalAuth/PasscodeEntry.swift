@@ -15,6 +15,8 @@ enum PasscodeEntryLayout {
 }
 
 struct PasscodeEntry: View {
+    @Environment(\.colorScheme) private var colorScheme
+    private var palette: XauXatPalette { XauXatPalette(colorScheme) }
     var width: CGFloat
     var height: CGFloat
     @Binding var password: String
@@ -106,7 +108,7 @@ struct PasscodeEntry: View {
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .foregroundColor(.primary)
+        .foregroundColor(palette.ink)
         .disabled(cancel == nil)
         .accessibilityLabel("Cancel passcode entry")
     }
@@ -121,7 +123,7 @@ struct PasscodeEntry: View {
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .foregroundColor(.primary)
+        .foregroundColor(palette.ink)
         .disabled(password.isEmpty)
         .accessibilityLabel("Clear passcode")
     }
@@ -137,7 +139,7 @@ struct PasscodeEntry: View {
                 .opacity(password.isEmpty ? 0 : 1)
         }
         .buttonStyle(.plain)
-        .foregroundColor(.primary)
+        .foregroundColor(palette.ink)
         .disabled(password.isEmpty)
         .accessibilityLabel("Delete digit")
     }
@@ -145,11 +147,11 @@ struct PasscodeEntry: View {
     private func keypadButton<Label: View>(size: CGFloat, action: @escaping () -> Void, @ViewBuilder label: () -> Label) -> some View {
         Button(action: action) {
             label()
-                .foregroundColor(.primary)
+                .foregroundColor(palette.ink)
                 .frame(width: size, height: size)
                 .background {
                     Circle()
-                        .fill(Color.primary.opacity(0.09))
+                        .fill(palette.surface)
                 }
                 .contentShape(Circle())
         }
