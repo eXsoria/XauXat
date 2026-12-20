@@ -1,6 +1,6 @@
 import AVFoundation
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 
 // A preview never owns the composer's draft. Only the test clip created here
 // is deleted when the sheet closes.

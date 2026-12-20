@@ -8,7 +8,7 @@
 // Spec: spec/architecture.md
 
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 
 @ViewBuilder func showRelayTestStatus(relay: UserChatRelay) -> some View {
     switch relay.tested {

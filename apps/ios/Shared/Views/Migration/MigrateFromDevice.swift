@@ -8,7 +8,7 @@
 // Spec: spec/database.md
 
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 
 private enum MigrationFromState: Equatable {
     case chatStopInProgress

@@ -4,11 +4,11 @@ root=$(cd "$(dirname "$0")/../.." && pwd)
 temp=$(mktemp -d)
 trap 'rm -rf "$temp"' EXIT
 tests="$root/scripts/ios/tor-recovery-tests"
-swiftc -swift-version 5 -emit-library -emit-module -module-name SimpleXChat \
-  "$tests/SimpleXStub.swift" -emit-module-path "$temp/SimpleXChat.swiftmodule" -o "$temp/libSimpleXChat.dylib"
+swiftc -swift-version 5 -emit-library -emit-module -module-name XauXatCore \
+  "$tests/SimpleXStub.swift" -emit-module-path "$temp/XauXatCore.swiftmodule" -o "$temp/libXauXatCore.dylib"
 swiftc -swift-version 5 -emit-library -emit-module -module-name Tor \
   "$tests/TorStub.swift" -emit-module-path "$temp/Tor.swiftmodule" -o "$temp/libTor.dylib"
-swiftc -swift-version 5 -parse-as-library -I "$temp" -L "$temp" -lTor -lSimpleXChat \
+swiftc -swift-version 5 -parse-as-library -I "$temp" -L "$temp" -lTor -lXauXatCore \
   -Xlinker -rpath -Xlinker "$temp" "$tests/AppAdapters.swift" \
   "$root/apps/ios/Shared/Model/EmbeddedTorManager.swift" \
   "$root/apps/ios/Shared/Model/XauXatOutboundDeliveryPolicy.swift" \
@@ -29,7 +29,7 @@ swiftc -swift-version 5 -parse-as-library \
 # duplicate snapshots while its shared Tor verification is still in flight.
 swiftc -swift-version 5 -emit-library -emit-module -module-name Network \
   "$tests/NetworkStub.swift" -emit-module-path "$temp/Network.swiftmodule" -o "$temp/libNetwork.dylib"
-swiftc -swift-version 5 -parse-as-library -I "$temp" -L "$temp" -lNetwork -lSimpleXChat \
+swiftc -swift-version 5 -parse-as-library -I "$temp" -L "$temp" -lNetwork -lXauXatCore \
   -Xlinker -rpath -Xlinker "$temp" \
   "$root/apps/ios/Shared/Model/NetworkObserver.swift" \
   "$root/apps/ios/Shared/Model/XauXatOutboundDeliveryPolicy.swift" \

@@ -7,9 +7,9 @@ repo = Path(__file__).resolve().parents[2]
 app = Path(sys.argv[1])
 bundles = (
     (app, repo / "apps/ios/Shared"),
-    (app / "Frameworks/SimpleXChat.framework", repo / "apps/ios/SimpleXChat"),
-    (app / "PlugIns/SimpleX NSE.appex", repo / "apps/ios/SimpleX NSE"),
-    (app / "PlugIns/SimpleX SE.appex", repo / "apps/ios/SimpleX SE"),
+    (app / "Frameworks/XauXatCore.framework", repo / "apps/ios/SimpleXChat"),
+    (app / "PlugIns/XauXatNotifications.appex", repo / "apps/ios/SimpleX NSE"),
+    (app / "PlugIns/XauXatShare.appex", repo / "apps/ios/SimpleX SE"),
 )
 for bundle, source in bundles:
     with (source / "PrivacyInfo.xcprivacy").open("rb") as file:

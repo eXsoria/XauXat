@@ -8,7 +8,7 @@
 
 import Foundation
 import Network
-import SimpleXChat
+import XauXatCore
 
 class NetworkObserver {
     static let shared = NetworkObserver()

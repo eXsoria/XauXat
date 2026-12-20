@@ -8,7 +8,7 @@
 // Spec: spec/client/chat-view.md
 
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 
 struct GroupLinkView: View {
     @EnvironmentObject var theme: AppTheme

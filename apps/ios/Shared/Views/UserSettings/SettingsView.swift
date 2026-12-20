@@ -9,7 +9,7 @@
 
 import SwiftUI
 import StoreKit
-import SimpleXChat
+import XauXatCore
 
 let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
 

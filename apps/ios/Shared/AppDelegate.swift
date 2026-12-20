@@ -9,7 +9,7 @@
 
 import Foundation
 import UIKit
-import SimpleXChat
+import XauXatCore
 import SwiftUI
 
 class AppDelegate: NSObject, UIApplicationDelegate {

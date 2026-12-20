@@ -7,7 +7,7 @@
 //
 
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 
 struct ChatInfoImage: View {
     @EnvironmentObject var theme: AppTheme

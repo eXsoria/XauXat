@@ -1,6 +1,6 @@
 #if DEBUG
 import Foundation
-import SimpleXChat
+import XauXatCore
 
 /// Local test pairing. The invitation is exchanged over the developer's USB
 /// connection. Only the explicitly selected synthetic contact uses this store.

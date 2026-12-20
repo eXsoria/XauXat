@@ -4,7 +4,7 @@
 import AVFoundation
 import Foundation
 import UIKit
-import SimpleXChat
+import XauXatCore
 import WebRTC
 
 enum XauXatCallAmbience: String {

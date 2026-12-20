@@ -7,7 +7,7 @@
 //
 
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 
 enum GroupProfileAlert: Identifiable {
     case saveError(err: String)

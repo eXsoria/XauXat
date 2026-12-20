@@ -8,7 +8,7 @@
 // Spec: spec/client/navigation.md
 
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 
 let conditionsURL = URL(string: "https://github.com/simplex-chat/simplex-chat/blob/stable/PRIVACY.md")!
 

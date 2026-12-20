@@ -7,7 +7,7 @@
 //
 
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 
 struct GroupWelcomeView: View {
     @Environment(\.dismiss) var dismiss: DismissAction

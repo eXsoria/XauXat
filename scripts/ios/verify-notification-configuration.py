@@ -97,8 +97,8 @@ def signed_entitlements(bundle):
 
 
 def verify_app(app, require_configured, signed, production):
-    nse = app / "PlugIns/SimpleX NSE.appex"
-    share = app / "PlugIns/SimpleX SE.appex"
+    nse = app / "PlugIns/XauXatNotifications.appex"
+    share = app / "PlugIns/XauXatShare.appex"
     bundles = (app, nse, share)
     settings = [read_plist(bundle / "Info.plist").get(SERVER_KEY, "") for bundle in bundles]
     if len(set(settings)) != 1:

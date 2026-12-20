@@ -7,7 +7,7 @@
 //
 
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 
 struct UserProfile: View {
     @Environment(\.colorScheme) private var colorScheme

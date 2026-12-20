@@ -7,7 +7,7 @@
 //
 
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 
 private enum YourNetworkSheet: Identifiable {
     case configureOperators

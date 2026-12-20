@@ -1,6 +1,6 @@
 import SwiftUI
 import UIKit
-import SimpleXChat
+import XauXatCore
 
 func xauXatChampagne(_ scheme: ColorScheme) -> Color {
     scheme == .dark

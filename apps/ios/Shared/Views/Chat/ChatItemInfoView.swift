@@ -7,7 +7,7 @@
 //
 
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 
 // Spec: spec/client/chat-view.md#ChatItemInfoView
 struct ChatItemInfoView: View {

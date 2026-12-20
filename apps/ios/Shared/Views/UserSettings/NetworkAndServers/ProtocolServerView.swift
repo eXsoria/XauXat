@@ -8,7 +8,7 @@
 // Spec: spec/architecture.md
 
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 
 struct ProtocolServerView: View {
     @Environment(\.dismiss) var dismiss: DismissAction

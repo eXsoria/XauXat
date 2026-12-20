@@ -10,7 +10,7 @@ root, out = map(Path, sys.argv[1:])
 out.mkdir(parents=True, exist_ok=True)
 call = root / 'apps/ios/Shared/Views/Call'
 device = (call / 'XauXatRealtimeAudioDevice.swift').read_text()
-(out / 'Device.swift').write_text(device.replace('import SimpleXChat\n', ''))
+(out / 'Device.swift').write_text(device.replace('import XauXatCore\n', ''))
 shutil.copyfile(call / 'XauXatLLVCCapture.swift', out / 'LLVC.swift')
 audio = (root / 'apps/ios/Shared/Model/AudioRecPlay.swift').read_text()
 def declaration(marker):

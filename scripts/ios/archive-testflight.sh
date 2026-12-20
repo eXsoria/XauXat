@@ -151,7 +151,7 @@ xcodebuild \
   ARCHS=arm64 \
   archive
 
-archive_app="$archive_path/Products/Applications/SimpleX.app"
+archive_app="$archive_path/Products/Applications/XauXat.app"
 "$repo_root/scripts/ios/verify-xauxat-identifiers.sh" "$archive_app"
 bash "$script_dir/verify-device-architectures.sh" "$archive_app"
 
@@ -196,8 +196,8 @@ verify_signed_entitlements() {
   local share_entitlements="$work_dir/share-entitlements.plist"
 
   signed_entitlements "$app_path" "$main_entitlements"
-  signed_entitlements "$app_path/PlugIns/SimpleX NSE.appex" "$nse_entitlements"
-  signed_entitlements "$app_path/PlugIns/SimpleX SE.appex" "$share_entitlements"
+  signed_entitlements "$app_path/PlugIns/XauXatNotifications.appex" "$nse_entitlements"
+  signed_entitlements "$app_path/PlugIns/XauXatShare.appex" "$share_entitlements"
 
   assert_entitlement "$main_entitlements" "application-identifier" "$team_id.pt.exsoria.xauxat" "main application identifier"
   if [[ -n "$expected_apns" ]]; then

@@ -8,7 +8,7 @@
 
 import SwiftUI
 import MessageUI
-@preconcurrency import SimpleXChat
+@preconcurrency import XauXatCore
 
 struct UserAddressView: View {
     @Environment(\.colorScheme) var colorScheme

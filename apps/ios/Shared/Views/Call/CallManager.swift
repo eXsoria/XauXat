@@ -7,7 +7,7 @@
 //
 
 import Foundation
-import SimpleXChat
+import XauXatCore
 
 enum XauXatProductPolicy {
     static let videoCallsEnabled = false

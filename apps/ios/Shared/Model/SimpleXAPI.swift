@@ -12,7 +12,7 @@ import UIKit
 import Dispatch
 import BackgroundTasks
 import SwiftUI
-@preconcurrency import SimpleXChat
+@preconcurrency import XauXatCore
 
 private var chatController: chat_ctrl?
 

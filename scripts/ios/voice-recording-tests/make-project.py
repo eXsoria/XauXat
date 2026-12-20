@@ -22,16 +22,16 @@ def declaration(source, marker):
         end += 1
     return source[start:end]
 
-sources = [(compose / name).read_text(encoding="utf-8").replace("import SimpleXChat", "") for name in ("VoiceRecordingInteraction.swift", "VoiceRecordingControls.swift")]
+sources = [(compose / name).read_text(encoding="utf-8").replace("import XauXatCore", "") for name in ("VoiceRecordingInteraction.swift", "VoiceRecordingControls.swift")]
 chat_types = (root / "apps/ios/SimpleXChat/ChatTypes.swift").read_text(encoding="utf-8")
 sources += [declaration(chat_types, "public func durationText(")]
 sources += [(compose / name).read_text(encoding="utf-8") for name in ("XauXatExpressionLibrary.swift", "XauXatExpressionsView.swift")]
 audio = (root / "apps/ios/Shared/Model/AudioRecPlay.swift").read_text(encoding="utf-8")
 sources += ["import AVFoundation\nimport OSLog\n", declaration(audio, "@MainActor\nclass AudioRecorder:"), declaration(audio, "class AudioPlayer:")]
 preview = (compose / "ComposeVoiceView.swift").read_text(encoding="utf-8")
-sources += [preview[:preview.index("private struct XauXatVoiceMaskPickerView")].replace("import SimpleXChat", "")]
+sources += [preview[:preview.index("private struct XauXatVoiceMaskPickerView")].replace("import XauXatCore", "")]
 send = (compose / "SendMessageView.swift").read_text(encoding="utf-8")
-send = send[:send.index("    private func deleteTextButton()")].replace("import SimpleXChat", "")
+send = send[:send.index("    private func deleteTextButton()")].replace("import XauXatCore", "")
 send = "\n".join(line for line in send.splitlines() if "@UserDefault" not in line)
 adapters = r'''
     private func sendMessageButton() -> some View {

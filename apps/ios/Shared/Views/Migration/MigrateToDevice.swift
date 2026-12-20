@@ -8,7 +8,7 @@
 // Spec: spec/database.md
 
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 
 enum MigrationToDeviceState: Codable, Equatable {
     case downloadProgress(link: String, archiveName: String)

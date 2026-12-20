@@ -47,7 +47,7 @@ sources += [declaration(device, marker) for marker in (
     "final class XauXatCallAmbienceMixer {")]
 sources += [(call / "XauXatLLVCCapture.swift").read_text(encoding="utf-8")]
 sources += [declaration((call / "ActiveCallView.swift").read_text(encoding="utf-8"), "private struct XauXatRealtimeVoiceMaskingView:").replace("private struct", "struct", 1)]
-sources += [(compose / "VoicePreview.swift").read_text(encoding="utf-8").replace("import SimpleXChat", "")]
+sources += [(compose / "VoicePreview.swift").read_text(encoding="utf-8").replace("import XauXatCore", "")]
 sources += [declaration(picker, "private struct XauXatVoiceMaskPickerView:").replace("private struct", "struct", 1)]
 settings = declaration((compose / "ComposeView.swift").read_text(encoding="utf-8"), "private var voiceNoteSettings:")
 sources += ["extension HarnessView {\n" + settings.replace("private var", "var", 1) + "\n}"]

@@ -8,10 +8,10 @@
 // Spec: spec/client/navigation.md
 
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 import CodeScanner
 import AVFoundation
-import SimpleXChat
+import XauXatCore
 
 struct SomeAlert: Identifiable {
     var alert: Alert

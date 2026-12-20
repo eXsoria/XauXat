@@ -8,7 +8,7 @@
 // Spec: spec/architecture.md
 
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 
 private let secondsLabel =  NSLocalizedString("sec", comment: "network option")
 

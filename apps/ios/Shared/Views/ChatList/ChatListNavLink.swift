@@ -7,7 +7,7 @@
 //
 
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 
 typealias DynamicSizes = (
     rowHeight: CGFloat,

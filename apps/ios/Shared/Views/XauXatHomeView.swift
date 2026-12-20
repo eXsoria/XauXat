@@ -8,7 +8,7 @@
 //
 
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 
 private enum XauXatTab: String, CaseIterable, Identifiable {
     case chats

@@ -9,7 +9,7 @@
 import SwiftUI
 import OSLog
 import StoreKit
-import SimpleXChat
+import XauXatCore
 
 let logger = Logger()
 

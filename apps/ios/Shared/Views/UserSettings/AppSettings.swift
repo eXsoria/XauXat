@@ -7,7 +7,7 @@
 //
 
 import Foundation
-import SimpleXChat
+import XauXatCore
 import SwiftUI
 
 extension AppSettings {

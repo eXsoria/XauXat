@@ -11,7 +11,7 @@ import SwiftUI
 import Contacts
 import ContactsUI
 import MessageUI
-import SimpleXChat
+import XauXatCore
 
 struct CreateSimpleXAddress: View {
     @EnvironmentObject var m: ChatModel

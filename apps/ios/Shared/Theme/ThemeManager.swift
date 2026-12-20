@@ -9,7 +9,7 @@
 
 import Foundation
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 
 // Spec: spec/services/theme.md#ThemeManager
 class ThemeManager {

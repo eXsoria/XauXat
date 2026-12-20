@@ -8,7 +8,7 @@
 // Spec: spec/services/theme.md
 
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 import Yams
 
 let colorModesLocalized: [LocalizedStringKey] = ["System", "Light", "Dark"]

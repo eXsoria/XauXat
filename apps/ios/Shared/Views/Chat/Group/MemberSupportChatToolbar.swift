@@ -7,7 +7,7 @@
 //
 
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 
 struct MemberSupportChatToolbar: View {
     @Environment(\.colorScheme) var colorScheme

@@ -10,7 +10,7 @@
 import AVFoundation
 import AudioToolbox
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 
 let xauXatVoiceOncePrefix = "xauxat-voice-once-"
 

@@ -7,7 +7,7 @@
 //
 
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 
 struct ChannelWebAccessView: View {
     @EnvironmentObject var theme: AppTheme

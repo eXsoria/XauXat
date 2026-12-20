@@ -1,5 +1,5 @@
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 import CryptoKit
 import LocalAuthentication
 

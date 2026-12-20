@@ -1,7 +1,7 @@
 import SwiftUI
 import CryptoKit
 import LocalAuthentication
-import SimpleXChat
+import XauXatCore
 
 // An authorization is valid only for the profile, store and group list that
 // were checked. It is held by the search view, never saved as an unlock flag.

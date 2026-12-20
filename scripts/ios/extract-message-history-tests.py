@@ -7,7 +7,7 @@ api = (root / "apps/ios/Shared/Model/SimpleXAPI.swift").read_text(encoding="utf-
 start = api.index("@MainActor\nfunc waitForMessageHistoryAccess(")
 end = api.index("\nfunc apiGetChatItemInfo(", start)
 loader = (root / "apps/ios/Shared/Views/Chat/ChatItemsLoader.swift").read_text(encoding="utf-8")
-loader = loader.replace("import SimpleXChat\n", "").replace("import SwiftUI\n", "")
+loader = loader.replace("import XauXatCore\n", "").replace("import SwiftUI\n", "")
 loader = loader.split("private func indexToInsertAroundTest()", 1)[0]
 
 def declaration(source, marker):

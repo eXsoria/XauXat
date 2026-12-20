@@ -8,7 +8,7 @@
 
 import Foundation
 import UIKit
-import SimpleXChat
+import XauXatCore
 import SwiftUI
 
 private let suspendLockQueue = DispatchQueue(label: "pt.exsoria.xauxat.suspend.lock")

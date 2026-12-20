@@ -7,7 +7,7 @@
 //
 
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 
 struct AddChannelView: View {
     @Environment(\.colorScheme) var colorScheme

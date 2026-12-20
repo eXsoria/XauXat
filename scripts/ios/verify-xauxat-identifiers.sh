@@ -12,8 +12,8 @@ expected_apns=${2:-}
 script_dir=$(cd "$(dirname "$0")" && pwd)
 repo_root=$(cd "$script_dir/../.." && pwd)
 main_plist="$app_path/Info.plist"
-nse_path="$app_path/PlugIns/SimpleX NSE.appex"
-share_path="$app_path/PlugIns/SimpleX SE.appex"
+nse_path="$app_path/PlugIns/XauXatNotifications.appex"
+share_path="$app_path/PlugIns/XauXatShare.appex"
 
 read_plist() {
   plutil -extract "$2" raw "$1"
@@ -34,6 +34,10 @@ test -f "$main_plist"
 test -d "$nse_path"
 test -d "$share_path"
 
+assert_equal "$(read_plist "$main_plist" CFBundleExecutable)" "XauXat" "app process"
+assert_equal "$(read_plist "$nse_path/Info.plist" CFBundleExecutable)" "XauXatNotifications" "notification process"
+assert_equal "$(read_plist "$share_path/Info.plist" CFBundleExecutable)" "XauXatShare" "share process"
+assert_equal "$(read_plist "$app_path/Frameworks/XauXatCore.framework/Info.plist" CFBundleExecutable)" "XauXatCore" "shared framework"
 assert_equal "$(read_plist "$main_plist" CFBundleIdentifier)" "pt.exsoria.xauxat" "main bundle identifier"
 assert_equal "$(read_plist "$nse_path/Info.plist" CFBundleIdentifier)" "pt.exsoria.xauxat.notification-service" "NSE bundle identifier"
 assert_equal "$(read_plist "$share_path/Info.plist" CFBundleIdentifier)" "pt.exsoria.xauxat.share" "share bundle identifier"

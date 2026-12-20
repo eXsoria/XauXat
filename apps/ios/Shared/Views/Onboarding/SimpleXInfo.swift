@@ -8,7 +8,7 @@
 // Spec: spec/client/navigation.md
 
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 
 struct SimpleXInfo: View {
     @EnvironmentObject var m: ChatModel

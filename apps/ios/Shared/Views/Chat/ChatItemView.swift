@@ -7,7 +7,7 @@
 //
 
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 
 extension EnvironmentValues {
     struct ShowTimestamp: EnvironmentKey {

@@ -10,7 +10,7 @@
 import SwiftUI
 
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 
 // Spec: spec/client/chat-view.md#FramedCIVoiceView
 struct FramedCIVoiceView: View {

@@ -7,7 +7,7 @@
 //
 
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 
 struct OneHandUICard: View {
     @EnvironmentObject var theme: AppTheme

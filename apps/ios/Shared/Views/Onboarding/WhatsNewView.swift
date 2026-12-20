@@ -8,7 +8,7 @@
 // Spec: spec/client/navigation.md
 
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 
 private struct VersionDescription {
     var version: String

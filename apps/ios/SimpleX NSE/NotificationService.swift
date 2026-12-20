@@ -11,7 +11,7 @@ import UserNotifications
 import OSLog
 import StoreKit
 import CallKit
-import SimpleXChat
+import XauXatCore
 
 let logger = Logger()
 

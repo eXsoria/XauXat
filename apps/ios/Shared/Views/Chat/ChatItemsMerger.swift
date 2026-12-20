@@ -7,7 +7,7 @@
 //
 
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 
 struct MergedItems: Hashable, Equatable {
     let im: ItemsModel

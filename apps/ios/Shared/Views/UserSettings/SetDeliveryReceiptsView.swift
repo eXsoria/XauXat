@@ -7,7 +7,7 @@
 //
 
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 
 struct SetDeliveryReceiptsView: View {
     @EnvironmentObject var m: ChatModel

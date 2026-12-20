@@ -7,7 +7,7 @@
 //
 
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 
 struct DeveloperView: View {
     @EnvironmentObject var theme: AppTheme

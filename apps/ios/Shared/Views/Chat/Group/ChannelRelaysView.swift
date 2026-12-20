@@ -7,7 +7,7 @@
 //
 
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 
 struct ChannelRelaysView: View {
     @ObservedObject var chat: Chat

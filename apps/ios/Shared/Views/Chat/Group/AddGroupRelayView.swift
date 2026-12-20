@@ -7,7 +7,7 @@
 //
 
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 
 struct AddGroupRelayView: View {
     var groupInfo: GroupInfo
