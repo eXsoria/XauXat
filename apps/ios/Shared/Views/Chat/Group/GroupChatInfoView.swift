@@ -169,7 +169,11 @@ struct GroupChatInfoView: View {
                     Section {
                         XauXatHiddenChatButton(chatID: chat.id, isGroup: true)
                     } footer: {
-                        Text("Enter your hidden groups PIN in chat search and tap Search. Notifications stay off while the group is hidden.")
+                        if HiddenGroupAccess.usesAppPIN {
+                            Text("To open groups with the app PIN, tap the archive button in chat search.")
+                        } else {
+                            Text("Enter your hidden groups PIN in chat search and tap Search. Notifications stay off while the group is hidden.")
+                        }
                     }
 
                     Section {

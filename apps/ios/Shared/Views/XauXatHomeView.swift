@@ -1059,9 +1059,13 @@ private struct XauXatChatsView: View {
     }
 
     private func hiddenResults(_ access: HiddenGroupAccess) -> some View {
-        VStack(spacing: 0) {
+        let archived = chatModel.chats.filter { chat in
+            guard case .group(_, nil) = chat.chatInfo else { return false }
+            return access.contains(chat.id) && !chat.chatInfo.chatDeleted
+        }
+        return VStack(spacing: 0) {
             HStack {
-                Label("Hidden groups", systemImage: "eye.slash")
+                Label("Hidden groups", systemImage: "archivebox")
                     .font(.headline)
                 Spacer()
                 Button("Close") { closeHiddenSearch() }
@@ -1071,10 +1075,12 @@ private struct XauXatChatsView: View {
             .padding(.bottom, 12)
             ScrollView {
                 LazyVStack(spacing: 0) {
-                    ForEach(chatModel.chats.filter { chat in
-                        guard case .group(_, nil) = chat.chatInfo else { return false }
-                        return access.contains(chat.id) && !chat.chatInfo.chatDeleted
-                    }, id: \.viewId) { chat in
+                    if archived.isEmpty {
+                        Text("No groups yet.")
+                            .foregroundStyle(palette.muted)
+                            .padding(.top, 30)
+                    }
+                    ForEach(archived, id: \.viewId) { chat in
                         Button {
                             closeHiddenSearch()
                             ItemsModel.shared.openHiddenGroup(chat, access: access)
@@ -1107,6 +1113,23 @@ private struct XauXatChatsView: View {
                 .submitLabel(.search)
                 .onSubmit { submitSearch() }
                 .onChange(of: searchText) { _ in searchTask?.cancel() }
+
+            if HiddenGroupAccess.usesAppPIN {
+                Button {
+                    closeHiddenSearch()
+                    HiddenGroupAccess.openLinkedArchive { archive in
+                        searchText = ""
+                        hiddenAccess = archive
+                    }
+                } label: {
+                    Image(systemName: "archivebox")
+                        .frame(width: 40, height: 40)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Hidden groups")
+                .accessibilityIdentifier("xauxat.search.archive")
+            }
 
             if !searchText.isEmpty {
                 Button {
@@ -2006,11 +2029,20 @@ private struct XauXatChatDestination: View {
     @State private var deleteTarget: XauXatDeleteTarget?
     @State private var showDeleteContactConfirmation = false
     @State private var showPlus = false
-    @State private var lockAfterDismiss = false
+    private enum PendingAction { case lock, archive }
+    @State private var afterDismiss: PendingAction?
     private var locked: Bool { xauXatIsChatLocked(chat.id) }
 
-    private let actionWidth: CGFloat = 78
-    private var actionCount: CGFloat { chat.chatInfo.chatType == .local ? 2 : 3 }
+    private var canArchive: Bool {
+        switch chat.chatInfo {
+        case .direct, .group(_, nil): return true
+        default: return false
+        }
+    }
+
+    // Four actions must fit a 320 pt screen with 22 pt margins.
+    private var actionWidth: CGFloat { canArchive ? 68 : 78 }
+    private var actionCount: CGFloat { canArchive ? 4 : (chat.chatInfo.chatType == .local ? 2 : 3) }
 
     private var actionsWidth: CGFloat {
         actionWidth * actionCount
@@ -2069,9 +2101,12 @@ private struct XauXatChatDestination: View {
                     Text("This contact and its conversation will be permanently deleted.")
                 }
                 .sheet(isPresented: $showMoreActions, onDismiss: {
-                    if lockAfterDismiss {
-                        lockAfterDismiss = false
-                        toggleConversationLock()
+                    let action = afterDismiss
+                    afterDismiss = nil
+                    switch action {
+                    case .lock: toggleConversationLock()
+                    case .archive: archiveChat()
+                    case nil: break
                     }
                 }) {
                     XauXatChatMoreSheet(
@@ -2086,8 +2121,12 @@ private struct XauXatChatDestination: View {
                                 )
                             }
                         },
+                        onArchive: canArchive ? {
+                            afterDismiss = .archive
+                            showMoreActions = false
+                        } : nil,
                         onLock: {
-                            lockAfterDismiss = true
+                            afterDismiss = .lock
                             showMoreActions = false
                         },
                         onDeleteChat: {
@@ -2195,6 +2234,19 @@ private struct XauXatChatDestination: View {
                 closeSwipe()
             }
             .accessibilityIdentifier("xauxat.chatAction.more.\(chat.id)")
+
+            if canArchive {
+                swipeAction(
+                    title: "Hide chat",
+                    systemImage: "archivebox.fill",
+                    foreground: palette.ink,
+                    background: palette.surface
+                ) {
+                    closeSwipe()
+                    archiveChat()
+                }
+                .accessibilityIdentifier("xauxat.chatAction.archive.\(chat.id)")
+            }
 
             if chat.chatInfo.chatType != .local {
                 swipeAction(
@@ -2325,6 +2377,15 @@ private struct XauXatChatDestination: View {
         }
     }
 
+    private func archiveChat() {
+        guard canArchive, chatModel.getChat(chat.id) === chat else { return }
+        guard plusEntitlements.isAuthorized(for: .hiddenChats) else {
+            showPlus = true
+            return
+        }
+        ConversationAccess.present(.hide, chatID: chat.id)
+    }
+
     private func toggleConversationLock() {
         guard locked || plusEntitlements.isAuthorized(for: .conversationLock) else {
             showPlus = true
@@ -2341,6 +2402,7 @@ private struct XauXatChatMoreSheet: View {
     let palette: XauXatPalette
     let locked: Bool
     let onToggleNotifications: () -> Void
+    let onArchive: (() -> Void)?
     let onLock: () -> Void
     let onDeleteChat: () -> Void
     let onDeleteContact: () -> Void
@@ -2386,6 +2448,21 @@ private struct XauXatChatMoreSheet: View {
                     )
                 }
                 .buttonStyle(.plain)
+
+                insetDivider
+            }
+
+            if let onArchive {
+                Button(action: onArchive) {
+                    moreRow(
+                        title: chat.chatInfo.chatType == .group
+                            ? String(localized: "Hide group")
+                            : String(localized: "Hide conversation"),
+                        systemImage: "archivebox"
+                    )
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("xauxat.more.archive.\(chat.id)")
 
                 insetDivider
             }
@@ -2947,7 +3024,7 @@ private struct XauXatPrivacyView: View {
                         } label: {
                             XauXatSettingsRow(
                                 palette: palette,
-                                symbol: "eye.slash",
+                                symbol: "archivebox",
                                 title: "Hidden conversations"
                             )
                         }
@@ -2967,8 +3044,35 @@ private struct XauXatPrivacyView: View {
                         } label: {
                             XauXatSettingsRow(
                                 palette: palette,
-                                symbol: "eye.slash",
+                                symbol: "archivebox",
                                 title: "Hidden conversations",
+                                value: "Plus"
+                            )
+                        }
+                    }
+                    if plusEntitlements.isAuthorized(for: .hiddenChats) || hasArchivePIN {
+                        Button {
+                            ConversationAccess.present(.configureArchivePIN) {
+                                showAlert(NSLocalizedString("Settings were changed.", comment: "Archive PIN saved"))
+                            }
+                        } label: {
+                            XauXatSettingsRow(
+                                palette: palette,
+                                symbol: "number",
+                                title: "Hidden groups PIN"
+                            )
+                        }
+                        .accessibilityIdentifier("xauxat.settings.archivePIN")
+                    } else {
+                        NavigationLink {
+                            XauXatPlusView()
+                                .navigationTitle("XauXat Plus")
+                                .navigationBarTitleDisplayMode(.inline)
+                        } label: {
+                            XauXatSettingsRow(
+                                palette: palette,
+                                symbol: "number",
+                                title: "Hidden groups PIN",
                                 value: "Plus"
                             )
                         }
@@ -3027,6 +3131,11 @@ private struct XauXatPrivacyView: View {
 
     private var canManageHiddenConversations: Bool {
         plusEntitlements.isAuthorized(for: .hiddenChats) || !xauXatSettingsHiddenChatIDs().isEmpty
+    }
+
+    private var hasArchivePIN: Bool {
+        guard let userID = chatModel.currentUser?.userId else { return false }
+        return (try? xauXatHiddenGroups(userID: userID)) != nil
     }
 
     private var canManageProtectedProfiles: Bool {

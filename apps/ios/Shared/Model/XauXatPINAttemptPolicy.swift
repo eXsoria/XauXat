@@ -123,6 +123,11 @@ struct VaultPINRecord: Codable {
         valid && lock == .faceID && faceIDItem == nil && faceIDState == state
     }
 
+    static func isLinkedArchive(_ data: Data, userID: Int64) -> Bool {
+        guard let record = try? JSONDecoder().decode(Self.self, from: data) else { return false }
+        return record.valid && record.lock == .appPIN && record.conversationUserID == userID
+    }
+
     static func usesAppPIN(_ data: Data) throws -> Bool {
         let record = try JSONDecoder().decode(Self.self, from: data)
         return record.lock == .appPIN

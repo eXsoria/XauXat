@@ -20,6 +20,24 @@ struct HiddenGroupAccess {
 
     func contains(_ id: String) -> Bool { groups.ids.contains(id) }
 
+    // The app PIN is entered on the protected keypad, never in the search field.
+    @MainActor static var usesAppPIN: Bool { linkedArchive != nil }
+
+    @MainActor static func openLinkedArchive(_ authorized: @escaping (Self) -> Void) {
+        guard let archive = linkedArchive, archive.current else { return }
+        ConversationAccess.present(.openArchive) {
+            guard archive.current else { return }
+            authorized(archive)
+        }
+    }
+
+    @MainActor private static var linkedArchive: Self? {
+        guard let userID = ChatModel.shared.currentUser?.userId,
+              let groups = try? xauXatHiddenGroups(userID: userID),
+              VaultPINRecord.isLinkedArchive(groups.pin, userID: userID) else { return nil }
+        return Self(userID: userID, scope: xauXatStorageScope(), groups: groups)
+    }
+
     @MainActor static func search(_ query: String) async -> Self? {
         guard VaultPINRecord.accepts(query, excluding: []),
               let userID = ChatModel.shared.currentUser?.userId,
@@ -64,7 +82,7 @@ struct HiddenGroupAccess {
 // covered by contact/group details and the privacy settings navigation stack.
 @MainActor
 final class ConversationAccess {
-    enum Action { case setup, remove, open, hide, show, manageHidden }
+    enum Action { case setup, remove, open, hide, show, manageHidden, configureArchivePIN, openArchive }
 
     let action: Action
     let chat: Chat?
@@ -75,6 +93,14 @@ final class ConversationAccess {
     var hiddenGroups: XauXatHiddenGroups?
     var groupVisibility: Bool {
         chat?.chatInfo.chatType == .group && (action == .hide || action == .show)
+    }
+    var usesArchivePIN: Bool {
+        if action == .show, let chat { return hiddenGroups?.ids.contains(chat.id) == true }
+        return groupVisibility || action == .configureArchivePIN || action == .openArchive
+    }
+    var archiveUsesAppPIN: Bool {
+        guard let hiddenGroups else { return false }
+        return VaultPINRecord.isLinkedArchive(hiddenGroups.pin, userID: userID)
     }
     private(set) var original: Data?
     private weak var host: UIViewController?
@@ -129,12 +155,16 @@ final class ConversationAccess {
             case .open: guard original != nil || hidden else { throw CancellationError() }
             case .hide: guard !hidden else { throw CancellationError() }
             case .show: guard hidden else { throw CancellationError() }
-            case .manageHidden: throw CancellationError()
+            case .manageHidden, .configureArchivePIN, .openArchive: throw CancellationError()
             }
         } else {
-            guard action == .manageHidden else { throw CancellationError() }
+            guard action == .manageHidden || action == .configureArchivePIN || action == .openArchive else { throw CancellationError() }
             chat = nil
             hidden = false
+            if action == .configureArchivePIN || action == .openArchive {
+                hiddenGroups = try xauXatHiddenGroups(userID: userID)
+                if action == .openArchive && !archiveUsesAppPIN { throw CancellationError() }
+            }
         }
     }
 
@@ -144,7 +174,11 @@ final class ConversationAccess {
               UIApplication.shared.applicationState != .background,
               model.currentUser?.userId == userID, xauXatStorageScope() == scope,
               model.chatRunning == true, model.laRequest == nil, model.vaultPINRequest == nil else { return false }
-        guard let chat else { return action == .manageHidden }
+        guard let chat else {
+            if action == .manageHidden { return true }
+            do { return try xauXatHiddenGroups(userID: userID) == hiddenGroups }
+            catch { return false }
+        }
         guard model.getChat(chat.id) === chat, !model.deletedChats.contains(chat.id),
               let ids = try? xauXatReadHiddenChats(), hidden == ids.contains(chat.id),
               let locks = try? xauXatConversationLocks() else { return false }
@@ -178,7 +212,7 @@ final class ConversationAccess {
                     var next = hiddenGroups ?? XauXatHiddenGroups(ids: [], pin: groupPIN)
                     if action == .hide { next.ids.insert(chat.id) } else { next.ids.remove(chat.id) }
                     try xauXatReplaceHiddenGroups(userID: userID, scope: scope, previous: hiddenGroups,
-                                                  with: next.ids.isEmpty ? nil : next)
+                                                  with: next)
                     ChatModel.shared.chatVisibilityChanged(chat.id, hidden: action == .hide)
                 } else {
                     guard !groupVisibility || (action == .show && xauXatSettingsHiddenChatIDs().contains(chat.id)),
@@ -187,7 +221,13 @@ final class ConversationAccess {
                     }
                 }
             case .open, .manageHidden: break
+            case .configureArchivePIN, .openArchive: throw CancellationError()
             }
+        } else if action == .configureArchivePIN {
+            guard let groupPIN else { throw CancellationError() }
+            let updated = XauXatHiddenGroups(ids: hiddenGroups?.ids ?? [], pin: groupPIN)
+            try xauXatReplaceHiddenGroups(userID: userID, scope: scope, previous: hiddenGroups, with: updated)
+            ChatModel.shared.objectWillChange.send()
         }
         close(authorized: true)
     }
@@ -220,13 +260,14 @@ final class ConversationAccess {
 
 private struct ConversationAccessView: View {
     let request: ConversationAccess
-    private enum Step { case choosing, hideGroup, hiddenPIN, appPIN, separatePIN, create, confirm(String), waiting, error(String) }
+    private enum Step { case choosing, archiveOptions, hiddenPIN, appPIN, separatePIN, create, confirm(String), waiting, error(String) }
     @State private var step = Step.waiting
     @State private var input = ""
     @State private var feedback: String?
     @State private var enabled = true
     @State private var started = false
     @State private var manualSetup = false
+    @State private var linkingArchive = false
     @State private var confirmFace = false
     @State private var length = 6
 
@@ -238,28 +279,7 @@ private struct ConversationAccessView: View {
         VStack {
             switch step {
             case .choosing: choices
-            case .hideGroup:
-                NavigationView {
-                    List {
-                        Section {
-                            Button {
-                                if request.hiddenGroups == nil { authenticateOwner() }
-                                else { step = .hiddenPIN }
-                            } label: { Label("Hide completely", systemImage: "eye.slash") }
-                        } footer: {
-                            VStack(alignment: .leading, spacing: 10) {
-                                Text("Enter your hidden groups PIN in chat search and tap Search. Notifications stay off while the group is hidden.")
-                                if request.hiddenGroups == nil {
-                                    Text("Create one PIN for all hidden groups in this profile. Three wrong attempts lock access for one hour.")
-                                }
-                            }
-                        }
-                    }
-                    .navigationTitle("Hide group")
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { request.close() } } }
-                }
-                .navigationViewStyle(.stack)
+            case .archiveOptions: archiveOptions
             case .waiting:
                 ProgressView()
                 Button("Cancel") { request.close() }.padding()
@@ -294,6 +314,37 @@ private struct ConversationAccessView: View {
             step = .waiting
             request.close()
         }
+    }
+
+    private var archiveOptions: some View {
+        NavigationView {
+            List {
+                Section {
+                    Button {
+                        linkingArchive = true
+                        beginAppPIN()
+                    } label: { Label("Use app PIN", systemImage: "lock") }
+                    .disabled(vaultAppPIN(request.scope) == nil || request.archiveUsesAppPIN)
+                } footer: {
+                    Text("To open groups with the app PIN, tap the archive button in chat search.")
+                }
+                Section {
+                    Button {
+                        if request.hiddenGroups == nil { authenticateOwner() }
+                        else { beginSeparatePIN() }
+                    } label: { Label("Set a PIN manually", systemImage: "number") }
+                } footer: {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Create one PIN for all hidden groups in this profile. Three wrong attempts lock access for one hour.")
+                        Text("Enter your hidden groups PIN in chat search and tap Search. Notifications stay off while the group is hidden.")
+                    }
+                }
+            }
+            .navigationTitle(request.action == .hide ? LocalizedStringKey("Hide group") : "Hidden groups PIN")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { request.close() } } }
+        }
+        .navigationViewStyle(.stack)
     }
 
     private var choices: some View {
@@ -331,8 +382,8 @@ private struct ConversationAccessView: View {
         switch step {
         case .appPIN: return "Enter app PIN"
         case .hiddenPIN: return "Enter hidden groups PIN"
-        case .create: return request.groupVisibility ? "New hidden groups PIN" : "New conversation PIN"
-        case .confirm: return request.groupVisibility ? "Confirm hidden groups PIN" : "Confirm conversation PIN"
+        case .create: return request.usesArchivePIN ? "New hidden groups PIN" : "New conversation PIN"
+        case .confirm: return request.usesArchivePIN ? "Confirm hidden groups PIN" : "Confirm conversation PIN"
         default: return "Locked conversation"
         }
     }
@@ -343,6 +394,7 @@ private struct ConversationAccessView: View {
         }
         switch request.action {
         case .hide, .show: return NSLocalizedString("Authenticate to change conversation visibility", comment: "Visibility")
+        case .configureArchivePIN, .openArchive: return NSLocalizedString("Hidden groups PIN", comment: "Archive PIN settings")
         case .manageHidden: return NSLocalizedString("Authenticate to manage hidden conversations", comment: "Visibility")
         case .open: return NSLocalizedString("Authenticate to open this conversation", comment: "Protection")
         default: return NSLocalizedString("Authenticate to change conversation protection", comment: "Protection")
@@ -351,12 +403,11 @@ private struct ConversationAccessView: View {
 
     private func start() throws {
         if request.action == .setup { step = .choosing; return }
-        if request.groupVisibility {
-            if request.action == .hide { step = .hideGroup; return }
-            if let chat = request.chat, request.hiddenGroups?.ids.contains(chat.id) == true {
-                step = .hiddenPIN
-                return
-            }
+        if request.usesArchivePIN {
+            if request.hiddenGroups == nil { step = .archiveOptions }
+            else if request.archiveUsesAppPIN { beginAppPIN() }
+            else { step = .hiddenPIN }
+            return
         }
         guard request.action == .open || request.action == .remove,
               let data = request.original, !data.isEmpty else {
@@ -391,15 +442,44 @@ private struct ConversationAccessView: View {
 
     private func beginAppPIN() {
         guard let pin = vaultAppPIN(request.scope) else { fail(); return }
+        do {
+            if let remaining = try VaultAppPIN.lockRemaining(request.storage) {
+                failedAttempt(.locked(remaining: remaining))
+                return
+            }
+        } catch { fail(); return }
         length = pin.count
         step = .appPIN
     }
 
+    private func beginSeparatePIN() {
+        length = 6
+        step = .create
+    }
+
+    private func archiveVerified(_ data: Data) throws {
+        if request.action == .configureArchivePIN {
+            step = .archiveOptions
+        } else {
+            try request.complete(groupPIN: data)
+        }
+    }
+
     private func ownerVerified() throws {
         guard request.current else { throw CancellationError() }
-        if manualSetup || (request.groupVisibility && request.action == .hide) {
-            length = 6
-            step = .create
+        if linkingArchive {
+            var record = VaultPINRecord(salt: Data(), verifier: Data(), method: .appPIN)
+            record.conversationUserID = request.userID
+            try request.complete(groupPIN: JSONEncoder().encode(record))
+            return
+        }
+        if request.usesArchivePIN, let groups = request.hiddenGroups {
+            guard request.archiveUsesAppPIN else { throw CancellationError() }
+            try archiveVerified(groups.pin)
+            return
+        }
+        if manualSetup || request.usesArchivePIN {
+            beginSeparatePIN()
             return
         }
         if request.action == .setup {
@@ -436,7 +516,7 @@ private struct ConversationAccessView: View {
                 try XauXatVaultStorage.verifier(pin: pin, salt: salt)
             }.value
             var record = VaultPINRecord(salt: salt, verifier: verifier)
-            if request.groupVisibility {
+            if request.usesArchivePIN {
                 record.conversationUserID = request.userID
                 try request.complete(groupPIN: JSONEncoder().encode(record))
             } else {
@@ -449,7 +529,7 @@ private struct ConversationAccessView: View {
             let failure = try await access.verify(pin)
             request.hiddenGroups = access.groups
             if let failure { failedAttempt(failure); return }
-            try request.complete(groupPIN: access.groups.pin)
+            try archiveVerified(access.groups.pin)
         case .separatePIN:
             guard let data = request.original else { throw CancellationError() }
             var record = try JSONDecoder().decode(VaultPINRecord.self, from: data)

@@ -7377,3 +7377,9 @@ alert title */
 "Confirm hidden groups PIN" = "Gizli grupların PIN kodunu doğrula";
 "Enter your hidden groups PIN in chat search and tap Search. Notifications stay off while the group is hidden." = "Gizli grupların PIN kodunu sohbet aramasına gir ve Ara’ya dokun. Grup gizliyken bildirimler kapalı kalır.";
 "Create one PIN for all hidden groups in this profile. Three wrong attempts lock access for one hour." = "Bu profildeki tüm gizli gruplar için tek bir PIN oluştur. Üç yanlış deneme erişimi bir saat boyunca engeller.";
+"Hide chat" = "Gizle";
+"Hidden groups PIN" = "Gizli grupların PIN’i";
+"To open groups with the app PIN, tap the archive button in chat search." = "Grupları uygulama PIN’iyle açmak için sohbet aramasında arşiv düğmesine dokunun.";
+"Set app PIN" = "Uygulama PIN’i belirle";
+"Changing this PIN updates everything that uses the app PIN. Separate PINs stay the same." = "Değişiklik, uygulama PIN’inin kullanıldığı her yerde geçerlidir. Ayrı PIN’ler değişmez.";
+"Set a separate PIN for hidden groups before changing the lock mode." = "Kilit modunu değiştirmeden önce gizli gruplar için ayrı bir PIN belirleyin.";

@@ -8137,3 +8137,9 @@ alert title */
 "Confirm hidden groups PIN" = "PIN für ausgeblendete Gruppen bestätigen";
 "Enter your hidden groups PIN in chat search and tap Search. Notifications stay off while the group is hidden." = "Gib die PIN für ausgeblendete Gruppen in der Chatsuche ein und tippe auf Suchen. Solange die Gruppe ausgeblendet ist, bleiben Benachrichtigungen aus.";
 "Create one PIN for all hidden groups in this profile. Three wrong attempts lock access for one hour." = "Erstelle eine gemeinsame PIN für alle ausgeblendeten Gruppen dieses Profils. Drei Fehlversuche sperren den Zugriff für eine Stunde.";
+"Hide chat" = "Verbergen";
+"Hidden groups PIN" = "PIN für ausgeblendete Gruppen";
+"To open groups with the app PIN, tap the archive button in chat search." = "Tippe in der Chatsuche auf das Archiv, um Gruppen mit der App-PIN zu öffnen.";
+"Set app PIN" = "App-PIN festlegen";
+"Changing this PIN updates everything that uses the app PIN. Separate PINs stay the same." = "Die Änderung gilt überall, wo die App-PIN verwendet wird. Separate PINs bleiben unverändert.";
+"Set a separate PIN for hidden groups before changing the lock mode." = "Lege vor dem Wechsel des Sperrmodus eine separate PIN für ausgeblendete Gruppen fest.";

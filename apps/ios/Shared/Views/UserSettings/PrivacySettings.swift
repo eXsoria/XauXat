@@ -455,6 +455,10 @@ struct SimplexLockView: View {
     @State private var continuingDuressSetup = false
     @State private var vaultNeedsAppPIN = true
     @State private var conversationNeedsAppPIN = true
+    @State private var archiveNeedsAppPIN = true
+    private var requiresPINMode: Bool {
+        decoyEnabled || vaultNeedsAppPIN || conversationNeedsAppPIN || archiveNeedsAppPIN
+    }
     @State var laAlert: LASettingViewAlert? = nil
 
     enum LASettingViewAlert: Identifiable {
@@ -506,14 +510,14 @@ struct SimplexLockView: View {
             List {
                 Section("") {
                     Toggle("Enable lock", isOn: $performLA)
-                        .disabled(decoyEnabled || vaultNeedsAppPIN || conversationNeedsAppPIN)
+                        .disabled(requiresPINMode)
                     Picker("Lock mode", selection: $laMode) {
                         ForEach(LAMode.allCases) { mode in
                             Text(mode.text)
                         }
                     }
                     .frame(height: 36)
-                    .disabled(decoyEnabled || vaultNeedsAppPIN || conversationNeedsAppPIN)
+                    .disabled(requiresPINMode)
                     if performLA {
                         Picker("Lock after", selection: $laLockDelay) {
                             let delays = laDelays.contains(laLockDelay) ? laDelays : [laLockDelay] + laDelays
@@ -522,11 +526,29 @@ struct SimplexLockView: View {
                             }
                         }
                         .frame(height: 36)
-                        if showChangePassword && laMode == .passcode {
-                            Button("Change passcode") {
-                                changeLAPassword()
+                    }
+                    if performLA && showChangePassword && laMode == .passcode {
+                        Button("Change passcode") { changeLAPassword() }
+                            .accessibilityIdentifier("xauxat.settings.changeAppPIN")
+                    } else if !performLA || laMode == .system {
+                        Button("Set app PIN") {
+                            if performLA {
+                                // The existing mode change authenticates the device owner first.
+                                laMode = .passcode
+                            } else {
+                                showPasswordAction = .enableAuth
                             }
                         }
+                        .disabled(requiresPINMode)
+                        .accessibilityIdentifier("xauxat.settings.setAppPIN")
+                    }
+                    Text("Changing this PIN updates everything that uses the app PIN. Separate PINs stay the same.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    if archiveNeedsAppPIN {
+                        Text("Set a separate PIN for hidden groups before changing the lock mode.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
                     }
                     if conversationNeedsAppPIN {
                         Text("Remove conversation locks that use the app PIN before changing the lock mode.")
@@ -749,11 +771,17 @@ struct SimplexLockView: View {
                 SetAppPasscodeView {
                     m.contentViewAccessAuthenticated = true
                     laLockDelay = 0
-                    prefPerformLA = true
+                    if laMode != .passcode {
+                        performLAModeReset = true
+                        laMode = .passcode
+                        updateLAMode()
+                    }
+                    if performLA { prefPerformLA = true }
+                    else { resetLAEnabled(true) }
                     showChangePassword = true
                     showLAAlert(.laPasscodeSetAlert)
                 } cancel: {
-                    resetLAEnabled(false)
+                    if performLA { resetLAEnabled(false) }
                 }
             case .toggleMode:
                 SetAppPasscodeView {
@@ -825,6 +853,7 @@ struct SimplexLockView: View {
         .onChange(of: m.currentUser?.userId) { _ in vaultNeedsAppPIN = m.vaultNeedsAppPIN }
         .onAppear {
             vaultNeedsAppPIN = m.vaultNeedsAppPIN
+            archiveNeedsAppPIN = (try? xauXatArchivePINsContain(where: VaultPINRecord.usesAppPIN)) ?? true
             conversationNeedsAppPIN = (try? xauXatConversationLocks().values.contains { data in
                 guard !data.isEmpty else { return false }
                 return try VaultPINRecord.usesAppPIN(data)
@@ -950,7 +979,7 @@ struct SimplexLockView: View {
             switch laResult {
             case .failed: laAlert = .laFailedAlert
             case .success: showPasswordAction = .changePasscode
-            case .unavailable: disableUnavailableLA()
+            case .unavailable: laAlert = .laUnavailableInstructionAlert
             }
         }
     }

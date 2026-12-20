@@ -4984,3 +4984,9 @@ server test failure */
 "Confirm hidden groups PIN" = "Vahvista piilotettujen ryhmien PIN-koodi";
 "Enter your hidden groups PIN in chat search and tap Search. Notifications stay off while the group is hidden." = "Kirjoita piilotettujen ryhmien PIN-koodi keskusteluhakuun ja napauta Hae. Ilmoitukset pysyvät poissa käytöstä, kun ryhmä on piilotettu.";
 "Create one PIN for all hidden groups in this profile. Three wrong attempts lock access for one hour." = "Luo yhteinen PIN-koodi tämän profiilin kaikille piilotetuille ryhmille. Kolme väärää yritystä estää pääsyn tunniksi.";
+"Hide chat" = "Piilota";
+"Hidden groups PIN" = "Piilotettujen ryhmien PIN";
+"To open groups with the app PIN, tap the archive button in chat search." = "Avaa ryhmät sovelluksen PIN-koodilla napauttamalla arkistopainiketta keskusteluhaussa.";
+"Set app PIN" = "Aseta sovelluksen PIN";
+"Changing this PIN updates everything that uses the app PIN. Separate PINs stay the same." = "Muutos koskee kaikkia sovelluksen PIN-koodia käyttäviä kohteita. Erilliset PIN-koodit eivät muutu.";
+"Set a separate PIN for hidden groups before changing the lock mode." = "Aseta piilotetuille ryhmille erillinen PIN-koodi ennen lukitustilan vaihtamista.";

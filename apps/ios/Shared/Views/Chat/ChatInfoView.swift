@@ -92,7 +92,7 @@ struct XauXatHiddenChatButton: View {
                     hidden = xauXatIsChatHidden(chatID)
                 }
             } label: {
-                Label(title, systemImage: hidden ? "eye" : "eye.slash")
+                Label(title, systemImage: hidden ? "tray.and.arrow.up" : "archivebox")
             }
         } else {
             NavigationLink {
@@ -100,7 +100,7 @@ struct XauXatHiddenChatButton: View {
                     .navigationTitle("XauXat Plus")
                     .navigationBarTitleDisplayMode(.inline)
             } label: {
-                XauXatPlusLockedLabel(title: title, systemImage: "eye.slash")
+                XauXatPlusLockedLabel(title: title, systemImage: "archivebox")
             }
         }
     }

@@ -345,6 +345,12 @@ public func xauXatHiddenGroups(userID: Int64) throws -> XauXatHiddenGroups? {
     return try HiddenChatStore.read().groups[userID]
 }
 
+public func xauXatArchivePINsContain(where matches: (Data) throws -> Bool) throws -> Bool {
+    xauXatStorageRolesLock.lock()
+    defer { xauXatStorageRolesLock.unlock() }
+    return try HiddenChatStore.read().groups.values.contains { try matches($0.pin) }
+}
+
 public func xauXatReplaceHiddenGroups(userID: Int64, scope: XauXatStorageScope,
                                      previous: XauXatHiddenGroups?, with next: XauXatHiddenGroups?) throws {
     xauXatStorageRolesLock.lock()
@@ -355,7 +361,8 @@ public func xauXatReplaceHiddenGroups(userID: Int64, scope: XauXatStorageScope,
     }
     store.groups[userID] = nil
     if let next {
-        guard !next.pin.isEmpty, !next.ids.isEmpty, next.ids.allSatisfy({ $0.hasPrefix("#") }),
+        // A profile can configure its PIN before archiving the first group.
+        guard !next.pin.isEmpty, next.ids.allSatisfy({ $0.hasPrefix("#") }),
               store.all.isDisjoint(with: next.ids) else { throw VaultStorageError.unavailable }
         store.groups[userID] = next
     }
@@ -397,7 +404,6 @@ public func xauXatForgetDeletedHiddenChat(_ id: String, scope: XauXatStorageScop
     store.legacy.remove(id)
     if let owner = store.groups.first(where: { $0.value.ids.contains(id) })?.key {
         store.groups[owner]?.ids.remove(id)
-        if store.groups[owner]?.ids.isEmpty == true { store.groups[owner] = nil }
     }
     try store.save(scope: scope)
 }

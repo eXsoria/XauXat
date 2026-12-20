@@ -7335,3 +7335,9 @@ alert title */
 "Confirm hidden groups PIN" = "Підтвердьте ПІН-код прихованих груп";
 "Enter your hidden groups PIN in chat search and tap Search. Notifications stay off while the group is hidden." = "Введіть ПІН-код прихованих груп у пошуку чатів і натисніть «Шукати». Поки група прихована, сповіщення вимкнено.";
 "Create one PIN for all hidden groups in this profile. Three wrong attempts lock access for one hour." = "Створіть спільний ПІН-код для всіх прихованих груп цього профілю. Три невдалі спроби блокують доступ на годину.";
+"Hide chat" = "Приховати";
+"Hidden groups PIN" = "PIN-код прихованих груп";
+"To open groups with the app PIN, tap the archive button in chat search." = "Щоб відкрити групи за допомогою PIN-коду застосунку, натисніть кнопку архіву в пошуку чатів.";
+"Set app PIN" = "Задати PIN-код застосунку";
+"Changing this PIN updates everything that uses the app PIN. Separate PINs stay the same." = "Зміна діє всюди, де використовується PIN-код застосунку. Окремі PIN-коди не змінюються.";
+"Set a separate PIN for hidden groups before changing the lock mode." = "Перш ніж змінити режим блокування, задайте окремий PIN-код для прихованих груп.";

@@ -6119,3 +6119,9 @@ server test failure */
 "Confirm hidden groups PIN" = "Потвърдете ПИН за скритите групи";
 "Enter your hidden groups PIN in chat search and tap Search. Notifications stay off while the group is hidden." = "Въведете ПИН за скритите групи в търсачката за чатове и докоснете Търсене. Известията остават изключени, докато групата е скрита.";
 "Create one PIN for all hidden groups in this profile. Three wrong attempts lock access for one hour." = "Създайте общ ПИН за всички скрити групи в този профил. Три грешни опита блокират достъпа за един час.";
+"Hide chat" = "Скрий";
+"Hidden groups PIN" = "ПИН за скритите групи";
+"To open groups with the app PIN, tap the archive button in chat search." = "За да отворите групите с ПИН на приложението, докоснете архива в търсенето на чатове.";
+"Set app PIN" = "Задаване на ПИН за приложението";
+"Changing this PIN updates everything that uses the app PIN. Separate PINs stay the same." = "Промяната важи навсякъде, където се използва ПИН на приложението. Отделните ПИН кодове не се променят.";
+"Set a separate PIN for hidden groups before changing the lock mode." = "Задайте отделен ПИН за скритите групи, преди да промените режима на заключване.";

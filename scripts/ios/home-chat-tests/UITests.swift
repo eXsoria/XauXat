@@ -188,6 +188,26 @@ final class HomeChatTests: XCTestCase {
         XCTAssertFalse(row.exists)
     }
 
+    func testArchiveFromSwipeAndMoreUsesTheSelectedChat() {
+        app.launchArguments.append("group-and-contact")
+        app.launch()
+        for id in ["@7", "#7"] {
+            revealActions(for: id)
+            swipeAction("archive", on: id).tap()
+            assertResult("Archive requested for " + id)
+        }
+        for id in ["@7", "#7"] {
+            revealActions(for: id)
+            swipeAction("more", on: id).tap()
+            let archive = app.buttons["xauxat.more.archive." + id]
+            XCTAssertTrue(archive.waitForExistence(timeout: 3))
+            XCTAssertEqual(archive.label, id == "#7" ? "Hide group" : "Hide conversation")
+            archive.tap()
+            assertResult("Archive requested for " + id)
+        }
+        XCTAssertEqual(app.staticTexts["open.result"].label, "Opened 0")
+    }
+
     func testGroupCanClearItsHistoryWithoutDeletingContactWithSameNumericID() {
         app.launchArguments.append("group-and-contact")
         app.launch()
@@ -362,6 +382,25 @@ final class HomeChatTests: XCTestCase {
         swipeAction("more", on: "@6").tap()
         XCTAssertTrue(app.buttons["Delete contact"].waitForExistence(timeout: 3))
         proof("horizontal-actions-after-vertical-scroll")
+    }
+
+    func testLinkedGroupArchiveUsesButtonWithoutTypingInSearch() {
+        app.launchArguments += ["groups-only", "linked-archive"]
+        app.launch()
+        let group = app.buttons["xauxat.chat.#7"]
+        XCTAssertTrue(group.waitForExistence(timeout: 5))
+        let start = group.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 90)),
+                    withVelocity: .slow, thenHoldForDuration: 0.1)
+        let archive = app.buttons["xauxat.search.archive"]
+        XCTAssertTrue(archive.waitForExistence(timeout: 5))
+        let hidden = app.buttons["xauxat.hiddenGroup.#8"]
+        XCTAssertFalse(hidden.exists)
+        archive.tap()
+        XCTAssertTrue(hidden.waitForExistence(timeout: 5))
+        app.buttons["Close"].tap()
+        XCTAssertTrue(group.waitForExistence(timeout: 5))
+        XCTAssertFalse(hidden.exists)
     }
 
     func testHiddenGroupsRequireSubmittedPINAndCloseReturnsToNormalSearch() {

@@ -27,6 +27,13 @@ class LocalizationAudit(unittest.TestCase):
     def test_portuguese_conversation_actions(self):
         strings = audit["catalog"](ios / "pt.lproj/Localizable.strings")
         for key, label in {
+            "Hide chat": "Arquivar",
+            "Hide group": "Arquivar grupo",
+            "Show group": "Desarquivar grupo",
+            "Hidden groups PIN": "PIN dos grupos arquivados",
+            "Set app PIN": "Definir PIN do XauXat",
+            "Change passcode": "Alterar PIN do XauXat",
+            "Use app PIN": "Usar o mesmo PIN de desbloqueio do XauXat",
             "Hide conversation": "Arquivar conversa",
             "Show conversation": "Desarquivar conversa",
             "Lock conversation": "Trancar conversa",

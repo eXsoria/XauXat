@@ -8137,3 +8137,9 @@ alert title */
 "Confirm hidden groups PIN" = "Erősítsd meg a rejtett csoportok PIN-kódját";
 "Enter your hidden groups PIN in chat search and tap Search. Notifications stay off while the group is hidden." = "Írd be a rejtett csoportok PIN-kódját a csevegések keresőjébe, és koppints a Keresés gombra. Az értesítések ki vannak kapcsolva, amíg a csoport rejtett.";
 "Create one PIN for all hidden groups in this profile. Three wrong attempts lock access for one hour." = "Hozz létre egy közös PIN-kódot a profil összes rejtett csoportjához. Három hibás próbálkozás egy órára letiltja a hozzáférést.";
+"Hide chat" = "Elrejtés";
+"Hidden groups PIN" = "Rejtett csoportok PIN-kódja";
+"To open groups with the app PIN, tap the archive button in chat search." = "A csoportok megnyitásához az alkalmazás PIN-kódjával koppints az archívum gombjára a csevegések keresőjében.";
+"Set app PIN" = "Alkalmazás PIN-kódjának beállítása";
+"Changing this PIN updates everything that uses the app PIN. Separate PINs stay the same." = "A módosítás mindenhol érvényes, ahol az alkalmazás PIN-kódját használod. A külön PIN-kódok nem változnak.";
+"Set a separate PIN for hidden groups before changing the lock mode." = "A zárolási mód módosítása előtt állíts be külön PIN-kódot a rejtett csoportokhoz.";

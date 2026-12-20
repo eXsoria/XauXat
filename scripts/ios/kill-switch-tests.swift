@@ -39,6 +39,9 @@ final class Default<Value> {
     func get() -> Value { value }
     func set(_ value: Value) { self.value = value }
 }
+enum LAMode { case system, passcode }
+let privacyLocalAuthModeDefault = Default(LAMode.passcode)
+var fixtureAppLockEnabled = true
 let dbContainerGroupDefault = Default(DBContainer.group)
 var testDirectory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
 func getGroupContainerDirectory() -> URL { testDirectory.appendingPathComponent("group") }
@@ -84,8 +87,18 @@ func testConversationProtection() throws {
     try xauXatReplaceConversationLock("#2", scope: .primary, previous: encoded, with: nil)
     try xauXatReplaceConversationLock("@1", scope: .primary, previous: Data(), with: nil)
     expect(xauXatPickerExclusions() == ["@3"], "removing locks preserves hidden status")
-    let groups = XauXatHiddenGroups(ids: ["#7", "#8"], pin: Data([1, 2]))
-    try xauXatReplaceHiddenGroups(userID: 7, scope: .primary, previous: nil, with: groups)
+    let preset = XauXatHiddenGroups(ids: [], pin: Data([1]))
+    try xauXatReplaceHiddenGroups(userID: 7, scope: .primary, previous: nil, with: preset)
+    let emptyArchive = try xauXatHiddenGroups(userID: 7)
+    expect(emptyArchive == preset && xauXatPickerExclusions() == ["@3"], "set a PIN before the first group")
+    let initial = XauXatHiddenGroups(ids: ["#7", "#8"], pin: preset.pin)
+    try xauXatReplaceHiddenGroups(userID: 7, scope: .primary, previous: preset, with: initial)
+    let groups = XauXatHiddenGroups(ids: initial.ids, pin: Data([1, 2]))
+    try xauXatReplaceHiddenGroups(userID: 7, scope: .primary, previous: initial, with: groups)
+    do {
+        try xauXatReplaceHiddenGroups(userID: 7, scope: .primary, previous: initial, with: preset)
+        fatalError("stale PIN change replaced the archive")
+    } catch {}
     let loaded = try xauXatHiddenGroups(userID: 7)
     expect(loaded == groups && xauXatIsChatHidden("#7"), "PIN and hidden groups saved together")
     expect(xauXatSettingsHiddenChatIDs() == ["@3"], "settings cannot list PIN-hidden groups")
@@ -111,8 +124,44 @@ func testConversationProtection() throws {
     expect(xauXatIsChatHidden("#8") && !xauXatIsChatHidden("#7"), "delete only one hidden group")
     try xauXatForgetDeletedHiddenChat("#8", scope: .primary)
     let last = try xauXatHiddenGroups(userID: 7)
-    expect(last == nil && xauXatPickerExclusions() == ["@3"], "last removal clears PIN and keeps older chats")
+    expect(last?.ids.isEmpty == true && last?.pin == groups.pin, "last removal keeps the configured PIN")
+    expect(xauXatPickerExclusions() == ["@3"], "PIN alone does not affect older chats")
+    try xauXatReplaceHiddenGroups(userID: 7, scope: .primary, previous: last, with: nil)
+    let deleted = try xauXatHiddenGroups(userID: 7)
+    expect(deleted == nil, "removing a profile also removes its archive PIN")
     expect(xauXatSetChatHidden("@3", hidden: false) && xauXatPickerExclusions() == [], "restore chat")
+}
+
+func testLinkedArchivePIN() throws {
+    let savedSecrets = secrets
+    defer { secrets = savedSecrets }
+    let storage = try XauXatVaultStorage(userID: 7, scope: .primary)
+    expect(kcAppPassword.set("123456") && kcDecoyPassword.set("888888"), "configure unlock credentials")
+    var record = VaultPINRecord(salt: Data(), verifier: Data(), method: .appPIN)
+    record.conversationUserID = 7
+    let linked = XauXatHiddenGroups(ids: ["#7"], pin: try JSONEncoder().encode(record))
+    try xauXatReplaceHiddenGroups(userID: 7, scope: .primary, previous: nil, with: linked)
+    let usesPIN = try xauXatArchivePINsContain(where: VaultPINRecord.usesAppPIN)
+    expect(usesPIN && VaultPINRecord.isLinkedArchive(linked.pin, userID: 7), "archive requires app PIN mode")
+    expect(!VaultPINRecord.isLinkedArchive(linked.pin, userID: 8), "PIN belongs to this profile only")
+    expect(!VaultPINRecord.isLinkedArchive(Data(), userID: 7), "invalid records are never linked")
+    var own = VaultPINRecord(salt: Data(repeating: 1, count: 16), verifier: Data(repeating: 2, count: 32))
+    own.conversationUserID = 8
+    let separate = XauXatHiddenGroups(ids: ["#8"], pin: try JSONEncoder().encode(own))
+    try xauXatReplaceHiddenGroups(userID: 8, scope: .primary, previous: nil, with: separate)
+    expect(!VaultPINRecord.isLinkedArchive(separate.pin, userID: 8), "dedicated PIN stays separate")
+    expect(vaultAppPIN(.primary) == "123456" && kcAppPassword.set("0007"), "change shared PIN and length")
+    guard let current = vaultAppPIN(.primary) else { fatalError("missing current PIN") }
+    let oldResult = try VaultAppPIN.validate("123456", expected: current, storage: storage)
+    let newResult = try VaultAppPIN.validate("0007", expected: current, storage: storage)
+    expect(oldResult == .retry(remainingAttempts: 2) && newResult == nil, "only new PIN is accepted")
+    let after = try xauXatHiddenGroups(userID: 7)
+    let independent = try xauXatHiddenGroups(userID: 8)
+    expect(after == linked && independent == separate, "no copy of the app PIN and no archive rewrite")
+    expect(vaultAppPIN(.decoy) == "888888", "alternate PIN unaffected")
+    try xauXatReplaceHiddenGroups(userID: 7, scope: .primary, previous: linked, with: nil)
+    let stillRequired = try xauXatArchivePINsContain(where: VaultPINRecord.usesAppPIN)
+    expect(!stillRequired, "dedicated archives do not require app PIN mode")
 }
 
 func testGroupRotation() throws {
@@ -533,6 +582,7 @@ func testAppLockPreferenceDuringPlusRefresh() {
     @MainActor static func main() async throws {
         defer { try? FileManager.default.removeItem(at: testDirectory) }
         try testConversationProtection()
+        try testLinkedArchivePIN()
         try testGroupRotation()
         try testVaultPINs()
         testAppLockPreferenceDuringPlusRefresh()

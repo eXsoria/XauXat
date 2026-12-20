@@ -7338,3 +7338,9 @@ alert title */
 "Confirm hidden groups PIN" = "Potwierdź PIN ukrytych grup";
 "Enter your hidden groups PIN in chat search and tap Search. Notifications stay off while the group is hidden." = "Wpisz PIN ukrytych grup w wyszukiwarce czatów i stuknij Szukaj. Powiadomienia pozostają wyłączone, gdy grupa jest ukryta.";
 "Create one PIN for all hidden groups in this profile. Three wrong attempts lock access for one hour." = "Utwórz jeden PIN dla wszystkich ukrytych grup tego profilu. Trzy błędne próby blokują dostęp na godzinę.";
+"Hide chat" = "Ukryj";
+"Hidden groups PIN" = "PIN ukrytych grup";
+"To open groups with the app PIN, tap the archive button in chat search." = "Aby otworzyć grupy kodem PIN aplikacji, stuknij przycisk archiwum w wyszukiwarce czatów.";
+"Set app PIN" = "Ustaw PIN aplikacji";
+"Changing this PIN updates everything that uses the app PIN. Separate PINs stay the same." = "Zmiana dotyczy wszystkich miejsc, w których używasz kodu PIN aplikacji. Osobne kody PIN pozostają bez zmian.";
+"Set a separate PIN for hidden groups before changing the lock mode." = "Przed zmianą trybu blokady ustaw osobny PIN dla ukrytych grup.";
