@@ -309,6 +309,12 @@ enum NSEState {
 }
 typealias DBMigrationResult = DBStatus
 let startLock = DispatchSemaphore(value: 1)
+final class NotificationService {}
+final class NSEThreads {
+    static let shared = NSEThreads()
+    let registered = UUID()
+    func startThread(_ id: UUID, _ service: NotificationService) -> Bool { id == registered }
+}
 final class NSEChatState {
     static let shared = NSEChatState()
     var value = NSEState.suspended
@@ -598,7 +604,9 @@ func testAppLockPreferenceDuringPlusRefresh() {
             expect(!chatControllerMatchesCurrentStorage(), "surviving extension controller no longer matches promoted main")
             expect(!chatReopenStore(), "old native controller cannot reopen erased main")
             NSEChatState.shared.set(.suspended)
-            expect(NSEHarness().startChat() == .ok, "notification extension recreates its controller")
+            let service = NotificationService()
+            expect(NSEHarness().startChat(UUID(), service) == nil, "expired request cannot reopen the controller")
+            expect(NSEHarness().startChat(NSEThreads.shared.registered, service) == .ok, "notification extension recreates its controller")
             expect(chatControllerMatchesCurrentStorage(), "notification extension now uses promoted main")
             expect(!FileManager.default.fileExists(atPath: oldMain.path), "old main database deleted")
             expect(!FileManager.default.fileExists(atPath: oldMain.path + "-wal"), "old main WAL deleted")

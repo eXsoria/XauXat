@@ -4,6 +4,7 @@ typealias Recovery = XauXatConnectionRecoveryManager
 enum StorageScope { case primary, decoy }
 var storageScope = StorageScope.primary
 func xauXatStorageScope() -> StorageScope { storageScope }
+func resumePendingNotificationRegistration() {}
 func xauXatRequiresUnlockBeforeInitialization() -> Bool { kcDecoyPassword.get() != nil }
 var initializations = 0
 func initChatAndMigrate() { initializations += 1; ChatModel.shared.chatInitialized = true }

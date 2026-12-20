@@ -3365,8 +3365,9 @@ private struct XauXatNotificationsView: View {
                     .tint(palette.ivory)
             }
         }
-        .onAppear {
-            (chatModel.savedToken, chatModel.tokenStatus, chatModel.notificationMode, chatModel.notificationServer) = apiGetNtfToken()
+        .task {
+            await refreshNotificationSettings()
+            guard !Task.isCancelled else { return }
             xauXatMigrateNotificationModeIntentIfNeeded(chatModel.notificationMode)
             mode = xauXatNotificationModeIntent() ?? chatModel.notificationMode
             reconcileXauXatNotificationRegistration(token: chatModel.deviceToken)

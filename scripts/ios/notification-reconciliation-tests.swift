@@ -24,10 +24,14 @@ let maxXauXatNotificationRegistrationRetries = 2
     var notificationServer: String?
     var notificationRegistrationError: String?
     var notificationRegistrationInFlight = false
+    var notificationRegistrationPending = false
     var tokenRegistered = false
 }
 
 @MainActor enum Core {
+    static var foreground = true
+    static var nextRead: (() async -> Void)?
+    static var reads = 0
     static var intent: NotificationsMode? = .off
     static var mode = NotificationsMode.off
     static var token: DeviceToken?
@@ -46,8 +50,16 @@ let maxXauXatNotificationRegistrationRetries = 2
     }
 }
 @MainActor func xauXatNotificationModeIntent() -> NotificationsMode? { Core.intent }
-@MainActor func apiGetNtfToken() -> (DeviceToken?, NtfTknStatus?, NotificationsMode, String?) {
-    (Core.token, Core.status, Core.mode, nil)
+enum SessionState { case running }
+func xauXatStorageScope() -> Int { 1 }
+@MainActor func xauXatAppIsForeground() -> Bool { Core.foreground }
+func xauXatRecoverySessionState() -> SessionState { .running }
+@MainActor func readNotificationToken() async -> (DeviceToken?, NtfTknStatus?, NotificationsMode, String?)? {
+    Core.reads += 1
+    let hook = Core.nextRead
+    Core.nextRead = nil
+    await hook?()
+    return (Core.token, Core.status, Core.mode, nil)
 }
 @MainActor func apiRegisterToken(token: DeviceToken, notificationMode: NotificationsMode) async throws -> NtfTknStatus {
     Core.calls.append(notificationMode)
@@ -136,6 +148,35 @@ let maxXauXatNotificationRegistrationRetries = 2
         await drain()
         expect(Core.calls.count == beforeExpiry + 1 && Core.status == .active, "expired current token")
 
+        let beforePause = Core.reads
+        Core.foreground = false
+        reconcileXauXatNotificationRegistration()
+        await drain()
+        expect(Core.reads == beforePause && m.notificationRegistrationPending, "suspended retry must not query the core")
+        Core.foreground = true
+        resumePendingNotificationRegistration()
+        await drain()
+        expect(Core.reads == beforePause + 1 && !m.notificationRegistrationPending, "resume deferred registration once")
+        Core.nextRead = {
+            reconcileXauXatNotificationRegistration()
+            await drain()
+            Core.foreground = false
+        }
+        reconcileXauXatNotificationRegistration()
+        await drain()
+        await drain()
+        expect(Core.reads == beforePause + 2 && !m.notificationRegistrationInFlight && m.notificationRegistrationPending,
+               "single read across concurrent callbacks and suspension")
+        Core.foreground = true
+        Core.nextRead = {
+            Core.select(.periodic)
+            await drain()
+        }
+        resumePendingNotificationRegistration()
+        await drain()
+        await drain()
+        expect(Core.mode == .periodic && m.tokenRegistered, "changed preference during preflight is reconciled")
+
         Core.nextRegistration = { throw CancellationError() }
         m.deviceToken = Core.tokenA
         reconcileXauXatNotificationRegistration()
@@ -159,6 +200,6 @@ let maxXauXatNotificationRegistrationRetries = 2
             for failure in failures { print("FAILED: \(failure)") }
             exit(1)
         }
-        print("11 production notification reconciliation scenarios passed.")
+        print("15 production notification reconciliation scenarios passed.")
     }
 }

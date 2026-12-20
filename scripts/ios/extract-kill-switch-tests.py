@@ -30,7 +30,7 @@ parts.append(declaration(auth_utils, "func xauXatClearDuressSettings("))
 parts.append("var chatControllerDatabasePath: String?\n"
              + declaration(api, "public func chatControllerMatchesCurrentStorage("))
 parts.append(declaration(api, "public func chatReopenStore("))
-parts.append("final class NSEHarness {\n" + declaration(nse, "func startChat()") + "\n}")
+parts.append("final class NSEHarness {\n" + declaration(nse, "func startChat(_ thread:") + "\n}")
 parts.append(keychain[keychain.index("private let DATABASE_PASSWORD_ITEM"):
                       keychain.index("@discardableResult\npublic func xauXatRemoveHiddenChats(")])
 parts.append(declaration(keychain, "public struct KeyChainItem"))

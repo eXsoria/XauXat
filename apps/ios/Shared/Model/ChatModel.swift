@@ -488,6 +488,7 @@ final class ChatModel: ObservableObject {
     @Published var savedToken: DeviceToken?
     @Published var tokenRegistered = false
     var notificationModeRequest: UUID?
+    var notificationRegistrationPending = false
     @Published var notificationRegistrationInFlight = false
     @Published var notificationRegistrationError: String?
     @Published var reRegisterTknStatus: NtfTknStatus? = nil
