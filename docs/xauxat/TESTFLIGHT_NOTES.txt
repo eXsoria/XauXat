@@ -1,12 +1,13 @@
-XauXat 0.0.1 (366)
+XauXat 0.0.1 (367)
 
-- Swipe a chat or group to archive it, or open More. In Portuguese, look for Arquivar and Trancar.
-- In Settings, choose a separate PIN for archived groups or use the XauXat unlock PIN. Changing the app PIN updates linked locks. Separate PINs stay the same.
-- Create a shared vault from the Vault tab and invite contacts. Everyone needs XauXat Plus, included in this beta. Use this build on both devices.
-- Files you download stay on your device. Deleting a file removes only your copy. Deleting your account, uninstalling XauXat or using the kill switch leaves other participants' copies intact.
-- The tab icons now use bronze and beige. The Portuguese waiting status now reads “À procura de um relay”.
+- Groups now have their own list and search. Group and shared vault creation use a round action button.
+- Shared vault file alerts are off by default. Each member can turn them on separately.
+- Updated settings and PIN screens, relay addresses and diagnostics. The small mask in the top corner blinks sooner.
+- Outgoing text messages show three dots while waiting for delivery. A voice message waits for the upload and relay confirmation before showing Sent.
+- Updated cellular reconnection and notification handling when returning to the app.
 
 What to test
-- Archive a test group from the list. Open it with the archive button in chat search if it uses the app PIN, or enter its separate PIN and tap Search. Change the app PIN and verify both options.
-- Use two test accounts and a disposable file. Accept a vault invitation, share a file and download it on the second device. Delete it on the first device. Reopen the vault on the second device and verify that the downloaded file still opens.
-- Check the tab icons in light and dark mode. Report any hard-to-read labels and include the iPhone model and iOS version.
+- On cellular, send a message, switch to another app and return several times. Check for reconnect loops, missed messages or unexpected exits.
+- Use two devices on this build. Add a test file to a shared vault with alerts off, then enable file alerts on the receiving device and add another file. Only the second upload should trigger an alert.
+- Send a voice message on a slow connection. Check that Sent never appears while the playback button is still loading.
+- Check the group list, archived group PIN options and profile text with Larger Text enabled. Check that Receiving via and Sending via show onion addresses when available.
