@@ -18,6 +18,7 @@ struct CIMetaView: View {
     @ObservedObject private var recovery = XauXatConnectionRecoveryManager.shared
     @EnvironmentObject var theme: AppTheme
     @Environment(\.showTimestamp) var showTimestamp: Bool
+    @Environment(\.separateMessageMetadata) private var separateMessageMetadata
     var chatItem: ChatItem
     var metaColor: Color
     var paleMetaColor = Color(uiColor: .tertiaryLabel)
@@ -32,45 +33,56 @@ struct CIMetaView: View {
     var body: some View {
         if chatItem.isDeletedContent {
             chatItem.timestampText.font(.caption).foregroundColor(metaColor)
+        } else if let status = pendingTextStatus {
+            HStack(spacing: 4) {
+                Text(verbatim: status)
+                    .font(.caption)
+                    .foregroundColor(metaColor)
+                    .multilineTextAlignment(.trailing)
+                    .fixedSize(horizontal: false, vertical: true)
+                DeliveryDots(color: metaColor)
+                metadataText(separateStatus: true)
+                    .layoutPriority(1)
+            }
         } else {
             ZStack {
-                ciMetaText(
-                    chatItem.meta,
-                    chatTTL: chat.chatInfo.timedMessagesTTL,
-                    encrypted: chatItem.encryptedFile,
-                    color: metaColor,
-                    paleColor: paleMetaColor,
-                    colorMode: invertedMaterial
-                        ? .invertedMaterial
-                        : .normal,
-                    showStatus: showStatus,
-                    showEdited: showEdited,
-                    showViaProxy: showSentViaProxy,
-                    showTimesamp: showTimestamp,
-                    deliveryStatusOverride: deliveryStatusOverride,
-                    signedFileVerified: chatItem.file?.loaded,
-                    showSignature: showSignature,
-                    showFileEncryption: showFileEncryption
-                ).invertedForegroundStyle(enabled: invertedMaterial)
+                metadataText().invertedForegroundStyle(enabled: invertedMaterial)
                 if invertedMaterial {
-                    ciMetaText(
-                        chatItem.meta,
-                        chatTTL: chat.chatInfo.timedMessagesTTL,
-                        encrypted: chatItem.encryptedFile,
-                        colorMode: .normal,
-                        onlyOverrides: true,
-                        showStatus: showStatus,
-                        showEdited: showEdited,
-                        showViaProxy: showSentViaProxy,
-                        showTimesamp: showTimestamp,
-                        deliveryStatusOverride: deliveryStatusOverride,
-                        signedFileVerified: chatItem.file?.loaded,
-                        showSignature: showSignature,
-                        showFileEncryption: showFileEncryption
-                    )
+                    metadataText(onlyOverrides: true)
                 }
             }
         }
+    }
+
+    private var pendingTextStatus: String? {
+        guard separateMessageMetadata, showStatus, chatItem.xauXatIsSending else { return nil }
+        switch chatItem.content.msgContent {
+        case .text, .link: break
+        default: return nil
+        }
+        if case .sndNew = chatItem.meta.itemStatus, case .failed = tor.state { return nil }
+        return deliveryStatusOverride ?? xauXatDeliveryStatusText(chatItem.meta.itemStatus)
+    }
+
+    private func metadataText(onlyOverrides: Bool = false, separateStatus: Bool = false) -> Text {
+        ciMetaText(
+            chatItem.meta,
+            chatTTL: chat.chatInfo.timedMessagesTTL,
+            encrypted: chatItem.encryptedFile,
+            color: onlyOverrides ? .clear : metaColor,
+            paleColor: onlyOverrides ? nil : paleMetaColor,
+            colorMode: invertedMaterial && !onlyOverrides ? .invertedMaterial : .normal,
+            onlyOverrides: onlyOverrides,
+            showStatus: showStatus,
+            showEdited: showEdited,
+            showViaProxy: showSentViaProxy,
+            showTimesamp: showTimestamp,
+            deliveryStatusOverride: separateStatus ? nil : deliveryStatusOverride,
+            separateStatus: separateStatus,
+            signedFileVerified: chatItem.file?.loaded,
+            showSignature: showSignature,
+            showFileEncryption: showFileEncryption
+        )
     }
 
     private var deliveryStatusOverride: String? {
@@ -88,6 +100,50 @@ struct CIMetaView: View {
         case .ready:
             return recovery.outboundStatus
         }
+    }
+}
+
+private struct DeliveryDots: View {
+    let color: Color
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
+    @ScaledMetric(relativeTo: .caption) private var diameter: CGFloat = 4
+    @State private var start = Date()
+
+    var body: some View {
+        Group {
+            if reduceMotion || scenePhase != .active {
+                dots(elapsed: 0)
+            } else {
+                TimelineView(.animation(minimumInterval: 1.0 / 30)) { context in
+                    dots(elapsed: context.date.timeIntervalSince(start))
+                }
+            }
+        }
+        .fixedSize()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private func dots(elapsed: TimeInterval) -> some View {
+        let size = min(diameter, 6)
+        return HStack(spacing: size * 0.6) {
+            ForEach(0..<3) { index in
+                Circle()
+                    .fill(color.opacity(DeliveryDotTiming.fill(index, elapsed: elapsed)))
+                    .overlay(Circle().strokeBorder(color, lineWidth: size * 0.16))
+                    .frame(width: size, height: size)
+            }
+        }
+    }
+}
+
+private enum DeliveryDotTiming {
+    static func fill(_ index: Int, elapsed: TimeInterval) -> Double {
+        // Both waves travel left to right, then the three outlines rest briefly.
+        let phase = elapsed.truncatingRemainder(dividingBy: 2) - Double(index) * 0.175
+        let progress = min(1, max(0, min(phase, 0.9 - phase) / 0.15))
+        return progress * progress * (3 - 2 * progress)
     }
 }
 
@@ -181,6 +237,7 @@ func ciMetaText(
     showViaProxy: Bool,
     showTimesamp: Bool,
     deliveryStatusOverride: String? = nil,
+    separateStatus: Bool = false,
     signedFileVerified: Bool? = nil,
     showSignature: Bool = true,
     showFileEncryption: Bool = true
@@ -194,7 +251,7 @@ func ciMetaText(
         }
     }
     let resolved = colorMode.resolve(color)
-    if showStatus, let deliveryStatusText = deliveryStatusOverride ?? xauXatDeliveryStatusText(meta.itemStatus) {
+    if showStatus, !separateStatus, let deliveryStatusText = deliveryStatusOverride ?? xauXatDeliveryStatusText(meta.itemStatus) {
         let statusColor = onlyOverrides ? Color.clear : resolved
         r = r + colored(Text(deliveryStatusText), statusColor)
         space = textSpace
@@ -215,7 +272,8 @@ func ciMetaText(
         appendSpace()
         r = r + statusIconText("arrow.forward", resolved?.opacity(0.67)).font(.caption2)
     }
-    if showStatus {
+    // The dots take the place of the empty checkmark slot, never a real status icon.
+    if showStatus, !separateStatus || meta.itemStatus != .sndNew {
         appendSpace()
         if let (image, statusColor) = meta.itemStatus.statusIcon(color, paleColor ?? color, primaryColor) {
             let metaColor = if onlyOverrides && statusColor == color {
