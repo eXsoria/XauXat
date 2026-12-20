@@ -5635,6 +5635,7 @@ server test failure */
 
 /* No comment provided by engineer. */
 "Unlock" = "Kilidi aç";
+"Unlock chat" = "Kilidi aç";
 
 /* authentication reason */
 "Unlock app" = "Uygulama kilidini aç";

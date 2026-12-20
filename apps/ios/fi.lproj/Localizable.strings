@@ -2969,6 +2969,7 @@ server test failure */
 
 /* No comment provided by engineer. */
 "Unlock" = "Avaa";
+"Unlock chat" = "Avaa";
 
 /* authentication reason */
 "Unlock app" = "Avaa sovellus";

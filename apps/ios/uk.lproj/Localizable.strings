@@ -5647,6 +5647,7 @@ server test failure */
 
 /* No comment provided by engineer. */
 "Unlock" = "Розблокувати";
+"Unlock chat" = "Розблокувати";
 
 /* authentication reason */
 "Unlock app" = "Розблокувати додаток";

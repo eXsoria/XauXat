@@ -6582,6 +6582,7 @@ alert subtitle */
 
 /* No comment provided by engineer. */
 "Unlock" = "Entsperren";
+"Unlock chat" = "Entsperren";
 
 /* authentication reason */
 "Unlock app" = "App entsperren";

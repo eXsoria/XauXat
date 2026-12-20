@@ -2879,6 +2879,7 @@ server test failure */
 
 /* No comment provided by engineer. */
 "Unlock" = "ปลดล็อค";
+"Unlock chat" = "ปลดล็อค";
 
 /* authentication reason */
 "Unlock app" = "ปลดล็อคแอป";

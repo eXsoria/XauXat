@@ -3303,6 +3303,7 @@ server test failure */
 
 /* No comment provided by engineer. */
 "Unlock" = "ロック解除";
+"Unlock chat" = "ロック解除";
 
 /* authentication reason */
 "Unlock app" = "アプリのロック解除";

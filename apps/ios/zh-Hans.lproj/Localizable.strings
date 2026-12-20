@@ -6449,6 +6449,7 @@ alert subtitle */
 
 /* No comment provided by engineer. */
 "Unlock" = "解锁";
+"Unlock chat" = "解锁";
 
 /* authentication reason */
 "Unlock app" = "解锁应用程序";

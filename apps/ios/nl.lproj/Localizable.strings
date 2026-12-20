@@ -5354,6 +5354,7 @@ server test failure */
 
 /* No comment provided by engineer. */
 "Unlock" = "Ontgrendelen";
+"Unlock chat" = "Ontgrendelen";
 
 /* authentication reason */
 "Unlock app" = "Ontgrendel app";

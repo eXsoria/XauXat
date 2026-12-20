@@ -4140,6 +4140,7 @@ server test failure */
 
 /* No comment provided by engineer. */
 "Unlock" = "Отключи";
+"Unlock chat" = "Отключи";
 
 /* authentication reason */
 "Unlock app" = "Отключи приложението";

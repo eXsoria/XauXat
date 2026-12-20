@@ -5679,6 +5679,7 @@ server test failure */
 
 /* No comment provided by engineer. */
 "Unlock" = "Odblokuj";
+"Unlock chat" = "Odblokuj";
 
 /* authentication reason */
 "Unlock app" = "Odblokuj aplikację";

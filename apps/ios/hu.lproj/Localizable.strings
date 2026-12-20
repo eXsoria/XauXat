@@ -6582,6 +6582,7 @@ alert subtitle */
 
 /* No comment provided by engineer. */
 "Unlock" = "Feloldás";
+"Unlock chat" = "Feloldás";
 
 /* authentication reason */
 "Unlock app" = "Alkalmazás feloldása";

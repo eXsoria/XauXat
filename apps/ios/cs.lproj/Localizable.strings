@@ -3333,6 +3333,7 @@ server test failure */
 
 /* No comment provided by engineer. */
 "Unlock" = "Odemknout";
+"Unlock chat" = "Odemknout";
 
 /* authentication reason */
 "Unlock app" = "Odemknout aplikaci";

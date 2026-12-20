@@ -2198,7 +2198,7 @@ private struct XauXatChatDestination: View {
 
             if chat.chatInfo.chatType != .local {
                 swipeAction(
-                    title: locked ? "Unlock" : "Lock",
+                    title: locked ? "Unlock chat" : "Lock",
                     systemImage: locked ? "lock.open.fill" : "lock.fill",
                     foreground: palette.ivoryInk,
                     background: palette.ivory

@@ -68,3 +68,4 @@
 "Connecting for %lld seconds" = "Connecting for %lld seconds";
 "The call has been answered. Connecting both devices." = "The call has been answered. Connecting both devices.";
 "Still connecting. You can wait or end the call." = "Still connecting. You can wait or end the call.";
+"Unlock chat" = "Unlock";

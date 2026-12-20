@@ -6143,6 +6143,7 @@ server test failure */
 
 /* No comment provided by engineer. */
 "Unlock" = "Déverrouiller";
+"Unlock chat" = "Déverrouiller";
 
 /* authentication reason */
 "Unlock app" = "Déverrouiller l'app";
