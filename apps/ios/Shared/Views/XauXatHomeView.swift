@@ -41,6 +41,8 @@ private enum XauXatTab: String, CaseIterable, Identifiable {
 }
 
 private struct XauXatPalette {
+    let selectedTab = Color(0xFF917140)
+    let unselectedTabIcon = Color(0xFFDDD4C5)
     let background: Color
     let surface: Color
     let raised: Color
@@ -4036,17 +4038,29 @@ private struct XauXatBottomNavigation<Content: View>: View {
                         content(tab)
                             .tint(palette.ink)
                     } label: {
-                        Label(tab.title, systemImage: tab.symbol)
+                        Label {
+                            Text(tab.title)
+                        } icon: {
+                            tabIcon(tab)
+                        }
                     }
                     .badge(tab == .chats ? unreadCount : 0)
                     .accessibilityIdentifier("xauxat.tab.\(tab.rawValue)")
                 }
             }
-            .tint(Color(uiColor: .systemBlue))
+            .tint(palette.selectedTab)
         } else {
             content(selection)
                 .safeAreaInset(edge: .bottom, spacing: 0) { floatingBar }
         }
+    }
+
+    private func tabIcon(_ tab: XauXatTab) -> Image {
+        // Preserve the symbol's color when the native tab bar applies its own tint.
+        let color = selection == tab ? palette.selectedTab : palette.unselectedTabIcon
+        guard let symbol = UIImage(systemName: tab.symbol) else { return Image(systemName: tab.symbol) }
+        return Image(uiImage: symbol.withTintColor(UIColor(color), renderingMode: .alwaysOriginal))
+            .renderingMode(.original)
     }
 
     private var floatingBar: some View {
@@ -4059,6 +4073,7 @@ private struct XauXatBottomNavigation<Content: View>: View {
                 } label: {
                     VStack(spacing: 3) {
                         Image(systemName: tab.symbol)
+                            .foregroundStyle(selected ? palette.selectedTab : palette.unselectedTabIcon)
                             .font(.system(size: 22))
                             .frame(height: 25)
                             .overlay(alignment: .topTrailing) {
@@ -4077,8 +4092,8 @@ private struct XauXatBottomNavigation<Content: View>: View {
                             .lineLimit(1)
                             .minimumScaleFactor(0.75)
                             .font(.system(size: 10, weight: selected ? .semibold : .medium))
+                            .foregroundStyle(selected ? palette.selectedTab : Color.primary)
                     }
-                    .foregroundStyle(selected ? Color(uiColor: .systemBlue) : Color.primary)
                     .frame(maxWidth: .infinity, minHeight: 54)
                     .background {
                         if selected {
