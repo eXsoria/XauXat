@@ -95,6 +95,37 @@ final class NotificationService {
         precondition(!NSEThreads.shared.startThread(expiredId, passive))
 
         reset()
+        // Expiration must hand back the handler even with native startup blocked.
+        // Once unblocked, cleanup must not close a newer request's store.
+        for lock in [startLock, suspendLock] {
+            let expiring = NotificationService()
+            expiring.start()
+            lock.wait()
+            let delivered = DispatchSemaphore(value: 0)
+            expiring.contentHandler = { events.append("deliver"); delivered.signal() }
+            DispatchQueue.global().async { expiring.deliverBestAttemptNtf(urgent: true) }
+            precondition(delivered.wait(timeout: .now() + 1) == .success)
+            let next = NotificationService()
+            lock.signal()
+            NSEThreads.shared.cleanupQueue.sync {}
+            next.start()
+            expiring.deliverBestAttemptNtf(urgent: true)
+            precondition(events == ["deliver"] && storeOpen)
+            next.deliverBestAttemptNtf(urgent: true)
+            precondition(events == ["deliver"] + closed && !storeOpen)
+            reset()
+        }
+
+        let blocked = NotificationService()
+        blocked.start()
+        startLock.wait()
+        blocked.deliverBestAttemptNtf(urgent: true)
+        precondition(events == ["deliver"])
+        startLock.signal()
+        NSEThreads.shared.cleanupQueue.sync {}
+        precondition(events == ["deliver"] + closed.dropLast())
+        reset()
+
         let call = NotificationService()
         call.start()
         call.notificationEntities["call"] = Entity(callInvitation: RcvCallInvitation())

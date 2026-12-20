@@ -118,6 +118,7 @@ public enum NSENotificationData {
 class NSEThreads {
     static let shared = NSEThreads()
     private let queue = DispatchQueue(label: "pt.exsoria.xauxat.notification-service.threads.lock")
+    let cleanupQueue = DispatchQueue(label: "pt.exsoria.xauxat.notification-service.cleanup", qos: .userInitiated)
     private var allThreads: Set<UUID> = []
     private var activeThreads: [(threadId: UUID, nse: NotificationService)] = []
     private var droppedNotifications: [(entityId: ChatId, ntf: NSENotificationData)] = []
@@ -690,13 +691,18 @@ class NotificationService: UNNotificationServiceExtension {
             notificationEntities[key]?.shouldProcessNtf = false
         }
         if NSEThreads.shared.endThread(t) {
-            finishIdleNSE()
+            // The extension can expire while startup, suspension or a native
+            // close is still in flight. One worker owns cleanup after timeout.
+            let cleanup = DispatchWorkItem { finishIdleNSE() }
+            NSEThreads.shared.cleanupQueue.async(execute: cleanup)
+            _ = cleanup.wait(timeout: .now() + (urgent ? 0.05 : 0.5))
         } else if callKit {
             logger.debug("NotificationService.deliverCallkitOrNotification: will suspend, callkit")
             // suspending NSE even though there may be other notifications
             // to allow the app to process callkit call
             if urgent {
-                suspendChat(0)
+                // Do not block an expiring CallKit handoff on suspendLock.
+                DispatchQueue.global(qos: .userInitiated).async { suspendChat(0) }
                 deliverNotification(handler, callInv)
             } else {
                 // when not "urgent", suspending NSE with delay and delivering after the suspension
@@ -1017,10 +1023,12 @@ func activateChat() -> DBMigrationResult? {
 private func finishIdleNSE() {
     startLock.wait()
     defer { startLock.signal() }
-    guard NSEThreads.shared.noThreads else { return }
     suspendLock.wait()
     defer { suspendLock.signal() }
+    // A new request may have arrived while either lock was held.
+    guard NSEThreads.shared.noThreads else { return }
     let state = NSEChatState.shared.value
+    if state == .suspended && !isChatStoreOpen() { return }
     if hasChatCtrl() {
         if state.canSuspend || state == .suspending {
             NSEChatState.shared.set(.suspending)
