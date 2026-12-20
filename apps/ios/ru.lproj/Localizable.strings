@@ -8147,6 +8147,7 @@ alert title */
 "Set a separate PIN for hidden groups before changing the lock mode." = "Перед сменой режима блокировки задайте отдельный ПИН-код для скрытых групп.";
 "Shared vaults" = "Общие сейфы";
 "Shared vault" = "Общий сейф";
+"Alert me whenever a file is added to this vault" = "Уведомлять при каждом добавлении файла в этот сейф";
 "Create shared vault" = "Создать общий сейф";
 "Join shared vault" = "Войти в общий сейф";
 "I understand" = "Понятно";

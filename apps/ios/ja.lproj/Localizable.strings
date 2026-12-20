@@ -5521,6 +5521,7 @@ server test failure */
 "Set a separate PIN for hidden groups before changing the lock mode." = "ロックモードを変更する前に、非表示グループ専用のPINを設定してください。";
 "Shared vaults" = "共有保管庫一覧";
 "Shared vault" = "共有保管庫";
+"Alert me whenever a file is added to this vault" = "この保管庫にファイルが追加されるたびに通知する";
 "Create shared vault" = "共有保管庫を作成";
 "Join shared vault" = "共有保管庫に参加";
 "I understand" = "理解しました";

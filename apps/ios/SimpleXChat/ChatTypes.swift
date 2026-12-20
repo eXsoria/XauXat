@@ -2004,7 +2004,13 @@ public enum ChatInfo: Identifiable, Decodable, NamedChat, Hashable {
     }
 
     public func ntfsEnabled(chatItem: ChatItem) -> Bool {
-        ntfsEnabled(chatItem.meta.userMention)
+        if let vault = groupInfo, vault.isSharedVault {
+            guard vault.sharedVaultFileAlertsEnabled, chatItem.isRcvNew,
+                  case .groupRcv = chatItem.chatDir, case .rcvMsgContent = chatItem.content,
+                  chatItem.meta.itemDeleted == nil, chatItem.file != nil else { return false }
+            return true
+        }
+        return ntfsEnabled(chatItem.meta.userMention)
     }
 
     public func ntfsEnabled(_ userMention: Bool) -> Bool {
@@ -2024,7 +2030,8 @@ public enum ChatInfo: Identifiable, Decodable, NamedChat, Hashable {
     }
 
     public var nextNtfMode: MsgFilter? {
-        self.chatSettings?.enableNtfs.nextMode(mentions: hasMentions)
+        guard !isSharedVault else { return nil }
+        return chatSettings?.enableNtfs.nextMode(mentions: hasMentions)
     }
 
     public var hasMentions: Bool {

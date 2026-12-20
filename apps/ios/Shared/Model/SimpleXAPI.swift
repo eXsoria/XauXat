@@ -3555,7 +3555,7 @@ func processReceivedMsg(_ res: ChatEvent) async {
                     if cItem.isActiveReport {
                         m.increaseGroupReportsCounter(cInfo.id)
                     }
-                } else if cItem.isRcvNew && cInfo.ntfsEnabled(chatItem: cItem) && !xauXatIsChatHidden(cInfo.id) && !m.xauXatIsProtectedProfile(user.userId) {
+                } else if !cInfo.isSharedVault && cItem.isRcvNew && cInfo.ntfsEnabled(chatItem: cItem) && !xauXatIsChatHidden(cInfo.id) && !m.xauXatIsProtectedProfile(user.userId) {
                     m.increaseUnreadCounter(user: user)
                 }
             }
@@ -3601,7 +3601,7 @@ func processReceivedMsg(_ res: ChatEvent) async {
         if !active(user) {
             for item in items {
                 let d = item.deletedChatItem
-                if item.toChatItem == nil && d.chatItem.isRcvNew && d.chatInfo.ntfsEnabled(chatItem: d.chatItem) && !xauXatIsChatHidden(d.chatInfo.id) {
+                if item.toChatItem == nil && !d.chatInfo.isSharedVault && d.chatItem.isRcvNew && d.chatInfo.ntfsEnabled(chatItem: d.chatItem) && !xauXatIsChatHidden(d.chatInfo.id) {
                     await MainActor.run {
                         m.decreaseUnreadCounter(user: user)
                     }
@@ -4128,7 +4128,7 @@ func chatItemSimpleUpdate(_ user: any UserLike, _ aChatItem: AChatItem) async {
     let cItem = aChatItem.chatItem
     if active(user) {
         if await MainActor.run(body: { m.upsertChatItem(cInfo, cItem) }) {
-            if cItem.showNotification {
+            if !cInfo.isSharedVault && cItem.showNotification {
                 NtfManager.shared.notifyMessageReceived(user, cInfo, cItem)
             }
         }

@@ -7343,6 +7343,7 @@ alert title */
 "Set a separate PIN for hidden groups before changing the lock mode." = "Перш ніж змінити режим блокування, задайте окремий PIN-код для прихованих груп.";
 "Shared vaults" = "Спільні сейфи";
 "Shared vault" = "Спільний сейф";
+"Alert me whenever a file is added to this vault" = "Сповіщати щоразу, коли до цього сейфа додають файл";
 "Create shared vault" = "Створити спільний сейф";
 "Join shared vault" = "Приєднатися до спільного сейфа";
 "I understand" = "Зрозуміло";

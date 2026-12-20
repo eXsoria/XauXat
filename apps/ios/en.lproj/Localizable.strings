@@ -77,6 +77,7 @@
 "Set a separate PIN for hidden groups before changing the lock mode." = "Set a separate PIN for hidden groups before changing the lock mode.";
 "Shared vaults" = "Shared vaults";
 "Shared vault" = "Shared vault";
+"Alert me whenever a file is added to this vault" = "Alert me whenever a file is added to this vault";
 "Create shared vault" = "Create shared vault";
 "Join shared vault" = "Join shared vault";
 "I understand" = "I understand";
