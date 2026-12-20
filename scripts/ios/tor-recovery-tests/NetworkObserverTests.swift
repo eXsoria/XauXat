@@ -135,8 +135,50 @@ let logger = Logger()
         monitor.emit(NWPath(.satisfied, .wifi, route: 7, ipv4: false, index: 2))
         try await until { f.commands == 9 }
         require(f.invalidations == invalidations + 3 && f.families.last == true, "Interface and address family changes require recovery")
+        try await cellularUpdatesAfterResume(monitor, f)
         f.manager.setOutboundPending(false)
         f.manager.pause()
         print("Production network observer regression checks passed: \(checks)")
+    }
+
+    static func cellularUpdatesAfterResume(_ monitor: NWPathMonitor, _ f: Fixture) async throws {
+        // Build 366. Simulate distinct cellular snapshots with no advertised
+        // gateway and unchanged route hints while a message is pending.
+        let before = f.commands
+        monitor.emit(NWPath(.satisfied, .cellular, route: 8, gateways: []))
+        try await until { f.commands == before + 1 }
+        f.clock = 141
+        try await f.manager.reconnect(.all, reason: .foreground)
+        let commands = f.commands, probes = f.forces.count, invalidations = f.invalidations
+        let updates = updateCount()
+        for (i, time) in [141, 144, 150, 165, 168, 171].enumerated() {
+            f.clock = TimeInterval(time)
+            monitor.emit(NWPath(.satisfied, .cellular, route: 8, revision: time, gateways: []))
+            try await until { f.manager.diagnosticText.contains("cellular_path_updates=\(i + 1)") }
+        }
+        require(f.commands == commands && f.forces.count == probes && f.invalidations == invalidations,
+                "Cellular updates must give the foreground relay sessions time to connect")
+        require(updateCount() == updates && f.manager.diagnosticText.contains("outbound_pending=true")
+                && f.manager.diagnosticText.contains("subscription_scan=true relays=unverified"),
+                "Preserve the outbox and pending summary without resending availability")
+        try await f.manager.reconnect(.automatic, reason: .pendingWork)
+        require(f.commands == commands && f.manager.diagnosticText.contains("subscription_scan=false relays=stable"),
+                "The pending scan can finish without a global reconnect")
+        monitor.emit(NWPath(.satisfied, .cellular, route: 8, revision: 174, gateways: []))
+        try await until { f.manager.diagnosticText.contains("cellular_path_updates=7") }
+        require(f.manager.diagnosticText.contains("subscription_scan=true") && f.invalidations == invalidations,
+                "A later ambiguous update still checks native subscriptions")
+
+        monitor.emit(NWPath(.satisfied, .cellular, route: 8, index: 2, gateways: []))
+        try await until { f.commands == commands + 1 }
+        monitor.emit(NWPath(.satisfied, .cellular, route: 8, ipv4: false, index: 2, gateways: []))
+        try await until { f.commands == commands + 2 }
+        require(f.invalidations == invalidations + 2 && f.families.last == true,
+                "A new cellular interface or a switch to IPv6-only must recheck Tor")
+        monitor.emit(NWPath(.unsatisfied, .cellular, route: 8, ipv4: false, index: 2, gateways: []))
+        try await until { !ChatModel.shared.networkInfo.online }
+        monitor.emit(NWPath(.satisfied, .cellular, route: 8, ipv4: false, index: 2, gateways: []))
+        try await until { f.commands == commands + 3 }
+        require(f.invalidations == invalidations + 4, "Regaining cellular service must recover even with identical hints")
     }
 }

@@ -55,8 +55,9 @@ class NetworkObserver {
         )
         let infoChanged = prevInfo != info
         let pathChanged = prevPath != path
-        let wifiUpdate = pathChanged && !infoChanged && info.online && info.networkType == .wifi
-            && prevPath.map { sameWiFiRouteHints($0, path) } == true
+        let matchingRoute = pathChanged && !infoChanged && info.online
+            && (info.networkType == .wifi || info.networkType == .cellular)
+            && prevPath.map { sameRouteHints($0, path) } == true
         let ipv6Only = path.supportsIPv6 && !path.supportsIPv4
         prevInfo = info
         prevPath = path
@@ -71,7 +72,7 @@ class NetworkObserver {
             }
             if pathChanged {
                 XauXatConnectionRecoveryManager.shared.networkChanged(
-                    online: info.online, network: network, ipv6Only: ipv6Only, matchingWiFiRoute: wifiUpdate
+                    online: info.online, network: network, ipv6Only: ipv6Only, matchingRoute: matchingRoute
                 )
             } else {
                 XauXatConnectionRecoveryManager.shared.networkUnchanged()
@@ -89,7 +90,7 @@ class NetworkObserver {
     // NWPath equality includes more than the route. An update with matching
     // hints still merits a subscription check (two networks can share a
     // gateway). Keep the endpoints local to this comparison.
-    private func sameWiFiRouteHints(_ old: NWPath, _ new: NWPath) -> Bool {
+    private func sameRouteHints(_ old: NWPath, _ new: NWPath) -> Bool {
         func interfaces(_ path: NWPath) -> Set<Int> {
             Set(path.availableInterfaces.filter { path.usesInterfaceType($0.type) }.map(\.index))
         }
