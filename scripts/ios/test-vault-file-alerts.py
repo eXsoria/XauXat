@@ -78,7 +78,9 @@ enum Entity {
 struct NtfConn { var user = User(); var connEntity: Entity }
 typealias ChatId = String
 enum NSENotificationData {
-    case connectionEvent(User, Entity), noNtf, callInvitation(Invitation)
+    case connectionEvent(User, Entity), noNtf, callInvitation(Invitation), msgInfo(NtfMsgInfo)
+    var notificationEvent: Self? { isVaultMessage ? self : nil }
+    var callInvitation: Invitation? { nil }
     case messageReceived(any UserLike, ChatInfo, ChatItem)
     case contactConnected(any UserLike, Contact), contactRequest(any UserLike, Contact)
 """ + section(nse, "    var isVaultMessage:", "\n}\n") + """
@@ -113,6 +115,42 @@ struct AlertManager {
     }
 """ + section(model, "    @MainActor\n    func setVaultFileAlerts", "    private func updateChat(") + """
 }
+struct NtfMsgInfo { let msgId = 1, msgTs = 0; var msgTs_: Int? }
+struct NotificationEntity {
+    let entityId = "vault"
+    var msgBestAttemptNtf = NSENotificationData.noNtf
+    var shouldProcessNtf = false
+    var allowedGetNextAttempts = 0
+    var connMsgReq: Int?
+    var ntfConn: NtfConn
+}
+struct Log { func debug(_ text: String) {} }
+let logger = Log()
+enum Result { case info(Int?) }
+func getConnNtfMessage(connMsgReq: Int) -> Result? { nil }
+final class NSEThreads {
+    static let shared = NSEThreads()
+    var pending: [NSENotificationData] = []
+    func addDroppedNtf(_ id: String, _ ntf: NSENotificationData) { pending.append(ntf) }
+    func takeDroppedNtf(_ entity: NotificationEntity) -> (entityId: String, ntf: NSENotificationData)? {
+        pending.isEmpty ? nil : (entity.entityId, pending.removeFirst())
+    }
+}
+final class Replay {
+    var notificationEntities = [String: NotificationEntity]()
+    func finalizeEntity(_ id: String) {}
+    func setBadgeCount() { preconditionFailure("vault badge") }
+""" + section(nse, "    func processDroppedNotifications(", "    override func serviceExtensionTimeWillExpire") + section(nse, "    func processReceivedNtf(", "    func finalizeEntity(") + """
+    func check(_ group: GroupInfo, _ file: NSENotificationData, enabled: Bool) {
+        let entity = NotificationEntity(ntfConn: NtfConn(connEntity: .rcvGroupMsgConnection(1,group,1)))
+        notificationEntities[entity.entityId] = entity
+        let marker = NtfMsgInfo()
+        NSEThreads.shared.pending = [file, .noNtf, .msgInfo(marker)]
+        precondition(processDroppedNotifications(entity, marker))
+        let best = notificationEntities[entity.entityId]!.msgBestAttemptNtf
+        precondition(best.isVaultMessage && best.xauXatShouldSuppress != enabled)
+    }
+}
 @main @MainActor enum VaultTests {
     static func main() async {
         defer { groupDefaults.removePersistentDomain(forName: suite) }
@@ -133,6 +171,7 @@ struct AlertManager {
         await m.setVaultFileAlerts(true, for: m.group)
         precondition(m.info.ntfsEnabled(chatItem: file) && noFallback(m.group))
         let queued = NSENotificationData.messageReceived(User(), m.info, file)
+        Replay().check(m.group, queued, enabled: true)
         precondition(queued.isVaultMessage && !queued.xauXatShouldSuppress)
         precondition(NSENotificationData.messageReceived(User(hidden: true), m.info, file).xauXatShouldSuppress)
         m.group.membership.memberCurrent = false
@@ -159,6 +198,7 @@ struct AlertManager {
         m.fail = true
         await m.setVaultFileAlerts(false, for: m.group)
         precondition(!m.info.ntfsEnabled(chatItem: file) && queued.xauXatShouldSuppress)
+        Replay().check(m.group, queued, enabled: false)
         print("Shared vault file alerts, native mute, failure, isolation and normal groups passed.")
     }
 }

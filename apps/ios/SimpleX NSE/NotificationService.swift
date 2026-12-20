@@ -573,9 +573,11 @@ class NotificationService: UNNotificationServiceExtension {
     // Processes notifications received and postponed by the previous NSE instance
     func processDroppedNotifications(_ ntfEntity: NotificationEntity, _ expectedMsg: NtfMsgInfo) -> Bool {
         var completed = false
-        while !completed {
-            if let dropped = NSEThreads.shared.takeDroppedNtf(ntfEntity) {
-                completed = processReceivedNtf(ntfEntity, expectedMsg, dropped.ntf)
+        // Processing an event updates the dictionary's value, including the
+        // best alert and remaining attempts. Read it again for each replay.
+        while !completed, let current = notificationEntities[ntfEntity.entityId] {
+            if let dropped = NSEThreads.shared.takeDroppedNtf(current) {
+                completed = processReceivedNtf(current, expectedMsg, dropped.ntf)
             } else {
                 break
             }
