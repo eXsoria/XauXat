@@ -11,16 +11,12 @@ import XauXatCore
 
 struct VersionView: View {
     @EnvironmentObject var theme: AppTheme
-    @State var versionInfo: CoreVersionInfo?
 
     var body: some View {
         XauXatSettingsList {
             Section {
                 Text("App version: v\(appVersion ?? "?")")
                 Text("App build: \(appBuild ?? "?")")
-                if let info = versionInfo {
-                    Text("Messaging core: v\(info.version)")
-                }
             }
 
             Section("Open source") {
@@ -38,13 +34,6 @@ struct VersionView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .onAppear {
-            do {
-                versionInfo = try apiGetVersion()
-            } catch let error {
-                logger.error("apiGetVersion error: \(responseError(error))")
-            }
-        }
     }
 }
 

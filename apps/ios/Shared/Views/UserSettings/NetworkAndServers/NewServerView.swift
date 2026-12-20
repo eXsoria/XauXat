@@ -133,7 +133,7 @@ func addServer(
             if let op = matchingOperator {
                 showAlert(
                     NSLocalizedString("Operator server", comment: "alert title"),
-                    message: String.localizedStringWithFormat(NSLocalizedString("Server added to operator %@.", comment: "alert message"), op.tradeName)
+                    message: String.localizedStringWithFormat(NSLocalizedString("Server added to operator %@.", comment: "alert message"), op.displayName)
                 )
             }
         } else { // Shouldn't happen

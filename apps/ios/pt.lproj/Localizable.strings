@@ -1648,7 +1648,6 @@
 "Build" = "Compilação";
 "Connect instantly" = "Ligar de imediato";
 "Create private QR code" = "Criar código QR privado";
-"Messaging core" = "Motor de mensagens";
 "Private chat" = "Conversa privada";
 "Share to connect" = "Partilhar para estabelecer ligação";
 "Unknown" = "Desconhecido";
@@ -2017,7 +2016,6 @@
 "Incoming call" = "Chamada de entrada";
 "Incorrect passcode. %d attempts remaining." = "Palavra-passe incorreta. %d tentativas restantes.";
 "Info" = "Informação";
-"Install the command-line client" = "Instalar o cliente de linha de comando";
 "Instant push notifications will be hidden!\n" = "Notificações push instantâneas serão ocultas!";
 "Interface" = "Interface";
 "Invalid" = "Inválido";
@@ -2326,7 +2324,6 @@
 "Share with XauXat contacts" = "Compartilhar com os contactos XauXat";
 "Share your XauXat address on social media." = "Compartilhe seu endereço XauXat nas redes sociais.";
 "Share your address" = "Compartilhe seu endereço";
-"Short SimpleX address" = "Endereço SimpleX curto";
 "Short description" = "Breve descrição do produto";
 "Show calls in phone history" = "Mostrar chamadas no histórico do telefone";
 "Show encryption" = "Mostrar criptografia";
@@ -2336,8 +2333,6 @@
 "Sign messages" = "Assinar mensagens";
 "Signature missing" = "Assinatura em falta";
 "Signing proves you authored this message and can't be denied later." = "Assinar prova que você é o autor desta mensagem e não pode ser negado mais tarde.";
-"SimpleX address" = "Endereço SimpleX";
-"SimpleX public names (BETA)" = "Nomes públicos SimpleX (BETA)";
 "Slide to cancel" = "Deslize para cancelar";
 "Some file(s) were not exported:" = "Alguns ficheiros não foram exportados:";
 "Some servers failed the test:\n%@" = "Alguns servidores falharam no teste:\n%@";
@@ -2389,7 +2384,7 @@
 "The invite will stop working. All existing group members remain connected." = "O convite deixará de funcionar. Todos os membros existentes do grupo permanecem conectados.";
 "The link will be short, and group profile will be shared via the link." = "O link será curto e o perfil do grupo será compartilhado por meio do link.";
 "The local pack could not be opened. Nothing was sent." = "O pacote local não pôde ser aberto. Nada foi enviado.";
-"The messaging core accepts only the first valid use. XauXat then sends that contact an invitation to this group." = "O núcleo de mensagens aceita apenas o primeiro uso válido. Em seguida, o XauXat envia a esse contacto um convite para este grupo.";
+"Only the first person to use this link receives an invitation to the group." = "Só a primeira pessoa a usar este link recebe um convite para o grupo.";
 "The messaging relay can see your IP address during this test call." = "O relé de mensagens pode ver seu endereço IP durante essa chamada de teste.";
 "The microphone did not capture the full recording. Check your audio input and record again." = "O microfone não capturou a gravação completa. Verifique a entrada de áudio e grave novamente.";
 "The old database was not removed during the migration, it can be deleted." = "O banco de dados antigo não foi removido durante a migração, ele pode ser excluído.";
@@ -2547,7 +2542,6 @@
 "You can hide or mute a user profile - swipe it to the right." = "Você pode ocultar ou silenciar um perfil de usuário - deslize-o para a direita.";
 "You can make it visible to your XauXat contacts via Settings." = "Você pode torná-lo visível para seus contactos XauXat através de Definições.";
 "You can now chat with %@" = "Agora você pode conversar com %@";
-"You can now invest in SimpleX Chat! 🚀" = "Agora você pode investir no SimpleX Chat! 🚀";
 "You can share a link or a QR code - anybody will be able to join the channel." = "Você pode compartilhar um link ou um código QR - qualquer pessoa poderá ingressar no canal.";
 "You can share the QR image privately or show it in a video call. To read a saved image, choose it from the photo library on the QR scanner screen." = "Você pode compartilhar a imagem QR de forma privada ou mostrá-la em uma chamada de vídeo. Para ler uma imagem salva, escolha-a da biblioteca de fotos na tela do scanner QR.";
 "You can view the invitation QR code again in connection details." = "Você pode visualizar o código QR do convite novamente nos detalhes da conexão.";

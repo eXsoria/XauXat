@@ -1102,7 +1102,7 @@ enum ChatResponse2: Decodable, ChatAPIResult {
         case let .remoteCtrlList(remoteCtrls): return String(describing: remoteCtrls)
         case let .remoteCtrlConnecting(remoteCtrl_, ctrlAppInfo, appVersion): return "remoteCtrl_:\n\(String(describing: remoteCtrl_))\nctrlAppInfo:\n\(String(describing: ctrlAppInfo))\nappVersion: \(appVersion)"
         case let .remoteCtrlConnected(remoteCtrl): return String(describing: remoteCtrl)
-        case let .versionInfo(versionInfo, chatMigrations, agentMigrations): return "\(String(describing: versionInfo))\n\nchat migrations: \(chatMigrations.map(\.upName))\n\nagent migrations: \(agentMigrations.map(\.upName))"
+        case let .versionInfo(_, chatMigrations, agentMigrations): return "XauXat \(appVersion ?? "?") (\(appBuild ?? "?"))\n\nchat migrations: \(chatMigrations.map(\.upName))\n\nagent migrations: \(agentMigrations.map(\.upName))"
         case .cmdOk: return noDetails
         case let .agentSubsTotal(u, subsTotal, hasSession): return withUser(u, "subsTotal: \(String(describing: subsTotal))\nhasSession: \(hasSession)")
         case let .agentServersSummary(u, serversSummary): return withUser(u, String(describing: serversSummary))
@@ -1648,7 +1648,7 @@ enum OperatorTag: String, Codable {
 
 struct ServerOperatorInfo {
     var description: [String]
-    var website: URL
+    var website: URL?
     var selfhost: (text: String, link: URL)? = nil
     var logo: String
     var largeLogo: String
@@ -1658,10 +1658,7 @@ struct ServerOperatorInfo {
 
 let operatorsInfo: Dictionary<OperatorTag, ServerOperatorInfo> = [
     .simplex: ServerOperatorInfo(
-        description: [
-            "SimpleX Chat is the first communication network that has no user profile IDs of any kind, not even random numbers or identity keys.",
-            "SimpleX Chat Ltd develops the communication software for SimpleX network."
-        ],
+        description: [],
         website: URL(string: "https://simplex.chat")!,
         logo: "decentralized",
         largeLogo: "logo",
@@ -1672,10 +1669,10 @@ let operatorsInfo: Dictionary<OperatorTag, ServerOperatorInfo> = [
         description: [
             "Flux is the largest decentralized cloud, based on a global network of user-operated nodes.",
             "Flux offers a powerful, scalable, and affordable cutting edge technology platform for all.",
-            "Flux operates servers in SimpleX network to improve its privacy and decentralization."
+            "Flux operates independent messaging servers."
         ],
         website: URL(string: "https://runonflux.com")!,
-        selfhost: (text: "Self-host SimpleX servers on Flux", link: URL(string: "https://home.runonflux.io/apps/marketplace?q=simplex")!),
+        selfhost: (text: "Self-host messaging servers on Flux", link: URL(string: "https://home.runonflux.io/apps/marketplace?q=simplex")!),
         logo: "flux_logo_symbol",
         largeLogo: "flux_logo",
         logoDarkMode: "flux_logo_symbol",
@@ -1761,6 +1758,11 @@ struct ServerOperator: Identifiable, Equatable, Codable {
         l.smpRoles == r.smpRoles && l.xftpRoles == r.xftpRoles
     }
 
+    // Keep the registered name for the operator details and terms of use.
+    var displayName: String {
+        operatorTag == .simplex ? "\(NSLocalizedString("Network operator", comment: "")) \(operatorId)" : tradeName
+    }
+
     var legalName_: String {
         legalName ?? tradeName
     }
@@ -1774,20 +1776,27 @@ struct ServerOperator: Identifiable, Equatable, Codable {
     }
 
     static let dummyOperatorInfo = ServerOperatorInfo(
-        description: ["Default"],
-        website: URL(string: "https://simplex.chat")!,
+        description: [],
+        website: nil,
         logo: "decentralized",
         largeLogo: "logo",
         logoDarkMode: "decentralized-light",
         largeLogoDarkMode: "logo-light"
     )
 
-    func logo(_ colorScheme: ColorScheme) -> String {
-        colorScheme == .light ? info.logo : info.logoDarkMode
+    func logo(_ colorScheme: ColorScheme) -> Image {
+        guard operatorTag == .flux else { return Image(systemName: "network") }
+        return Image(colorScheme == .light ? info.logo : info.logoDarkMode)
     }
 
-    func largeLogo(_ colorScheme: ColorScheme) -> String {
-        colorScheme == .light ? info.largeLogo : info.largeLogoDarkMode
+    @ViewBuilder func banner(_ colorScheme: ColorScheme) -> some View {
+        if operatorTag == .flux {
+            Image(colorScheme == .light ? info.largeLogo : info.largeLogoDarkMode)
+                .resizable()
+                .scaledToFit()
+        } else {
+            Label(displayName, systemImage: "network")
+        }
     }
 
     static var sampleData1 = ServerOperator(

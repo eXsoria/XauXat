@@ -85,7 +85,7 @@ struct CreateSimpleXAddress: View {
                         }
                         await MainActor.run { progressIndicator = false }
                     } catch let error {
-                        logger.error("CreateSimpleXAddress create address: \(responseError(error))")
+                        logger.error("Contact address: create address: \(responseError(error))")
                         await MainActor.run {
                             progressIndicator = false
                             showErrorAlert(error, NSLocalizedString("Error creating address", comment: ""))
@@ -153,7 +153,7 @@ struct CreateSimpleXAddress: View {
                     default: ()
                     }
                 case let .failure(error):
-                    logger.error("CreateSimpleXAddress share via email: \(responseError(error))")
+                    logger.error("Contact address: share via email: \(responseError(error))")
                     showErrorAlert(error, NSLocalizedString("Error sending email", comment: ""))
                 }
                 mailViewResult = nil

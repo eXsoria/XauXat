@@ -21,11 +21,8 @@ struct SimpleXInfo: View {
     var body: some View {
         GeometryReader { g in
             VStack(alignment: .center, spacing: 10) {
-                Image(colorScheme == .light ? "logo" : "logo-light")
-                    .resizable()
-                    .aspectRatio(contentMode: .fit)
-                    .frame(width: (g.size.width - 50) * 0.55)
-                    .padding(.leading, 4)
+                Text("XauXat")
+                    .font(.largeTitle.bold())
                     .frame(maxWidth: .infinity, minHeight: 48, alignment: .top)
 
                 #if SIMPLEX_ASSETS

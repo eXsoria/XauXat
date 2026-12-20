@@ -3682,7 +3682,6 @@ private struct XauXatAppearanceView: View {
 
 private struct XauXatAboutView: View {
     @Environment(\.colorScheme) private var colorScheme
-    @State private var coreVersion: CoreVersionInfo?
 
     private var palette: XauXatPalette { XauXatPalette(colorScheme) }
 
@@ -3696,9 +3695,6 @@ private struct XauXatAboutView: View {
                 XauXatSettingsCard(palette: palette) {
                     XauXatValueRow(palette: palette, title: "App version", value: appVersion.map { "v\($0)" } ?? String(localized: "Unknown"))
                     XauXatValueRow(palette: palette, title: "Build", value: appBuild ?? String(localized: "Unknown"))
-                    if let coreVersion {
-                        XauXatValueRow(palette: palette, title: "Messaging core", value: "v\(coreVersion.version)")
-                    }
                 }
             }
             .padding(22)
@@ -3706,7 +3702,6 @@ private struct XauXatAboutView: View {
         .background(palette.background.ignoresSafeArea())
         .navigationTitle("About XauXat")
         .navigationBarTitleDisplayMode(.inline)
-        .onAppear { coreVersion = try? apiGetVersion() }
     }
 }
 
@@ -4290,10 +4285,11 @@ struct XauXatTorDiagnosticsView: View {
                     let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
                     let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"
                     let model = ChatModel.shared
-                    UIPasteboard.general.string = "XauXat \(version) (\(build))\nstore_open=\(isChatStoreOpen())\n"
+                    let report = "XauXat \(version) (\(build))\nstore_open=\(isChatStoreOpen())\n"
                         + "startup_initialized=\(model.chatInitialized) startup_initializing=\(model.ctrlInitInProgress) onboarding_stage=\(model.onboardingStage?.rawValue ?? "none")\n"
                         + recovery.diagnosticText + "\n\n" + tor.diagnosticText
                         + "\n\n" + XauXatCallSetupTimeline.latestDiagnosticText
+                    UIPasteboard.general.string = xauXatDiagnosticText(report)
                 }
                 .font(.system(size: 14, weight: .bold, design: .default))
                 .foregroundStyle(palette.ink)

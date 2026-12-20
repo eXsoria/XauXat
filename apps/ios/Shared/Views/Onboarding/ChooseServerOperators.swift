@@ -306,9 +306,7 @@ struct ChooseServerOperators: View {
         let icon = checked ? "checkmark.circle.fill" : "circle"
         let iconColor = checked ? theme.colors.primary : Color(uiColor: .tertiaryLabel).asAnotherColorFromSecondary(theme)
         return HStack(spacing: 10) {
-            Image(serverOperator.largeLogo(colorScheme))
-                .resizable()
-                .scaledToFit()
+            serverOperator.banner(colorScheme)
                 .frame(height: 48)
             Spacer()
             Image(systemName: icon)
@@ -386,11 +384,11 @@ struct ChooseServerOperatorsInfoView: View {
                 .navigationBarTitleDisplayMode(.large)
         } label: {
             HStack {
-                Image(op.logo(colorScheme))
+                op.logo(colorScheme)
                     .resizable()
                     .scaledToFit()
                     .frame(width: 24, height: 24)
-                Text(op.tradeName)
+                Text(op.displayName)
             }
         }
     }

@@ -473,15 +473,14 @@ struct AddChannelView: View {
 }
 
 func relayDisplayName(_ relay: GroupRelay) -> String {
-    if !relay.userChatRelay.displayName.isEmpty { return relay.userChatRelay.displayName }
-    if let domain = relay.userChatRelay.domains.first { return domain }
-    if let link = relay.relayLink { return hostFromRelayLink(link) }
-    return "relay \(relay.groupRelayId)"
+    chatRelayDisplayName(relay.userChatRelay)
 }
 
 func chatRelayDisplayName(_ relay: UserChatRelay) -> String {
-    if !relay.displayName.isEmpty { return relay.displayName }
-    return relay.address
+    if !relay.displayName.isEmpty {
+        return relay.preset ? RelayDisplay.presetName(relay.displayName) : relay.displayName
+    }
+    return hostFromRelayLink(relay.address)
 }
 
 func relayStatusIndicator(_ status: RelayStatus, connFailed: Bool = false, memberStatus: GroupMemberStatus? = nil) -> some View {

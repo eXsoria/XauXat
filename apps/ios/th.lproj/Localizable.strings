@@ -14,25 +14,16 @@
 "!1 colored!" = "!1 มีสี!";
 
 /* No comment provided by engineer. */
-"[Send us email](mailto:chat@simplex.chat)" = "[ส่งอีเมลถึงเรา](mailto:chat@simplex.chat)";
-
-/* No comment provided by engineer. */
 "**e2e encrypted** audio call" = "การโทรเสียงแบบ **encrypted จากต้นจนจบ**";
 
 /* No comment provided by engineer. */
 "**e2e encrypted** video call" = "**encrypted จากต้นจนจบ** การสนทนาทางวิดีโอ";
 
 /* No comment provided by engineer. */
-"**More private**: check new messages every 20 minutes. Only device token is shared with our push server. It doesn't see how many contacts you have, or any message metadata." = "**เป็นส่วนตัวมากขึ้น**: ตรวจสอบข้อความใหม่ทุกๆ 20 นาที โทเค็นอุปกรณ์แชร์กับเซิร์ฟเวอร์ SimpleX Chat แต่ไม่ระบุจำนวนผู้ติดต่อหรือข้อความที่คุณมี";
-
-/* No comment provided by engineer. */
-"**Most private**: do not use SimpleX Chat push server. The app will check messages in background, when the system allows it, depending on how often you use the app." = "**ส่วนตัวที่สุด**: ไม่ใช้เซิร์ฟเวอร์การแจ้งเตือนของ SimpleX Chat ตรวจสอบข้อความเป็นระยะในพื้นหลัง (ขึ้นอยู่กับความถี่ที่คุณใช้แอป)";
+"**More private**: check new messages every 20 minutes. Only device token is shared with our push server. It doesn't see how many contacts you have, or any message metadata." = "**เป็นส่วนตัวมากขึ้น**: ตรวจสอบข้อความใหม่ทุกๆ 20 นาที โทเค็นอุปกรณ์แชร์กับเซิร์ฟเวอร์ XauXat แต่ไม่ระบุจำนวนผู้ติดต่อหรือข้อความที่คุณมี";
 
 /* No comment provided by engineer. */
 "**Please note**: you will NOT be able to recover or change passphrase if you lose it." = "**โปรดทราบ**: คุณจะไม่สามารถกู้คืนหรือเปลี่ยนรหัสผ่านได้หากคุณทำรหัสผ่านหาย";
-
-/* No comment provided by engineer. */
-"**Recommended**: device token and end-to-end encrypted notifications are sent to SimpleX Chat push server, but it does not see the message content, size or who it is from." = "**แนะนำ**: โทเค็นอุปกรณ์และการแจ้งเตือนจะถูกส่งไปยังเซิร์ฟเวอร์การแจ้งเตือนของ SimpleX Chat แต่ไม่ใช่เนื้อหาข้อความ ขนาด หรือผู้ที่ส่ง";
 
 /* No comment provided by engineer. */
 "**Warning**: Instant push notifications require passphrase saved in Keychain." = "**คำเตือน**: การแจ้งเตือนแบบพุชทันทีจำเป็นต้องบันทึกรหัสผ่านไว้ใน Keychain";
@@ -148,9 +139,6 @@
 /* No comment provided by engineer. */
 "`a + b`" = "\\`a + b`";
 
-/* email text */
-"<p>Hi!</p>\n<p><a href=\"%@\">Connect to me via SimpleX Chat</a></p>" = "<p>สวัสดี!</p>\n<p><a href=\"%@\">เชื่อมต่อกับฉันผ่าน SimpleX Chat</a></p>";
-
 /* No comment provided by engineer. */
 "~strike~" = "\\~ตี~";
 
@@ -204,9 +192,6 @@ time interval */
 
 /* No comment provided by engineer. */
 "Abort changing address?" = "ยกเลิกการเปลี่ยนที่อยู่?";
-
-/* No comment provided by engineer. */
-"About SimpleX Chat" = "เกี่ยวกับ SimpleX Chat";
 
 /* No comment provided by engineer. */
 "above, then choose:" = "ด้านบน จากนั้นเลือก:";
@@ -450,9 +435,6 @@ swipe action */
 "Both you and your contact can send voice messages." = "ทั้งคุณและผู้ติดต่อของคุณสามารถส่งข้อความเสียงได้";
 
 /* No comment provided by engineer. */
-"By chat profile (default) or [by connection](https://simplex.chat/blog/20230204-simplex-chat-v4-5-user-chat-profiles.html#transport-isolation) (BETA)." = "ตามโปรไฟล์แชท (ค่าเริ่มต้น) หรือ [โดยการเชื่อมต่อ](https://simplex.chat/blog/20230204-simplex-chat-v4-5-user-chat-profiles.html#transport-isolation) (เบต้า)";
-
-/* No comment provided by engineer. */
 "Call already ended!" = "สิ้นสุดการโทรแล้ว!";
 
 /* call status */
@@ -612,9 +594,6 @@ set passcode view */
 server test step */
 "Connect" = "เชื่อมต่อ";
 
-/* No comment provided by engineer. */
-"connect to SimpleX Chat developers." = "เชื่อมต่อกับนักพัฒนา SimpleX Chat";
-
 /* new chat sheet title */
 "Connect via link" = "เชื่อมต่อผ่านลิงก์";
 
@@ -722,9 +701,6 @@ server test step */
 
 /* server test step */
 "Create queue" = "สร้างคิว";
-
-/* No comment provided by engineer. */
-"Create SimpleX address" = "สร้างที่อยู่ SimpleX";
 
 /* No comment provided by engineer. */
 "Create your profile" = "สร้างโปรไฟล์ของคุณ";
@@ -943,12 +919,6 @@ alert button */
 "Device" = "อุปกรณ์";
 
 /* No comment provided by engineer. */
-"Device authentication is disabled. Turning off SimpleX Lock." = "การตรวจสอบสิทธิ์อุปกรณ์ถูกปิดใช้งาน กำลังปิด SimpleX Lock";
-
-/* No comment provided by engineer. */
-"Device authentication is not enabled. You can turn on SimpleX Lock via Settings, once you enable device authentication." = "การตรวจสอบอุปกรณ์ไม่ได้ถูกเปิดใช้งาน คุณสามารถเปิด SimpleX Lock ผ่านการตั้งค่าได้ เมื่อคุณเปิดใช้งานการตรวจสอบอุปกรณ์แล้ว";
-
-/* No comment provided by engineer. */
 "different migration in the app/database: %@ / %@" = "การโยกย้ายที่แตกต่างกันในแอป/ฐานข้อมูล: %@ / %@";
 
 /* No comment provided by engineer. */
@@ -968,9 +938,6 @@ alert button */
 
 /* No comment provided by engineer. */
 "Disable for all" = "ปิดการใช้งานสำหรับทุกคน";
-
-/* authentication reason */
-"Disable SimpleX Lock" = "ปิดการใช้งาน SimpleX Lock";
 
 /* No comment provided by engineer. */
 "Disappearing message" = "ข้อความที่จะหายไปหลังเวลาที่กําหนด (disappearing message)";
@@ -995,9 +962,6 @@ alert button */
 
 /* No comment provided by engineer. */
 "Do it later" = "ทำในภายหลัง";
-
-/* No comment provided by engineer. */
-"Do NOT use SimpleX for emergency calls." = "อย่าใช้ SimpleX สําหรับการโทรฉุกเฉิน";
 
 /* No comment provided by engineer. */
 "Don't create address" = "อย่าสร้างที่อยู่";
@@ -1058,9 +1022,6 @@ alert button */
 
 /* set passcode view */
 "Enable self-destruct passcode" = "เปิดใช้งานรหัสผ่านแบบทําลายตัวเอง";
-
-/* authentication reason */
-"Enable SimpleX Lock" = "เปิดใช้งาน SimpleX Lock";
 
 /* No comment provided by engineer. */
 "Enable TCP keep-alive" = "เปิดใช้งาน TCP Keep-alive";
@@ -1487,9 +1448,6 @@ server test error */
 "hours" = "ชั่วโมง";
 
 /* No comment provided by engineer. */
-"How SimpleX works" = "วิธีการ SimpleX ทํางานอย่างไร";
-
-/* No comment provided by engineer. */
 "How to" = "วิธี";
 
 /* No comment provided by engineer. */
@@ -1584,9 +1542,6 @@ server test error */
 
 /* No comment provided by engineer. */
 "Initial role" = "บทบาทเริ่มต้น";
-
-/* No comment provided by engineer. */
-"Install SimpleX Chat for terminal" = "ติดตั้ง SimpleX Chat สำหรับเทอร์มินัล";
 
 /* No comment provided by engineer. */
 "Instant" = "ทันที";
@@ -1717,9 +1672,6 @@ server test error */
 /* rcv group event chat item */
 "left" = "ออกแล้ว";
 
-/* email subject */
-"Let's talk in SimpleX Chat" = "มาคุยกันใน SimpleX Chat";
-
 /* No comment provided by engineer. */
 "Light" = "สว่าง";
 
@@ -1839,9 +1791,6 @@ server test error */
 
 /* No comment provided by engineer. */
 "Migration error:" = "ข้อผิดพลาดในการย้ายข้อมูล:";
-
-/* No comment provided by engineer. */
-"Migration failed. Tap **Skip** below to continue using the current database. Please report the issue to the app developers via chat or email [chat@simplex.chat](mailto:chat@simplex.chat)." = "การย้ายข้อมูลล้มเหลว แตะ **ข้าม** ด้านล่างเพื่อใช้ฐานข้อมูลปัจจุบันต่อไป โปรดรายงานปัญหาให้นักพัฒนาแอปทราบผ่านทางแชทหรืออีเมล [chat@simplex.chat](mailto:chat@simplex.chat)";
 
 /* No comment provided by engineer. */
 "Migration is completed" = "การโยกย้ายเสร็จสมบูรณ์";
@@ -2589,42 +2538,6 @@ chat item action */
 "Show:" = "แสดง:";
 
 /* No comment provided by engineer. */
-"SimpleX address" = "ที่อยู่ SimpleX";
-
-/* No comment provided by engineer. */
-"SimpleX Address" = "ที่อยู่ SimpleX";
-
-/* No comment provided by engineer. */
-"SimpleX Chat security was audited by Trail of Bits." = "ความปลอดภัยของ SimpleX Chat ได้รับการตรวจสอบโดย Trail of Bits";
-
-/* simplex link type */
-"SimpleX contact address" = "ที่อยู่ติดต่อ SimpleX";
-
-/* notification */
-"SimpleX encrypted message or connection event" = "ข้อความ encrypt ของ SimpleX หรือเหตุการณ์การเชื่อมต่อ";
-
-/* simplex link type */
-"SimpleX group link" = "ลิงค์กลุ่ม SimpleX";
-
-/* chat feature */
-"SimpleX links" = "ลิงก์ SimpleX";
-
-/* No comment provided by engineer. */
-"SimpleX Lock" = "ล็อค SimpleX";
-
-/* No comment provided by engineer. */
-"SimpleX Lock mode" = "โหมดล็อค SimpleX";
-
-/* No comment provided by engineer. */
-"SimpleX Lock not enabled!" = "ไม่ได้เปิดใช้งาน SimpleX Lock!";
-
-/* No comment provided by engineer. */
-"SimpleX Lock turned on" = "SimpleX Lock เปิดอยู่";
-
-/* simplex link type */
-"SimpleX one-time invitation" = "คำเชิญ SimpleX แบบครั้งเดียว";
-
-/* No comment provided by engineer. */
 "Skip" = "ข้าม";
 
 /* No comment provided by engineer. */
@@ -2671,9 +2584,6 @@ chat item action */
 
 /* alert title */
 "Stop sharing address?" = "หยุดแชร์ที่อยู่ไหม?";
-
-/* authentication reason */
-"Stop SimpleX" = "หยุด SimpleX";
 
 /* No comment provided by engineer. */
 "strike" = "ตี";
@@ -2726,12 +2636,6 @@ server test failure */
 
 /* alert title */
 "Tests failed!" = "การทดสอบล้มเหลว!";
-
-/* No comment provided by engineer. */
-"Thank you for installing SimpleX Chat!" = "ขอบคุณสำหรับการติดตั้ง SimpleX Chat!";
-
-/* No comment provided by engineer. */
-"Thanks to the users – [contribute via Weblate](https://github.com/simplex-chat/simplex-chat/tree/stable#help-translating-simplex-chat)!" = "ขอบคุณผู้ใช้ – [มีส่วนร่วมผ่าน Weblate](https://github.com/simplex-chat/simplex-chat/tree/stable#help-translating-simplex-chat)!";
 
 /* No comment provided by engineer. */
 "Thanks to the users – contribute via Weblate!" = "ขอบคุณผู้ใช้ – มีส่วนร่วมผ่าน Weblate!";
@@ -2813,12 +2717,6 @@ server test failure */
 
 /* No comment provided by engineer. */
 "To protect timezone, image/voice files use UTC." = "ไฟล์ภาพ/เสียงใช้ UTC เพื่อป้องกันเขตเวลา";
-
-/* No comment provided by engineer. */
-"To protect your information, turn on SimpleX Lock.\nYou will be prompted to complete authentication before this feature is enabled." = "เพื่อปกป้องข้อมูลของคุณ ให้เปิด SimpleX Lock\nคุณจะได้รับแจ้งให้ยืนยันตัวตนให้เสร็จสมบูรณ์ก่อนที่จะเปิดใช้งานคุณลักษณะนี้";
-
-/* No comment provided by engineer. */
-"To protect your privacy, SimpleX uses separate IDs for each of your contacts." = "เพื่อปกป้องความเป็นส่วนตัว แทนที่จะใช้ ID ผู้ใช้เหมือนที่แพลตฟอร์มอื่นๆใช้ SimpleX มีตัวระบุสำหรับคิวข้อความ โดยแยกจากกันสำหรับผู้ติดต่อแต่ละราย";
 
 /* No comment provided by engineer. */
 "To record voice message please grant permission to use Microphone." = "ในการบันทึกข้อความเสียง โปรดให้สิทธิ์ในการใช้ไมโครโฟน";
@@ -2922,12 +2820,6 @@ server test failure */
 
 /* No comment provided by engineer. */
 "Use server" = "ใช้เซิร์ฟเวอร์";
-
-/* No comment provided by engineer. */
-"Use SimpleX Chat servers?" = "ใช้เซิร์ฟเวอร์ SimpleX Chat ไหม?";
-
-/* No comment provided by engineer. */
-"Using SimpleX Chat servers." = "กำลังใช้เซิร์ฟเวอร์ SimpleX Chat อยู่";
 
 /* No comment provided by engineer. */
 "Verify connection security" = "ตรวจสอบความปลอดภัยในการเชื่อมต่อ";
@@ -3083,9 +2975,6 @@ server test failure */
 "You can start chat via app Settings / Database or by restarting the app" = "คุณสามารถเริ่มแชทผ่านการตั้งค่าแอป / ฐานข้อมูล หรือโดยการรีสตาร์ทแอป";
 
 /* No comment provided by engineer. */
-"You can turn on SimpleX Lock via Settings." = "คุณสามารถเปิด SimpleX Lock ผ่านการตั้งค่า";
-
-/* No comment provided by engineer. */
 "You can use markdown to format messages:" = "คุณสามารถใช้มาร์กดาวน์เพื่อจัดรูปแบบข้อความ:";
 
 /* alert title */
@@ -3209,9 +3098,6 @@ server test failure */
 "Your profile is stored on your device and only shared with your contacts." = "โปรไฟล์นี้แชร์กับผู้ติดต่อของคุณเท่านั้น";
 
 /* No comment provided by engineer. */
-"Your profile is stored on your device and shared only with your contacts. SimpleX servers cannot see your profile." = "โปรไฟล์ของคุณจะถูกจัดเก็บไว้ในอุปกรณ์ของคุณและแชร์กับผู้ติดต่อของคุณเท่านั้น เซิร์ฟเวอร์ SimpleX ไม่สามารถดูโปรไฟล์ของคุณได้";
-
-/* No comment provided by engineer. */
 "Your random profile" = "โปรไฟล์แบบสุ่มของคุณ";
 
 /* No comment provided by engineer. */
@@ -3219,9 +3105,6 @@ server test failure */
 
 /* No comment provided by engineer. */
 "Your settings" = "การตั้งค่าของคุณ";
-
-/* No comment provided by engineer. */
-"Your SimpleX address" = "ที่อยู่ SimpleX ของคุณ";
 
 /* XauXat */
 "Vault" = "ตู้นิรภัย";
@@ -3873,7 +3756,6 @@ server test failure */
 "Incompatible version" = "รุ่นที่ไม่เข้ากันได้";
 "Incorrect passcode. %d attempts remaining." = "รหัสผ่านไม่ถูกต้อง เหลือการพยายาม %d";
 "Incorrect vault PIN. Attempts left: %d" = "หมายเลข PIN ของแฟ้มเก็บข้อมูลไม่ถูกต้อง ยังมีอีก: %d";
-"Install the command-line client" = "ติดตั้งไคลเอนต์คำสั่ง";
 "Instant and Periodic require your agreement to the privacy notice and permission from iOS. With Off, open XauXat to check for messages. You can change this later in Settings." = "การใช้งานแบบ Instant และ Periodic จำเป็นต้องมีการยอมรับข้อตกลงความเป็นส่วนตัวและอนุญาตจาก iOS ถ้าปิด เปิด XauXat เพื่อตรวจสอบข้อความ คุณสามารถเปลี่ยนมันได้ในภายหลัง ในส่วนตั้งค่า";
 "Intermediate message relay" = "การส่งต่อจดหมายระยะกลาง";
 "Invalid" = "ไม่ถูกต้อง";
@@ -3961,7 +3843,6 @@ server test failure */
 "Messages were deleted after you selected them." = "จดหมายถูกลบหลังจากที่คุณเลือกมัน";
 "Messages: allowed" = "ข้อความ: อนุญาต";
 "Messages: blocked" = "ข้อความ: บล็อกแล้ว";
-"Messaging core" = "การส่งข้อความ";
 "Migrate" = "ย้ายไปยัง";
 "Migrate device" = "ย้ายอุปกรณ์";
 "Migrate here" = "ย้ายไปที่นี่";
@@ -4332,7 +4213,6 @@ server test failure */
 "Share with XauXat contacts" = "แบ่งปันกับผู้ติดต่อของ XauXat";
 "Share your XauXat address on social media." = "แบ่งปันที่อยู่ XauXat ของคุณในสังคมออนไลน์";
 "Share your address" = "แบ่งปันที่อยู่";
-"Short SimpleX address" = "ที่อยู่ SimpleX สัปดาห์";
 "Short description" = "คำอธิบายสั้น";
 "Show" = "แสดง";
 "Show encryption" = "การเข้ารหัส";
@@ -4346,7 +4226,6 @@ server test failure */
 "Sign messages" = "เซ็นจดหมาย";
 "Signature missing" = "ขาดลายเซ็น";
 "Signing proves you authored this message and can't be denied later." = "การเซ็นยืนยันว่าคุณเป็นผู้เขียนข้อความนี้ และไม่สามารถปฏิเสธได้ในภายหลัง";
-"SimpleX public names (BETA)" = "ชื่อสาธารณะ SimpleX (เบต้า)";
 "Simplified incognito mode" = "โหมดไม่เปิดเผยตัวตนแบบง่าย";
 "Six digit PIN" = "PIN หกหลัก";
 "Slide to cancel" = "เลื่อนเพื่อยกเลิก";
@@ -4420,7 +4299,7 @@ server test failure */
 "The invite will stop working. All existing group members remain connected." = "การเชิญชวนจะหยุดทำงาน สมาชิกกลุ่มที่อยู่แล้วทั้งหมดยังคงเชื่อมต่ออยู่";
 "The link will be short, and group profile will be shared via the link." = "ลิงก์จะต้องสั้น และโพรไฟล์กลุ่มจะถูกแบ่งปันผ่านทางลิงก์";
 "The local pack could not be opened. Nothing was sent." = "ไม่สามารถเปิดแพกเกจภายในได้ ไม่มีอะไรถูกส่งมา";
-"The messaging core accepts only the first valid use. XauXat then sends that contact an invitation to this group." = "หัวใจของการส่งข้อความยอมรับการใช้งานที่ถูกต้องครั้งแรกเท่านั้น XauXat จากนั้นก็ส่งการติดต่อที่ขอเชิญไปยังกลุ่มนี้";
+"Only the first person to use this link receives an invitation to the group." = "เฉพาะคนแรกที่ใช้ลิงก์นี้เท่านั้นที่จะได้รับคำเชิญเข้ากลุ่ม";
 "The messaging relay can see your IP address during this test call." = "ระบบส่งข้อความสามารถเห็นที่อยู่ IP ของท่านได้ ระหว่างการทดสอบโทรศัพท์";
 "The microphone did not capture the full recording. Check your audio input and record again." = "ไมโครโฟนไม่ได้บันทึกเสียงทั้งหมด ตรวจสอบเสียงเข้าและบันทึกอีกครั้ง";
 "The notification mode was not changed. Allow notifications in iOS Settings, then try again in XauXat." = "โหมดการแจ้งให้ทราบไม่ได้เปลี่ยนแปลง ให้อนุญาตการแจ้งเตือนใน iOS ตั้งค่า แล้วลองใหม่ใน XauXat";
@@ -4649,7 +4528,6 @@ server test failure */
 "You can enable notifications later in XauXat Settings after allowing them in iOS Settings." = "คุณสามารถเปิดใช้งานการแจ้งเตือนได้ในภายหลัง ในตัวกำหนดค่า XauXat หลังจากที่คุณอนุญาตให้ใช้มันในตัวกำหนดค่า iOS";
 "You can give another try." = "คุณลองอีกทีก็ได้";
 "You can make it visible to your XauXat contacts via Settings." = "คุณสามารถทำให้มันเห็นได้จากผู้ติดต่อ XauXat ของคุณผ่านการตั้งค่า";
-"You can now invest in SimpleX Chat! 🚀" = "ตอนนี้คุณสามารถลงทุนใน SimpleX Chat!";
 "You can set connection name, to remember who the link was shared with." = "คุณสามารถตั้งชื่อการเชื่อมต่อได้ เพื่อจดจำว่า ลิงก์ถูกแบ่งปันกับใคร";
 "You can share a link or a QR code - anybody will be able to join the channel." = "คุณสามารถแบ่งปันลิงก์หรือ QR Code - ใครก็ได้จะสามารถเข้าร่วมชุมชนได้";
 "You can share the QR image privately or show it in a video call. To read a saved image, choose it from the photo library on the QR scanner screen." = "คุณสามารถแบ่งปันภาพ QR ส่วนตัว หรือแสดงมันในวิดีโอโทรศัพท์ เพื่ออ่านรูปภาพที่บันทึกไว้ เลือกมันจากห้องสมุดรูปภาพบนหน้าจอเครื่องสแกน QR";
@@ -4905,3 +4783,4 @@ server test failure */
 "You can't invite an incognito contact using your main profile." = "คุณไม่สามารถใช้โปรไฟล์หลักเพื่อเชิญผู้ติดต่อที่ไม่ระบุตัวตนได้";
 "%lld of %lld member spots used" = "ใช้ไปแล้ว %lld จาก %lld ที่";
 "This shared vault is no longer available." = "คลังที่แชร์นี้ไม่พร้อมใช้งานอีกต่อไป";
+"Network operator" = "ผู้ให้บริการเครือข่าย";

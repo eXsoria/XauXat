@@ -119,7 +119,7 @@ private final class LargeStackRunner: NSObject {
         super.init()
         let t = Thread(target: self, selector: #selector(loop), object: nil)
         t.stackSize = stackSizeLimit
-        t.name = "chat.simplex.decoding"
+        t.name = "pt.exsoria.xauxat.decoding"
         t.qualityOfService = .default
         t.start()
         thread = t
@@ -302,7 +302,27 @@ public enum RelayDisplay {
     public static func serverName(_ server: String) -> String {
         if let onion = onionAddress(server) { return onion }
         let first = authority(server).prefix { $0 != "," }
-        return first.isEmpty ? NSLocalizedString("Unavailable", comment: "Missing server name") : String(first)
+        return linkHost([String(first)]) ?? NSLocalizedString("Unavailable", comment: "Missing server name")
+    }
+
+    // A short invitation may carry only a relay identifier, not the onion host.
+    public static func linkHost(_ hosts: [String]) -> String? {
+        if let onion = onionAddresses(hosts).first {
+            return "\(onion.prefix(8))…\(onion.suffix(11))"
+        }
+        guard let first = hosts.first else { return nil }
+        let host = URLComponents(string: first)?.host ?? first
+        if host.range(of: #"^smp[0-9]+\.simplex\.im$"#, options: [.regularExpression, .caseInsensitive]) != nil {
+            return String(host.prefix { $0 != "." }).uppercased()
+        }
+        guard !host.isEmpty, !host.lowercased().contains("simplex"), !host.contains("/"), !host.contains("@") else { return nil }
+        return host
+    }
+
+    public static func presetName(_ name: String) -> String {
+        let prefix = "SimpleX Chat Relay "
+        guard name.hasPrefix(prefix), let number = Int(name.dropFirst(prefix.count)) else { return name }
+        return "\(NSLocalizedString("Chat relay", comment: "Preset channel relay")) \(number)"
     }
 
     public static func routeLabel(_ server: String) -> String {

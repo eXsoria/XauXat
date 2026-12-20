@@ -5,9 +5,6 @@
 "_italic_" = "\\_斜体_";
 
 /* No comment provided by engineer. */
-"- connect to [directory service](simplex:/contact#/?v=1-4&smp=smp%3A%2F%2Fu2dS9sG8nMNURyZwqASV4yROM28Er0luVTx5X1CsMrU%3D%40smp4.simplex.im%2FeXSPwqTkKyDO3px4fLf1wx3MvPdjdLW3%23%2F%3Fv%3D1-2%26dh%3DMCowBQYDK2VuAyEAaiv6MkMH44L2TcYrt_CsX3ZvM11WgbMEUn0hkIKTOho%253D%26srv%3Do5vmywmrnaxalvz6wi3zicyftgio6psuvyniis6gco6bp6ekl4cqj4id.onion) (BETA)!\n- delivery receipts (up to 20 members).\n- faster and more stable." = "- 连接 [目录服务](simplex:/contact#/?v=1-4&smp=smp%3A%2F%2Fu2dS9sG8nMNURyZwqASV4yROM28Er0luVTx5X1CsMrU%3D%40smp4.simplex.im%2FeXSPwqTkKyDO3px4fLf1wx3MvPdjdLW3%23%2F%3Fv%3D1-2%26dh%3DMCowBQYDK2VuAyEAaiv6MkMH44L2TcYrt_CsX3ZvM11WgbMEUn0hkIKTOho%253D%26srv%3Do5vmywmrnaxalvz6wi3zicyftgio6psuvyniis6gco6bp6ekl4cqj4id.onion) (BETA)!\n- 发送回执（最多20成员）。\n- 更快并且更稳固。";
-
-/* No comment provided by engineer. */
 "- more stable message delivery.\n- a bit better groups.\n- and more!" = "- 更稳定的传输！\n- 更好的社群！\n- 以及更多！";
 
 /* No comment provided by engineer. */
@@ -32,9 +29,6 @@
 "(this device v%@)" = "(此设备 v%@)";
 
 /* No comment provided by engineer. */
-"[Send us email](mailto:chat@simplex.chat)" = "[给我们发电邮](mailto:chat@simplex.chat)";
-
-/* No comment provided by engineer. */
 "**Create 1-time link**: to create and share a new invitation link." = "**添加联系人**: 创建新的邀请链接，或通过您收到的链接进行连接.";
 
 /* No comment provided by engineer. */
@@ -47,19 +41,13 @@
 "**e2e encrypted** video call" = "**端到端加密** 视频通话";
 
 /* No comment provided by engineer. */
-"**More private**: check new messages every 20 minutes. Only device token is shared with our push server. It doesn't see how many contacts you have, or any message metadata." = "**更私密**：每20分钟检查新消息。设备令牌和 SimpleX Chat 服务器共享，但是不会共享有您有多少联系人或者消息。";
-
-/* No comment provided by engineer. */
-"**Most private**: do not use SimpleX Chat push server. The app will check messages in background, when the system allows it, depending on how often you use the app." = "**最私密**：不使用 SimpleX Chat 通知服务器，在后台定期检查消息（取决于您多经常使用应用程序）。";
+"**More private**: check new messages every 20 minutes. Only device token is shared with our push server. It doesn't see how many contacts you have, or any message metadata." = "**更私密**：每20分钟检查新消息。设备令牌和 XauXat 服务器共享，但是不会共享有您有多少联系人或者消息。";
 
 /* No comment provided by engineer. */
 "**Please note**: using the same database on two devices will break the decryption of messages from your connections, as a security protection." = "**请注意**: 在两台设备上使用相同的数据库将破坏来自您的连接的消息解密，作为一种安全保护.";
 
 /* No comment provided by engineer. */
 "**Please note**: you will NOT be able to recover or change passphrase if you lose it." = "**请注意**：如果您丢失密码，您将无法恢复或者更改密码。";
-
-/* No comment provided by engineer. */
-"**Recommended**: device token and end-to-end encrypted notifications are sent to SimpleX Chat push server, but it does not see the message content, size or who it is from." = "**推荐**：设备令牌和通知会发送至 SimpleX Chat 通知服务器，但是消息内容、大小或者发送人不会。";
 
 /* No comment provided by engineer. */
 "**Scan / Paste link**: to connect via a link you received." = "**扫描/粘贴链接**：用您收到的链接连接。";
@@ -118,9 +106,6 @@
 /* No comment provided by engineer. */
 "%@ downloaded" = "%@ 已下载";
 
-/* badge alert */
-"%@ invested in SimpleX Chat crowdfunding." = "%@ 出资支持了 SimpleX Chat 的众筹。";
-
 /* notification title */
 "%@ is connected!" = "%@ 已连接！";
 
@@ -135,9 +120,6 @@
 
 /* No comment provided by engineer. */
 "%@ servers" = "%@ 服务器";
-
-/* badge alert */
-"%@ supports SimpleX Chat." = "%@ 是 SimpleX Chat 支持者。";
 
 /* No comment provided by engineer. */
 "%@ uploaded" = "%@ 已上传";
@@ -156,9 +138,6 @@
 
 /* copied message info */
 "%@:" = "%@:";
-
-/* badge alert */
-"%1$@ supported SimpleX Chat. The badge expired on %2$@." = "%1$@ 曾是 SimpleX Chat 支持者。徽章已于 %2$@ 过期。";
 
 /* time interval */
 "%d days" = "%d 天";
@@ -324,9 +303,6 @@ channel relay bar */
 /* No comment provided by engineer. */
 "`a + b`" = "\\`a + b`";
 
-/* email text */
-"<p>Hi!</p>\n<p><a href=\"%@\">Connect to me via SimpleX Chat</a></p>" = "<p>你好！</p>\n<p><a href=\"%@\">通过 SimpleX Chat 联系我</a></p>";
-
 /* No comment provided by engineer. */
 "~strike~" = "\\~删去~";
 
@@ -406,9 +382,6 @@ time interval */
 "About operators" = "关于运营方";
 
 /* No comment provided by engineer. */
-"About SimpleX Chat" = "关于SimpleX Chat";
-
-/* No comment provided by engineer. */
 "above, then choose:" = "上面，然后选择：";
 
 /* No comment provided by engineer. */
@@ -483,9 +456,6 @@ swipe action */
 
 /* No comment provided by engineer. */
 "Add" = "添加";
-
-/* No comment provided by engineer. */
-"Add address to your profile, so that your SimpleX contacts can share it with other people. Profile update will be sent to your SimpleX contacts." = "将地址添加到你的个人资料，让你的 SimpleX 联系人可以与其他人分享。个人资料更新将发送给你的 SimpleX 联系人。";
 
 /* No comment provided by engineer. */
 "Add friends" = "添加好友";
@@ -708,9 +678,6 @@ swipe action */
 
 /* No comment provided by engineer. */
 "Allow to send files and media." = "允许发送文件和媒体。";
-
-/* No comment provided by engineer. */
-"Allow to send SimpleX links." = "允许发送 SimpleX 链接。";
 
 /* No comment provided by engineer. */
 "Allow to send voice messages." = "允许发送语音消息。";
@@ -1037,9 +1004,6 @@ marked deleted chat item preview text */
 /* compose placeholder for channel owner */
 "Broadcast" = "广播";
 
-/* No comment provided by engineer. */
-"Bulgarian, Finnish, Thai and Ukrainian - thanks to the users and [Weblate](https://github.com/simplex-chat/simplex-chat/tree/stable#help-translating-simplex-chat)!" = "保加利亚语、芬兰语、泰语和乌克兰语——感谢用户和[Weblate](https://github.com/simplex-chat/simplex-chat/tree/stable#help-translating-simplex-chat)!";
-
 /* chat link info line */
 "Business address" = "企业地址";
 
@@ -1051,9 +1015,6 @@ marked deleted chat item preview text */
 
 /* No comment provided by engineer. */
 "Businesses" = "企业";
-
-/* No comment provided by engineer. */
-"By chat profile (default) or [by connection](https://simplex.chat/blog/20230204-simplex-chat-v4-5-user-chat-profiles.html#transport-isolation) (BETA)." = "通过聊天资料（默认）或者[通过连接](https://simplex.chat/blog/20230204-simplex-chat-v4-5-user-chat-profiles.html#transport-isolation) (BETA)。";
 
 /* No comment provided by engineer. */
 "call" = "呼叫";
@@ -1497,16 +1458,10 @@ server test step */
 "Connect to desktop" = "连接到桌面";
 
 /* No comment provided by engineer. */
-"connect to SimpleX Chat developers." = "连接到 SimpleX Chat 开发者。";
-
-/* No comment provided by engineer. */
 "Connect to your friends faster." = "更快地与您的朋友联系。";
 
 /* new chat sheet title */
 "Connect to yourself?\nThis is your own one-time link!" = "与自己建立联系？\n这是您自己的一次性链接！";
-
-/* new chat sheet title */
-"Connect to yourself?\nThis is your own SimpleX address!" = "与自己建立联系？\n这是您自己的 SimpleX 地址！";
 
 /* new chat sheet title */
 "Connect via contact address" = "通过联系地址连接";
@@ -1749,9 +1704,6 @@ server test step */
 "Create list" = "创建列表";
 
 /* No comment provided by engineer. */
-"Create new profile in [desktop app](https://simplex.chat/downloads/). 💻" = "在[桌面应用程序](https://simplex.chat/downloads/)中创建新的个人资料。 💻";
-
-/* No comment provided by engineer. */
 "Create profile" = "创建个人资料";
 
 /* No comment provided by engineer. */
@@ -1759,9 +1711,6 @@ server test step */
 
 /* server test step */
 "Create queue" = "创建队列";
-
-/* No comment provided by engineer. */
-"Create SimpleX address" = "创建 SimpleX 地址";
 
 /* No comment provided by engineer. */
 "Create your address" = "创建地址";
@@ -2142,12 +2091,6 @@ alert button */
 "Device" = "设备";
 
 /* No comment provided by engineer. */
-"Device authentication is disabled. Turning off SimpleX Lock." = "设备验证已禁用。 SimpleX 已解锁。";
-
-/* No comment provided by engineer. */
-"Device authentication is not enabled. You can turn on SimpleX Lock via Settings, once you enable device authentication." = "没有启用设备验证。一旦启用设备验证，您可以通过设置打开 SimpleX 锁定。";
-
-/* No comment provided by engineer. */
 "different migration in the app/database: %@ / %@" = "应用程序/数据库中的不同迁移：%@ / %@";
 
 /* No comment provided by engineer. */
@@ -2182,9 +2125,6 @@ alert button */
 
 /* No comment provided by engineer. */
 "Disable for all" = "全部禁用";
-
-/* authentication reason */
-"Disable SimpleX Lock" = "禁用 SimpleX 锁定";
 
 /* No comment provided by engineer. */
 "disabled" = "关闭";
@@ -2239,9 +2179,6 @@ alert button */
 
 /* No comment provided by engineer. */
 "Do NOT use private routing." = "不要使用私有路由。";
-
-/* No comment provided by engineer. */
-"Do NOT use SimpleX for emergency calls." = "请勿使用 SimpleX 进行紧急通话。";
 
 /* No comment provided by engineer. */
 "Documents:" = "文档：";
@@ -2372,9 +2309,6 @@ chat item action */
 
 /* set passcode view */
 "Enable self-destruct passcode" = "启用自毁密码";
-
-/* authentication reason */
-"Enable SimpleX Lock" = "启用 SimpleX 锁定";
 
 /* No comment provided by engineer. */
 "Enable TCP keep-alive" = "启用 TCP 保持活跃状态";
@@ -2977,9 +2911,6 @@ servers warning */
 "For console" = "用于控制台";
 
 /* No comment provided by engineer. */
-"For example, if your contact receives messages via a SimpleX Chat server, your app will deliver them via a Flux server." = "比如，如果你通过 SimpleX 服务器收到消息，应用会通过 Flux 服务器传送它们。";
-
-/* No comment provided by engineer. */
 "For me" = "仅自己";
 
 /* No comment provided by engineer. */
@@ -3202,9 +3133,6 @@ servers warning */
 "How it works" = "工作原理";
 
 /* No comment provided by engineer. */
-"How SimpleX works" = "SimpleX的工作原理";
-
-/* No comment provided by engineer. */
 "How to" = "如何";
 
 /* No comment provided by engineer. */
@@ -3350,9 +3278,6 @@ servers warning */
 
 /* No comment provided by engineer. */
 "Initial role" = "初始角色";
-
-/* No comment provided by engineer. */
-"Install SimpleX Chat for terminal" = "安装用于终端的 SimpleX Chat";
 
 /* No comment provided by engineer. */
 "Instant" = "即时";
@@ -3592,16 +3517,10 @@ servers warning */
 "Less traffic on mobile networks." = "消耗更少的移动网络数据。";
 
 /* No comment provided by engineer. */
-"Let people connect to you via name registered with your SimpleX address." = "让别人通过用你的 SimpleX 地址注册的名称和你建立联系。";
-
-/* No comment provided by engineer. */
 "Let people join via name registered with this channel link." = "让别人通过用这个频道链接注册的名称加入。";
 
 /* No comment provided by engineer. */
 "Let someone connect to you" = "让某人连接到你";
-
-/* email subject */
-"Let's talk in SimpleX Chat" = "让我们一起在 SimpleX Chat 里聊天";
 
 /* No comment provided by engineer. */
 "Light" = "浅色";
@@ -3757,9 +3676,6 @@ servers warning */
 "Members can send files and media." = "群组成员可以发送文件和媒体。";
 
 /* No comment provided by engineer. */
-"Members can send SimpleX links." = "群成员可发送 SimpleX 链接。";
-
-/* No comment provided by engineer. */
 "Members can send voice messages." = "群组成员可以发送语音消息。";
 
 /* No comment provided by engineer. */
@@ -3896,9 +3812,6 @@ servers warning */
 
 /* No comment provided by engineer. */
 "Migration error:" = "迁移错误：";
-
-/* No comment provided by engineer. */
-"Migration failed. Tap **Skip** below to continue using the current database. Please report the issue to the app developers via chat or email [chat@simplex.chat](mailto:chat@simplex.chat)." = "迁移失败。点击下面的 **Skip** 继续使用当前数据库。请通过通过聊天或电邮 [chat@simplex.chat](mailto:chat@simplex.chat) 将问题报告给应用程序开发人员。";
 
 /* No comment provided by engineer. */
 "Migration is completed" = "迁移完成";
@@ -4208,9 +4121,6 @@ servers warning */
 
 /* No comment provided by engineer. */
 "Non-profit governance" = "非营利治理";
-
-/* No comment provided by engineer. */
-"None of your servers are set to resolve SimpleX names. Configure servers, or use a connection link." = "你的服务器没有一台被设定为解析 SimpleX 名称。配置服务器或使用连接链接。";
 
 /* No comment provided by engineer. */
 "Not a better lock on someone else's door. Not a nicer landlord that respects your privacy, but still keeps the record of all visitors. You are not a guest. You are home. No king can enter it - you are sovereign." = "别人家的门锁再好也比不上这里。房东再好也比不上这里，他既尊重你的隐私，又保留着所有访客的记录。你不是客人，你是家。没有国王能闯入--你是主人。";
@@ -4703,7 +4613,6 @@ alert button */
 
 /* alert message
 alert title */
-"Profile update will be sent to your SimpleX contacts." = "个人资料更新将发送给你的 SimpleX 联系人。";
 
 /* No comment provided by engineer. */
 "Prohibit audio/video calls." = "禁止音频/视频通话。";
@@ -4734,9 +4643,6 @@ alert title */
 
 /* No comment provided by engineer. */
 "Prohibit sending files and media." = "禁止发送文件和媒体。";
-
-/* No comment provided by engineer. */
-"Prohibit sending SimpleX links." = "禁止发送 SimpleX 链接。";
 
 /* No comment provided by engineer. */
 "Prohibit sending voice messages." = "禁止发送语音消息。";
@@ -4845,9 +4751,6 @@ alert title */
 
 /* No comment provided by engineer. */
 "Receiving via" = "接收通过";
-
-/* No comment provided by engineer. */
-"Recent history and improved [directory bot](simplex:/contact#/?v=1-4&smp=smp%3A%2F%2Fu2dS9sG8nMNURyZwqASV4yROM28Er0luVTx5X1CsMrU%3D%40smp4.simplex.im%2FeXSPwqTkKyDO3px4fLf1wx3MvPdjdLW3%23%2F%3Fv%3D1-2%26dh%3DMCowBQYDK2VuAyEAaiv6MkMH44L2TcYrt_CsX3ZvM11WgbMEUn0hkIKTOho%253D%26srv%3Do5vmywmrnaxalvz6wi3zicyftgio6psuvyniis6gco6bp6ekl4cqj4id.onion)." = "最近的历史记录和改进的 [目录机器人]（simplex：/contact#/？v=1-4&smp=smp%3A%2F%2Fu2dS9sG8nMNURyZwqASV4yROM28Er0luVTx5X1CsMrU%3D%40smp4.simplex.im%2FeXSPwqTkKyDO3px4fLf1wx3MvPdjdLW3%23%2F%3Fv%3D1-2%26dh%3DMCowBQYDK2VuAyEAaiv6MkMH44L2TcYrt_CsX3ZvM11WgbMEUn0hkIKTOho%253D%26srv%3Do5vmywmrnaxalvz6wi3zicyftgio6psuvyniis6gco6bp6ekl4cqj4id.onion）.";
 
 /* No comment provided by engineer. */
 "Recipient(s) can't see who this message is from." = "收件人看不到这条消息来自何人。";
@@ -5322,9 +5225,6 @@ chat item action */
 "Search links" = "搜索链接";
 
 /* No comment provided by engineer. */
-"Search or paste SimpleX link" = "搜索或粘贴 SimpleX 链接";
-
-/* No comment provided by engineer. */
 "Search videos" = "搜索视频";
 
 /* No comment provided by engineer. */
@@ -5437,9 +5337,6 @@ chat item action */
 
 /* No comment provided by engineer. */
 "Send request without message" = "发送无消息请求";
-
-/* No comment provided by engineer. */
-"Send the link via any messenger - it's secure. Ask to paste into SimpleX." = "通过任何通讯应用发送链接，这是安全的。请对方粘贴到 SimpleX 中。";
 
 /* No comment provided by engineer. */
 "Send them from gallery or custom keyboards." = "发送它们来自图库或自定义键盘。";
@@ -5649,9 +5546,6 @@ chat item action */
 /* No comment provided by engineer. */
 "Share address publicly" = "公开分享地址";
 
-/* alert title */
-"Share address with SimpleX contacts?" = "要与 SimpleX 联系人分享地址吗？";
-
 /* No comment provided by engineer. */
 "Share channel" = "分享频道";
 
@@ -5674,19 +5568,10 @@ chat item action */
 "Share relay address" = "分享中继地址";
 
 /* No comment provided by engineer. */
-"Share SimpleX address on social media." = "在社媒上分享 SimpleX 地址。";
-
-/* No comment provided by engineer. */
 "Share this 1-time invite link" = "分享此一次性邀请链接";
 
 /* No comment provided by engineer. */
-"Share to SimpleX" = "分享到 SimpleX";
-
-/* No comment provided by engineer. */
 "Share via chat" = "通过聊天分享";
-
-/* No comment provided by engineer. */
-"Share with SimpleX contacts" = "与 SimpleX 联系人分享";
 
 /* No comment provided by engineer. */
 "Share your address" = "分享地址";
@@ -5696,9 +5581,6 @@ chat item action */
 
 /* No comment provided by engineer. */
 "Short link" = "短链接";
-
-/* No comment provided by engineer. */
-"Short SimpleX address" = "SimpleX 短地址";
 
 /* No comment provided by engineer. */
 "Show → on messages sent via private routing." = "显示 → 通过专用路由发送的信息.";
@@ -5726,81 +5608,6 @@ chat item action */
 
 /* No comment provided by engineer. */
 "Show:" = "显示：";
-
-/* No comment provided by engineer. */
-"SimpleX" = "SimpleX";
-
-/* No comment provided by engineer. */
-"SimpleX address" = "SimpleX 地址";
-
-/* No comment provided by engineer. */
-"SimpleX Address" = "SimpleX 地址";
-
-/* No comment provided by engineer. */
-"SimpleX address and 1-time links are safe to share via any messenger." = "可以通过任何消息应用安全分享 SimpleX 地址和一次性链接。";
-
-/* No comment provided by engineer. */
-"SimpleX address or 1-time link?" = "SimpleX 地址或一次性链接？";
-
-/* alert title */
-"SimpleX address settings" = "自动接受设置";
-
-/* simplex link type */
-"SimpleX channel link" = "SimpleX 频道链接";
-
-/* No comment provided by engineer. */
-"SimpleX Chat and Flux made an agreement to include Flux-operated servers into the app." = "SimpleX Chat 与 Flux 达成了协议，将由 Flux 控制的服务器纳入 SimpleX 应用。";
-
-/* No comment provided by engineer. */
-"SimpleX Chat security was audited by Trail of Bits." = "SimpleX Chat 的安全性 由 Trail of Bits 审核。";
-
-/* simplex link type */
-"SimpleX contact address" = "SimpleX 联系地址";
-
-/* notification */
-"SimpleX encrypted message or connection event" = "SimpleX 加密的消息或连接事件";
-
-/* simplex link type */
-"SimpleX group link" = "SimpleX 群链接";
-
-/* chat feature */
-"SimpleX links" = "SimpleX 链接";
-
-/* No comment provided by engineer. */
-"SimpleX links are prohibited." = "此群禁止 SimpleX 链接。";
-
-/* No comment provided by engineer. */
-"SimpleX links not allowed" = "不允许SimpleX 链接";
-
-/* No comment provided by engineer. */
-"SimpleX Lock" = "SimpleX 锁定";
-
-/* No comment provided by engineer. */
-"SimpleX Lock mode" = "SimpleX 锁定模式";
-
-/* No comment provided by engineer. */
-"SimpleX Lock not enabled!" = "未启用 SimpleX 锁定！";
-
-/* No comment provided by engineer. */
-"SimpleX Lock turned on" = "已开启 SimpleX 锁定";
-
-/* No comment provided by engineer. */
-"SimpleX name" = "SimpleX 名称";
-
-/* No comment provided by engineer. */
-"SimpleX name error" = "SimpleX 名称错误";
-
-/* alert title */
-"SimpleX name not verified" = "SimpleX 名称未验证";
-
-/* simplex link type */
-"SimpleX one-time invitation" = "SimpleX 一次性邀请";
-
-/* No comment provided by engineer. */
-"SimpleX protocols reviewed by Trail of Bits." = "SimpleX 协议由 Trail of Bits 审阅。";
-
-/* simplex link type */
-"SimpleX relay address" = "SimpleX 中继地址";
 
 /* No comment provided by engineer. */
 "Simplified incognito mode" = "简化的隐身模式";
@@ -5905,9 +5712,6 @@ report reason */
 /* alert title */
 "Stop sharing address?" = "停止分享地址？";
 
-/* authentication reason */
-"Stop SimpleX" = "停止 SimpleX";
-
 /* No comment provided by engineer. */
 "Stopping chat" = "正在停止聊天";
 
@@ -5958,9 +5762,6 @@ report reason */
 
 /* No comment provided by engineer. */
 "Subscribers can send files and media." = "订阅者可以发送文件和媒体。";
-
-/* No comment provided by engineer. */
-"Subscribers can send SimpleX links." = "订阅者可以发送 SimpleX 链接。";
 
 /* No comment provided by engineer. */
 "Subscribers can send voice messages." = "订阅者可以发送语音消息。";
@@ -6081,12 +5882,6 @@ server test failure */
 "Tests failed!" = "测试失败！";
 
 /* No comment provided by engineer. */
-"Thank you for installing SimpleX Chat!" = "感谢您安装 SimpleX Chat！";
-
-/* No comment provided by engineer. */
-"Thanks to the users – [contribute via Weblate](https://github.com/simplex-chat/simplex-chat/tree/stable#help-translating-simplex-chat)!" = "感谢用户——[通过 Weblate 贡献](https://github.com/simplex-chat/simplex-chat/tree/stable#help-translating-simplex-chat)！";
-
-/* No comment provided by engineer. */
 "Thanks to the users – contribute via Weblate!" = "感谢用户——通过 Weblate 做出贡献！";
 
 /* alert message */
@@ -6109,9 +5904,6 @@ server test failure */
 
 /* badge alert */
 "The badge is signed with a key that this version of the app does not recognize. Update the app to verify this badge." = "此徽章使用此版本应用程序无法识别的密钥签署。请更新应用程序来验证此徽章。";
-
-/* No comment provided by engineer. */
-"The code you scanned is not a SimpleX link QR code." = "您扫描的码不是 SimpleX 链接的二维码。";
 
 /* conn error description */
 "The connection reached the limit of undelivered messages" = "连接已达到未送达消息数量上限";
@@ -6181,9 +5973,6 @@ server test failure */
 
 /* No comment provided by engineer. */
 "The servers for new files of your current chat profile **%@**." = "当前聊天个人资料 **%@** 的新文件服务器。";
-
-/* No comment provided by engineer. */
-"The text you pasted is not a SimpleX link." = "您粘贴的文本不是 SimpleX 链接。";
 
 /* No comment provided by engineer. */
 "The uploaded database archive will be permanently removed from the servers." = "已上传的数据库归档将会从服务器中永久移除。";
@@ -6289,22 +6078,13 @@ alert subtitle */
 "To make a new connection" = "建立新连接";
 
 /* No comment provided by engineer. */
-"To make SimpleX Network last." = "让 SimpleX Network 长久延续。";
-
-/* No comment provided by engineer. */
 "To protect against your link being replaced, you can compare contact security codes." = "为了防止链接被替换，你可以比较联系人安全代码。";
 
 /* No comment provided by engineer. */
 "To protect timezone, image/voice files use UTC." = "为了保护时区，图像/语音文件使用 UTC。";
 
 /* No comment provided by engineer. */
-"To protect your information, turn on SimpleX Lock.\nYou will be prompted to complete authentication before this feature is enabled." = "为保护您的信息，请打开 SimpleX 锁定。\n在启用此功能之前，系统将提示您完成身份验证。";
-
-/* No comment provided by engineer. */
 "To protect your IP address, private routing uses your SMP servers to deliver messages." = "为了保护您的 IP 地址，私有路由使用您的 SMP 服务器来传递邮件。";
-
-/* No comment provided by engineer. */
-"To protect your privacy, SimpleX uses separate IDs for each of your contacts." = "为了保护隐私，SimpleX使用针对消息队列的标识符，而不是所有其他平台使用的用户ID，每个联系人都有独立的标识符。";
 
 /* No comment provided by engineer. */
 "To receive" = "消息接收";
@@ -6594,9 +6374,6 @@ alert title */
 "Use servers" = "使用服务器";
 
 /* No comment provided by engineer. */
-"Use SimpleX Chat servers?" = "使用 SimpleX Chat 服务器？";
-
-/* No comment provided by engineer. */
 "Use SOCKS proxy" = "使用 SOCKS 代理";
 
 /* No comment provided by engineer. */
@@ -6625,9 +6402,6 @@ alert title */
 
 /* No comment provided by engineer. */
 "Username" = "用户名";
-
-/* No comment provided by engineer. */
-"Using SimpleX Chat servers." = "使用 SimpleX Chat 服务器。";
 
 /* No comment provided by engineer. */
 "v%@" = "v%@";
@@ -6816,9 +6590,6 @@ alert title */
 "When you share an incognito profile with somebody, this profile will be used for the groups they invite you to." = "当您与某人共享隐身聊天资料时，该资料将用于他们邀请您加入的群组。";
 
 /* No comment provided by engineer. */
-"Why SimpleX is built." = "为何打造 SimpleX。";
-
-/* No comment provided by engineer. */
 "WiFi" = "WiFi";
 
 /* No comment provided by engineer. */
@@ -6947,9 +6718,6 @@ alert title */
 /* No comment provided by engineer. */
 "You can hide or mute a user profile - swipe it to the right." = "您可以隐藏或静音用户个人资料——只需向右滑动。";
 
-/* No comment provided by engineer. */
-"You can make it visible to your SimpleX contacts via Settings." = "你可以通过设置让它对你的 SimpleX 联系人可见。";
-
 /* notification body */
 "You can now chat with %@" = "您现在可以给 %@ 发送消息";
 
@@ -6976,12 +6744,6 @@ alert title */
 
 /* No comment provided by engineer. */
 "You can still view conversation with %@ in the list of chats." = "您仍然可以在聊天列表中查看与 %@的对话。";
-
-/* badge alert */
-"You can support SimpleX starting from v7 of the app." = "从 v7 版本起您可以支持 SimpleX。";
-
-/* No comment provided by engineer. */
-"You can turn on SimpleX Lock via Settings." = "您可以通过设置开启 SimpleX 锁定。";
 
 /* No comment provided by engineer. */
 "You can use markdown to format messages:" = "您可以使用 markdown 来编排消息格式：";
@@ -7196,9 +6958,6 @@ alert title */
 /* No comment provided by engineer. */
 "Your profile is stored on your device and only shared with your contacts." = "该资料仅与您的联系人共享。";
 
-/* No comment provided by engineer. */
-"Your profile is stored on your device and shared only with your contacts. SimpleX servers cannot see your profile." = "您的资料存储在您的设备上并仅与您的联系人共享。 SimpleX 服务器无法看到您的资料。";
-
 /* alert message */
 "Your profile was changed. If you save it, the updated profile will be sent to all your contacts." = "您的个人资料已修改。如果进行保存，更新后的个人资料将发送到所有联系人。";
 
@@ -7222,9 +6981,6 @@ alert title */
 
 /* No comment provided by engineer. */
 "Your settings" = "您的设置";
-
-/* No comment provided by engineer. */
-"Your SimpleX address" = "您的 SimpleX 地址";
 
 /* XauXat */
 "Vault" = "保险箱";
@@ -7499,7 +7255,6 @@ alert title */
 "Included in this build" = "包含在此构建中";
 "Incorrect passcode. %d attempts remaining." = "密码不正确。 %d 次尝试。";
 "Incorrect vault PIN. Attempts left: %d" = "保管库 PIN 错误。 剩余的尝试:%d";
-"Install the command-line client" = "安装命令行客户端";
 "Instant and Periodic require your agreement to the privacy notice and permission from iOS. With Off, open XauXat to check for messages. You can change this later in Settings." = "即时和定期需要您同意隐私声明并获得 iOS 的许可。 选择关闭,打开XauXat以检查消息。 您可以稍后在\"设置\"中更改此设置。";
 "Intermediate message relay" = "中间消息中继";
 "Invalid invite" = "无效邀请";
@@ -7533,7 +7288,6 @@ alert title */
 "Messages unavailable" = "消息不可用";
 "Messages: allowed" = "消息:允许";
 "Messages: blocked" = "消息:被阻止";
-"Messaging core" = "消息核心";
 "Migration failed. Tap **Skip** below to continue using the current database. Please report the issue through TestFlight beta feedback." = "迁移失败。 点击下面的 **Skip** 继续使用当前数据库。 请通过 TestFlight beta 反馈报告此问题。";
 "Monthly plan" = "每月计划";
 "More privacy. More control." = "更多的隐私。 更多的控制。";
@@ -7693,7 +7447,6 @@ alert title */
 "Show" = "表演";
 "Show signature" = "显示签名";
 "Showing a conversation returns it to the normal list without deleting messages or changing the contact." = "显示对话会将其返回正常列表,而不删除消息或更改联系人。";
-"SimpleX public names (BETA)" = "SimpleX 公共名称(BETA)";
 "Six digit PIN" = "六位数PIN";
 "Slide to cancel" = "滑动以取消";
 "Soundboard clips must be 15 seconds or shorter." = "Soundboard 剪辑必须为 15 秒或更短。";
@@ -7736,7 +7489,7 @@ alert title */
 "The invite remains valid until it is used or revoked." = "邀请在使用或撤销之前保持有效。";
 "The invite will stop working. All existing group members remain connected." = "邀请将停止工作。 所有现有组成员仍然保持连接。";
 "The local pack could not be opened. Nothing was sent." = "本地包无法打开。 没有发送任何信息。";
-"The messaging core accepts only the first valid use. XauXat then sends that contact an invitation to this group." = "消息传递核心只接受第一个有效使用。 然后,XauXat 将向该联系人发送此组的邀请。";
+"Only the first person to use this link receives an invitation to the group." = "只有第一个使用此链接的人会收到入群邀请。";
 "The messaging relay can see your IP address during this test call." = "在此测试调用期间,消息中继可以看到您的 IP 地址。";
 "The microphone did not capture the full recording. Check your audio input and record again." = "麦克风没有记录完整的录音。 检查您的音频输入并重新录制。";
 "The notification mode was not changed. Allow notifications in iOS Settings, then try again in XauXat." = "通知模式没有改变。 在 iOS 设置中允许通知,然后在 XauXat 中重试。";
@@ -7871,7 +7624,6 @@ alert title */
 "XauXat will permanently revoke the invite when this duration ends." = "此持续时间结束时,XauXat 将永久撤销邀请。";
 "You can enable notifications later in XauXat Settings after allowing them in iOS Settings." = "在 iOS 设置中允许通知后,您可以在 XauXat 设置中启用通知。";
 "You can make it visible to your XauXat contacts via Settings." = "您可以通过设置使其可见于您的XauXat联系人。";
-"You can now invest in SimpleX Chat! 🚀" = "您现在可以投资 SimpleX Chat! 🚀";
 "You can share the QR image privately or show it in a video call. To read a saved image, choose it from the photo library on the QR scanner screen." = "您可以私下分享 QR 图像,或在视频通话中显示它。 要读取已保存的图像,请从 QR 扫描仪屏幕上的照片库中选择该图像。";
 "You can turn notifications off again at any time. XauXat will then remove its registered push token." = "您可以随时再次关闭通知。 XauXat 将删除其注册的推送令牌。";
 "You can view the invitation QR code again in connection details." = "您可以在连接详细信息中再次查看邀请二维码。";

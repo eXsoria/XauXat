@@ -616,7 +616,7 @@ struct ImportExportThemeSection: View {
                     // Removing theme id without using custom serializer or data class
                     lines.remove(at: 0)
                     let theme = lines.joined(separator: "\n")
-                    let tempUrl = getTempFilesDirectory().appendingPathComponent("simplex.theme")
+                    let tempUrl = getTempFilesDirectory().appendingPathComponent("XauXat.theme")
                     try? FileManager.default.removeItem(at: tempUrl)
                     if FileManager.default.createFile(atPath: tempUrl.path, contents: theme.data(using: .utf8)) {
                         showShareSheet(items: [tempUrl])

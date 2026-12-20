@@ -730,7 +730,7 @@ func messageText(
                     handleTaps = true
                 }
                 if let s = text ?? (privacySimplexLinkModeDefault.get() == .description ? linkType.description : nil) {
-                    res.append(NSAttributedString(string: s + " ", attributes: attrs))
+                    res.append(NSAttributedString(string: s, attributes: attrs))
                     italic = italic ?? UIFont(descriptor: descr.withSymbolicTraits(.traitItalic) ?? descr, size: descr.pointSize)
                     attrs[.font] = italic
                     t = viaHost(smpHosts)
@@ -813,11 +813,12 @@ private func mentionText(_ name: String) -> String {
 }
 
 func simplexLinkText(_ linkType: SimplexLinkType, _ smpHosts: [String]) -> String {
-    linkType.description + " " + viaHost(smpHosts)
+    linkType.description + viaHost(smpHosts)
 }
 
 func viaHost(_ smpHosts: [String]) -> String {
-    "(via \(smpHosts.first ?? "?"))"
+    guard let host = RelayDisplay.linkHost(smpHosts) else { return "" }
+    return " (" + String.localizedStringWithFormat(NSLocalizedString("via %@", comment: "relay hostname"), host) + ")"
 }
 
 func stripTextLink(_ text: String, _ link: String) -> String {

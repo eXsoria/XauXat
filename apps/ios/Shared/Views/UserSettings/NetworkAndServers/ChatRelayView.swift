@@ -158,11 +158,14 @@ struct ChatRelayView: View {
     private func presetRelay() -> some View {
         XauXatSettingsList {
             Section(header: Text("Preset relay address").foregroundColor(theme.colors.secondary)) {
-                Text(relayToEdit.address)
-                    .textSelection(.enabled)
+                Button {
+                    UIPasteboard.general.string = relayToEdit.address
+                } label: {
+                    Label(hostFromRelayLink(relayToEdit.address), systemImage: "doc.on.doc")
+                }
             }
             Section(header: Text("Preset relay name").foregroundColor(theme.colors.secondary)) {
-                Text(relayToEdit.displayName)
+                Text(chatRelayDisplayName(relayToEdit))
             }
             useRelaySection()
         }
@@ -274,8 +277,7 @@ struct ChatRelayViewLink: View {
                 .frame(width: 16, alignment: .center)
                 .padding(.trailing, 4)
 
-                let displayName = !relay.displayName.isEmpty ? relay.displayName : relay.domains.first ?? relay.address
-                let v = Text(displayName).lineLimit(1)
+                let v = Text(chatRelayDisplayName(relay)).lineLimit(1)
                 if relay.enabled {
                     v
                 } else {

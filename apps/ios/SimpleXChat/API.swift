@@ -76,8 +76,7 @@ public func chatMigrateInit(_ useKey: String? = nil, confirmMigrations: Migratio
         }
     }
     let confirm = confirmMigrations ?? defaultMigrationConfirmation()
-    logger.debug("chatMigrateInit DB path: \(dbPath), confirm: \(confirm.rawValue)")
-//    logger.debug("chatMigrateInit DB key: \(dbKey)")
+    logger.debug("chatMigrateInit confirm: \(confirm.rawValue)")
     var cPath = dbPath.cString(using: .utf8)!
     var cKey = dbKey.cString(using: .utf8)!
     var cConfirm = confirm.rawValue.cString(using: .utf8)!
@@ -96,7 +95,7 @@ public func chatInitTemporaryDatabase(url: URL, key: String? = nil, confirmation
     applyXauXatNotificationServerEnvironment()
     let dbPath = url.path
     let dbKey = key ?? randomDatabasePassword()
-    logger.debug("chatInitTemporaryDatabase path: \(dbPath)")
+    logger.debug("chatInitTemporaryDatabase")
     var temporaryController: chat_ctrl? = nil
     var cPath = dbPath.cString(using: .utf8)!
     var cKey = dbKey.cString(using: .utf8)!
@@ -114,7 +113,7 @@ public func chatInitControllerRemovingDatabases() {
     try? fm.removeItem(atPath: dbPath + AGENT_DB)
 
     let dbKey = randomDatabasePassword()
-    logger.debug("chatInitControllerRemovingDatabases path: \(dbPath)")
+    logger.debug("chatInitControllerRemovingDatabases")
     var cPath = dbPath.cString(using: .utf8)!
     var cKey = dbKey.cString(using: .utf8)!
     var cConfirm = MigrationConfirmation.error.rawValue.cString(using: .utf8)!
@@ -221,7 +220,7 @@ public func parseSimpleXMarkdown(_ s: String) -> [FormattedText]? {
                 let r = try jsonDecoder.decode(ParsedMarkdown.self, from: d)
                 return r.formattedText
             } catch {
-                logger.error("parseSimpleXMarkdown jsonDecoder.decode error: \(error.localizedDescription)")
+                logger.error("Markdown decoding error: \(error.localizedDescription)")
             }
         }
     }
@@ -392,20 +391,34 @@ public func dataPrefix(_ d: Data) -> Data {
     : d
 }
 
+/// For rendered diagnostics only. Never rewrite a command, address, or database path in use.
+public func xauXatDiagnosticText(_ text: String) -> String {
+    guard text.range(of: "simplex", options: .caseInsensitive) != nil else { return text }
+    return text
+        .replacingOccurrences(of: #"(?i)\b(?:smp|ntf|xftp|simplex|https?):[^\s"<>]*simplex[^\s"<>]*|\bsimplex:[^\s"<>]*"#,
+                              with: "[link]", options: .regularExpression)
+        .replacingOccurrences(of: #"(?i)\b(?:[\w-]+\.)*simplex(?:onflux)?\.(?:im|chat|domains|com)\b"#,
+                              with: "[host]", options: .regularExpression)
+        .replacingOccurrences(of: "simplex_v1_", with: "", options: .caseInsensitive)
+        .replacingOccurrences(of: "SimpleX Chat Ltd", with: "[operator]", options: .caseInsensitive)
+        .replacingOccurrences(of: #"(?i)simplex(?:[ -]?chat)?"#, with: "XauXat", options: .regularExpression)
+}
+
 public func responseError(_ err: Error) -> String {
     if let e = err as? ChatError {
         chatErrorString(e)
     } else {
-        String(describing: err)
+        xauXatDiagnosticText(String(describing: err))
     }
 }
 
 public func chatErrorString(_ err: ChatError) -> String {
-    switch err {
+    let description = switch err {
     case let .invalidJSON(json): dataToString(json)
     case let .unexpectedResult(type): "unexpected result: \(type)"
     default: String(describing: err)
     }
+    return xauXatDiagnosticText(description)
 }
 
 public enum DBMigrationResult: Decodable, Equatable {

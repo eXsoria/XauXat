@@ -39,9 +39,7 @@
 "Unknown database error: %@" = "ข้อผิดพลาดของฐานข้อมูลที่ไม่รู้จัก: %@";
 "Wrong database passphrase" = "รหัสผ่านฐานข้อมูลไม่ถูกต้อง";
 "Open the app to downgrade the database." = "เปิดแอปเพื่อย้อนเวอร์ชันฐานข้อมูล";
-"Please create a profile in the SimpleX app" = "โปรดสร้างโปรไฟล์ใน XauXat";
 "Database upgrade required" = "ต้องอัปเกรดฐานข้อมูล";
-"You can allow sharing in Your privacy / SimpleX Lock settings." = "อนุญาตการแชร์ได้ในการตั้งค่าล็อกแอป";
 "Sending a message takes longer than expected." = "การส่งข้อความใช้เวลานานกว่าที่คาดไว้";
 "Database downgrade required" = "ต้องย้อนเวอร์ชันฐานข้อมูล";
 "Open the app to upgrade the database." = "เปิดแอปเพื่ออัปเกรดฐานข้อมูล";

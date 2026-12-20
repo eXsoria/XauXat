@@ -1444,7 +1444,7 @@ private struct ConnectView: View {
             } else {
                 alert = .newChatSomeAlert(alert: SomeAlert(
                     alert: mkAlert(title: "Invalid QR code", message: "The code you scanned is not a valid connection QR code."),
-                    id: "processQRCode: code is not a SimpleX link"
+                    id: "processQRCode: code is not a XauXat link"
                 ))
             }
         case let .failure(e):
@@ -1636,14 +1636,6 @@ struct ScannerInView: View {
             }
         }
     }
-}
-
-
-func linkTextView(_ link: String) -> some View {
-    Text(link)
-        .lineLimit(1)
-        .font(.caption)
-        .truncationMode(.middle)
 }
 
 struct InfoSheetButton<Content: View>: View {

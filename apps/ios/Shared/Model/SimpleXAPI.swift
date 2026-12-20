@@ -33,20 +33,21 @@ enum TerminalItem: Identifiable {
 
     var label: String {
         switch self {
-        case let .cmd(_, cmd): "> \(cmd.cmdString.prefix(30))"
-        case let .res(_, res): "< \(res.responseType)"
-        case let .err(_, err): "< error \(err.errorType)"
-        case let .bad(_, type, _): "< * \(type)"
+        case let .cmd(_, cmd): "> \(xauXatDiagnosticText(cmd.cmdString).prefix(30))"
+        case let .res(_, res): "< \(xauXatDiagnosticText(res.responseType))"
+        case let .err(_, err): "< error \(xauXatDiagnosticText(err.errorType))"
+        case let .bad(_, type, _): "< * \(xauXatDiagnosticText(type))"
         }
     }
 
     var details: String {
-        switch self {
+        let text = switch self {
         case let .cmd(_, cmd): cmd.cmdString
         case let .res(_, res): res.details
         case let .err(_, err): String(describing: err)
         case let .bad(_, _, json): dataToString(json)
         }
+        return xauXatDiagnosticText(text)
     }
 }
 
@@ -375,7 +376,7 @@ final class OutboundDeliveryManager {
     private func expire(_ token: UUID) {
         lock.lock()
         if var delivery = deliveries[token] {
-            // The iOS execution grant ended, not the SimpleX outbox item.
+            // The iOS execution grant ended, not the outbox item.
             // Keep tracking the IDs so foreground recovery can finish and the
             // eventual terminal status can stop the retry loop.
             delivery.endTask = nil
@@ -383,7 +384,7 @@ final class OutboundDeliveryManager {
         }
         lock.unlock()
         publishPendingWork()
-        logger.error("Outbound delivery background time expired; the SimpleX outbox remains pending")
+        logger.error("Outbound delivery background time expired; the outbox remains pending")
     }
 
     private func publishPendingWork() {
@@ -432,9 +433,6 @@ func chatApiSendCmdSync<R: ChatAPIResult>(_ cmd: ChatCommand, bgTask: Bool = tru
                 : sendSimpleXCmd(cmd, ctrl, retryNum: retryNum)
     if log {
         logger.debug("chatSendCmd \(cmd.cmdType): \(resp.responseType)")
-        if case let .invalid(_, json) = resp {
-            logger.debug("chatSendCmd \(cmd.cmdType) response: \(dataToString(json))")
-        }
         Task {
             await TerminalItems.shared.addCommand(start, cmd.obfuscated, resp)
         }
@@ -1158,7 +1156,7 @@ func apiReportMessage(groupId: Int64, chatItemId: Int64, reportReason: ReportRea
     let r: APIResult<ChatResponse1> = await chatApiSendCmd(.apiReportMessage(groupId: groupId, chatItemId: chatItemId, reportReason: reportReason, reportText: reportText))
     if case let .result(.newChatItems(_, aChatItems)) = r { return aChatItems.map { $0.chatItem } }
 
-    logger.error("apiReportMessage error: \(String(describing: r))")
+    logger.error("apiReportMessage error: \(r.responseType)")
     AlertManager.shared.showAlertMsg(
         title: "Error creating report",
         message: "Error: \(responseError(r.unexpected))"
@@ -1171,7 +1169,7 @@ private func sendMessageErrorAlert(_ r: ChatError) {
         AlertManager.shared.showAlertMsg(title: alert.title, message: alert.message)
         return
     }
-    logger.error("send message error: \(String(describing: r))")
+    logger.error("send message error: \(r.errorType)")
     AlertManager.shared.showAlertMsg(
         title: "Error sending message",
         message: "Error: \(responseError(r))"
@@ -1183,7 +1181,7 @@ private func createChatItemsErrorAlert(_ r: ChatError) {
         AlertManager.shared.showAlertMsg(title: alert.title, message: alert.message)
         return
     }
-    logger.error("apiCreateChatItems error: \(String(describing: r))")
+    logger.error("apiCreateChatItems error: \(r.errorType)")
     AlertManager.shared.showAlertMsg(
         title: "Error creating message",
         message: "Error: \(responseError(r))"
@@ -1478,21 +1476,21 @@ func testChatRelay(address: String) async throws -> (RelayProfile?, RelayTestFai
 func getServerOperators() async throws -> ServerOperatorConditions {
     let r: ChatResponse0 = try await chatSendCmd(.apiGetServerOperators)
     if case let .serverOperatorConditions(conditions) = r { return conditions }
-    logger.error("getServerOperators error: \(String(describing: r))")
+    logger.error("getServerOperators error: \(r.responseType)")
     throw r.unexpected
 }
 
 func getServerOperatorsSync() throws -> ServerOperatorConditions {
     let r: ChatResponse0 = try chatSendCmdSync(.apiGetServerOperators)
     if case let .serverOperatorConditions(conditions) = r { return conditions }
-    logger.error("getServerOperators error: \(String(describing: r))")
+    logger.error("getServerOperators error: \(r.responseType)")
     throw r.unexpected
 }
 
 func setServerOperators(operators: [ServerOperator]) async throws -> ServerOperatorConditions {
     let r: ChatResponse0 = try await chatSendCmd(.apiSetServerOperators(operators: operators))
     if case let .serverOperatorConditions(conditions) = r { return conditions }
-    logger.error("setServerOperators error: \(String(describing: r))")
+    logger.error("setServerOperators error: \(r.responseType)")
     throw r.unexpected
 }
 
@@ -1500,7 +1498,7 @@ func getUserServers() async throws -> [UserOperatorServers] {
     let userId = try currentUserId("getUserServers")
     let r: ChatResponse0 = try await chatSendCmd(.apiGetUserServers(userId: userId))
     if case let .userServers(_, userServers) = r { return userServers }
-    logger.error("getUserServers error: \(String(describing: r))")
+    logger.error("getUserServers error: \(r.responseType)")
     throw r.unexpected
 }
 
@@ -1508,7 +1506,7 @@ func setUserServers(userServers: [UserOperatorServers]) async throws {
     let userId = try currentUserId("setUserServers")
     let r: ChatResponse2 = try await chatSendCmd(.apiSetUserServers(userId: userId, userServers: userServers))
     if case .cmdOk = r { return }
-    logger.error("setUserServers error: \(String(describing: r))")
+    logger.error("setUserServers error: \(r.responseType)")
     throw r.unexpected
 }
 
@@ -1516,28 +1514,28 @@ func validateServers(userServers: [UserOperatorServers]) async throws -> ([UserS
     let userId = try currentUserId("validateServers")
     let r: ChatResponse0 = try await chatSendCmd(.apiValidateServers(userId: userId, userServers: userServers))
     if case let .userServersValidation(_, serverErrors, serverWarnings) = r { return (serverErrors, serverWarnings) }
-    logger.error("validateServers error: \(String(describing: r))")
+    logger.error("validateServers error: \(r.responseType)")
     throw r.unexpected
 }
 
 func getUsageConditions() async throws -> (UsageConditions, String?, UsageConditions?) {
     let r: ChatResponse0 = try await chatSendCmd(.apiGetUsageConditions)
     if case let .usageConditions(usageConditions, conditionsText, acceptedConditions) = r { return (usageConditions, conditionsText, acceptedConditions) }
-    logger.error("getUsageConditions error: \(String(describing: r))")
+    logger.error("getUsageConditions error: \(r.responseType)")
     throw r.unexpected
 }
 
 func setConditionsNotified(conditionsId: Int64) async throws {
     let r: ChatResponse2 = try await chatSendCmd(.apiSetConditionsNotified(conditionsId: conditionsId))
     if case .cmdOk = r { return }
-    logger.error("setConditionsNotified error: \(String(describing: r))")
+    logger.error("setConditionsNotified error: \(r.responseType)")
     throw r.unexpected
 }
 
 func acceptConditions(conditionsId: Int64, operatorIds: [Int64]) async throws -> ServerOperatorConditions {
     let r: ChatResponse0 = try await chatSendCmd(.apiAcceptConditions(conditionsId: conditionsId, operatorIds: operatorIds))
     if case let .serverOperatorConditions(conditions) = r { return conditions }
-    logger.error("acceptConditions error: \(String(describing: r))")
+    logger.error("acceptConditions error: \(r.responseType)")
     throw r.unexpected
 }
 
@@ -1725,14 +1723,14 @@ func apiGetGroupMemberCode(_ groupId: Int64, _ groupMemberId: Int64) async throw
 func apiVerifyContact(_ contactId: Int64, connectionCode: String?) -> (Bool, String)? {
     let r: APIResult<ChatResponse0> = chatApiSendCmdSync(.apiVerifyContact(contactId: contactId, connectionCode: connectionCode))
     if case let .result(.connectionVerified(_, verified, expectedCode)) = r { return (verified, expectedCode) }
-    logger.error("apiVerifyContact error: \(String(describing: r))")
+    logger.error("apiVerifyContact error: \(r.responseType)")
     return nil
 }
 
 func apiVerifyGroupMember(_ groupId: Int64, _ groupMemberId: Int64, connectionCode: String?) -> (Bool, String)? {
     let r: APIResult<ChatResponse0> = chatApiSendCmdSync(.apiVerifyGroupMember(groupId: groupId, groupMemberId: groupMemberId, connectionCode: connectionCode))
     if case let .result(.connectionVerified(_, verified, expectedCode)) = r { return (verified, expectedCode) }
-    logger.error("apiVerifyGroupMember error: \(String(describing: r))")
+    logger.error("apiVerifyGroupMember error: \(r.responseType)")
     return nil
 }
 
@@ -2359,7 +2357,7 @@ func apiAcceptContactRequest(incognito: Bool, contactReqId: Int64) async -> Cont
         if let networkErrorAlert = networkErrorAlert(r) {
             await MainActor.run { showAlert(networkErrorAlert) }
         } else {
-            logger.error("apiAcceptContactRequest error: \(String(describing: r))")
+            logger.error("apiAcceptContactRequest error: \(r.responseType)")
             await MainActor.run { showAlert(
                 NSLocalizedString("Error accepting contact request", comment: ""),
                 message: String.localizedStringWithFormat(NSLocalizedString("Error: %@", comment: ""), responseError(r.unexpected))
@@ -3099,17 +3097,11 @@ func acceptMemberContact(contactId: Int64, inProgress: Binding<Bool>? = nil) asy
     }
 }
 
-func apiGetVersion() throws -> CoreVersionInfo {
-    let r: ChatResponse2 = try chatSendCmdSync(.showVersion)
-    if case let .versionInfo(info, _, _) = r { return info }
-    throw r.unexpected
-}
-
 func getAgentSubsTotal() async throws -> (SMPServerSubs, Bool) {
     let userId = try currentUserId("getAgentSubsTotal")
     let r: ChatResponse2 = try await chatSendCmd(.getAgentSubsTotal(userId: userId), log: false)
     if case let .agentSubsTotal(_, subsTotal, hasSession) = r { return (subsTotal, hasSession) }
-    logger.error("getAgentSubsTotal error: \(String(describing: r))")
+    logger.error("getAgentSubsTotal error: \(r.responseType)")
     throw r.unexpected
 }
 
@@ -3117,7 +3109,7 @@ func getAgentServersSummary() throws -> PresentedServersSummary {
     let userId = try currentUserId("getAgentServersSummary")
     let r: ChatResponse2 = try chatSendCmdSync(.getAgentServersSummary(userId: userId), log: false)
     if case let .agentServersSummary(_, serversSummary) = r { return serversSummary }
-    logger.error("getAgentServersSummary error: \(String(describing: r))")
+    logger.error("getAgentServersSummary error: \(r.responseType)")
     throw r.unexpected
 }
 
@@ -3402,7 +3394,7 @@ class ChatReceiver {
                 switch msg {
                 case let .result(evt): await processReceivedMsg(evt)
                 case let .error(err): logger.debug("chatRecvMsg error: \(responseError(err))")
-                case let .invalid(type, json): logger.debug("chatRecvMsg event: * \(type) \(dataToString(json))")
+                case let .invalid(type, _): logger.debug("chatRecvMsg invalid event: \(type)")
                 }
                 if let messagesChannel {
                     messagesChannel(msg)
@@ -3865,7 +3857,7 @@ func processReceivedMsg(_ res: ChatEvent) async {
             let useRelay = UserDefaults.standard.bool(forKey: DEFAULT_WEBRTC_POLICY_RELAY)
             let iceServers = getIceServers()
             logger.debug(".callOffer useRelay \(useRelay)")
-            logger.debug(".callOffer iceServers \(String(describing: iceServers))")
+            logger.debug(".callOffer ICE server count: \(iceServers?.count ?? 0)")
             await call.callCommand.processCommand(.offer(
                 offer: offer.rtcSession,
                 iceCandidates: offer.rtcIceCandidates,

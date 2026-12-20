@@ -18,6 +18,20 @@ class LocalizationAudit(unittest.TestCase):
                 with self.subTest(locale=path.parent.stem):
                     self.assertFalse(labels - audit["catalog"](path).keys())
 
+    def test_xauxat_branding(self):
+        for target in [ios, ios / "SimpleX NSE", ios / "SimpleX SE"]:
+            for path in target.glob("*.lproj/Localizable.strings"):
+                with self.subTest(path=path):
+                    for key, value in audit["catalog"](path).items():
+                        self.assertNotRegex(key + " " + value, r"(?i)simplex|messaging core")
+        views = ios / "Shared/Views"
+        for path in [views / "XauXatHomeView.swift", views / "UserSettings/VersionView.swift"]:
+            code = path.read_text(encoding="utf-8")
+            self.assertIn("appVersion", code)
+            self.assertIn("appBuild", code)
+            self.assertNotIn("apiGetVersion(", code)
+            self.assertNotIn("Messaging core", code)
+
     def test_japanese_pin_advice(self):
         strings = audit["catalog"](ios / "ja.lproj/Localizable.strings")
         key = ("Short PINs are easy to guess. Use 12 digits with at least four different digits. "

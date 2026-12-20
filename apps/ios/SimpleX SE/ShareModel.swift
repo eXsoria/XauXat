@@ -258,7 +258,7 @@ class ShareModel: ObservableObject {
         case let .errorSQL(_, migrationSQLError):
             ErrorAlert(
                 title: "Database error",
-                message: "Error: \(migrationSQLError)"
+                message: "Error: \(xauXatDiagnosticText(migrationSQLError))"
             )
         case .errorKeychain:
             ErrorAlert(
@@ -270,7 +270,7 @@ class ShareModel: ObservableObject {
         case let .unknown(json):
             ErrorAlert(
                 title: "Database error",
-                message: "Unknown database error: \(json)"
+                message: "Unknown database error: \(xauXatDiagnosticText(json))"
             )
         case .ok: nil
         }

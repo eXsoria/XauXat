@@ -5,9 +5,6 @@
 "_italic_" = "\\_斜体_";
 
 /* No comment provided by engineer. */
-"- connect to [directory service](simplex:/contact#/?v=1-4&smp=smp%3A%2F%2Fu2dS9sG8nMNURyZwqASV4yROM28Er0luVTx5X1CsMrU%3D%40smp4.simplex.im%2FeXSPwqTkKyDO3px4fLf1wx3MvPdjdLW3%23%2F%3Fv%3D1-2%26dh%3DMCowBQYDK2VuAyEAaiv6MkMH44L2TcYrt_CsX3ZvM11WgbMEUn0hkIKTOho%253D%26srv%3Do5vmywmrnaxalvz6wi3zicyftgio6psuvyniis6gco6bp6ekl4cqj4id.onion) (BETA)!\n- delivery receipts (up to 20 members).\n- faster and more stable." = "- [ディレクトリサービス](simplex:/contact#/?v=1-4&smp=smp%3A%2F%2Fu2dS9sG8nMNURyZwqASV4yROM28Er0luVTx5X1CsMrU%3D%40smp4.simplex.im%2FeXSPwqTkKyDO3px4fLf1wx3MvPdjdLW3%23%2F%3Fv%3D1-2%26dh%3DMCowBQYDK2VuAyEAaiv6MkMH44L2TcYrt_CsX3ZvM11WgbMEUn0hkIKTOho%253D%26srv%3Do5vmywmrnaxalvz6wi3zicyftgio6psuvyniis6gco6bp6ekl4cqj4id.onion) に接続 (ベータ)!\n- 配信証明を送信する (最大 20 人まで)。\n- より速く、より安定。";
-
-/* No comment provided by engineer. */
 "- more stable message delivery.\n- a bit better groups.\n- and more!" = "- より安定したメッセージ配信。\n- 改良されたグループ。\n- などなど！";
 
 /* No comment provided by engineer. */
@@ -26,9 +23,6 @@
 "(this device v%@)" = "(このデバイス v%@)";
 
 /* No comment provided by engineer. */
-"[Send us email](mailto:chat@simplex.chat)" = "[メールを送信](mailto:chat@simplex.chat)";
-
-/* No comment provided by engineer. */
 "**Create 1-time link**: to create and share a new invitation link." = "**コンタクトの追加**: 新しい招待リンクを作成するか、受け取ったリンクから接続します。";
 
 /* No comment provided by engineer. */
@@ -41,19 +35,13 @@
 "**e2e encrypted** video call" = "**エンドツーエンド暗号化済み**の テレビ電話 通話";
 
 /* No comment provided by engineer. */
-"**More private**: check new messages every 20 minutes. Only device token is shared with our push server. It doesn't see how many contacts you have, or any message metadata." = "**よりプライベート**: 20 分ごとに新しいメッセージを確認します。 デバイス トークンは SimpleX Chat サーバーと共有されますが、連絡先やメッセージの数は共有されません。";
-
-/* No comment provided by engineer. */
-"**Most private**: do not use SimpleX Chat push server. The app will check messages in background, when the system allows it, depending on how often you use the app." = "**最もプライベート**: SimpleX Chat 通知サーバーを使用せず、バックグラウンドで定期的にメッセージをチェックします (アプリの使用頻度によって異なります)。";
+"**More private**: check new messages every 20 minutes. Only device token is shared with our push server. It doesn't see how many contacts you have, or any message metadata." = "**よりプライベート**: 20 分ごとに新しいメッセージを確認します。 デバイス トークンは XauXat サーバーと共有されますが、連絡先やメッセージの数は共有されません。";
 
 /* No comment provided by engineer. */
 "**Please note**: using the same database on two devices will break the decryption of messages from your connections, as a security protection." = "**注意**: 2つの端末で同じデータベースを使用すると、セキュリティ保護として、あなたが接続しているメッセージの復号化が解除されます。";
 
 /* No comment provided by engineer. */
 "**Please note**: you will NOT be able to recover or change passphrase if you lose it." = "**注意**: パスフレーズを紛失すると、パスフレーズを復元または変更できなくなります。";
-
-/* No comment provided by engineer. */
-"**Recommended**: device token and end-to-end encrypted notifications are sent to SimpleX Chat push server, but it does not see the message content, size or who it is from." = "**推奨**: デバイス トークンと通知は SimpleX Chat 通知サーバーに送信されますが、メッセージの内容、サイズ、送信者は送信されません。";
 
 /* No comment provided by engineer. */
 "**Scan / Paste link**: to connect via a link you received." = "**QRスキャン / リンクの貼り付け**: 受け取ったリンクで接続する。";
@@ -280,9 +268,6 @@ channel relay bar */
 /* No comment provided by engineer. */
 "`a + b`" = "\\`a + b`";
 
-/* email text */
-"<p>Hi!</p>\n<p><a href=\"%@\">Connect to me via SimpleX Chat</a></p>" = "<p>こんにちは!</p>\n<p><a href=\"%@\">SimpleX Chatでつながろう</a></p>";
-
 /* No comment provided by engineer. */
 "~strike~" = "\\~取り消し線~";
 
@@ -354,9 +339,6 @@ time interval */
 
 /* No comment provided by engineer. */
 "About operators" = "オペレーターについて";
-
-/* No comment provided by engineer. */
-"About SimpleX Chat" = "SimpleX Chat について";
 
 /* No comment provided by engineer. */
 "above, then choose:" = "上で選んでください：";
@@ -537,9 +519,6 @@ swipe action */
 "Allow to send files and media." = "ファイルやメディアの送信を許可する。";
 
 /* No comment provided by engineer. */
-"Allow to send SimpleX links." = "SimpleXリンクの送信を許可。";
-
-/* No comment provided by engineer. */
 "Allow to send voice messages." = "音声メッセージの送信を許可する。";
 
 /* No comment provided by engineer. */
@@ -706,12 +685,6 @@ swipe action */
 
 /* No comment provided by engineer. */
 "Both you and your contact can send voice messages." = "あなたと連絡相手が音声メッセージを送信できます。";
-
-/* No comment provided by engineer. */
-"Bulgarian, Finnish, Thai and Ukrainian - thanks to the users and [Weblate](https://github.com/simplex-chat/simplex-chat/tree/stable#help-translating-simplex-chat)!" = "ブルガリア語、フィンランド語、タイ語、ウクライナ語 - ユーザーと [Weblate](https://github.com/simplex-chat/simplex-chat/tree/stable#help-translating-simplex-chat)に感謝します！";
-
-/* No comment provided by engineer. */
-"By chat profile (default) or [by connection](https://simplex.chat/blog/20230204-simplex-chat-v4-5-user-chat-profiles.html#transport-isolation) (BETA)." = "チャット プロファイル経由 (デフォルト) または [接続経由](https://simplex.chat/blog/20230204-simplex-chat-v4-5-user-chat-profiles.html#transport-isolation) (BETA).";
 
 /* No comment provided by engineer. */
 "Call already ended!" = "通話は既に終了してます！";
@@ -913,9 +886,6 @@ server test step */
 "Connect to desktop" = "デスクトップに接続";
 
 /* No comment provided by engineer. */
-"connect to SimpleX Chat developers." = "SimpleX Chat 開発者に接続します。";
-
-/* No comment provided by engineer. */
 "Connect to your friends faster." = "友達ともっと速くつながりましょう。";
 
 /* new chat sheet title */
@@ -1054,16 +1024,10 @@ server test step */
 "Create link" = "リンクを生成する";
 
 /* No comment provided by engineer. */
-"Create new profile in [desktop app](https://simplex.chat/downloads/). 💻" = "[デスクトップアプリ](https://simplex.chat/downloads/)で新しいプロファイルを作成します。 💻";
-
-/* No comment provided by engineer. */
 "Create profile" = "プロフィールを作成する";
 
 /* server test step */
 "Create queue" = "キューの作成";
-
-/* No comment provided by engineer. */
-"Create SimpleX address" = "SimpleXアドレスの作成";
 
 /* No comment provided by engineer. */
 "Create your profile" = "プロフィールを作成する";
@@ -1300,12 +1264,6 @@ alert button */
 "Device" = "端末";
 
 /* No comment provided by engineer. */
-"Device authentication is disabled. Turning off SimpleX Lock." = "端末認証がオフです。SimpleXロックを解除します。";
-
-/* No comment provided by engineer. */
-"Device authentication is not enabled. You can turn on SimpleX Lock via Settings, once you enable device authentication." = "端末認証が起動してません。起動したら、設定でSimpleXロックをオンにできます。";
-
-/* No comment provided by engineer. */
 "different migration in the app/database: %@ / %@" = "アプリ/データベースで異なる移行：%@ / %@";
 
 /* No comment provided by engineer. */
@@ -1325,9 +1283,6 @@ alert button */
 
 /* No comment provided by engineer. */
 "Disable for all" = "すべて無効";
-
-/* authentication reason */
-"Disable SimpleX Lock" = "SimpleXロックを無効にする";
 
 /* No comment provided by engineer. */
 "disabled" = "無効";
@@ -1358,9 +1313,6 @@ alert button */
 
 /* No comment provided by engineer. */
 "Do it later" = "後で行う";
-
-/* No comment provided by engineer. */
-"Do NOT use SimpleX for emergency calls." = "緊急通報にSimpleXを使用しないでください。";
 
 /* No comment provided by engineer. */
 "Don't create address" = "アドレスを作成しない";
@@ -1442,9 +1394,6 @@ alert button */
 
 /* set passcode view */
 "Enable self-destruct passcode" = "自己破壊パスコードを有効にする";
-
-/* authentication reason */
-"Enable SimpleX Lock" = "SimpleXロックを有効にする";
 
 /* No comment provided by engineer. */
 "Enable TCP keep-alive" = "TCP keep-aliveを有効にする";
@@ -1880,9 +1829,6 @@ server test error */
 "hours" = "時間";
 
 /* No comment provided by engineer. */
-"How SimpleX works" = "SimpleX の仕組み";
-
-/* No comment provided by engineer. */
 "How to" = "使い方";
 
 /* No comment provided by engineer. */
@@ -1980,9 +1926,6 @@ server test error */
 
 /* No comment provided by engineer. */
 "Initial role" = "初期の役割";
-
-/* No comment provided by engineer. */
-"Install SimpleX Chat for terminal" = "インストール ターミナル用SimpleX Chat";
 
 /* No comment provided by engineer. */
 "Instant" = "即時";
@@ -2116,9 +2059,6 @@ server test error */
 /* rcv group event chat item */
 "left" = "脱退";
 
-/* email subject */
-"Let's talk in SimpleX Chat" = "SimpleXチャットで会話しよう";
-
 /* No comment provided by engineer. */
 "Light" = "ライトテーマ";
 
@@ -2241,9 +2181,6 @@ server test error */
 
 /* No comment provided by engineer. */
 "Migration error:" = "移行エラー：";
-
-/* No comment provided by engineer. */
-"Migration failed. Tap **Skip** below to continue using the current database. Please report the issue to the app developers via chat or email [chat@simplex.chat](mailto:chat@simplex.chat)." = "移行に失敗しました。現在のデータベースの使用を続けるには、下の **スキップ**をタップします。 チャットまたはメール [chat@simplex.chat](mailto:chat@simplex.chat) でアプリ開発者に問題を報告してください。";
 
 /* No comment provided by engineer. */
 "Migration is completed" = "移行が完了しました";
@@ -3004,42 +2941,6 @@ chat item action */
 "Show:" = "表示する：";
 
 /* No comment provided by engineer. */
-"SimpleX address" = "SimpleXアドレス";
-
-/* No comment provided by engineer. */
-"SimpleX Address" = "SimpleXアドレス";
-
-/* No comment provided by engineer. */
-"SimpleX Chat security was audited by Trail of Bits." = "SimpleX Chat のセキュリティは Trail of Bits によって監査されました。";
-
-/* simplex link type */
-"SimpleX contact address" = "SimpleX連絡先アドレス";
-
-/* notification */
-"SimpleX encrypted message or connection event" = "SimpleX 暗号化メッセージまたは接続イベント";
-
-/* simplex link type */
-"SimpleX group link" = "SimpleXグループリンク";
-
-/* chat feature */
-"SimpleX links" = "SimpleXリンク";
-
-/* No comment provided by engineer. */
-"SimpleX Lock" = "SimpleXロック";
-
-/* No comment provided by engineer. */
-"SimpleX Lock mode" = "SimpleXロックモード";
-
-/* No comment provided by engineer. */
-"SimpleX Lock not enabled!" = "SimpleXは ロックされていません!";
-
-/* No comment provided by engineer. */
-"SimpleX Lock turned on" = "SimpleXロック：オン";
-
-/* simplex link type */
-"SimpleX one-time invitation" = "SimpleX使い捨て招待リンク";
-
-/* No comment provided by engineer. */
 "Simplified incognito mode" = "シークレットモードの簡素化";
 
 /* No comment provided by engineer. */
@@ -3093,9 +2994,6 @@ chat item action */
 /* alert title */
 "Stop sharing address?" = "アドレスの共有を停止しますか？";
 
-/* authentication reason */
-"Stop SimpleX" = "SimpleX を停止";
-
 /* No comment provided by engineer. */
 "strike" = "取り消し線";
 
@@ -3147,12 +3045,6 @@ server test failure */
 
 /* alert title */
 "Tests failed!" = "テストは失敗しました！";
-
-/* No comment provided by engineer. */
-"Thank you for installing SimpleX Chat!" = "SimpleX Chatをインストールしていただき、ありがとうございます！";
-
-/* No comment provided by engineer. */
-"Thanks to the users – [contribute via Weblate](https://github.com/simplex-chat/simplex-chat/tree/stable#help-translating-simplex-chat)!" = "ユーザーに感謝します – [Weblate 経由で貢献してください](https://github.com/simplex-chat/simplex-chat/tree/stable#help-translation-simplex-chat)！";
 
 /* No comment provided by engineer. */
 "Thanks to the users – contribute via Weblate!" = "ユーザーに感謝します – Weblate 経由で貢献してください!";
@@ -3237,12 +3129,6 @@ server test failure */
 
 /* No comment provided by engineer. */
 "To protect timezone, image/voice files use UTC." = "時間帯を漏らさないために、画像と音声ファイルはUTCを使います。";
-
-/* No comment provided by engineer. */
-"To protect your information, turn on SimpleX Lock.\nYou will be prompted to complete authentication before this feature is enabled." = "あなたのデータを守るために、SimpleXロックをオンにしてください。\nオンにするには、認証ステップが行われます。";
-
-/* No comment provided by engineer. */
-"To protect your privacy, SimpleX uses separate IDs for each of your contacts." = "プライバシーを保護するために、SimpleX には、他のすべてのプラットフォームで使用されるユーザー ID の代わりに、連絡先ごとに個別のメッセージ キューの識別子があります。";
 
 /* No comment provided by engineer. */
 "To record voice message please grant permission to use Microphone." = "音声メッセージを録音する場合は、マイクの使用を許可してください。";
@@ -3352,12 +3238,6 @@ server test failure */
 
 /* No comment provided by engineer. */
 "Use server" = "サーバを使う";
-
-/* No comment provided by engineer. */
-"Use SimpleX Chat servers?" = "SimpleX チャット サーバーを使用しますか?";
-
-/* No comment provided by engineer. */
-"Using SimpleX Chat servers." = "SimpleX チャット サーバーを使用する。";
 
 /* No comment provided by engineer. */
 "Verify connection security" = "接続のセキュリティを確認";
@@ -3497,9 +3377,6 @@ server test failure */
 /* No comment provided by engineer. */
 "You can hide or mute a user profile - swipe it to the right." = "ユーザープロファイルを右にスワイプすると、非表示またはミュートにすることができます。";
 
-/* No comment provided by engineer. */
-"You can make it visible to your SimpleX contacts via Settings." = "設定でSimpleXの連絡先に表示させることができます。";
-
 /* notification body */
 "You can now chat with %@" = "%@ にメッセージを送信できるようになりました";
 
@@ -3514,9 +3391,6 @@ server test failure */
 
 /* No comment provided by engineer. */
 "You can start chat via app Settings / Database or by restarting the app" = "アプリの設定/データベースから、またはアプリを再起動することでチャットを開始できます";
-
-/* No comment provided by engineer. */
-"You can turn on SimpleX Lock via Settings." = "設定からSimpleXのロックをオンにすることができます。";
 
 /* No comment provided by engineer. */
 "You can use markdown to format messages:" = "メッセージの書式にmarkdownを使用することができます：";
@@ -3648,9 +3522,6 @@ server test failure */
 "Your profile is stored on your device and only shared with your contacts." = "プロフィールは連絡先にしか共有されません。";
 
 /* No comment provided by engineer. */
-"Your profile is stored on your device and shared only with your contacts. SimpleX servers cannot see your profile." = "プロフィールはデバイスに保存され、連絡先とのみ共有されます。 SimpleX サーバーはあなたのプロファイルを参照できません。";
-
-/* No comment provided by engineer. */
 "Your random profile" = "あなたのランダム・プロフィール";
 
 /* No comment provided by engineer. */
@@ -3658,9 +3529,6 @@ server test failure */
 
 /* No comment provided by engineer. */
 "Your settings" = "あなたの設定";
-
-/* No comment provided by engineer. */
-"Your SimpleX address" = "あなたのSimpleXアドレス";
 
 /* XauXat */
 "Vault" = "金庫";
@@ -4851,7 +4719,6 @@ server test failure */
 "Included in this build" = "このビルドに含まれるもの";
 "Incorrect passcode. %d attempts remaining." = "パスコードが間違っています。 %d 回の試行が残っています。";
 "Incorrect vault PIN. Attempts left: %d" = "不正な金庫 PIN。 残り試行数:%d";
-"Install the command-line client" = "コマンドラインクライアントをインストール";
 "Instant and Periodic require your agreement to the privacy notice and permission from iOS. With Off, open XauXat to check for messages. You can change this later in Settings." = "インスタントとペリオディックは、プライバシー通知の同意と iOS からの許可が必要です。 OFFのとき、XauXatを開いてメッセージをチェックします。 後で設定で変更できます。";
 "Intermediate message relay" = "中間伝送";
 "Invalid" = "無効";
@@ -4901,7 +4768,6 @@ server test failure */
 "Messages unavailable" = "メッセージが利用できません";
 "Messages: allowed" = "メッセージ: 許可";
 "Messages: blocked" = "メッセージ: ブロック";
-"Messaging core" = "メッセージングコア";
 "Migration failed. Tap **Skip** below to continue using the current database. Please report the issue through TestFlight beta feedback." = "マイグレーションに失敗しました。 現在のデータベースを使い続けるには、下の **Skip** をタップしてください。 TestFlight ベータフィードバックを通してこの問題を報告してください。";
 "Monthly plan" = "月間計画";
 "More privacy" = "プライバシーの向上";
@@ -5101,7 +4967,6 @@ server test failure */
 "Share to XauXat" = "XauXat で共有";
 "Share with XauXat contacts" = "XauXat コンタクトと共有";
 "Share your XauXat address on social media." = "ソーシャルメディアでXauXatアドレスを共有してください。";
-"Short SimpleX address" = "短い SimpleX アドレス";
 "Short description" = "簡単な説明";
 "Show" = "ショー";
 "Show encryption" = "暗号化を表示";
@@ -5112,7 +4977,6 @@ server test failure */
 "Sign messages" = "サインメッセージ";
 "Signature missing" = "署名がない";
 "Signing proves you authored this message and can't be denied later." = "署名すると、あなたがこのメッセージの作者であることを証明し、後で否定できません。";
-"SimpleX public names (BETA)" = "SimpleX 公開名 (BETA)";
 "Six digit PIN" = "6桁のPINコード";
 "Slide to cancel" = "スライドしてキャンセル";
 "Some file(s) were not exported:" = "いくつかのファイルはエクスポートされませんでした:";
@@ -5160,7 +5024,7 @@ server test failure */
 "The invite remains valid until it is used or revoked." = "招待は使用または撤回されるまで有効です。";
 "The invite will stop working. All existing group members remain connected." = "招待は機能しなくなります。 既存のグループメンバーはすべて接続されています。";
 "The local pack could not be opened. Nothing was sent." = "ローカルパッケージを開けません。 何も送られなかった。";
-"The messaging core accepts only the first valid use. XauXat then sends that contact an invitation to this group." = "メッセージングコアは最初の有効な使用を受け入れる。 XauXatはその連絡先にこのグループへの招待を送る。";
+"Only the first person to use this link receives an invitation to the group." = "このリンクを最初に使った人だけにグループへの招待が届きます。";
 "The messaging relay can see your IP address during this test call." = "メッセージリレーはこのテストコール中に あなたのIPアドレスを見ることができます。";
 "The microphone did not capture the full recording. Check your audio input and record again." = "マイクは完全な録音を捕捉できなかった。 音声入力を確認して録音を再開します。";
 "The notification mode was not changed. Allow notifications in iOS Settings, then try again in XauXat." = "通知モードは変更されなかった。 iOSの設定で通知を許可し、XauXatで再度試してください。";
@@ -5322,7 +5186,6 @@ server test failure */
 "You are already joining the group!\nRepeat join request?" = "もうグループに加わってる！\n加入要求を繰り返しますか？";
 "You can enable notifications later in XauXat Settings after allowing them in iOS Settings." = "iOS 設定で許可した後、XauXat の設定で通知を有効にできます。";
 "You can make it visible to your XauXat contacts via Settings." = "設定で XauXat の連絡先に表示させることができます。";
-"You can now invest in SimpleX Chat! 🚀" = "SimpleX Chat に投資できます！";
 "You can share the QR image privately or show it in a video call. To read a saved image, choose it from the photo library on the QR scanner screen." = "QR画像を個人的に共有したり、ビデオ通話で表示したりできます。 保存した画像を読み込むには、QR スキャナの画面上の写真ライブラリから選択します。";
 "You can turn notifications off again at any time. XauXat will then remove its registered push token." = "いつでも通知を再び無効にできます。 XauXatは登録されたプッシュトークンを削除する。";
 "You can view the invitation QR code again in connection details." = "接続の詳細で招待QRコードを再び見ることができます。";

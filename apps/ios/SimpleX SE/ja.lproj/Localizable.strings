@@ -41,9 +41,7 @@
 "Unknown database error: %@" = "不明なデータベースエラー: %@";
 "Wrong database passphrase" = "データベースのパスフレーズが違います";
 "Open the app to downgrade the database." = "アプリを開いてデータベースを以前のバージョンに戻してください。";
-"Please create a profile in the SimpleX app" = "XauXatでプロフィールを作成してください。";
 "Database upgrade required" = "データベースの更新が必要です";
-"You can allow sharing in Your privacy / SimpleX Lock settings." = "アプリロックの設定で共有を許可できます。";
 "Sending a message takes longer than expected." = "メッセージの送信に通常より時間がかかっています。";
 "Database downgrade required" = "データベースを以前のバージョンに戻す必要があります";
 "Open the app to upgrade the database." = "アプリを開いてデータベースを更新してください。";

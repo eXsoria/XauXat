@@ -76,7 +76,7 @@ class CallManager {
         let useRelay = UserDefaults.standard.bool(forKey: DEFAULT_WEBRTC_POLICY_RELAY)
         let iceServers = getIceServers()
         logger.debug("answerIncomingCall useRelay: \(useRelay)")
-        logger.debug("answerIncomingCall iceServers: \(String(describing: iceServers))")
+        logger.debug("answerIncomingCall ICE server count: \(iceServers?.count ?? 0)")
         // When in active call user wants to accept another call, this can only work after delay (to hide and show activeCallView)
         DispatchQueue.main.asyncAfter(deadline: .now() + (m.activeCall == nil ? 0 : 1)) {
             guard m.callInvitations[invitation.contact.id]?.matches(invitation) == true else { return }
