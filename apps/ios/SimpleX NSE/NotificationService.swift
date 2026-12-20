@@ -79,8 +79,16 @@ public enum NSENotificationData {
         }
     }
 
+    var isVaultMessage: Bool {
+        if case let .messageReceived(_, chat, _) = self { return chat.isSharedVault }
+        return false
+    }
+
     @inline(__always)
     var xauXatShouldSuppress: Bool {
+        // The user may have muted the vault while this push was queued.
+        if case let .messageReceived(_, chat, item) = self, chat.isSharedVault,
+           !chat.ntfsEnabled(chatItem: item) { return true }
         let protectedProfile = switch self {
         case let .connectionEvent(user, _): user.hidden
         case let .contactConnected(user, _): (user as? User)?.hidden == true
@@ -562,9 +570,11 @@ class NotificationService: UNNotificationServiceExtension {
     // Processes notifications received and postponed by the previous NSE instance
     func processDroppedNotifications(_ ntfEntity: NotificationEntity, _ expectedMsg: NtfMsgInfo) -> Bool {
         var completed = false
-        while !completed {
-            if let dropped = NSEThreads.shared.takeDroppedNtf(ntfEntity) {
-                completed = processReceivedNtf(ntfEntity, expectedMsg, dropped.ntf)
+        // Processing an event updates the dictionary's value, including the
+        // best alert and remaining attempts. Read it again for each replay.
+        while !completed, let current = notificationEntities[ntfEntity.entityId] {
+            if let dropped = NSEThreads.shared.takeDroppedNtf(current) {
+                completed = processReceivedNtf(current, expectedMsg, dropped.ntf)
             } else {
                 break
             }
@@ -624,7 +634,11 @@ class NotificationService: UNNotificationServiceExtension {
         } else if ntfEntity.ntfConn.user.showNotifications {
             // This is the notification event for the user with enabled notifications.
             logger.debug("NotificationService processNtf: setting best attempt")
-            if ntf.notificationEvent != nil {
+            if case .noNtf = ntf, ntfEntity.msgBestAttemptNtf.isVaultMessage {
+                // A later non-file event in the same batch should not erase a file alert.
+                return false
+            }
+            if ntf.notificationEvent != nil && !ntf.isVaultMessage {
                 setBadgeCount()
             }
             // If previous "best attempt" is not a call, or if the current notification is a call, replace best attempt.
@@ -757,7 +771,7 @@ class NotificationService: UNNotificationServiceExtension {
         // logger.debug("NotificationService prepareNotification for \(String(describing: conns))")
         let allNtfs = notificationEntities.compactMap { $0.value.msgBestAttemptNtf.notificationEvent }
         let ntfs = allNtfs.filter { !$0.xauXatShouldSuppress }
-        if !allNtfs.isEmpty && ntfs.isEmpty {
+        if ntfs.isEmpty && allNtfs.contains(where: { !$0.isVaultMessage }) {
             removeHiddenEventFromBadge()
         }
         let newMsgNtfs = ntfs.compactMap({ $0.newMsgNtf })
@@ -794,6 +808,14 @@ class NotificationService: UNNotificationServiceExtension {
     // unless it is a mention, a reply or some other high priority message marked for notification delivery.
     @inline(__always)
     private func createJointNtf(_ ntfs: [NSENotificationData]) -> UNMutableNotificationContent {
+        if ntfs.contains(where: \.isVaultMessage) {
+            return createNotification(
+                categoryIdentifier: ntfCategoryManyEvents,
+                title: NSLocalizedString("XauXat", comment: "private notification fallback title"),
+                body: NSLocalizedString("new activity", comment: "private notification fallback body"),
+                badgeCount: ntfs.allSatisfy(\.isVaultMessage) ? nil : badgeCount
+            )
+        }
         let previewMode = xauXatNtfPreviewMode
         logger.debug("NotificationService.createJointNtf ntfs: \(ntfs.count)")
         let (userId, chatsNames) = newMsgsChatsNames(ntfs)
@@ -1337,7 +1359,8 @@ func defaultBestAttemptNtf(_ ntfConn: NtfConn) -> NSENotificationData {
             ? .connectionEvent(user, connEntity)
             : .noNtf
         case let .rcvGroupMsgConnection(_, groupInfo, _):
-            groupInfo.chatSettings.enableNtfs == .all && !xauXatIsChatHidden(groupInfo.id)
+            // A connection event alone cannot establish that a file was added.
+            !groupInfo.isSharedVault && groupInfo.chatSettings.enableNtfs == .all && !xauXatIsChatHidden(groupInfo.id)
             ? .connectionEvent(user, connEntity)
             : .noNtf
         case let .userContactConnection(_, userContact):

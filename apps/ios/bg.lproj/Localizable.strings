@@ -6127,6 +6127,7 @@ server test failure */
 "Set a separate PIN for hidden groups before changing the lock mode." = "Задайте отделен ПИН за скритите групи, преди да промените режима на заключване.";
 "Shared vaults" = "Споделени сейфове";
 "Shared vault" = "Споделен сейф";
+"Alert me whenever a file is added to this vault" = "Известявай ме при добавяне на файл в този сейф";
 "Create shared vault" = "Създаване на споделен сейф";
 "Join shared vault" = "Присъединяване към споделен сейф";
 "I understand" = "Разбирам";

@@ -7346,6 +7346,7 @@ alert title */
 "Set a separate PIN for hidden groups before changing the lock mode." = "Przed zmianą trybu blokady ustaw osobny PIN dla ukrytych grup.";
 "Shared vaults" = "Wspólne sejfy";
 "Shared vault" = "Wspólny sejf";
+"Alert me whenever a file is added to this vault" = "Powiadamiaj mnie o każdym pliku dodanym do tego sejfu";
 "Create shared vault" = "Utwórz wspólny sejf";
 "Join shared vault" = "Dołącz do wspólnego sejfu";
 "I understand" = "Rozumiem";

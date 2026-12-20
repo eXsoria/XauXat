@@ -10,6 +10,7 @@
 import Foundation
 import UserNotifications
 import SwiftUI
+import CryptoKit
 
 public let ntfCategoryContactRequest = "NTF_CAT_CONTACT_REQUEST"
 public let ntfCategoryContactConnected = "NTF_CAT_CONTACT_CONNECTED"
@@ -20,6 +21,21 @@ public let ntfCategoryManyEvents = "NTF_CAT_MANY_EVENTS"
 public let ntfCategoryCheckMessage = "NTF_CAT_CHECK_MESSAGE"
 
 public let appNotificationId = "pt.exsoria.xauxat.notification"
+
+extension GroupInfo {
+    // Older vaults inherited the group default (.all). Only a local opt-in
+    // enables alerts. Scope it to the membership, not a reusable group ID.
+    public var sharedVaultFileAlertsKey: String {
+        let identity = "\(groupId):\(createdAt.timeIntervalSince1970.bitPattern):\(membership.memberId)"
+        let digest = Data(SHA256.hash(data: Data(identity.utf8))).base64EncodedString()
+        return "xauxat.vault.fileAlerts.\(digest)"
+    }
+
+    public var sharedVaultFileAlertsEnabled: Bool {
+        isSharedVault && membership.memberCurrent && chatSettings.enableNtfs == .all
+            && groupDefaults.bool(forKey: sharedVaultFileAlertsKey)
+    }
+}
 
 let contactHidden = NSLocalizedString("Contact hidden:", comment: "notification")
 

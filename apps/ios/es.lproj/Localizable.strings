@@ -8145,6 +8145,7 @@ alert title */
 "Set a separate PIN for hidden groups before changing the lock mode." = "Configura un PIN independiente para los grupos ocultos antes de cambiar el modo de bloqueo.";
 "Shared vaults" = "Cajas fuertes compartidas";
 "Shared vault" = "Caja fuerte compartida";
+"Alert me whenever a file is added to this vault" = "Avisarme cada vez que se añada un archivo a esta caja fuerte";
 "Create shared vault" = "Crear caja fuerte compartida";
 "Join shared vault" = "Unirse a la caja fuerte compartida";
 "I understand" = "Lo entiendo";

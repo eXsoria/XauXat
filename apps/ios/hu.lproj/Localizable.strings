@@ -8145,6 +8145,7 @@ alert title */
 "Set a separate PIN for hidden groups before changing the lock mode." = "A zárolási mód módosítása előtt állíts be külön PIN-kódot a rejtett csoportokhoz.";
 "Shared vaults" = "Megosztott széfek";
 "Shared vault" = "Megosztott széf";
+"Alert me whenever a file is added to this vault" = "Értesítést kérek, ha fájlt adnak ehhez a széfhez";
 "Create shared vault" = "Megosztott széf létrehozása";
 "Join shared vault" = "Csatlakozás a megosztott széfhez";
 "I understand" = "Értem";

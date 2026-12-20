@@ -636,6 +636,7 @@ final class ChatModel: ObservableObject {
             addChat_(chat, at: 0)
         }
         popChatCollector.throttlePopChat(chat.chatInfo.id, currentPosition: 0)
+        if let group = chat.chatInfo.groupInfo { muteVaultByDefault(group) }
     }
 
     func addChat_(_ chat: Chat, at position: Int = 0) {
@@ -651,6 +652,7 @@ final class ChatModel: ObservableObject {
                 chats[i].chatInfo = cInfo
             }
             chats[i].created = Date.now
+            if let group = cInfo.groupInfo { muteVaultByDefault(group) }
         }
     }
 
@@ -672,6 +674,60 @@ final class ChatModel: ObservableObject {
 
     func updateGroup(_ groupInfo: GroupInfo) {
         updateChat(.group(groupInfo: groupInfo, groupChatScope: nil))
+    }
+
+    @Published private(set) var savingVaultAlerts: Set<String> = []
+
+    // Disable native push subscriptions too, including for vaults created
+    // before file alerts were opt-in. The local filter also covers queued pushes.
+    private func muteVaultByDefault(_ group: GroupInfo) {
+        guard group.isSharedVault, group.membership.memberCurrent,
+              group.chatSettings.enableNtfs != .none, !group.sharedVaultFileAlertsEnabled else { return }
+        Task { @MainActor in
+            await setVaultFileAlerts(false, for: group, automatic: true)
+        }
+    }
+
+    @MainActor
+    func setVaultFileAlerts(_ enabled: Bool, for group: GroupInfo, automatic: Bool = false) async {
+        guard group.isSharedVault, let owner = currentUser?.userId else { return }
+        let key = group.sharedVaultFileAlertsKey
+        let scope = xauXatStorageScope()
+        @MainActor func current() -> GroupInfo? {
+            guard currentUser?.userId == owner, scope == xauXatStorageScope(),
+                  let latest = getGroupChat(group.groupId)?.chatInfo.groupInfo,
+                  latest.isSharedVault, latest.membership.memberCurrent,
+                  latest.sharedVaultFileAlertsKey == key else { return nil }
+            return latest
+        }
+        guard let latest = current(), !savingVaultAlerts.contains(key) else { return }
+        if automatic && (latest.sharedVaultFileAlertsEnabled || latest.chatSettings.enableNtfs == .none) { return }
+        savingVaultAlerts.insert(key)
+        defer { savingVaultAlerts.remove(key) }
+        // A failed unsubscribe must never restore permission to show a banner.
+        if !enabled { groupDefaults.removeObject(forKey: key) }
+        let filter: MsgFilter = enabled ? .all : .none
+        var settings = latest.chatSettings
+        if settings.enableNtfs != filter {
+            guard hasChatCtrl(), isChatStoreOpen(), chatControllerMatchesCurrentStorage() else {
+                if !automatic { AlertManager.shared.showAlertMsg(title: "Error updating settings") }
+                return
+            }
+            settings.enableNtfs = filter
+            do {
+                try await apiSetChatSettings(type: .group, id: group.groupId, chatSettings: settings)
+            } catch {
+                if !automatic, current() != nil {
+                    AlertManager.shared.showAlertMsg(title: "Error updating settings")
+                }
+                return
+            }
+        }
+        guard var updated = current() else { return }
+        if enabled { groupDefaults.set(true, forKey: key) }
+        updated.chatSettings.enableNtfs = filter
+        chatListRevision &+= 1
+        updateChatInfo(.group(groupInfo: updated, groupChatScope: nil))
     }
 
     private func updateChat(_ cInfo: ChatInfo, addMissing: Bool = true) {
@@ -722,6 +778,9 @@ final class ChatModel: ObservableObject {
         }
         NtfManager.shared.setNtfBadgeCount(totalUnreadCountForAllUsers())
         popChatCollector.clear()
+        for chat in chats where chat.chatInfo.isSharedVault {
+            if let group = chat.chatInfo.groupInfo { muteVaultByDefault(group) }
+        }
     }
 
 //    func addGroup(_ group: SimpleXChat.Group) {
@@ -1199,7 +1258,7 @@ final class ChatModel: ObservableObject {
         chats[chatIndex].chatStats.unreadCount = stats.unreadCount + count
         chats[chatIndex].chatStats.unreadMentions = stats.unreadMentions + unreadMentions
         ChatTagsModel.shared.updateChatTagRead(chats[chatIndex], wasUnread: wasUnread)
-        if !xauXatIsChatHidden(chats[chatIndex].id) {
+        if !chats[chatIndex].chatInfo.isSharedVault && !xauXatIsChatHidden(chats[chatIndex].id) {
             changeUnreadCounter(user: currentUser!, by: count)
         }
     }
@@ -1209,7 +1268,7 @@ final class ChatModel: ObservableObject {
     }
 
     func decreaseUnreadCounter(user: any UserLike, chat: Chat) {
-        if xauXatIsChatHidden(chat.id) { return }
+        if chat.chatInfo.isSharedVault || xauXatIsChatHidden(chat.id) { return }
         let by = chat.chatInfo.chatSettings?.enableNtfs == .mentions
                 ? chat.chatStats.unreadMentions
                 : chat.chatStats.unreadCount

@@ -167,7 +167,11 @@ struct GroupChatInfoView: View {
                     }
 
                     if groupInfo.isSharedVault {
-                        Section { Text(sharedVaultNotice).font(.callout) }
+                        Section {
+                            SharedVaultFileAlertToggle(chat: chat)
+                        } footer: {
+                            Text(sharedVaultNotice).font(.callout)
+                        }
                     } else {
                         Section {
                             XauXatHiddenChatButton(chatID: chat.id, isGroup: true)

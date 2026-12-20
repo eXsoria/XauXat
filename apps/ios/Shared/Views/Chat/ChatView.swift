@@ -3409,11 +3409,31 @@ func maskToCustomShape(_ image: UIImage, size: CGFloat, radius: CGFloat) -> UIIm
     }
 }
 
+struct SharedVaultFileAlertToggle: View {
+    @EnvironmentObject private var model: ChatModel
+    @ObservedObject var chat: Chat
+
+    var body: some View {
+        if let group = chat.chatInfo.groupInfo, group.isSharedVault {
+            Toggle("Alert me whenever a file is added to this vault", isOn: Binding(
+                get: { group.sharedVaultFileAlertsEnabled },
+                set: { enabled in
+                    Task { await model.setVaultFileAlerts(enabled, for: group) }
+                }
+            ))
+            .disabled(!group.membership.memberCurrent || model.savingVaultAlerts.contains(group.sharedVaultFileAlertsKey))
+            .accessibilityIdentifier("xauxat.vault.fileAlerts")
+        }
+    }
+}
+
 struct ToggleNtfsButton: View {
     @ObservedObject var chat: Chat
 
     var body: some View {
-        if let nextMode = chat.chatInfo.nextNtfMode {
+        if chat.chatInfo.isSharedVault {
+            SharedVaultFileAlertToggle(chat: chat)
+        } else if let nextMode = chat.chatInfo.nextNtfMode {
             Button {
                 toggleNotifications(chat, enableNtfs: nextMode)
             } label: {

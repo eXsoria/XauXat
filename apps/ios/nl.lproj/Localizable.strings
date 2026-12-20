@@ -7054,6 +7054,7 @@ server test failure */
 "Set a separate PIN for hidden groups before changing the lock mode." = "Stel een aparte pincode in voor verborgen groepen voordat je de vergrendelingsmodus wijzigt.";
 "Shared vaults" = "Gedeelde kluizen";
 "Shared vault" = "Gedeelde kluis";
+"Alert me whenever a file is added to this vault" = "Meld het wanneer er een bestand aan deze kluis wordt toegevoegd";
 "Create shared vault" = "Gedeelde kluis maken";
 "Join shared vault" = "Deelnemen aan gedeelde kluis";
 "I understand" = "Ik begrijp het";

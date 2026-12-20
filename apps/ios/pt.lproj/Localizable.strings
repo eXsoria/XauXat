@@ -2907,6 +2907,7 @@
 "Set a separate PIN for hidden groups before changing the lock mode." = "Antes de mudares o modo de bloqueio, define um PIN próprio para os grupos arquivados em cada perfil que usa o PIN do XauXat.";
 "Shared vaults" = "Cofres partilhados";
 "Shared vault" = "Cofre partilhado";
+"Alert me whenever a file is added to this vault" = "Alertar sempre que um ficheiro é adicionado ao cofre";
 "Create shared vault" = "Criar cofre partilhado";
 "Join shared vault" = "Entrar no cofre partilhado";
 "I understand" = "Compreendo";
