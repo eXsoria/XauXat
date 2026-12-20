@@ -141,7 +141,7 @@ struct UserProfile: View {
                 Text(
                     "Your profile is stored on your device and shared only with your contacts. Relay servers cannot see your profile."
                 )
-                .font(.system(size: 11))
+                .font(.caption2)
                 .foregroundStyle(xauXatSecondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 27)
