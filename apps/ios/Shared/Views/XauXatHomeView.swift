@@ -1005,7 +1005,6 @@ private struct XauXatChatsView: View {
     @State private var searchRevealed = false
     @State private var hiddenAccess: HiddenGroupAccess?
     @State private var searchTask: Task<Void, Never>?
-    @State private var pullDistance: CGFloat = 0
     @State private var chatSwipeActive = false
 
     private var chats: [Chat] {
@@ -1209,7 +1208,7 @@ private struct XauXatChatsView: View {
                     action: { showNewChatSheet = true }
                 )
                 .contentShape(Rectangle())
-                .gesture(pullGesture)
+                .modifier(searchPull)
             } else {
                 ScrollView {
                     LazyVStack(spacing: 0) {
@@ -1242,7 +1241,7 @@ private struct XauXatChatsView: View {
                     }
                     .padding(.horizontal, 22)
                 }
-                .simultaneousGesture(pullGesture)
+                .modifier(searchPull)
                 .refreshable {
                     do {
                         try await reconnectAllServers()
@@ -1255,43 +1254,15 @@ private struct XauXatChatsView: View {
         }
     }
 
-    private var pullGesture: some Gesture {
-        DragGesture(minimumDistance: 8)
-            .onChanged { value in
-                guard !chatSwipeActive else {
-                    pullDistance = 0
-                    return
-                }
-
-                let vertical = value.translation.height
-
-                if !searchRevealed {
-                    pullDistance = max(0, vertical)
-
-                    if pullDistance >= 38 {
-                        withAnimation(.easeOut(duration: 0.20)) {
-                            searchRevealed = true
-                        }
-                        pullDistance = 0
-                    }
-
-                    return
-                }
-
-                guard searchText.isEmpty else {
-                    return
-                }
-
-                if vertical <= -28 {
-                    withAnimation(.easeOut(duration: 0.20)) {
-                        searchRevealed = false
-                    }
-                    pullDistance = 0
-                }
+    private var searchPull: XauXatListPan {
+        XauXatListPan(horizontal: false) { distance in
+            guard !chatSwipeActive && searchText.isEmpty else { return }
+            if !searchRevealed && distance >= 38 {
+                withAnimation(.easeOut(duration: 0.20)) { searchRevealed = true }
+            } else if searchRevealed && distance <= -28 {
+                withAnimation(.easeOut(duration: 0.20)) { searchRevealed = false }
             }
-            .onEnded { _ in
-                pullDistance = 0
-            }
+        } ended: { _ in }
     }
 }
 
@@ -1649,7 +1620,6 @@ private struct XauXatContactsView: View {
 
     @State private var searchText = ""
     @State private var searchRevealed = false
-    @State private var pullDistance: CGFloat = 0
 
     private var contacts: [Chat] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines).localizedLowercase
@@ -1729,7 +1699,7 @@ private struct XauXatContactsView: View {
                 )
                 .offset(y: -5)
                 .contentShape(Rectangle())
-                .gesture(pullGesture)
+                .modifier(searchPull)
             } else {
                 ScrollView {
                     LazyVStack(spacing: 0) {
@@ -1762,43 +1732,20 @@ private struct XauXatContactsView: View {
                     }
                     .padding(.horizontal, 22)
                 }
-                .simultaneousGesture(pullGesture)
+                .modifier(searchPull)
             }
         }
     }
 
-    private var pullGesture: some Gesture {
-        DragGesture(minimumDistance: 8)
-            .onChanged { value in
-                let vertical = value.translation.height
-
-                if !searchRevealed {
-                    pullDistance = max(0, vertical)
-
-                    if pullDistance >= 38 {
-                        withAnimation(.easeOut(duration: 0.20)) {
-                            searchRevealed = true
-                        }
-                        pullDistance = 0
-                    }
-
-                    return
-                }
-
-                guard searchText.isEmpty else {
-                    return
-                }
-
-                if vertical <= -28 {
-                    withAnimation(.easeOut(duration: 0.20)) {
-                        searchRevealed = false
-                    }
-                    pullDistance = 0
-                }
+    private var searchPull: XauXatListPan {
+        XauXatListPan(horizontal: false) { distance in
+            guard searchText.isEmpty else { return }
+            if !searchRevealed && distance >= 38 {
+                withAnimation(.easeOut(duration: 0.20)) { searchRevealed = true }
+            } else if searchRevealed && distance <= -28 {
+                withAnimation(.easeOut(duration: 0.20)) { searchRevealed = false }
             }
-            .onEnded { _ in
-                pullDistance = 0
-            }
+        } ended: { _ in }
     }
 }
 
@@ -2011,6 +1958,79 @@ private struct XauXatSelectableRow<Content: View>: View {
     }
 }
 
+// Reject the other axis before recognition. Filtering in DragGesture.onChanged
+// alone can leave a row holding a vertical pan that belongs to the scroll view.
+private struct XauXatListPan: ViewModifier {
+    let horizontal: Bool
+    let changed: (CGFloat) -> Void
+    let ended: (CGFloat) -> Void
+
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            content.gesture(DirectionalPan(horizontal: horizontal, changed: changed, ended: ended))
+        } else {
+            content.simultaneousGesture(
+                DragGesture(minimumDistance: horizontal ? 24 : 8)
+                    .onChanged { value in
+                        let delta = value.translation
+                        guard horizontal == (abs(delta.width) > abs(delta.height) * 1.15) else { return }
+                        changed(horizontal ? delta.width : delta.height)
+                    }
+                    .onEnded { value in ended(horizontal ? value.predictedEndTranslation.width : 0) }
+            )
+        }
+    }
+
+    @available(iOS 18.0, *)
+    private struct DirectionalPan: UIGestureRecognizerRepresentable {
+        let horizontal: Bool
+        let changed: (CGFloat) -> Void
+        let ended: (CGFloat) -> Void
+
+        func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator {
+            Coordinator(horizontal: horizontal)
+        }
+
+        func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+            let pan = UIPanGestureRecognizer()
+            pan.maximumNumberOfTouches = 1
+            pan.delegate = context.coordinator
+            return pan
+        }
+
+        func handleUIGestureRecognizerAction(_ pan: UIPanGestureRecognizer, context: Context) {
+            let delta = pan.translation(in: nil)
+            switch pan.state {
+            case .began, .changed:
+                changed(horizontal ? delta.x : delta.y)
+            case .ended:
+                ended(horizontal ? delta.x + pan.velocity(in: nil).x * 0.2 : 0)
+            case .cancelled, .failed:
+                ended(0)
+            default: break
+            }
+        }
+
+        final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+            let horizontal: Bool
+            init(horizontal: Bool) { self.horizontal = horizontal }
+
+            func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+                guard let pan = gestureRecognizer as? UIPanGestureRecognizer else { return false }
+                let delta = pan.translation(in: nil)
+                let direction = delta == .zero ? pan.velocity(in: nil) : delta
+                return horizontal == (abs(direction.x) > abs(direction.y) * 1.15)
+            }
+
+            func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+                                   shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+                // Search observes vertical movement without consuming scrolling or refresh.
+                !horizontal && other is UIPanGestureRecognizer
+            }
+        }
+    }
+}
+
 private struct XauXatChatDestination: View {
     @ObservedObject var deletion: XauXatDeletion
     @EnvironmentObject private var chatModel: ChatModel
@@ -2024,7 +2044,6 @@ private struct XauXatChatDestination: View {
     @State private var swipeOffset: CGFloat = 0
     @State private var swipeStartOffset: CGFloat = 0
     @State private var isSwiping = false
-    @State private var horizontalGestureLocked = false
     @State private var suppressNextOpen = false
     @State private var showMoreActions = false
     @State private var showDeleteConfirmation = false
@@ -2170,9 +2189,7 @@ private struct XauXatChatDestination: View {
             .background(palette.background)
             .offset(x: swipeOffset)
             .contentShape(Rectangle())
-            // Direction checks run after recognition. A high-priority drag
-            // therefore steals vertical pans before they can scroll the list.
-            .simultaneousGesture(horizontalSwipeGesture)
+            .modifier(XauXatListPan(horizontal: true, changed: trackSwipe, ended: finishSwipe))
             .accessibilityAction(named: Text("More")) { showMoreActions = true }
             .overlay(alignment: .trailing) {
                 if swipeOffset < -1 {
@@ -2304,71 +2321,45 @@ private struct XauXatChatDestination: View {
         .background(background)
     }
 
-    private var horizontalSwipeGesture: some Gesture {
-        // Let the scroll view recognize a vertical pan before the row starts tracking.
-        DragGesture(minimumDistance: 24)
-            .onChanged { value in
-                let horizontal = value.translation.width
-                let vertical = value.translation.height
+    private func trackSwipe(_ horizontal: CGFloat) {
+        if !isSwiping {
+            isSwiping = true
+            chatSwipeActive = true
+        }
+        swipeOffset = min(0, max(-actionsWidth, swipeStartOffset + horizontal))
+    }
 
-                if !horizontalGestureLocked {
-                    guard abs(horizontal) > 8,
-                          abs(horizontal) > abs(vertical) * 1.15 else {
-                        return
-                    }
+    private func finishSwipe(_ projected: CGFloat) {
+        guard isSwiping else { return }
+        let predicted = swipeStartOffset + projected
+        let shouldOpen: Bool
+        if swipeStartOffset < 0 {
+            shouldOpen = predicted < -(actionsWidth * 0.65)
+        } else {
+            shouldOpen =
+                swipeOffset < -(actionsWidth * 0.30) ||
+                predicted < -(actionsWidth * 0.45)
+        }
 
-                    horizontalGestureLocked = true
-                    isSwiping = true
-                    chatSwipeActive = true
-                }
+        let target: CGFloat = shouldOpen ? -actionsWidth : 0
 
-                guard horizontalGestureLocked else {
-                    return
-                }
+        swipeStartOffset = target
+        suppressNextOpen = isSwiping
 
-                let proposed = swipeStartOffset + horizontal
-                swipeOffset = min(0, max(-actionsWidth, proposed))
+        withAnimation(.easeOut(duration: 0.18)) {
+            swipeOffset = target
+        }
+
+        DispatchQueue.main.async {
+            isSwiping = false
+            chatSwipeActive = false
+        }
+
+        if suppressNextOpen {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.20) {
+                suppressNextOpen = false
             }
-            .onEnded { value in
-                let horizontal = value.translation.width
-                let vertical = value.translation.height
-
-                guard horizontalGestureLocked else {
-                    return
-                }
-
-                let predicted = swipeStartOffset + value.predictedEndTranslation.width
-
-                let shouldOpen: Bool
-                if swipeStartOffset < 0 {
-                    shouldOpen = predicted < -(actionsWidth * 0.65)
-                } else {
-                    shouldOpen =
-                        swipeOffset < -(actionsWidth * 0.30) ||
-                        predicted < -(actionsWidth * 0.45)
-                }
-
-                let target: CGFloat = shouldOpen ? -actionsWidth : 0
-
-                swipeStartOffset = target
-                suppressNextOpen = isSwiping
-
-                withAnimation(.easeOut(duration: 0.18)) {
-                    swipeOffset = target
-                }
-
-                DispatchQueue.main.async {
-                    isSwiping = false
-                    horizontalGestureLocked = false
-                    chatSwipeActive = false
-                }
-
-                if suppressNextOpen {
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.20) {
-                        suppressNextOpen = false
-                    }
-                }
-            }
+        }
     }
 
     private func closeSwipe() {
