@@ -7,7 +7,7 @@
 //
 
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 
 struct AddGroupRelayView: View {
     var groupInfo: GroupInfo
@@ -91,7 +91,7 @@ struct AddGroupRelayView: View {
             var relays: [(relayId: Int64, relay: UserChatRelay, operatorName: String?)] = []
             for op in servers {
                 if let oper = op.operator, oper.enabled != true { continue }
-                let opName: String? = op.operator?.operatorTag != nil ? op.operator?.tradeName : nil
+                let opName: String? = op.operator?.operatorTag != nil ? op.operator?.displayName : nil
                 for relay in op.chatRelays {
                     if relay.enabled && !relay.deleted,
                        let relayId = relay.chatRelayId,

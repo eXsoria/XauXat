@@ -9,13 +9,13 @@
 import SwiftUI
 import OSLog
 import StoreKit
-import SimpleXChat
+import XauXatCore
 
 let logger = Logger()
 
 @main
 // Spec: spec/architecture.md#SimpleXApp
-struct SimpleXApp: App {
+struct XauXatApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
     @StateObject private var chatModel = ChatModel.shared
     @StateObject private var plusEntitlements = XauXatPlusEntitlements.shared
@@ -322,12 +322,12 @@ struct SimpleXApp: App {
         if legacyDatabase, case .documents = dbContainerGroupDefault.get() {
             dbContainerGroupDefault.set(.documents)
             setMigrationState(.offer)
-            logger.debug("SimpleXApp init: using legacy DB in documents folder: \(getAppDatabasePath())*.db")
+            logger.debug("XauXat startup: using legacy DB in documents folder")
         } else {
             dbContainerGroupDefault.set(.group)
             setMigrationState(.ready)
-            logger.debug("SimpleXApp init: using DB in app group container: \(getAppDatabasePath())*.db")
-            logger.debug("SimpleXApp init: legacy DB\(legacyDatabase ? "" : " not") present")
+            logger.debug("XauXat startup: using DB in app group container")
+            logger.debug("XauXat startup: legacy DB\(legacyDatabase ? "" : " not") present")
         }
     }
 

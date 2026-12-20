@@ -9,7 +9,7 @@
 
 import Foundation
 import BackgroundTasks
-import SimpleXChat
+import XauXatCore
 
 private let receiveTaskId = "pt.exsoria.xauxat.receive"
 

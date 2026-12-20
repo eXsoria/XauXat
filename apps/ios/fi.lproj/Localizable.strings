@@ -14,25 +14,16 @@
 "!1 colored!" = "!1 värillinen!";
 
 /* No comment provided by engineer. */
-"[Send us email](mailto:chat@simplex.chat)" = "[Lähetä meille sähköpostia](mailto:chat@simplex.chat)";
-
-/* No comment provided by engineer. */
 "**e2e encrypted** audio call" = "**e2e-salattu** äänipuhelu";
 
 /* No comment provided by engineer. */
 "**e2e encrypted** video call" = "**e2e-salattu** videopuhelu";
 
 /* No comment provided by engineer. */
-"**More private**: check new messages every 20 minutes. Only device token is shared with our push server. It doesn't see how many contacts you have, or any message metadata." = "**Yksityisempi**: tarkista uudet viestit 20 minuutin välein. Laitetunnus jaetaan SimpleX Chat -palvelimen kanssa, mutta ei sitä, kuinka monta yhteystietoa tai viestiä sinulla on.";
-
-/* No comment provided by engineer. */
-"**Most private**: do not use SimpleX Chat push server. The app will check messages in background, when the system allows it, depending on how often you use the app." = "**Yksityisin**: älä käytä SimpleX Chat -ilmoituspalvelinta, tarkista viestit ajoittain taustalla (riippuu siitä, kuinka usein käytät sovellusta).";
+"**More private**: check new messages every 20 minutes. Only device token is shared with our push server. It doesn't see how many contacts you have, or any message metadata." = "**Yksityisempi**: tarkista uudet viestit 20 minuutin välein. Laitetunnus jaetaan XauXat -palvelimen kanssa, mutta ei sitä, kuinka monta yhteystietoa tai viestiä sinulla on.";
 
 /* No comment provided by engineer. */
 "**Please note**: you will NOT be able to recover or change passphrase if you lose it." = "**Huomaa**: et voi palauttaa tai muuttaa tunnuslausetta, jos kadotat sen.";
-
-/* No comment provided by engineer. */
-"**Recommended**: device token and end-to-end encrypted notifications are sent to SimpleX Chat push server, but it does not see the message content, size or who it is from." = "**Suositus**: laitetunnus ja ilmoitukset lähetetään SimpleX Chat -ilmoituspalvelimelle, mutta ei viestin sisältöä, kokoa tai sitä, keneltä se on peräisin.";
 
 /* No comment provided by engineer. */
 "**Warning**: Instant push notifications require passphrase saved in Keychain." = "**Varoitus**: Välittömät push-ilmoitukset vaativat tunnuslauseen, joka on tallennettu Keychainiin.";
@@ -166,9 +157,6 @@
 /* No comment provided by engineer. */
 "`a + b`" = "\\`a + b`";
 
-/* email text */
-"<p>Hi!</p>\n<p><a href=\"%@\">Connect to me via SimpleX Chat</a></p>" = "<p> Hei! </p>\n<p> <a href=\"%@\"> Ollaan yhteydessä SimpleX Chatin kautta</a></p>";
-
 /* No comment provided by engineer. */
 "~strike~" = "\\~strike~";
 
@@ -225,9 +213,6 @@ time interval */
 
 /* No comment provided by engineer. */
 "Abort changing address?" = "Keskeytä osoitteenvaihto?";
-
-/* No comment provided by engineer. */
-"About SimpleX Chat" = "Tietoja SimpleX Chatistä";
 
 /* No comment provided by engineer. */
 "above, then choose:" = "edellä, valitse sitten:";
@@ -474,9 +459,6 @@ swipe action */
 "Both you and your contact can send voice messages." = "Sekä sinä että kontaktisi voitte lähettää ääniviestejä.";
 
 /* No comment provided by engineer. */
-"By chat profile (default) or [by connection](https://simplex.chat/blog/20230204-simplex-chat-v4-5-user-chat-profiles.html#transport-isolation) (BETA)." = "Chat-profiilin mukaan (oletus) tai [yhteyden mukaan](https://simplex.chat/blog/20230204-simplex-chat-v4-5-user-chat-profiles.html#transport-isolation) (BETA).";
-
-/* No comment provided by engineer. */
 "Call already ended!" = "Puhelu on jo päättynyt!";
 
 /* call status */
@@ -636,9 +618,6 @@ set passcode view */
 server test step */
 "Connect" = "Yhdistä";
 
-/* No comment provided by engineer. */
-"connect to SimpleX Chat developers." = "ole yhteydessä SimpleX Chat -kehittäjiin.";
-
 /* new chat sheet title */
 "Connect via link" = "Yhdistä linkin kautta";
 
@@ -748,16 +727,10 @@ server test step */
 "Create link" = "Luo linkki";
 
 /* No comment provided by engineer. */
-"Create new profile in [desktop app](https://simplex.chat/downloads/). 💻" = "Luo uusi profiili [työpöytäsovelluksessa](https://simplex.chat/downloads/). 💻";
-
-/* No comment provided by engineer. */
 "Create profile" = "Luo profiilisi";
 
 /* server test step */
 "Create queue" = "Luo jono";
-
-/* No comment provided by engineer. */
-"Create SimpleX address" = "Luo SimpleX-osoite";
 
 /* No comment provided by engineer. */
 "Create your profile" = "Luo profiilisi";
@@ -979,12 +952,6 @@ alert button */
 "Device" = "Laite";
 
 /* No comment provided by engineer. */
-"Device authentication is disabled. Turning off SimpleX Lock." = "Laitteen todennus on poistettu käytöstä. SimpleX Lock kytketään pois päältä.";
-
-/* No comment provided by engineer. */
-"Device authentication is not enabled. You can turn on SimpleX Lock via Settings, once you enable device authentication." = "Laitteen todennus ei ole käytössä. Voit ottaa SimpleX Lockin käyttöön Asetuksista, kun olet ottanut laitteen todennuksen käyttöön.";
-
-/* No comment provided by engineer. */
 "different migration in the app/database: %@ / %@" = "eri siirtyminen sovelluksessa/tietokannassa: %@ / %@";
 
 /* No comment provided by engineer. */
@@ -1004,9 +971,6 @@ alert button */
 
 /* No comment provided by engineer. */
 "Disable for all" = "Poista käytöstä kaikilta";
-
-/* authentication reason */
-"Disable SimpleX Lock" = "Poista SimpleX Lock käytöstä";
 
 /* No comment provided by engineer. */
 "disabled" = "ei käytössä";
@@ -1037,9 +1001,6 @@ alert button */
 
 /* No comment provided by engineer. */
 "Do it later" = "Tee myöhemmin";
-
-/* No comment provided by engineer. */
-"Do NOT use SimpleX for emergency calls." = "Älä käytä SimpleX-sovellusta hätäpuheluihin.";
 
 /* No comment provided by engineer. */
 "Don't create address" = "Älä luo osoitetta";
@@ -1100,9 +1061,6 @@ alert button */
 
 /* set passcode view */
 "Enable self-destruct passcode" = "Ota itsetuhoava pääsykoodi käyttöön";
-
-/* authentication reason */
-"Enable SimpleX Lock" = "Ota SimpleX Lock käyttöön";
 
 /* No comment provided by engineer. */
 "Enable TCP keep-alive" = "Ota TCP-säilytys käyttöön";
@@ -1535,9 +1493,6 @@ server test error */
 "hours" = "tuntia";
 
 /* No comment provided by engineer. */
-"How SimpleX works" = "Miten SimpleX toimii";
-
-/* No comment provided by engineer. */
 "How to" = "Miten";
 
 /* No comment provided by engineer. */
@@ -1635,9 +1590,6 @@ server test error */
 
 /* No comment provided by engineer. */
 "Initial role" = "Alkuperäinen rooli";
-
-/* No comment provided by engineer. */
-"Install SimpleX Chat for terminal" = "Asenna SimpleX Chat terminaalille";
 
 /* No comment provided by engineer. */
 "Instant" = "Heti";
@@ -1771,9 +1723,6 @@ server test error */
 /* rcv group event chat item */
 "left" = "poistunut";
 
-/* email subject */
-"Let's talk in SimpleX Chat" = "Jutellaan SimpleX Chatissa";
-
 /* No comment provided by engineer. */
 "Light" = "Vaalea";
 
@@ -1893,9 +1842,6 @@ server test error */
 
 /* No comment provided by engineer. */
 "Migration error:" = "Siirtovirhe:";
-
-/* No comment provided by engineer. */
-"Migration failed. Tap **Skip** below to continue using the current database. Please report the issue to the app developers via chat or email [chat@simplex.chat](mailto:chat@simplex.chat)." = "Siirto epäonnistui. Jatka nykyisen tietokannan käyttöä napauttamalla alla **Poistu**. Ilmoita ongelmasta sovelluskehittäjille keskustelussa tai sähköpostitse [chat@simplex.chat](mailto:chat@simplex.chat).";
 
 /* No comment provided by engineer. */
 "Migration is completed" = "Siirto on valmis";
@@ -2670,42 +2616,6 @@ chat item action */
 "Show:" = "Näytä:";
 
 /* No comment provided by engineer. */
-"SimpleX address" = "SimpleX-osoite";
-
-/* No comment provided by engineer. */
-"SimpleX Address" = "SimpleX-osoite";
-
-/* No comment provided by engineer. */
-"SimpleX Chat security was audited by Trail of Bits." = "Trail of Bits on tarkastanut SimpleX Chatin tietoturvan.";
-
-/* simplex link type */
-"SimpleX contact address" = "SimpleX-yhteystiedot";
-
-/* notification */
-"SimpleX encrypted message or connection event" = "SimpleX-salattu viesti tai yhteystapahtuma";
-
-/* simplex link type */
-"SimpleX group link" = "SimpleX-ryhmän linkki";
-
-/* chat feature */
-"SimpleX links" = "SimpleX-linkit";
-
-/* No comment provided by engineer. */
-"SimpleX Lock" = "SimpleX Lock";
-
-/* No comment provided by engineer. */
-"SimpleX Lock mode" = "SimpleX Lock -tila";
-
-/* No comment provided by engineer. */
-"SimpleX Lock not enabled!" = "SimpleX Lock ei ole käytössä!";
-
-/* No comment provided by engineer. */
-"SimpleX Lock turned on" = "SimpleX Lock päällä";
-
-/* simplex link type */
-"SimpleX one-time invitation" = "SimpleX-kertakutsu";
-
-/* No comment provided by engineer. */
 "Skip" = "Ohita";
 
 /* No comment provided by engineer. */
@@ -2755,9 +2665,6 @@ chat item action */
 
 /* alert title */
 "Stop sharing address?" = "Lopeta osoitteen jakaminen?";
-
-/* authentication reason */
-"Stop SimpleX" = "Lopeta SimpleX";
 
 /* No comment provided by engineer. */
 "strike" = "soita";
@@ -2810,12 +2717,6 @@ server test failure */
 
 /* alert title */
 "Tests failed!" = "Testit epäonnistuivat!";
-
-/* No comment provided by engineer. */
-"Thank you for installing SimpleX Chat!" = "Kiitos SimpleX Chatin asentamisesta!";
-
-/* No comment provided by engineer. */
-"Thanks to the users – [contribute via Weblate](https://github.com/simplex-chat/simplex-chat/tree/stable#help-translating-simplex-chat)!" = "Kiitos käyttäjille - [osallistu Weblaten avulla](https://github.com/simplex-chat/simplex-chat/tree/stable#help-translating-simplex-chat)!";
 
 /* No comment provided by engineer. */
 "Thanks to the users – contribute via Weblate!" = "Kiitokset käyttäjille – osallistu Weblaten kautta!";
@@ -2903,12 +2804,6 @@ server test failure */
 
 /* No comment provided by engineer. */
 "To protect timezone, image/voice files use UTC." = "Aikavyöhykkeen suojaamiseksi kuva-/äänitiedostot käyttävät UTC:tä.";
-
-/* No comment provided by engineer. */
-"To protect your information, turn on SimpleX Lock.\nYou will be prompted to complete authentication before this feature is enabled." = "Suojaa tietosi ottamalla SimpleX Lock käyttöön.\nSinua kehotetaan suorittamaan todennus loppuun, ennen kuin tämä ominaisuus otetaan käyttöön.";
-
-/* No comment provided by engineer. */
-"To protect your privacy, SimpleX uses separate IDs for each of your contacts." = "Yksityisyyden suojaamiseksi kaikkien muiden alustojen käyttämien käyttäjätunnusten sijaan SimpleX käyttää viestijonojen tunnisteita, jotka ovat kaikille kontakteille erillisiä.";
 
 /* No comment provided by engineer. */
 "To record voice message please grant permission to use Microphone." = "Jos haluat nauhoittaa ääniviestin, anna lupa käyttää mikrofonia.";
@@ -3018,12 +2913,6 @@ server test failure */
 
 /* No comment provided by engineer. */
 "Use server" = "Käytä palvelinta";
-
-/* No comment provided by engineer. */
-"Use SimpleX Chat servers?" = "Käytä SimpleX Chat palvelimia?";
-
-/* No comment provided by engineer. */
-"Using SimpleX Chat servers." = "Käyttää SimpleX Chat -palvelimia.";
 
 /* No comment provided by engineer. */
 "Verify connection security" = "Tarkista yhteyden suojaus";
@@ -3179,9 +3068,6 @@ server test failure */
 "You can start chat via app Settings / Database or by restarting the app" = "Voit aloittaa keskustelun sovelluksen Asetukset / Tietokanta kautta tai käynnistämällä sovelluksen uudelleen";
 
 /* No comment provided by engineer. */
-"You can turn on SimpleX Lock via Settings." = "Voit ottaa SimpleX Lockin käyttöön Asetusten kautta.";
-
-/* No comment provided by engineer. */
 "You can use markdown to format messages:" = "Voit käyttää markdownia viestien muotoiluun:";
 
 /* alert title */
@@ -3311,9 +3197,6 @@ server test failure */
 "Your profile is stored on your device and only shared with your contacts." = "Profiili jaetaan vain kontaktiesi kanssa.";
 
 /* No comment provided by engineer. */
-"Your profile is stored on your device and shared only with your contacts. SimpleX servers cannot see your profile." = "Profiilisi tallennetaan laitteeseesi ja jaetaan vain yhteystietojesi kanssa. SimpleX-palvelimet eivät näe profiiliasi.";
-
-/* No comment provided by engineer. */
 "Your random profile" = "Satunnainen profiilisi";
 
 /* No comment provided by engineer. */
@@ -3321,9 +3204,6 @@ server test failure */
 
 /* No comment provided by engineer. */
 "Your settings" = "Asetuksesi";
-
-/* No comment provided by engineer. */
-"Your SimpleX address" = "SimpleX-osoitteesi";
 
 /* XauXat */
 "Vault" = "Holvi";
@@ -4001,7 +3881,6 @@ server test failure */
 "Incognito groups" = "Incognito-ryhmät";
 "Incorrect passcode. %d attempts remaining." = "Virheellinen salasana. %d yritystä jäljellä.";
 "Incorrect vault PIN. Attempts left: %d" = "Virheellinen varaston PIN-koodi. Yritykset jäljellä: %d";
-"Install the command-line client" = "Komentoriviohjelman asentaminen";
 "Instant and Periodic require your agreement to the privacy notice and permission from iOS. With Off, open XauXat to check for messages. You can change this later in Settings." = "Instant ja Periodic edellyttävät tietosuojailmoituksen hyväksymistä ja iOS:n lupaa. Kun vaihtoehto on Pois päältä, avaa XauXat ja tarkista viestit. Voit muuttaa tätä myöhemmin Asetuksissa.";
 "Intermediate message relay" = "Väliviestin rele";
 "Invalid" = "Virheellinen";
@@ -4085,7 +3964,6 @@ server test failure */
 "Messages were deleted after you selected them." = "Viestit poistettiin sen jälkeen, kun valitsit ne.";
 "Messages: allowed" = "Viestit: sallittu";
 "Messages: blocked" = "Viestit: estetty";
-"Messaging core" = "Viestintäydin";
 "Migrate" = "Siirrä";
 "Migrate device" = "Laitteen siirtäminen";
 "Migrate here" = "Siirry tänne";
@@ -4443,7 +4321,6 @@ server test failure */
 "Share with XauXat contacts" = "Jaa XauXat-kontakteille";
 "Share your XauXat address on social media." = "Jaa XauXat osoite sosiaalisessa mediassa.";
 "Share your address" = "Jaa osoitteesi";
-"Short SimpleX address" = "Lyhyt SimpleX-osoite";
 "Short description" = "Lyhyt kuvaus";
 "Show" = "Näytä";
 "Show encryption" = "Näytä salaus";
@@ -4455,7 +4332,6 @@ server test failure */
 "Sign messages" = "Allekirjoita viestit";
 "Signature missing" = "Allekirjoitus puuttuu";
 "Signing proves you authored this message and can't be denied later." = "Allekirjoittaminen todistaa, että olet kirjoittanut tämän viestin, eikä sitä voida kieltää myöhemmin.";
-"SimpleX public names (BETA)" = "SimpleX julkiset nimet (BETA)";
 "Simplified incognito mode" = "Yksinkertaistettu incognito-tila";
 "Six digit PIN" = "Kuusinumeroinen PIN";
 "Slide to cancel" = "Liu'uta peruuttamaan";
@@ -4526,7 +4402,7 @@ server test failure */
 "The invite will stop working. All existing group members remain connected." = "Kutsu lakkaa toimimasta. Kaikki olemassa olevat ryhmän jäsenet pysyvät yhteydessä.";
 "The link will be short, and group profile will be shared via the link." = "Linkki on lyhyt, ja ryhmän profiili jaetaan linkin kautta.";
 "The local pack could not be opened. Nothing was sent." = "Paikallista pakettia ei voi avata. Mitään ei lähetetty.";
-"The messaging core accepts only the first valid use. XauXat then sends that contact an invitation to this group." = "Viestintäydin hyväksyy vain ensimmäisen kelvollisen käytön. XauXat lähettää sitten kyseiselle yhteyshenkilölle kutsun tähän ryhmään.";
+"Only the first person to use this link receives an invitation to the group." = "Vain ensimmäinen linkkiä käyttävä henkilö saa kutsun ryhmään.";
 "The messaging relay can see your IP address during this test call." = "Viestinvälitys voi nähdä IP-osoitteesi tämän testipuhelun aikana.";
 "The microphone did not capture the full recording. Check your audio input and record again." = "Mikrofoni ei tallentanut koko tallennusta. Tarkista äänitulo ja tallenna uudelleen.";
 "The notification mode was not changed. Allow notifications in iOS Settings, then try again in XauXat." = "Ilmoitustilaa ei muutettu. Salli ilmoitukset iOS-asetuksissa ja yritä sitten uudelleen XauXat:ssä.";
@@ -4749,7 +4625,6 @@ server test failure */
 "You can enable notifications later in XauXat Settings after allowing them in iOS Settings." = "Voit ottaa ilmoitukset käyttöön myöhemmin XauXat-asetuksissa sallimalla ne iOS-asetuksissa.";
 "You can give another try." = "Voit yrittää uudestaan.";
 "You can make it visible to your XauXat contacts via Settings." = "Voit tehdä sen näkyväksi XauXat yhteystietosi kautta Asetukset.";
-"You can now invest in SimpleX Chat! 🚀" = "Voit nyt sijoittaa SimpleX Chat! 🚀";
 "You can set connection name, to remember who the link was shared with." = "Voit asettaa yhteyden nimen muistaaksesi, kenen kanssa linkki on jaettu.";
 "You can share a link or a QR code - anybody will be able to join the channel." = "Voit jakaa linkin tai QR-koodin - kuka tahansa voi liittyä kanavaan.";
 "You can share the QR image privately or show it in a video call. To read a saved image, choose it from the photo library on the QR scanner screen." = "Voit jakaa QR-kuvan yksityisesti tai näyttää sen videopuhelun aikana. Jos haluat lukea tallennetun kuvan, valitse se QR-skannerin näytössä olevasta kuvakirjastosta.";
@@ -5005,3 +4880,4 @@ server test failure */
 "You can't invite an incognito contact using your main profile." = "Et voi kutsua incognito-yhteystietoa pääprofiilillasi.";
 "%lld of %lld member spots used" = "Jäsenpaikkoja käytössä %lld/%lld";
 "This shared vault is no longer available." = "Tämä jaettu holvi ei ole enää käytettävissä.";
+"Network operator" = "Verkko-operaattori";

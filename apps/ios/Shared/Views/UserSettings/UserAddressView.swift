@@ -8,7 +8,7 @@
 
 import SwiftUI
 import MessageUI
-@preconcurrency import SimpleXChat
+@preconcurrency import XauXatCore
 
 struct UserAddressView: View {
     @Environment(\.colorScheme) var colorScheme
@@ -214,14 +214,10 @@ struct UserAddressView: View {
 
     @ViewBuilder private func onboardingAddressView(_ userAddress: UserContactLink) -> some View {
         Section {
-            HStack(spacing: 8) {
-                let link = userAddress.connLinkContact.simplexChatUri(short: showShortLink)
-                linkTextView(link)
-                Button { showShareSheet(items: [link]) } label: {
-                    Image(systemName: "square.and.arrow.up")
-                        .padding(.top, -7)
-                        .padding(.horizontal, 8)
-                }
+            Button {
+                showShareSheet(items: [userAddress.connLinkContact.simplexChatUri(short: showShortLink)])
+            } label: {
+                Label("Share address", systemImage: "square.and.arrow.up")
             }
             .frame(maxWidth: .infinity)
         } header: {

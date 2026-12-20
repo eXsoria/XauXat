@@ -1,5 +1,5 @@
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 
 struct XauXatPalette {
     let selectedTab = Color(0xFF917140)

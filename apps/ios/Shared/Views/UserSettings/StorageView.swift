@@ -7,7 +7,7 @@
 //
 
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 
 struct StorageView: View {
     @State var appGroupFiles: [String: Int64] = [:]

@@ -40,9 +40,7 @@
 "Unknown database error: %@" = "Tuntematon tietokantavirhe: %@";
 "Wrong database passphrase" = "Väärä tietokannan tunnuslause";
 "Open the app to downgrade the database." = "Avaa sovellus palauttaaksesi tietokannan vanhempaan versioon.";
-"Please create a profile in the SimpleX app" = "Luo profiili XauXat-sovelluksessa.";
 "Database upgrade required" = "Tietokanta on päivitettävä";
-"You can allow sharing in Your privacy / SimpleX Lock settings." = "Voit sallia jakamisen sovelluksen lukitusasetuksissa.";
 "Sending a message takes longer than expected." = "Viestin lähetys kestää odotettua kauemmin.";
 "Database downgrade required" = "Tietokannan vanhempi versio on palautettava";
 "Open the app to upgrade the database." = "Päivitä tietokanta avaamalla sovellus.";

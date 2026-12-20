@@ -8,7 +8,7 @@
 // Spec: spec/architecture.md
 
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 
 struct YourServersView: View {
     @Environment(\.dismiss) var dismiss: DismissAction
@@ -273,7 +273,7 @@ struct ProtocolServerViewLink: View {
                 .frame(width: 16, alignment: .center)
                 .padding(.trailing, 4)
 
-                let v = Text(address?.hostnames.first ?? server.server).lineLimit(1)
+                let v = Text(verbatim: serverHostname(server.server)).lineLimit(1).truncationMode(.middle)
                 if server.enabled {
                     v
                 } else {
@@ -423,7 +423,7 @@ struct TestServersButton: View {
         for i in 0..<chatRelays.count {
             if chatRelays[i].enabled && !chatRelays[i].deleted {
                 if let f = await testRelayConnection(relay: $chatRelays[i]) {
-                    let name = !chatRelays[i].displayName.isEmpty ? chatRelays[i].displayName : chatRelays[i].domains.first ?? chatRelays[i].address
+                    let name = chatRelayDisplayName(chatRelays[i])
                     fs[name] = f
                 }
             }

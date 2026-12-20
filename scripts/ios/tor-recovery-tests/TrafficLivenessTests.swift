@@ -1,5 +1,5 @@
 import Foundation
-import SimpleXChat
+import XauXatCore
 import Tor
 
 /// A verified runtime whose warm re-check holds its one probe until the test

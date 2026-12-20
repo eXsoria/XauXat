@@ -8,7 +8,7 @@
 
 import SwiftUI
 import Intents
-import SimpleXChat
+import XauXatCore
 
 private enum NoticesSheet: Identifiable {
     case updatedConditions

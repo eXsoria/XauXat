@@ -1,5 +1,5 @@
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 
 // Old installations can still forget their saved controller credentials.
 // This view never discovers, starts, or approves a desktop session.

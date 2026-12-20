@@ -2,7 +2,7 @@ import Combine
 import CommonCrypto
 import CryptoKit
 import Foundation
-import SimpleXChat
+import XauXatCore
 
 enum XauXatCodeLockedContentKind: String, Codable, CaseIterable {
     case text

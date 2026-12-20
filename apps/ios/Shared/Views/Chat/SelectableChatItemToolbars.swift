@@ -7,7 +7,7 @@
 //
 
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 
 struct SelectedItemsTopToolbar: View {
     @Environment(\.colorScheme) var colorScheme

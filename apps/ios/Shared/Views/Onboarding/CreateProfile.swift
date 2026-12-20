@@ -8,7 +8,7 @@
 // Spec: spec/client/navigation.md
 
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 
 enum UserProfileAlert: Identifiable {
     case duplicateUserError

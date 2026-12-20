@@ -51,10 +51,10 @@ For an App Store Connect archive and validated IPA, use
 After building, validate the produced app and its embedded extensions:
 
 ```bash
-./scripts/ios/verify-xauxat-identifiers.sh /path/to/SimpleX.app development
-codesign -d --entitlements :- /path/to/SimpleX.app
-codesign -d --entitlements :- '/path/to/SimpleX.app/PlugIns/SimpleX NSE.appex'
-codesign -d --entitlements :- '/path/to/SimpleX.app/PlugIns/SimpleX SE.appex'
+./scripts/ios/verify-xauxat-identifiers.sh /path/to/XauXat.app development
+codesign -d --entitlements :- /path/to/XauXat.app
+codesign -d --entitlements :- '/path/to/XauXat.app/PlugIns/XauXatNotifications.appex'
+codesign -d --entitlements :- '/path/to/XauXat.app/PlugIns/XauXatShare.appex'
 ```
 
 On a physical device, confirm that registration reaches `didRegisterForRemoteNotificationsWithDeviceToken`, then test a real development APNs notification. Repeat with an archived Release/TestFlight build against production APNs. Logs may report registration success and APNs environment, but must never print a device token or notification payload.

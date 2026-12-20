@@ -24,7 +24,6 @@
 "Open the app to downgrade the database." = "Abre a aplicação para reverter a base de dados para uma versão anterior.";
 "Open the app to upgrade the database." = "Abre a aplicação para atualizar a base de dados.";
 "Passphrase" = "Frase-passe";
-"Please create a profile in the SimpleX app" = "Cria um perfil na aplicação XauXat";
 "Selected chat preferences prohibit this message." = "As preferências da conversa selecionada não permitem esta mensagem.";
 "Sending a message takes longer than expected." = "O envio da mensagem está a demorar mais do que o previsto.";
 "Sending message…" = "A enviar mensagem…";
@@ -34,7 +33,6 @@
 "Unsupported format" = "Formato não suportado";
 "Wait" = "Aguardar";
 "Wrong database passphrase" = "Frase-passe da base de dados incorreta";
-"You can allow sharing in Your privacy / SimpleX Lock settings." = "Podes permitir a partilha em Privacidade e segurança → Bloqueio da aplicação.";
 
 /* Additional localized strings for the iOS interface. */
 "Free includes 5 files. Remove files or use XauXat Plus to save more. You can still add text notes." = "O plano gratuito inclui 5 ficheiros. Apaga ficheiros ou usa o XauXat Plus para guardar mais. Podes continuar a adicionar notas de texto.";

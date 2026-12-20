@@ -8,7 +8,7 @@
 // Spec: spec/client/chat-view.md
 
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 
 struct GroupLinkView: View {
     @EnvironmentObject var theme: AppTheme
@@ -280,7 +280,7 @@ struct GroupLinkView: View {
                 } header: {
                     Text("One-time group invite")
                 } footer: {
-                    Text("The messaging core accepts only the first valid use. XauXat then sends that contact an invitation to this group.")
+                    Text("Only the first person to use this link receives an invitation to the group.")
                 }
             }
         }

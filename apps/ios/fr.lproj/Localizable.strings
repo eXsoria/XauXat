@@ -5,9 +5,6 @@
 "_italic_" = "\\_italique_";
 
 /* No comment provided by engineer. */
-"- connect to [directory service](simplex:/contact#/?v=1-4&smp=smp%3A%2F%2Fu2dS9sG8nMNURyZwqASV4yROM28Er0luVTx5X1CsMrU%3D%40smp4.simplex.im%2FeXSPwqTkKyDO3px4fLf1wx3MvPdjdLW3%23%2F%3Fv%3D1-2%26dh%3DMCowBQYDK2VuAyEAaiv6MkMH44L2TcYrt_CsX3ZvM11WgbMEUn0hkIKTOho%253D%26srv%3Do5vmywmrnaxalvz6wi3zicyftgio6psuvyniis6gco6bp6ekl4cqj4id.onion) (BETA)!\n- delivery receipts (up to 20 members).\n- faster and more stable." = "- connexion au [service d'annuaire](simplex:/contact#/?v=1-4&smp=smp%3A%2F%2Fu2dS9sG8nMNURyZwqASV4yROM28Er0luVTx5X1CsMrU%3D%40smp4.simplex.im%2FeXSPwqTkKyDO3px4fLf1wx3MvPdjdLW3%23%2F%3Fv%3D1-2%26dh%3DMCowBQYDK2VuAyEAaiv6MkMH44L2TcYrt_CsX3ZvM11WgbMEUn0hkIKTOho%253D%26srv%3Do5vmywmrnaxalvz6wi3zicyftgio6psuvyniis6gco6bp6ekl4cqj4id.onion) (BETA) !\n- les accusés de réception (jusqu'à 20 membres).\n- plus rapide et plus stable.";
-
-/* No comment provided by engineer. */
 "- more stable message delivery.\n- a bit better groups.\n- and more!" = "- une diffusion plus stable des messages.\n- des groupes un peu plus performants.\n- et bien d'autres choses encore !";
 
 /* No comment provided by engineer. */
@@ -32,9 +29,6 @@
 "(this device v%@)" = "(cet appareil v%@)";
 
 /* No comment provided by engineer. */
-"[Send us email](mailto:chat@simplex.chat)" = "[Envoyez-nous un courriel](mailto:chat@simplex.chat)";
-
-/* No comment provided by engineer. */
 "**Create 1-time link**: to create and share a new invitation link." = "**Ajouter un contact** : pour créer un nouveau lien d'invitation.";
 
 /* No comment provided by engineer. */
@@ -47,19 +41,13 @@
 "**e2e encrypted** video call" = "appel vidéo **chiffré de bout en bout**";
 
 /* No comment provided by engineer. */
-"**More private**: check new messages every 20 minutes. Only device token is shared with our push server. It doesn't see how many contacts you have, or any message metadata." = "**Vie privée** : vérification de nouveaux messages toute les 20 minutes. Le token de l'appareil est partagé avec le serveur SimpleX, mais pas le nombre de messages ou de contacts.";
-
-/* No comment provided by engineer. */
-"**Most private**: do not use SimpleX Chat push server. The app will check messages in background, when the system allows it, depending on how often you use the app." = "**Confidentiel** : ne pas utiliser le serveur de notifications SimpleX, vérification de nouveaux messages périodiquement en arrière plan (dépend de l'utilisation de l'appli).";
+"**More private**: check new messages every 20 minutes. Only device token is shared with our push server. It doesn't see how many contacts you have, or any message metadata." = "**Vie privée** : vérification de nouveaux messages toute les 20 minutes. Le token de l'appareil est partagé avec le serveur XauXat, mais pas le nombre de messages ou de contacts.";
 
 /* No comment provided by engineer. */
 "**Please note**: using the same database on two devices will break the decryption of messages from your connections, as a security protection." = "**Remarque** : l'utilisation de la même base de données sur deux appareils interrompt le déchiffrement des messages provenant de vos connexions, par mesure de sécurité.";
 
 /* No comment provided by engineer. */
 "**Please note**: you will NOT be able to recover or change passphrase if you lose it." = "**Veuillez noter** : vous NE pourrez PAS récupérer ou modifier votre phrase secrète si vous la perdez.";
-
-/* No comment provided by engineer. */
-"**Recommended**: device token and end-to-end encrypted notifications are sent to SimpleX Chat push server, but it does not see the message content, size or who it is from." = "**Recommandé** : le token de l'appareil et les notifications sont envoyés au serveur de notifications SimpleX, mais pas le contenu du message, sa taille ou son auteur.";
 
 /* No comment provided by engineer. */
 "**Scan / Paste link**: to connect via a link you received." = "**Scanner / Coller** : pour vous connecter via un lien que vous avez reçu.";
@@ -118,9 +106,6 @@
 /* No comment provided by engineer. */
 "%@ downloaded" = "%@ téléchargé";
 
-/* badge alert */
-"%@ invested in SimpleX Chat crowdfunding." = "%@ a investi dans le financement participatif de SimpleX Chat.";
-
 /* notification title */
 "%@ is connected!" = "%@ est connecté·e !";
 
@@ -135,9 +120,6 @@
 
 /* No comment provided by engineer. */
 "%@ servers" = "Serveurs %@";
-
-/* badge alert */
-"%@ supports SimpleX Chat." = "%@ soutient SimpleX Chat.";
 
 /* No comment provided by engineer. */
 "%@ uploaded" = "%@ téléversé";
@@ -156,9 +138,6 @@
 
 /* copied message info */
 "%@:" = "%@ :";
-
-/* badge alert */
-"%1$@ supported SimpleX Chat. The badge expired on %2$@." = "%1$@ a soutenu SimpleX Chat. Le badge a expiré le %2$@.";
 
 /* time interval */
 "%d days" = "%d jours";
@@ -298,9 +277,6 @@ channel relay bar progress */
 /* No comment provided by engineer. */
 "`a + b`" = "\\`a + b`";
 
-/* email text */
-"<p>Hi!</p>\n<p><a href=\"%@\">Connect to me via SimpleX Chat</a></p>" = "<p>Bonjour !</p>\n<p><a href=\"%@\">Contactez-moi via SimpleX Chat</a></p>";
-
 /* No comment provided by engineer. */
 "~strike~" = "\\~barré~";
 
@@ -380,9 +356,6 @@ time interval */
 "About operators" = "À propos des opérateurs";
 
 /* No comment provided by engineer. */
-"About SimpleX Chat" = "À propos de SimpleX Chat";
-
-/* No comment provided by engineer. */
 "above, then choose:" = "ci-dessus, puis choisissez :";
 
 /* No comment provided by engineer. */
@@ -454,9 +427,6 @@ swipe action */
 
 /* No comment provided by engineer. */
 "Add" = "Ajouter";
-
-/* No comment provided by engineer. */
-"Add address to your profile, so that your SimpleX contacts can share it with other people. Profile update will be sent to your SimpleX contacts." = "Ajoutez une adresse à votre profil afin que vos contacts puissent la partager avec d'autres personnes. La mise à jour du profil sera envoyée à vos contacts.";
 
 /* No comment provided by engineer. */
 "Add friends" = "Ajouter des amis";
@@ -676,9 +646,6 @@ swipe action */
 
 /* No comment provided by engineer. */
 "Allow to send files and media." = "Permet l'envoi de fichiers et de médias.";
-
-/* No comment provided by engineer. */
-"Allow to send SimpleX links." = "Autorise l'envoi de liens SimpleX.";
 
 /* No comment provided by engineer. */
 "Allow to send voice messages." = "Autoriser l'envoi de messages vocaux.";
@@ -984,9 +951,6 @@ marked deleted chat item preview text */
 /* No comment provided by engineer. */
 "Bottom bar" = "Barre inférieure";
 
-/* No comment provided by engineer. */
-"Bulgarian, Finnish, Thai and Ukrainian - thanks to the users and [Weblate](https://github.com/simplex-chat/simplex-chat/tree/stable#help-translating-simplex-chat)!" = "Bulgare, finnois, thaï et ukrainien - grâce aux utilisateurs et à [Weblate](https://github.com/simplex-chat/simplex-chat/tree/stable#help-translating-simplex-chat) !";
-
 /* chat link info line */
 "Business address" = "Adresse professionnelle";
 
@@ -998,9 +962,6 @@ marked deleted chat item preview text */
 
 /* No comment provided by engineer. */
 "Businesses" = "Entreprises";
-
-/* No comment provided by engineer. */
-"By chat profile (default) or [by connection](https://simplex.chat/blog/20230204-simplex-chat-v4-5-user-chat-profiles.html#transport-isolation) (BETA)." = "Par profil de chat (par défaut) ou [par connexion](https://simplex.chat/blog/20230204-simplex-chat-v4-5-user-chat-profiles.html#transport-isolation) (BETA).";
 
 /* No comment provided by engineer. */
 "call" = "appeler";
@@ -1432,16 +1393,10 @@ server test step */
 "Connect to desktop" = "Connexion au bureau";
 
 /* No comment provided by engineer. */
-"connect to SimpleX Chat developers." = "se connecter aux developpeurs de SimpleX Chat.";
-
-/* No comment provided by engineer. */
 "Connect to your friends faster." = "Connectez-vous à vos amis plus rapidement.";
 
 /* new chat sheet title */
 "Connect to yourself?\nThis is your own one-time link!" = "Se connecter à soi-même ?\nIl s'agit de votre propre lien unique !";
-
-/* new chat sheet title */
-"Connect to yourself?\nThis is your own SimpleX address!" = "Se connecter à soi-même ?\nC'est votre propre adresse SimpleX !";
 
 /* new chat sheet title */
 "Connect via contact address" = "Se connecter via l'adresse de contact";
@@ -1675,9 +1630,6 @@ server test step */
 "Create list" = "Créer une liste";
 
 /* No comment provided by engineer. */
-"Create new profile in [desktop app](https://simplex.chat/downloads/). 💻" = "Créer un nouveau profil sur [l'application de bureau](https://simplex.chat/downloads/). 💻";
-
-/* No comment provided by engineer. */
 "Create profile" = "Créer le profil";
 
 /* No comment provided by engineer. */
@@ -1685,9 +1637,6 @@ server test step */
 
 /* server test step */
 "Create queue" = "Créer une file d'attente";
-
-/* No comment provided by engineer. */
-"Create SimpleX address" = "Créer une adresse SimpleX";
 
 /* No comment provided by engineer. */
 "Create your address" = "Créer votre adresse";
@@ -2065,12 +2014,6 @@ alert button */
 "Device" = "Appareil";
 
 /* No comment provided by engineer. */
-"Device authentication is disabled. Turning off SimpleX Lock." = "L'authentification de l'appareil est désactivée. Désactivation de SimpleX Lock.";
-
-/* No comment provided by engineer. */
-"Device authentication is not enabled. You can turn on SimpleX Lock via Settings, once you enable device authentication." = "L'authentification de l'appareil n'est pas activée. Vous pouvez activer SimpleX Lock via Paramètres, une fois que vous avez activé l'authentification de l'appareil.";
-
-/* No comment provided by engineer. */
 "different migration in the app/database: %@ / %@" = "migration différente dans l'app/la base de données : %@ / %@";
 
 /* No comment provided by engineer. */
@@ -2105,9 +2048,6 @@ alert button */
 
 /* No comment provided by engineer. */
 "Disable for all" = "Désactiver pour tous";
-
-/* authentication reason */
-"Disable SimpleX Lock" = "Désactiver SimpleX Lock";
 
 /* No comment provided by engineer. */
 "disabled" = "désactivé";
@@ -2162,9 +2102,6 @@ alert button */
 
 /* No comment provided by engineer. */
 "Do NOT use private routing." = "Ne pas utiliser de routage privé.";
-
-/* No comment provided by engineer. */
-"Do NOT use SimpleX for emergency calls." = "N'utilisez PAS SimpleX pour les appels d'urgence.";
 
 /* No comment provided by engineer. */
 "Documents:" = "Documents:";
@@ -2295,9 +2232,6 @@ chat item action */
 
 /* set passcode view */
 "Enable self-destruct passcode" = "Activer le code d'autodestruction";
-
-/* authentication reason */
-"Enable SimpleX Lock" = "Activer SimpleX Lock";
 
 /* No comment provided by engineer. */
 "Enable TCP keep-alive" = "Activer le TCP keep-alive";
@@ -2885,9 +2819,6 @@ servers warning */
 "For console" = "Pour la console";
 
 /* No comment provided by engineer. */
-"For example, if your contact receives messages via a SimpleX Chat server, your app will deliver them via a Flux server." = "Par exemple, si votre contact reçoit des messages via un serveur SimpleX Chat, votre application les transmettra via un serveur Flux.";
-
-/* No comment provided by engineer. */
 "For me" = "Pour moi";
 
 /* No comment provided by engineer. */
@@ -3107,9 +3038,6 @@ servers warning */
 "How it works" = "Comment ça marche";
 
 /* No comment provided by engineer. */
-"How SimpleX works" = "Comment SimpleX fonctionne";
-
-/* No comment provided by engineer. */
 "How to" = "Comment faire";
 
 /* No comment provided by engineer. */
@@ -3252,9 +3180,6 @@ servers warning */
 
 /* No comment provided by engineer. */
 "Initial role" = "Rôle initial";
-
-/* No comment provided by engineer. */
-"Install SimpleX Chat for terminal" = "Installer SimpleX Chat pour terminal";
 
 /* No comment provided by engineer. */
 "Instant" = "Instantané";
@@ -3493,9 +3418,6 @@ servers warning */
 /* No comment provided by engineer. */
 "Let someone connect to you" = "Laisser quelqu'un se connecter à vous";
 
-/* email subject */
-"Let's talk in SimpleX Chat" = "Discutons sur SimpleX Chat";
-
 /* No comment provided by engineer. */
 "Light" = "Clair";
 
@@ -3650,9 +3572,6 @@ servers warning */
 "Members can send files and media." = "Les membres du groupe peuvent envoyer des fichiers et des médias.";
 
 /* No comment provided by engineer. */
-"Members can send SimpleX links." = "Les membres du groupe peuvent envoyer des liens SimpleX.";
-
-/* No comment provided by engineer. */
 "Members can send voice messages." = "Les membres du groupe peuvent envoyer des messages vocaux.";
 
 /* No comment provided by engineer. */
@@ -3789,9 +3708,6 @@ servers warning */
 
 /* No comment provided by engineer. */
 "Migration error:" = "Erreur de migration :";
-
-/* No comment provided by engineer. */
-"Migration failed. Tap **Skip** below to continue using the current database. Please report the issue to the app developers via chat or email [chat@simplex.chat](mailto:chat@simplex.chat)." = "Échec de la migration. Appuyez sur **Passer** ci-dessous pour continuer à utiliser la base de données actuelle. Veuillez signaler le problème aux développeurs de l'appli par discussion ou par courriel [chat@simplex.chat](mailto:chat@simplex.chat).";
 
 /* No comment provided by engineer. */
 "Migration is completed" = "La migration est terminée";
@@ -4578,7 +4494,6 @@ alert button */
 
 /* alert message
 alert title */
-"Profile update will be sent to your SimpleX contacts." = "La mise à jour du profil sera envoyée à vos contacts SimpleX.";
 
 /* No comment provided by engineer. */
 "Prohibit audio/video calls." = "Interdire les appels audio/vidéo.";
@@ -4609,9 +4524,6 @@ alert title */
 
 /* No comment provided by engineer. */
 "Prohibit sending files and media." = "Interdire l'envoi de fichiers et de médias.";
-
-/* No comment provided by engineer. */
-"Prohibit sending SimpleX links." = "Interdire l'envoi de liens SimpleX.";
 
 /* No comment provided by engineer. */
 "Prohibit sending voice messages." = "Interdire l'envoi de messages vocaux.";
@@ -4720,9 +4632,6 @@ alert title */
 
 /* No comment provided by engineer. */
 "Receiving via" = "Réception via";
-
-/* No comment provided by engineer. */
-"Recent history and improved [directory bot](simplex:/contact#/?v=1-4&smp=smp%3A%2F%2Fu2dS9sG8nMNURyZwqASV4yROM28Er0luVTx5X1CsMrU%3D%40smp4.simplex.im%2FeXSPwqTkKyDO3px4fLf1wx3MvPdjdLW3%23%2F%3Fv%3D1-2%26dh%3DMCowBQYDK2VuAyEAaiv6MkMH44L2TcYrt_CsX3ZvM11WgbMEUn0hkIKTOho%253D%26srv%3Do5vmywmrnaxalvz6wi3zicyftgio6psuvyniis6gco6bp6ekl4cqj4id.onion)." = "Historique récent et amélioration du [bot annuaire](simplex:/contact#/?v=1-4&smp=smp%3A%2F%2Fu2dS9sG8nMNURyZwqASV4yROM28Er0luVTx5X1CsMrU%3D%40smp4.simplex.im%2FeXSPwqTkKyDO3px4fLf1wx3MvPdjdLW3%23%2F%3Fv%3D1-2%26dh%3DMCowBQYDK2VuAyEAaiv6MkMH44L2TcYrt_CsX3ZvM11WgbMEUn0hkIKTOho%253D%26srv%3Do5vmywmrnaxalvz6wi3zicyftgio6psuvyniis6gco6bp6ekl4cqj4id.onion).";
 
 /* No comment provided by engineer. */
 "Recipient(s) can't see who this message is from." = "Le(s) destinataire(s) ne peut(vent) pas voir de qui provient ce message.";
@@ -5167,9 +5076,6 @@ chat item action */
 "Search links" = "Rechercher des liens";
 
 /* No comment provided by engineer. */
-"Search or paste SimpleX link" = "Rechercher ou coller un lien SimpleX";
-
-/* No comment provided by engineer. */
 "Search videos" = "Rechercher des vidéos";
 
 /* No comment provided by engineer. */
@@ -5282,9 +5188,6 @@ chat item action */
 
 /* No comment provided by engineer. */
 "Send request without message" = "Envoyer la demande sans message";
-
-/* No comment provided by engineer. */
-"Send the link via any messenger - it's secure. Ask to paste into SimpleX." = "Envoyez le lien par n'importe quelle messagerie – il est sécurisé. Demandez de coller dans SimpleX.";
 
 /* No comment provided by engineer. */
 "Send them from gallery or custom keyboards." = "Envoyez-les depuis la phototèque ou des claviers personnalisés.";
@@ -5494,9 +5397,6 @@ chat item action */
 /* No comment provided by engineer. */
 "Share address publicly" = "Partager publiquement votre adresse";
 
-/* alert title */
-"Share address with SimpleX contacts?" = "Partager l'adresse avec les contacts SimpleX ?";
-
 /* No comment provided by engineer. */
 "Share channel" = "Partager le canal";
 
@@ -5519,19 +5419,10 @@ chat item action */
 "Share relay address" = "Partager l'adresse du relais";
 
 /* No comment provided by engineer. */
-"Share SimpleX address on social media." = "Partagez votre adresse SimpleX sur les réseaux sociaux.";
-
-/* No comment provided by engineer. */
 "Share this 1-time invite link" = "Partagez ce lien d'invitation unique";
 
 /* No comment provided by engineer. */
-"Share to SimpleX" = "Partager sur SimpleX";
-
-/* No comment provided by engineer. */
 "Share via chat" = "Partager via la discussion";
-
-/* No comment provided by engineer. */
-"Share with SimpleX contacts" = "Partager avec les contacts SimpleX";
 
 /* No comment provided by engineer. */
 "Share your address" = "Partager votre adresse";
@@ -5541,9 +5432,6 @@ chat item action */
 
 /* No comment provided by engineer. */
 "Short link" = "Lien court";
-
-/* No comment provided by engineer. */
-"Short SimpleX address" = "Adresse SimpleX courte";
 
 /* No comment provided by engineer. */
 "Show → on messages sent via private routing." = "Afficher → sur les messages envoyés via le routage privé.";
@@ -5571,72 +5459,6 @@ chat item action */
 
 /* No comment provided by engineer. */
 "Show:" = "Afficher :";
-
-/* No comment provided by engineer. */
-"SimpleX" = "SimpleX";
-
-/* No comment provided by engineer. */
-"SimpleX address" = "Adresse SimpleX";
-
-/* No comment provided by engineer. */
-"SimpleX Address" = "Adresse SimpleX";
-
-/* No comment provided by engineer. */
-"SimpleX address and 1-time links are safe to share via any messenger." = "Les adresses SimpleX et les liens à usage unique peuvent être partagés en toute sécurité via n'importe quelle messagerie.";
-
-/* No comment provided by engineer. */
-"SimpleX address or 1-time link?" = "Adresse SimpleX ou lien unique ?";
-
-/* alert title */
-"SimpleX address settings" = "Paramètres de réception automatique";
-
-/* simplex link type */
-"SimpleX channel link" = "Lien de canal SimpleX";
-
-/* No comment provided by engineer. */
-"SimpleX Chat and Flux made an agreement to include Flux-operated servers into the app." = "SimpleX Chat et Flux ont conclu un accord pour inclure les serveurs exploités par Flux dans l'application.";
-
-/* No comment provided by engineer. */
-"SimpleX Chat security was audited by Trail of Bits." = "La sécurité de SimpleX Chat a été auditée par Trail of Bits.";
-
-/* simplex link type */
-"SimpleX contact address" = "Adresse de contact SimpleX";
-
-/* notification */
-"SimpleX encrypted message or connection event" = "Événement de connection ou message chiffré SimpleX";
-
-/* simplex link type */
-"SimpleX group link" = "Lien de groupe SimpleX";
-
-/* chat feature */
-"SimpleX links" = "Liens SimpleX";
-
-/* No comment provided by engineer. */
-"SimpleX links are prohibited." = "Les liens SimpleX sont interdits dans ce groupe.";
-
-/* No comment provided by engineer. */
-"SimpleX links not allowed" = "Les liens SimpleX ne sont pas autorisés";
-
-/* No comment provided by engineer. */
-"SimpleX Lock" = "SimpleX Lock";
-
-/* No comment provided by engineer. */
-"SimpleX Lock mode" = "Mode de SimpleX Lock";
-
-/* No comment provided by engineer. */
-"SimpleX Lock not enabled!" = "SimpleX Lock n'est pas activé !";
-
-/* No comment provided by engineer. */
-"SimpleX Lock turned on" = "SimpleX Lock activé";
-
-/* simplex link type */
-"SimpleX one-time invitation" = "Invitation unique SimpleX";
-
-/* No comment provided by engineer. */
-"SimpleX protocols reviewed by Trail of Bits." = "Protocoles SimpleX audité par Trail of Bits.";
-
-/* simplex link type */
-"SimpleX relay address" = "Adresse relais SimpleX";
 
 /* No comment provided by engineer. */
 "Simplified incognito mode" = "Mode incognito simplifié";
@@ -5741,9 +5563,6 @@ report reason */
 /* alert title */
 "Stop sharing address?" = "Cesser le partage d'adresse ?";
 
-/* authentication reason */
-"Stop SimpleX" = "Arrêter SimpleX";
-
 /* No comment provided by engineer. */
 "Stopping chat" = "Arrêt du chat";
 
@@ -5845,12 +5664,6 @@ server test failure */
 "Tests failed!" = "Échec des tests !";
 
 /* No comment provided by engineer. */
-"Thank you for installing SimpleX Chat!" = "Merci d'avoir installé SimpleX Chat !";
-
-/* No comment provided by engineer. */
-"Thanks to the users – [contribute via Weblate](https://github.com/simplex-chat/simplex-chat/tree/stable#help-translating-simplex-chat)!" = "Merci aux utilisateurs - [contribuer via Weblate](https://github.com/simplex-chat/simplex-chat/tree/stable#help-translating-simplex-chat) !";
-
-/* No comment provided by engineer. */
 "Thanks to the users – contribute via Weblate!" = "Merci aux utilisateurs - contribuez via Weblate !";
 
 /* No comment provided by engineer. */
@@ -5864,9 +5677,6 @@ server test failure */
 
 /* No comment provided by engineer. */
 "The attempt to change database passphrase was not completed." = "La tentative de modification de la phrase secrète de la base de données n'a pas abouti.";
-
-/* No comment provided by engineer. */
-"The code you scanned is not a SimpleX link QR code." = "Le code scanné n'est pas un code QR de lien SimpleX.";
 
 /* No comment provided by engineer. */
 "The connection reached the limit of undelivered messages, your contact may be offline." = "La connexion a atteint la limite des messages non délivrés, votre contact est peut-être hors ligne.";
@@ -5924,9 +5734,6 @@ server test failure */
 
 /* No comment provided by engineer. */
 "The servers for new files of your current chat profile **%@**." = "Les serveurs pour les nouveaux fichiers de votre profil de discussion actuel **%@**.";
-
-/* No comment provided by engineer. */
-"The text you pasted is not a SimpleX link." = "Le texte collé n'est pas un lien SimpleX.";
 
 /* No comment provided by engineer. */
 "The uploaded database archive will be permanently removed from the servers." = "L'archive de la base de données envoyée sera définitivement supprimée des serveurs.";
@@ -6007,13 +5814,7 @@ server test failure */
 "To protect timezone, image/voice files use UTC." = "Pour préserver le fuseau horaire, les fichiers image/voix utilisent le système UTC.";
 
 /* No comment provided by engineer. */
-"To protect your information, turn on SimpleX Lock.\nYou will be prompted to complete authentication before this feature is enabled." = "Pour protéger vos informations, activez la fonction SimpleX Lock.\nVous serez invité à confirmer l'authentification avant que cette fonction ne soit activée.";
-
-/* No comment provided by engineer. */
 "To protect your IP address, private routing uses your SMP servers to deliver messages." = "Pour protéger votre adresse IP, le routage privé utilise vos serveurs SMP pour délivrer les messages.";
-
-/* No comment provided by engineer. */
-"To protect your privacy, SimpleX uses separate IDs for each of your contacts." = "Pour protéger votre vie privée, au lieu d’IDs utilisés par toutes les autres plateformes, SimpleX a des IDs pour les queues de messages, distinctes pour chacun de vos contacts.";
 
 /* No comment provided by engineer. */
 "To receive" = "Pour recevoir";
@@ -6248,9 +6049,6 @@ server test failure */
 "Use servers" = "Utiliser les serveurs";
 
 /* No comment provided by engineer. */
-"Use SimpleX Chat servers?" = "Utiliser les serveurs SimpleX Chat ?";
-
-/* No comment provided by engineer. */
 "Use SOCKS proxy" = "Utiliser un proxy SOCKS";
 
 /* No comment provided by engineer. */
@@ -6267,9 +6065,6 @@ server test failure */
 
 /* No comment provided by engineer. */
 "Username" = "Nom d'utilisateur";
-
-/* No comment provided by engineer. */
-"Using SimpleX Chat servers." = "Vous utilisez les serveurs SimpleX.";
 
 /* No comment provided by engineer. */
 "v%@" = "v%@";
@@ -6568,9 +6363,6 @@ server test failure */
 /* No comment provided by engineer. */
 "You can hide or mute a user profile - swipe it to the right." = "Vous pouvez masquer ou mettre en sourdine un profil d'utilisateur - faites-le glisser vers la droite.";
 
-/* No comment provided by engineer. */
-"You can make it visible to your SimpleX contacts via Settings." = "Vous pouvez le rendre visible à vos contacts SimpleX via Paramètres.";
-
 /* notification body */
 "You can now chat with %@" = "Vous pouvez maintenant envoyer des messages à %@";
 
@@ -6594,9 +6386,6 @@ server test failure */
 
 /* No comment provided by engineer. */
 "You can still view conversation with %@ in the list of chats." = "Vous pouvez toujours voir la conversation avec %@ dans la liste des discussions.";
-
-/* No comment provided by engineer. */
-"You can turn on SimpleX Lock via Settings." = "Vous pouvez activer SimpleX Lock dans les Paramètres.";
 
 /* No comment provided by engineer. */
 "You can use markdown to format messages:" = "Vous pouvez utiliser le format markdown pour mettre en forme les messages :";
@@ -6775,9 +6564,6 @@ server test failure */
 /* No comment provided by engineer. */
 "Your profile is stored on your device and only shared with your contacts." = "Le profil n'est partagé qu'avec vos contacts.";
 
-/* No comment provided by engineer. */
-"Your profile is stored on your device and shared only with your contacts. SimpleX servers cannot see your profile." = "Votre profil est stocké sur votre appareil et est seulement partagé avec vos contacts. Les serveurs SimpleX ne peuvent pas voir votre profil.";
-
 /* alert message */
 "Your profile was changed. If you save it, the updated profile will be sent to all your contacts." = "Votre profil a été modifié. Si vous l'enregistrez, le profil mis à jour sera envoyé à tous vos contacts.";
 
@@ -6801,9 +6587,6 @@ server test failure */
 
 /* No comment provided by engineer. */
 "Your settings" = "Vos paramètres";
-
-/* No comment provided by engineer. */
-"Your SimpleX address" = "Votre adresse SimpleX";
 
 /* XauXat */
 "Vault" = "Coffre-fort";
@@ -7086,7 +6869,6 @@ server test failure */
 "Included in this build" = "Inclus dans cette compilation";
 "Incorrect passcode. %d attempts remaining." = "Mot de passe incorrect. %d tentatives restantes.";
 "Incorrect vault PIN. Attempts left: %d" = "NIP de coffre-fort incorrect. Tentatives restantes: %d";
-"Install the command-line client" = "Installer le client de ligne de commande";
 "Instant and Periodic require your agreement to the privacy notice and permission from iOS. With Off, open XauXat to check for messages. You can change this later in Settings." = "Instantanée et Périodique nécessitent votre acceptation de l'avis de confidentialité et l'autorisation d'iOS. Avec Off, ouvrez XauXat pour vérifier les messages. Vous pouvez modifier cette option ultérieurement dans Paramètres.";
 "Intermediate message relay" = "Relais de message intermédiaire";
 "Invalid invite" = "Invitation invalide";
@@ -7121,7 +6903,6 @@ server test failure */
 "Messages unavailable" = "Les messages indisponibles";
 "Messages: allowed" = "Messages: autorisé";
 "Messages: blocked" = "Messages : bloqués";
-"Messaging core" = "Messagerie de base";
 "Migration failed. Tap **Skip** below to continue using the current database. Please report the issue through TestFlight beta feedback." = "La migration a échoué. Appuyez sur **Skip** ci-dessous pour continuer à utiliser la base de données actuelle. Veuillez signaler le problème via les commentaires de la bêta TestFlight.";
 "Monthly plan" = "Plan mensuel";
 "More privacy. More control." = "Plus d'intimité. Plus de contrôle.";
@@ -7296,7 +7077,6 @@ server test failure */
 "Sign messages" = "Signer les messages";
 "Signature missing" = "Signature missing";
 "Signing proves you authored this message and can't be denied later." = "Signer prouve que vous êtes l'auteur de ce message et ne peut pas être nié plus tard.";
-"SimpleX public names (BETA)" = "Noms publics SimpleX (BETA)";
 "Six digit PIN" = "NIP à six chiffres";
 "Slide to cancel" = "Faites glisser pour annuler";
 "Soundboard clips must be 15 seconds or shorter." = "Les clips de tableaux de bord doivent durer 15 secondes ou moins.";
@@ -7347,7 +7127,7 @@ server test failure */
 "The invite remains valid until it is used or revoked." = "L'invitation reste valide jusqu'à ce qu'elle soit utilisée ou révoquée.";
 "The invite will stop working. All existing group members remain connected." = "L'invitation cessera de fonctionner. Tous les membres existants du groupe restent connectés.";
 "The local pack could not be opened. Nothing was sent." = "Le pack local n'a pas pu être ouvert. Rien n'a été envoyé.";
-"The messaging core accepts only the first valid use. XauXat then sends that contact an invitation to this group." = "Le noyau de messagerie n'accepte que la première utilisation valide. XauXat envoie alors à ce contact une invitation à ce groupe.";
+"Only the first person to use this link receives an invitation to the group." = "Seule la première personne à utiliser ce lien reçoit une invitation au groupe.";
 "The messaging relay can see your IP address during this test call." = "Le relais de messagerie peut voir votre adresse IP pendant cet appel de test.";
 "The microphone did not capture the full recording. Check your audio input and record again." = "Le microphone n'a pas capturé l'enregistrement complet. Vérifiez votre entrée audio et enregistrez à nouveau.";
 "The notification mode was not changed. Allow notifications in iOS Settings, then try again in XauXat." = "Le mode de notification n'a pas été modifié. Autorisez les notifications dans les paramètres iOS, puis réessayez dans XauXat.";
@@ -7510,7 +7290,6 @@ server test failure */
 "You are not connected to the server used to receive messages from this connection (no subscription)." = "Vous n'êtes pas connecté au serveur utilisé pour recevoir les messages de cette connexion (pas d'abonnement).";
 "You can enable notifications later in XauXat Settings after allowing them in iOS Settings." = "Vous pouvez activer les notifications plus tard dans les paramètres XauXat après les avoir autorisées dans les paramètres iOS.";
 "You can make it visible to your XauXat contacts via Settings." = "Vous pouvez le rendre visible à vos contacts XauXat via Paramètres.";
-"You can now invest in SimpleX Chat! 🚀" = "Vous pouvez maintenant investir dans SimpleX Chat ! 🚀";
 "You can share a link or a QR code - anybody will be able to join the channel." = "Vous pouvez partager un lien ou un code QR - n'importe qui pourra rejoindre la chaîne.";
 "You can share the QR image privately or show it in a video call. To read a saved image, choose it from the photo library on the QR scanner screen." = "Vous pouvez partager l'image QR en privé ou la montrer dans un appel vidéo. Pour lire une image enregistrée, choisissez-la dans la photothèque sur l'écran du scanner QR.";
 "You can turn notifications off again at any time. XauXat will then remove its registered push token." = "Vous pouvez désactiver les notifications à tout moment. XauXat supprimera alors son jeton push enregistré.";

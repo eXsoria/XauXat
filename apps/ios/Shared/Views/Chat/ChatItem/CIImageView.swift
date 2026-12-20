@@ -8,7 +8,7 @@
 // Spec: spec/client/chat-view.md
 
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 
 private let xauxatConsumedOneTimePhotosKey = "xauxat.consumedOneTimePhotos"
 

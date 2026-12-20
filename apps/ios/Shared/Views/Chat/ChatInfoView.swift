@@ -8,7 +8,7 @@
 // Spec: spec/client/chat-view.md
 
 import SwiftUI
-@preconcurrency import SimpleXChat
+@preconcurrency import XauXatCore
 
 func infoRow(_ title: LocalizedStringKey, _ value: String) -> some View {
     HStack {
@@ -107,23 +107,29 @@ struct XauXatHiddenChatButton: View {
 }
 
 @ViewBuilder func smpServers(_ title: LocalizedStringKey, _ servers: [String], _ secondaryColor: Color) -> some View {
-    if servers.count > 0 {
-        HStack {
-            Text(title).frame(width: 120, alignment: .leading)
-            Button(serverHost(servers[0])) {
-                UIPasteboard.general.string = servers.joined(separator: ";")
+    if !servers.isEmpty {
+        let addresses = RelayDisplay.onionAddresses(servers)
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text(title).layoutPriority(1)
+            Spacer(minLength: 0)
+            if addresses.isEmpty {
+                Text("Unavailable").foregroundColor(secondaryColor)
+            } else {
+                Button {
+                    UIPasteboard.general.string = addresses.joined(separator: ";")
+                } label: {
+                    VStack(alignment: .trailing, spacing: 4) {
+                        ForEach(addresses, id: \.self) { address in
+                            Text(verbatim: address)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.85)
+                                .truncationMode(.middle)
+                        }
+                    }
+                }
+                .foregroundColor(secondaryColor)
             }
-            .foregroundColor(secondaryColor)
-            .lineLimit(1)
         }
-    }
-}
-
-func serverHost(_ s: String) -> String {
-    if let i = s.range(of: "@")?.lowerBound {
-        return String(s[i...].dropFirst())
-    } else {
-        return s
     }
 }
 

@@ -8,7 +8,7 @@
 // Spec: spec/client/chat-view.md
 
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 
 struct GroupMemberInfoView: View {
     @EnvironmentObject var chatModel: ChatModel

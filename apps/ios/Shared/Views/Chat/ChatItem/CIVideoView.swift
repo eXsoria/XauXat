@@ -9,7 +9,7 @@
 
 import SwiftUI
 import AVKit
-import SimpleXChat
+import XauXatCore
 import Combine
 
 // Spec: spec/client/chat-view.md#CIVideoView

@@ -8,7 +8,7 @@
 
 import Foundation
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 import WebRTC
 #if DEBUG
 import CryptoKit

@@ -1,5 +1,5 @@
 import Foundation
-import SimpleXChat
+import XauXatCore
 import Tor
 
 extension Tests {

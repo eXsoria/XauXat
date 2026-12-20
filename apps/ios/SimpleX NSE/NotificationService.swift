@@ -11,7 +11,7 @@ import UserNotifications
 import OSLog
 import StoreKit
 import CallKit
-import SimpleXChat
+import XauXatCore
 
 let logger = Logger()
 
@@ -985,7 +985,7 @@ func doStartChat() -> DBMigrationResult? {
     logger.debug("NotificationService: doStartChat")
     haskell_init_nse()
     let (_, dbStatus) = chatMigrateInit(confirmMigrations: defaultMigrationConfirmation(), backgroundMode: true)
-    logger.debug("NotificationService: doStartChat \(String(describing: dbStatus))")
+    logger.debug("NotificationService: database ready \(dbStatus == .ok)")
     if dbStatus != .ok {
         resetChatCtrl()
         NSEChatState.shared.set(.created)
@@ -1223,11 +1223,11 @@ func updateNetCfg() {
 
 func apiGetActiveUser() -> User? {
     let r: APIResult<NSEChatResponse> = sendSimpleXCmd(NSEChatCommand.showActiveUser)
-    logger.debug("apiGetActiveUser sendSimpleXCmd response: \(r.responseType)")
+    logger.debug("apiGetActiveUser response: \(r.responseType)")
     switch r {
     case let .result(.activeUser(user)): return user
     case .error(.error(.noActiveUser)):
-        logger.debug("apiGetActiveUser sendSimpleXCmd no active user")
+        logger.debug("apiGetActiveUser no active user")
         return nil
     case .error:
         logger.debug("NotificationService: active-user lookup returned an error")

@@ -11,7 +11,7 @@ import Darwin
 import Combine
 import Network
 import OSLog
-import SimpleXChat
+import XauXatCore
 @preconcurrency import Tor
 
 @MainActor

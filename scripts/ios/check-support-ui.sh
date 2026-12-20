@@ -4,7 +4,7 @@ root=$(cd "$(dirname "$0")/../.." && pwd)
 temp=$(mktemp -d)
 trap 'rm -rf "$temp"' EXIT
 sdk=$(xcrun --sdk iphonesimulator --show-sdk-path)
-cat > "$temp/SimpleXChat.swift" <<'SWIFT'
+cat > "$temp/XauXatCore.swift" <<'SWIFT'
 import Combine
 public struct ReportReason { public var text: String { "Reason" } }
 public final class ChatModel: ObservableObject {
@@ -12,11 +12,11 @@ public final class ChatModel: ObservableObject {
     @Published public var chatRunning: Bool? = true
 }
 SWIFT
-xcrun swiftc -emit-module -module-name SimpleXChat -sdk "$sdk" -target arm64-apple-ios15.0-simulator \
-  "$temp/SimpleXChat.swift" -emit-module-path "$temp/SimpleXChat.swiftmodule"
+xcrun swiftc -emit-module -module-name XauXatCore -sdk "$sdk" -target arm64-apple-ios15.0-simulator \
+  "$temp/XauXatCore.swift" -emit-module-path "$temp/XauXatCore.swiftmodule"
 cat > "$temp/AppAdapters.swift" <<'SWIFT'
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 let xauXatDarkBackground = Color.black
 extension Color { init(_ argb: UInt32) { self = .black } }
 final class AppTheme: ObservableObject {}

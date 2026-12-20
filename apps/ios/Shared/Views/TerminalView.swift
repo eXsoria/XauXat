@@ -7,7 +7,7 @@
 //
 
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 
 private let terminalFont = Font.custom("Menlo", size: 16)
 

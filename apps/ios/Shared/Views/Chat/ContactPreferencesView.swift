@@ -7,7 +7,7 @@
 //
 
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 
 struct ContactPreferencesView: View {
     @Environment(\.dismiss) var dismiss: DismissAction

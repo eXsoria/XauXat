@@ -5,9 +5,6 @@
 "_italic_" = "\\_kurzíva_";
 
 /* No comment provided by engineer. */
-"- connect to [directory service](simplex:/contact#/?v=1-4&smp=smp%3A%2F%2Fu2dS9sG8nMNURyZwqASV4yROM28Er0luVTx5X1CsMrU%3D%40smp4.simplex.im%2FeXSPwqTkKyDO3px4fLf1wx3MvPdjdLW3%23%2F%3Fv%3D1-2%26dh%3DMCowBQYDK2VuAyEAaiv6MkMH44L2TcYrt_CsX3ZvM11WgbMEUn0hkIKTOho%253D%26srv%3Do5vmywmrnaxalvz6wi3zicyftgio6psuvyniis6gco6bp6ekl4cqj4id.onion) (BETA)!\n- delivery receipts (up to 20 members).\n- faster and more stable." = "- připojit k [adresářová služba](simplex:/contact#/?v=1-4&smp=smp%3A%2F%2Fu2dS9sG8nMNURyZwqASV4yROM28Er0luVTx5X1CsMrU%3D%40smp4.simplex.im%2FeXSPwqTkKyDO3px4fLf1wx3MvPdjdLW3%23%2F%3Fv%3D1-2%26dh%3DMCowBQYDK2VuAyEAaiv6MkMH44L2TcYrt_CsX3ZvM11WgbMEUn0hkIKTOho%253D%26srv%3Do5vmywmrnaxalvz6wi3zicyftgio6psuvyniis6gco6bp6ekl4cqj4id.onion) (BETA)!\n- doručenky (až 20 členů).\n- Rychlejší a stabilnější.";
-
-/* No comment provided by engineer. */
 "- more stable message delivery.\n- a bit better groups.\n- and more!" = "- více stabilní doručování zpráv.\n- o trochu lepší skupiny.\n- a více!";
 
 /* No comment provided by engineer. */
@@ -26,9 +23,6 @@
 "(this device v%@)" = "(toto zařízení v%@)";
 
 /* No comment provided by engineer. */
-"[Send us email](mailto:chat@simplex.chat)" = "[Pošlete nám e-mail](mailto:chat@simplex.chat)";
-
-/* No comment provided by engineer. */
 "**Create 1-time link**: to create and share a new invitation link." = "**Vytvořit jednorázový odkaz**: pro vytvoření a sdílení nové pozvánky.";
 
 /* No comment provided by engineer. */
@@ -41,16 +35,10 @@
 "**e2e encrypted** video call" = "**e2e šifrovaný** videohovor";
 
 /* No comment provided by engineer. */
-"**More private**: check new messages every 20 minutes. Only device token is shared with our push server. It doesn't see how many contacts you have, or any message metadata." = "**Soukromější**: kontrolovat nové zprávy každých 20 minut. Token zařízení je sdílen se serverem SimpleX Chat, ale ne kolik máte kontaktů nebo zpráv.";
-
-/* No comment provided by engineer. */
-"**Most private**: do not use SimpleX Chat push server. The app will check messages in background, when the system allows it, depending on how often you use the app." = "**Nejsoukromější**: nepoužívejte server oznámení SimpleX Chat, pravidelně kontrolujte zprávy na pozadí (závisí na tom, jak často aplikaci používáte).";
+"**More private**: check new messages every 20 minutes. Only device token is shared with our push server. It doesn't see how many contacts you have, or any message metadata." = "**Soukromější**: kontrolovat nové zprávy každých 20 minut. Token zařízení je sdílen se serverem XauXat, ale ne kolik máte kontaktů nebo zpráv.";
 
 /* No comment provided by engineer. */
 "**Please note**: you will NOT be able to recover or change passphrase if you lose it." = "**Upozornění**: Pokud heslo ztratíte, NEBUDETE jej moci obnovit ani změnit.";
-
-/* No comment provided by engineer. */
-"**Recommended**: device token and end-to-end encrypted notifications are sent to SimpleX Chat push server, but it does not see the message content, size or who it is from." = "**Doporučeno**: Token zařízení a oznámení se odesílají na oznamovací server SimpleX Chat, ale nikoli obsah, velikost nebo od koho jsou zprávy.";
 
 /* No comment provided by engineer. */
 "**Scan / Paste link**: to connect via a link you received." = "**Skenovat / Vložit odkaz**: pro připojení pomocí odkazu který jste obdrželi.";
@@ -247,9 +235,6 @@
 /* No comment provided by engineer. */
 "`a + b`" = "\\`a + b`";
 
-/* email text */
-"<p>Hi!</p>\n<p><a href=\"%@\">Connect to me via SimpleX Chat</a></p>" = "<p>Ahoj!</p>\n<p><a href=\"%@\"> Připojte se ke mne přes SimpleX Chat</a></p>";
-
 /* No comment provided by engineer. */
 "~strike~" = "\\~stávka~";
 
@@ -318,9 +303,6 @@ time interval */
 
 /* No comment provided by engineer. */
 "About operators" = "O operátorech";
-
-/* No comment provided by engineer. */
-"About SimpleX Chat" = "O SimpleX chat";
 
 /* No comment provided by engineer. */
 "above, then choose:" = "výše, pak vyberte:";
@@ -514,9 +496,6 @@ swipe action */
 
 /* No comment provided by engineer. */
 "Allow to send files and media." = "Povolit odesílání souborů a médii.";
-
-/* No comment provided by engineer. */
-"Allow to send SimpleX links." = "Povolit odesílání SimpleX odkazů.";
 
 /* No comment provided by engineer. */
 "Allow to send voice messages." = "Povolit odesílání hlasových zpráv.";
@@ -737,14 +716,8 @@ swipe action */
 /* No comment provided by engineer. */
 "Both you and your contact can send voice messages." = "Hlasové zprávy můžete posílat vy i váš kontakt.";
 
-/* No comment provided by engineer. */
-"Bulgarian, Finnish, Thai and Ukrainian - thanks to the users and [Weblate](https://github.com/simplex-chat/simplex-chat/tree/stable#help-translating-simplex-chat)!" = "Bulharský, finský, thajský a ukrajinský - díky uživatelům a [Weblate](https://github.com/simplex-chat/simplex-chat/tree/stable#help-translating-simplex-chat)!";
-
 /* chat link info line */
 "Business address" = "Obchodní adresa";
-
-/* No comment provided by engineer. */
-"By chat profile (default) or [by connection](https://simplex.chat/blog/20230204-simplex-chat-v4-5-user-chat-profiles.html#transport-isolation) (BETA)." = "Podle profilu chatu (výchozí) nebo [podle připojení](https://simplex.chat/blog/20230204-simplex-chat-v4-5-user-chat-profiles.html#transport-isolation) (BETA).";
 
 /* No comment provided by engineer. */
 "Call already ended!" = "Hovor již skončil!";
@@ -957,9 +930,6 @@ server test step */
 /* No comment provided by engineer. */
 "Connect automatically" = "Připojit automaticky";
 
-/* No comment provided by engineer. */
-"connect to SimpleX Chat developers." = "připojit se k vývojářům SimpleX Chat.";
-
 /* new chat sheet title */
 "Connect to yourself?\nThis is your own one-time link!" = "Připojit se k sobě?\nToto je váš vlastní jednorázový odkaz!";
 
@@ -1072,16 +1042,10 @@ server test step */
 "Create link" = "Vytvořit odkaz";
 
 /* No comment provided by engineer. */
-"Create new profile in [desktop app](https://simplex.chat/downloads/). 💻" = "Vytvořit nový profil v [desktop app](https://simplex.chat/downloads/). 💻";
-
-/* No comment provided by engineer. */
 "Create profile" = "Vytvořte si profil";
 
 /* server test step */
 "Create queue" = "Vytvořit frontu";
-
-/* No comment provided by engineer. */
-"Create SimpleX address" = "Vytvořit SimpleX adresu";
 
 /* No comment provided by engineer. */
 "Create your profile" = "Vytvořte si profil";
@@ -1303,12 +1267,6 @@ alert button */
 "Device" = "Zařízení";
 
 /* No comment provided by engineer. */
-"Device authentication is disabled. Turning off SimpleX Lock." = "Ověřování zařízení je zakázáno. Vypnutí zámku SimpleX Lock.";
-
-/* No comment provided by engineer. */
-"Device authentication is not enabled. You can turn on SimpleX Lock via Settings, once you enable device authentication." = "Ověřování zařízení není povoleno. Jakmile povolíte ověřování zařízení, můžete zámek SimpleX Lock zapnout prostřednictvím Nastavení.";
-
-/* No comment provided by engineer. */
 "different migration in the app/database: %@ / %@" = "různé migrace v aplikaci/databázi: %@ / %@";
 
 /* No comment provided by engineer. */
@@ -1328,9 +1286,6 @@ alert button */
 
 /* No comment provided by engineer. */
 "Disable for all" = "Vypnout pro všechny";
-
-/* authentication reason */
-"Disable SimpleX Lock" = "Vypnutí zámku SimpleX";
 
 /* No comment provided by engineer. */
 "disabled" = "vypnut";
@@ -1361,9 +1316,6 @@ alert button */
 
 /* No comment provided by engineer. */
 "Do it later" = "Udělat později";
-
-/* No comment provided by engineer. */
-"Do NOT use SimpleX for emergency calls." = "NEpoužívejte SimpleX pro tísňová volání.";
 
 /* No comment provided by engineer. */
 "Don't create address" = "Nevytvářet adresu";
@@ -1424,9 +1376,6 @@ alert button */
 
 /* set passcode view */
 "Enable self-destruct passcode" = "Povolit sebedestrukční heslo";
-
-/* authentication reason */
-"Enable SimpleX Lock" = "Zapnutí zámku SimpleX";
 
 /* No comment provided by engineer. */
 "Enable TCP keep-alive" = "Povolit TCP keep-alive";
@@ -1868,9 +1817,6 @@ server test error */
 "hours" = "hodin";
 
 /* No comment provided by engineer. */
-"How SimpleX works" = "Jak SimpleX funguje";
-
-/* No comment provided by engineer. */
 "How to" = "Jak";
 
 /* No comment provided by engineer. */
@@ -1968,9 +1914,6 @@ server test error */
 
 /* No comment provided by engineer. */
 "Initial role" = "Počáteční role";
-
-/* No comment provided by engineer. */
-"Install SimpleX Chat for terminal" = "Nainstalujte SimpleX Chat pro terminál";
 
 /* No comment provided by engineer. */
 "Instant" = "Okamžitě";
@@ -2104,9 +2047,6 @@ server test error */
 /* rcv group event chat item */
 "left" = "opustil";
 
-/* email subject */
-"Let's talk in SimpleX Chat" = "Promluvme si v SimpleX Chatu";
-
 /* No comment provided by engineer. */
 "Light" = "Světlo";
 
@@ -2226,9 +2166,6 @@ server test error */
 
 /* No comment provided by engineer. */
 "Migration error:" = "Chyba přenášení:";
-
-/* No comment provided by engineer. */
-"Migration failed. Tap **Skip** below to continue using the current database. Please report the issue to the app developers via chat or email [chat@simplex.chat](mailto:chat@simplex.chat)." = "Migrace se nezdařila. Klepnutím na **Přeskočit** níže pokračujte v používání aktuální databáze. Nahlaste prosím problém vývojářům aplikace prostřednictvím chatu nebo e-mailu [chat@simplex.chat](mailto:chat@simplex.chat).";
 
 /* No comment provided by engineer. */
 "Migration is completed" = "Přenesení dokončeno";
@@ -3019,42 +2956,6 @@ chat item action */
 "Show:" = "Zobrazit:";
 
 /* No comment provided by engineer. */
-"SimpleX address" = "Adresa SimpleX";
-
-/* No comment provided by engineer. */
-"SimpleX Address" = "SimpleX Adresa";
-
-/* No comment provided by engineer. */
-"SimpleX Chat security was audited by Trail of Bits." = "Zabezpečení SimpleX chatu bylo auditováno společností Trail of Bits.";
-
-/* simplex link type */
-"SimpleX contact address" = "SimpleX kontaktní adresa";
-
-/* notification */
-"SimpleX encrypted message or connection event" = "SimpleX šifrovaná zpráva nebo událost připojení";
-
-/* simplex link type */
-"SimpleX group link" = "Skupinový odkaz SimpleX";
-
-/* chat feature */
-"SimpleX links" = "Odkazy na SimpleX";
-
-/* No comment provided by engineer. */
-"SimpleX Lock" = "Zámek SimpleX";
-
-/* No comment provided by engineer. */
-"SimpleX Lock mode" = "SimpleX zámek";
-
-/* No comment provided by engineer. */
-"SimpleX Lock not enabled!" = "Zámek SimpleX není povolen!";
-
-/* No comment provided by engineer. */
-"SimpleX Lock turned on" = "Zapnutý zámek SimpleX Lock";
-
-/* simplex link type */
-"SimpleX one-time invitation" = "Jednorázová pozvánka SimpleX";
-
-/* No comment provided by engineer. */
 "Simplified incognito mode" = "Zjednodušený inkognito režim";
 
 /* No comment provided by engineer. */
@@ -3108,9 +3009,6 @@ chat item action */
 /* alert title */
 "Stop sharing address?" = "Přestat sdílet adresu?";
 
-/* authentication reason */
-"Stop SimpleX" = "Zastavit SimpleX";
-
 /* No comment provided by engineer. */
 "strike" = "stávka";
 
@@ -3162,12 +3060,6 @@ server test failure */
 
 /* alert title */
 "Tests failed!" = "Testy selhaly!";
-
-/* No comment provided by engineer. */
-"Thank you for installing SimpleX Chat!" = "Děkujeme, že jste si nainstalovali SimpleX Chat!";
-
-/* No comment provided by engineer. */
-"Thanks to the users – [contribute via Weblate](https://github.com/simplex-chat/simplex-chat/tree/stable#help-translating-simplex-chat)!" = "Díky uživatelům - [přispějte přes Weblate](https://github.com/simplex-chat/simplex-chat/tree/stable#help-translating-simplex-chat)!";
 
 /* No comment provided by engineer. */
 "Thanks to the users – contribute via Weblate!" = "Díky uživatelům - přispívejte prostřednictvím Weblate!";
@@ -3264,12 +3156,6 @@ server test failure */
 
 /* No comment provided by engineer. */
 "To protect timezone, image/voice files use UTC." = "K ochraně časového pásma používají obrazové/hlasové soubory UTC.";
-
-/* No comment provided by engineer. */
-"To protect your information, turn on SimpleX Lock.\nYou will be prompted to complete authentication before this feature is enabled." = "Chcete-li chránit své informace, zapněte zámek SimpleX Lock.\nPřed zapnutím této funkce budete vyzváni k dokončení ověření.";
-
-/* No comment provided by engineer. */
-"To protect your privacy, SimpleX uses separate IDs for each of your contacts." = "Pro ochranu soukromí namísto ID uživatelů používaných všemi ostatními platformami má SimpleX identifikátory pro fronty zpráv, oddělené pro každý z vašich kontaktů.";
 
 /* No comment provided by engineer. */
 "To record voice message please grant permission to use Microphone." = "Chcete-li nahrávat hlasové zprávy, udělte povolení k použití mikrofonu.";
@@ -3382,12 +3268,6 @@ server test failure */
 
 /* No comment provided by engineer. */
 "Use server" = "Použít server";
-
-/* No comment provided by engineer. */
-"Use SimpleX Chat servers?" = "Používat servery SimpleX Chat?";
-
-/* No comment provided by engineer. */
-"Using SimpleX Chat servers." = "Používat servery SimpleX Chat.";
 
 /* No comment provided by engineer. */
 "Verify connection security" = "Ověření zabezpečení připojení";
@@ -3543,9 +3423,6 @@ server test failure */
 "You can start chat via app Settings / Database or by restarting the app" = "Chat můžete zahájit prostřednictvím aplikace Nastavení / Databáze nebo restartováním aplikace";
 
 /* No comment provided by engineer. */
-"You can turn on SimpleX Lock via Settings." = "Zámek SimpleX můžete zapnout v Nastavení.";
-
-/* No comment provided by engineer. */
 "You can use markdown to format messages:" = "K formátování zpráv můžete použít markdown:";
 
 /* alert title */
@@ -3681,9 +3558,6 @@ server test failure */
 "Your profile is stored on your device and only shared with your contacts." = "Profil je sdílen pouze s vašimi kontakty.";
 
 /* No comment provided by engineer. */
-"Your profile is stored on your device and shared only with your contacts. SimpleX servers cannot see your profile." = "Váš profil je uložen ve vašem zařízení a sdílen pouze s vašimi kontakty. Servery SimpleX nevidí váš profil.";
-
-/* No comment provided by engineer. */
 "Your random profile" = "Váš náhodný profil";
 
 /* No comment provided by engineer. */
@@ -3691,9 +3565,6 @@ server test failure */
 
 /* No comment provided by engineer. */
 "Your settings" = "Vaše nastavení";
-
-/* No comment provided by engineer. */
-"Your SimpleX address" = "Vaše SimpleX adresa";
 
 /* XauXat */
 "Vault" = "Trezor";
@@ -4848,7 +4719,6 @@ server test failure */
 "Included in this build" = "Zahrnuto v této sestavě";
 "Incorrect passcode. %d attempts remaining." = "Nesprávné heslo. Zbývá %d pokusů.";
 "Incorrect vault PIN. Attempts left: %d" = "Nesprávný PIN kód úschovny. Zbývající pokusy: %d";
-"Install the command-line client" = "Instalace klienta příkazového řádku";
 "Instant and Periodic require your agreement to the privacy notice and permission from iOS. With Off, open XauXat to check for messages. You can change this later in Settings." = "Okamžité a periodické aktualizace vyžadují souhlas s oznámením o ochraně osobních údajů a povolení od systému iOS. Při vypnutém režimu otevřete XauXat a zkontrolujte zprávy. To můžete později změnit v Nastavení.";
 "Intermediate message relay" = "Relé pro přenos zpráv";
 "Invalid" = "Invalid";
@@ -4898,7 +4768,6 @@ server test failure */
 "Messages unavailable" = "Zprávy nejsou k dispozici";
 "Messages: allowed" = "Zprávy: povoleno";
 "Messages: blocked" = "Zprávy: blokované";
-"Messaging core" = "Messaging core";
 "Migration failed. Tap **Skip** below to continue using the current database. Please report the issue through TestFlight beta feedback." = "Migrace selhala. Chcete-li pokračovat v používání aktuální databáze, klepněte níže na možnost **Skip**. Problém nahlaste prostřednictvím zpětné vazby betaverze TestFlight.";
 "Monthly plan" = "Měsíční plán";
 "More privacy" = "Více soukromí";
@@ -5105,7 +4974,6 @@ server test failure */
 "Share to XauXat" = "Sdílet do XauXatu";
 "Share with XauXat contacts" = "Sdílet s XauXat kontakty";
 "Share your XauXat address on social media." = "Podělte se o své XauXat adresu na sociálních médiích.";
-"Short SimpleX address" = "Krátká SimpleX adresa";
 "Short description" = "Stručný popis produktu";
 "Show" = "Show";
 "Show encryption" = "Zobrazit šifrování";
@@ -5116,7 +4984,6 @@ server test failure */
 "Sign messages" = "Sign zprávy";
 "Signature missing" = "Chybí podpis";
 "Signing proves you authored this message and can't be denied later." = "Podepsání dokazuje, že jste autor této zprávy a nemůže být později popřeno.";
-"SimpleX public names (BETA)" = "Veřejné názvy SimpleX (BETA)";
 "Six digit PIN" = "Šestimístný PIN";
 "Slide to cancel" = "Posuňte pro zrušení";
 "Some file(s) were not exported:" = "Některé soubory nebyly exportovány:";
@@ -5167,7 +5034,7 @@ server test failure */
 "The invite remains valid until it is used or revoked." = "Pozvánka zůstává platná, dokud není použita nebo odvolána.";
 "The invite will stop working. All existing group members remain connected." = "Pozvánka přestane fungovat. Všichni existující členové skupiny zůstanou připojeni.";
 "The local pack could not be opened. Nothing was sent." = "Místní balíček nelze otevřít. Nic nebylo odesláno.";
-"The messaging core accepts only the first valid use. XauXat then sends that contact an invitation to this group." = "Jádro zpráv přijímá pouze první platné použití. XauXat pak tomuto kontaktu odešle pozvánku do této skupiny.";
+"Only the first person to use this link receives an invitation to the group." = "Pozvánku do skupiny dostane pouze první člověk, který tento odkaz použije.";
 "The messaging relay can see your IP address during this test call." = "Přenos zpráv může vidět vaši IP adresu během tohoto testovacího hovoru.";
 "The microphone did not capture the full recording. Check your audio input and record again." = "Mikrofon nezachytil celou nahrávku. Zkontrolujte zvukový vstup a nahrávejte znovu.";
 "The notification mode was not changed. Allow notifications in iOS Settings, then try again in XauXat." = "Režim oznámení nebyl změněn. Povolte oznámení v nastavení iOS a zkuste to znovu v XauXat.";
@@ -5338,7 +5205,6 @@ server test failure */
 "You are already joining the group!\nRepeat join request?" = "Již se připojujete ke skupině!\nOpakovat žádost o připojení?";
 "You can enable notifications later in XauXat Settings after allowing them in iOS Settings." = "Oznámení můžete povolit později v Nastavení XauXat po jejich povolení v Nastavení iOS.";
 "You can make it visible to your XauXat contacts via Settings." = "Můžete ji učinit viditelné pro vaše XauXat kontakty prostřednictvím Nastavení.";
-"You can now invest in SimpleX Chat! 🚀" = "Nyní můžete investovat do SimpleX Chat! 🚀";
 "You can share a link or a QR code - anybody will be able to join the channel." = "Můžete sdílet odkaz nebo QR kód - kdokoliv bude moci připojit se ke kanálu.";
 "You can share the QR image privately or show it in a video call. To read a saved image, choose it from the photo library on the QR scanner screen." = "Obrázek QR můžete sdílet soukromě nebo jej zobrazit ve videohovoru. Chcete-li číst uložený obrázek, vyberte jej z knihovny fotografií na obrazovce skeneru QR.";
 "You can turn notifications off again at any time. XauXat will then remove its registered push token." = "Oznámení můžete kdykoli znovu vypnout. XauXat poté odebere svůj registrovaný push token.";

@@ -8,7 +8,7 @@
 // Spec: spec/client/chat-view.md
 
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 
 struct CICallItemView: View {
     @EnvironmentObject var m: ChatModel

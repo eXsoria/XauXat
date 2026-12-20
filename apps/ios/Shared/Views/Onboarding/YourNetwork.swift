@@ -7,7 +7,7 @@
 //
 
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 
 private enum YourNetworkSheet: Identifiable {
     case configureOperators
@@ -119,7 +119,7 @@ struct YourNetworkView: View {
                 Text("Setup routers")
                     .fontWeight(.medium)
                 ForEach(serverOperators.reversed()) { op in
-                    Image(op.logo(colorScheme))
+                    op.logo(colorScheme)
                         .resizable()
                         .scaledToFit()
                         .frame(width: 22, height: 22)

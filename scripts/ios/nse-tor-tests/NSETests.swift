@@ -1,7 +1,7 @@
 import Foundation
 import Network
 import OSLog
-import SimpleXChat
+import XauXatCore
 import Tor
 
 // NotificationService.swift owns this in the extension target.

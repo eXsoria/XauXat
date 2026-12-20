@@ -7,7 +7,7 @@
 //
 
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 
 enum XauXatPhotoSendMode: String, CaseIterable, Identifiable {
     case normal

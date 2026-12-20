@@ -7,7 +7,7 @@
 //
 
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 
 let MENTION_START: Character = "@"
 let QUOTE: Character = "'"

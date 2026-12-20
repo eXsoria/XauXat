@@ -4,8 +4,8 @@ import CryptoKit
 import ImageIO
 import UniformTypeIdentifiers
 import AVFoundation
-#if canImport(SimpleXChat)
-import SimpleXChat
+#if canImport(XauXatCore)
+import XauXatCore
 #endif
 
 enum XauXatExpressionKind: String, Codable, CaseIterable {
@@ -73,7 +73,7 @@ final class XauXatExpressionLibrary: ObservableObject {
         }
     }
 
-#if canImport(SimpleXChat)
+#if canImport(XauXatCore)
     static func forProfile(_ userID: Int64) throws -> XauXatExpressionLibrary {
         let directory = getAppFilesDirectory().appendingPathComponent("expressions-\(userID)", isDirectory: true)
         let exists = FileManager.default.fileExists(atPath: directory.appendingPathComponent("pack.sealed").path)

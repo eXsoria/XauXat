@@ -41,9 +41,7 @@
 "Unknown database error: %@" = "Неизвестна грешка в базата данни: %@";
 "Wrong database passphrase" = "Грешна парола за базата данни";
 "Open the app to downgrade the database." = "Отворете приложението за връщане на предишната версия на базата данни.";
-"Please create a profile in the SimpleX app" = "Създайте профил в XauXat.";
 "Database upgrade required" = "Нужно е обновяване на базата данни";
-"You can allow sharing in Your privacy / SimpleX Lock settings." = "Можете да разрешите споделянето в настройките за заключване на приложението.";
 "Sending a message takes longer than expected." = "Изпращането отнема повече време от очакваното.";
 "Database downgrade required" = "Нужно е връщане на предишната версия на базата данни";
 "Open the app to upgrade the database." = "Отворете приложението за обновяване на базата данни.";

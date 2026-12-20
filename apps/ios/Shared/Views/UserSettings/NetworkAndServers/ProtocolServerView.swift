@@ -8,7 +8,7 @@
 // Spec: spec/architecture.md
 
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 
 struct ProtocolServerView: View {
     @Environment(\.dismiss) var dismiss: DismissAction
@@ -77,7 +77,7 @@ struct ProtocolServerView: View {
         return VStack {
             XauXatSettingsList {
                 Section(header: Text("Preset server address").foregroundColor(theme.colors.secondary)) {
-                    Text(serverToEdit.server)
+                    Text(verbatim: serverHostname(serverToEdit.server))
                         .textSelection(.enabled)
                 }
                 useServerSection(true)

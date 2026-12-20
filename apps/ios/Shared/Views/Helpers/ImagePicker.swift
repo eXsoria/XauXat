@@ -9,7 +9,7 @@
 import SwiftUI
 import PhotosUI
 import SwiftyGif
-import SimpleXChat
+import XauXatCore
 
 // The system picker grants access only to the image selected by the user.
 // It does not ask for camera access or read the rest of the photo library.

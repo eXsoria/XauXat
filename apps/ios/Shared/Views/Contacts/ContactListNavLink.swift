@@ -7,7 +7,7 @@
 //
 
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 
 struct ContactListNavLink: View {
     @EnvironmentObject var theme: AppTheme

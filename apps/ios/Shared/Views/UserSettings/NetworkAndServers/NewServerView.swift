@@ -8,7 +8,7 @@
 // Spec: spec/architecture.md
 
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 
 struct NewServerView: View {
     @Environment(\.dismiss) var dismiss: DismissAction
@@ -133,7 +133,7 @@ func addServer(
             if let op = matchingOperator {
                 showAlert(
                     NSLocalizedString("Operator server", comment: "alert title"),
-                    message: String.localizedStringWithFormat(NSLocalizedString("Server added to operator %@.", comment: "alert message"), op.tradeName)
+                    message: String.localizedStringWithFormat(NSLocalizedString("Server added to operator %@.", comment: "alert message"), op.displayName)
                 )
             }
         } else { // Shouldn't happen

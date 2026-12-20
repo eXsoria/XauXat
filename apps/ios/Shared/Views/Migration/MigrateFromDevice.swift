@@ -8,7 +8,7 @@
 // Spec: spec/database.md
 
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 
 private enum MigrationFromState: Equatable {
     case chatStopInProgress
@@ -392,23 +392,12 @@ struct MigrateFromDevice: View {
     }
 
     private func shareLinkView(_ link: String) -> some View {
-        HStack {
-            linkTextView(link)
-            Button {
-                showShareSheet(items: [link])
-            } label: {
-                Image(systemName: "square.and.arrow.up")
-                    .padding(.top, -7)
-            }
+        Button {
+            showShareSheet(items: [link])
+        } label: {
+            Label("Share link", systemImage: "square.and.arrow.up")
         }
         .frame(maxWidth: .infinity)
-    }
-
-    private func linkTextView(_ link: String) -> some View {
-        Text(link)
-            .lineLimit(1)
-            .font(.caption)
-            .truncationMode(.middle)
     }
 
     static func largeProgressView(_ value: Float, _ title: String, _ description: LocalizedStringKey, _ primaryColor: Color) -> some View {

@@ -7,7 +7,7 @@
 //
 
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 import ElegantEmojiPicker
 
 struct TagEditorNavParams {

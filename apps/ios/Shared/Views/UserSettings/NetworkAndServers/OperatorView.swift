@@ -8,7 +8,7 @@
 // Spec: spec/architecture.md
 
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 import Ink
 
 struct OperatorView: View {
@@ -89,7 +89,7 @@ struct OperatorView: View {
                                         serverWarnings: $serverWarnings,
                                         relay: relay,
                                         duplicateRelayAddresses: duplicateRelayAddresses,
-                                        backLabel: "\(userServers[operatorIndex].operator_.tradeName) servers",
+                                        backLabel: "\(userServers[operatorIndex].operator_.displayName) servers",
                                         selectedServer: $selectedServer
                                     )
                                 } else { EmptyView() }
@@ -137,7 +137,7 @@ struct OperatorView: View {
                                         duplicateHosts: duplicateHosts,
                                         server: srv,
                                         serverProtocol: .smp,
-                                        backLabel: "\(userServers[operatorIndex].operator_.tradeName) servers",
+                                        backLabel: "\(userServers[operatorIndex].operator_.displayName) servers",
                                         selectedServer: $selectedServer
                                     )
                                 } else {
@@ -169,7 +169,7 @@ struct OperatorView: View {
                                         duplicateHosts: duplicateHosts,
                                         server: srv,
                                         serverProtocol: .smp,
-                                        backLabel: "\(userServers[operatorIndex].operator_.tradeName) servers",
+                                        backLabel: "\(userServers[operatorIndex].operator_.displayName) servers",
                                         selectedServer: $selectedServer
                                     )
                                 } else {
@@ -214,7 +214,7 @@ struct OperatorView: View {
                                         duplicateHosts: duplicateHosts,
                                         server: srv,
                                         serverProtocol: .xftp,
-                                        backLabel: "\(userServers[operatorIndex].operator_.tradeName) servers",
+                                        backLabel: "\(userServers[operatorIndex].operator_.displayName) servers",
                                         selectedServer: $selectedServer
                                     )
                                 } else {
@@ -246,7 +246,7 @@ struct OperatorView: View {
                                         duplicateHosts: duplicateHosts,
                                         server: srv,
                                         serverProtocol: .xftp,
-                                        backLabel: "\(userServers[operatorIndex].operator_.tradeName) servers",
+                                        backLabel: "\(userServers[operatorIndex].operator_.displayName) servers",
                                         selectedServer: $selectedServer
                                     )
                                 } else {
@@ -301,9 +301,7 @@ struct OperatorView: View {
                 .modifier(ThemedBackground(grouped: true))
                 .navigationBarTitleDisplayMode(.inline)
         } label: {
-            Image(userServers[operatorIndex].operator_.largeLogo(colorScheme))
-                .resizable()
-                .scaledToFit()
+            userServers[operatorIndex].operator_.banner(colorScheme)
                 .grayscale(userServers[operatorIndex].operator_.enabled ? 0.0 : 1.0)
                 .frame(height: 40)
         }
@@ -359,23 +357,19 @@ struct OperatorInfoView: View {
             XauXatSettingsList {
                 Section {
                     VStack(alignment: .leading) {
-                        Image(serverOperator.largeLogo(colorScheme))
-                            .resizable()
-                            .scaledToFit()
+                        serverOperator.banner(colorScheme)
                             .frame(height: 48)
                         if let legalName = serverOperator.legalName {
                             Text(legalName)
                         }
                     }
                 }
-                Section {
-                    VStack(alignment: .leading, spacing: 12) {
+                if let website = serverOperator.info.website {
+                    Section {
                         ForEach(serverOperator.info.description, id: \.self) { d in
                             Text(d)
                         }
-                    }
-                    ExternalLink(destination: serverOperator.info.website) {
-                        Text(serverOperator.info.website.absoluteString)
+                        ExternalLink("Learn more", destination: website)
                     }
                 }
                 if let selfhost = serverOperator.info.selfhost {
@@ -447,7 +441,7 @@ struct ConditionsTextView: View {
         VStack(alignment: .leading, spacing: 20) {
             Text("Current conditions text couldn't be loaded, you can review conditions via this link:")
             ExternalLink(destination: URL(string: conditionsLink)!) {
-                Text(conditionsLink)
+                Text("Conditions of use")
                     .multilineTextAlignment(.leading)
             }
         }
@@ -529,7 +523,7 @@ struct SingleOperatorUsageConditionsView: View {
 
     private func viewHeader() -> some View {
         HStack {
-            Text("Use \(userServers[operatorIndex].operator_.tradeName)").font(.largeTitle).bold()
+            Text("Use \(userServers[operatorIndex].operator_.displayName)").font(.largeTitle).bold()
             Spacer()
             conditionsLinkButton()
         }

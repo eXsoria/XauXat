@@ -9,7 +9,7 @@
 
 import SwiftUI
 import CoreImage.CIFilterBuiltins
-import SimpleXChat
+import XauXatCore
 
 enum XauXatQRCodeImageError: LocalizedError {
     case unreadableImage

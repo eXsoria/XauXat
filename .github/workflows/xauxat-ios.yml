@@ -164,6 +164,7 @@ jobs:
       - run: swiftc -swift-version 5 -typecheck scripts/ios/verify-onboarding-screenshot.swift
       - run: bash scripts/ios/test-onboarding-notifications.sh
       - run: bash scripts/ios/test-notification-reconciliation.sh
+      - run: python3 scripts/ios/test-relay-display.py
       - run: python3 scripts/ios/test-group-posting.py
       - run: python3 scripts/ios/test-vault-file-alerts.py
       - run: bash scripts/ios/test-device-architectures.sh
@@ -406,17 +407,17 @@ jobs:
 
       - name: Verify arm64 app and embedded Tor
         run: |
-          app_path="$RUNNER_TEMP/XauXatDerivedData/Build/Products/Release-iphoneos/SimpleX.app"
+          app_path="$RUNNER_TEMP/XauXatDerivedData/Build/Products/Release-iphoneos/XauXat.app"
           test -d "$app_path"
-          test -f "$app_path/SimpleX"
+          test -f "$app_path/XauXat"
           test -f "$app_path/Frameworks/Tor.framework/Tor"
-          file "$app_path/SimpleX" | grep -q 'arm64'
+          file "$app_path/XauXat" | grep -q 'arm64'
           file "$app_path/Frameworks/Tor.framework/Tor" | grep -q 'arm64'
           bash scripts/ios/verify-device-architectures.sh "$app_path"
           test "$(plutil -extract CFBundleDisplayName raw "$app_path/Info.plist")" = "XauXat"
-          xcrun vtool -show-build "$app_path/SimpleX" | grep -q 'platform IOS'
+          xcrun vtool -show-build "$app_path/XauXat" | grep -q 'platform IOS'
           xcrun vtool -show-build "$app_path/Frameworks/Tor.framework/Tor" | grep -q 'platform IOS'
-          otool -L "$app_path/SimpleX" | grep -q '@rpath/Tor.framework/Tor'
+          otool -L "$app_path/XauXat" | grep -q '@rpath/Tor.framework/Tor'
           ./scripts/ios/verify-xauxat-identifiers.sh "$app_path" production
           bash scripts/ios/verify-stealth-resources.sh "$app_path"
           python3 scripts/ios/verify-first-party-privacy.py "$app_path"
@@ -519,8 +520,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          app_path="$RUNNER_TEMP/XauXatSimulatorDerivedData/Build/Products/Debug-iphonesimulator/SimpleX.app"
-          app_binary="$app_path/SimpleX"
+          app_path="$RUNNER_TEMP/XauXatSimulatorDerivedData/Build/Products/Debug-iphonesimulator/XauXat.app"
+          app_binary="$app_path/XauXat"
           tor_binary="$app_path/Frameworks/Tor.framework/Tor"
           test -d "$app_path"
           test "$(plutil -extract CFBundleDisplayName raw "$app_path/Info.plist")" = "XauXat"
@@ -541,7 +542,7 @@ jobs:
           done
           xcrun simctl io '${{ steps.simulator.outputs.udid }}' screenshot "$RUNNER_TEMP/XauXat-Simulator.png"
           xcrun simctl spawn '${{ steps.simulator.outputs.udid }}' log show --last 3m --style compact \
-            --predicate 'process == "SimpleX" AND eventMessage CONTAINS "XauXat startup:"' \
+            --predicate 'process == "XauXat" AND eventMessage CONTAINS "XauXat startup:"' \
             > "$RUNNER_TEMP/XauXat-Startup.log"
           cat "$RUNNER_TEMP/XauXat-Startup.log"
           swift -swift-version 5 scripts/ios/verify-onboarding-screenshot.swift "$RUNNER_TEMP/XauXat-Simulator.png"
@@ -552,7 +553,7 @@ jobs:
         with:
           name: XauXat-iOS-Simulator-arm64-${{ github.sha }}
           path: |
-            ${{ runner.temp }}/XauXatSimulatorDerivedData/Build/Products/Debug-iphonesimulator/SimpleX.app
+            ${{ runner.temp }}/XauXatSimulatorDerivedData/Build/Products/Debug-iphonesimulator/XauXat.app
             ${{ runner.temp }}/XauXat-Simulator.png
             ${{ runner.temp }}/XauXat-Startup.log
           if-no-files-found: error

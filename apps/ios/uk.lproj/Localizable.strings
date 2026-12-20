@@ -5,9 +5,6 @@
 "_italic_" = "\\_курсив_";
 
 /* No comment provided by engineer. */
-"- connect to [directory service](simplex:/contact#/?v=1-4&smp=smp%3A%2F%2Fu2dS9sG8nMNURyZwqASV4yROM28Er0luVTx5X1CsMrU%3D%40smp4.simplex.im%2FeXSPwqTkKyDO3px4fLf1wx3MvPdjdLW3%23%2F%3Fv%3D1-2%26dh%3DMCowBQYDK2VuAyEAaiv6MkMH44L2TcYrt_CsX3ZvM11WgbMEUn0hkIKTOho%253D%26srv%3Do5vmywmrnaxalvz6wi3zicyftgio6psuvyniis6gco6bp6ekl4cqj4id.onion) (BETA)!\n- delivery receipts (up to 20 members).\n- faster and more stable." = "- підключитися до [сервера каталогів](simplex:/contact#/?v=1-4&smp=smp%3A%2F%2Fu2dS9sG8nMNURyZwqASV4yROM28Er0luVTx5X1CsMrU%3D%40smp4.simplex.im%2FeXSPwqTkKyDO3px4fLf1wx3MvPdjdLW3%23%2F%3Fv%3D1-2%26dh%3DMCowBQYDK2VuAyEAaiv6MkMH44L2TcYrt_CsX3ZvM11WgbMEUn0hkIKTOho%253D%26srv%3Do5vmywmrnaxalvz6wi3zicyftgio6psuvyniis6gco6bp6ekl4cqj4id.onion) (БЕТА)!\n- підтвердження доставлення (до 20 учасників).\n- швидше і стабільніше.";
-
-/* No comment provided by engineer. */
 "- more stable message delivery.\n- a bit better groups.\n- and more!" = "- стабільніша доставка повідомлень.\n- трохи кращі групи.\n- і багато іншого!";
 
 /* No comment provided by engineer. */
@@ -32,9 +29,6 @@
 "(this device v%@)" = "(цей пристрій v%@)";
 
 /* No comment provided by engineer. */
-"[Send us email](mailto:chat@simplex.chat)" = "[Напишіть нам електронною поштою](mailto:chat@simplex.chat)";
-
-/* No comment provided by engineer. */
 "**Create 1-time link**: to create and share a new invitation link." = "**Додати контакт**: створити нове посилання-запрошення.";
 
 /* No comment provided by engineer. */
@@ -47,19 +41,13 @@
 "**e2e encrypted** video call" = "**e2e encrypted** відеодзвінок";
 
 /* No comment provided by engineer. */
-"**More private**: check new messages every 20 minutes. Only device token is shared with our push server. It doesn't see how many contacts you have, or any message metadata." = "**Більш приватний**: перевіряти нові повідомлення кожні 20 хвилин. Серверу SimpleX Chat передається токен пристрою, але не кількість контактів або повідомлень, які ви маєте.";
-
-/* No comment provided by engineer. */
-"**Most private**: do not use SimpleX Chat push server. The app will check messages in background, when the system allows it, depending on how often you use the app." = "**Найбільш приватний**: не використовуйте сервер сповіщень SimpleX Chat, періодично перевіряйте повідомлення у фоновому режимі (залежить від того, як часто ви користуєтесь додатком).";
+"**More private**: check new messages every 20 minutes. Only device token is shared with our push server. It doesn't see how many contacts you have, or any message metadata." = "**Більш приватний**: перевіряти нові повідомлення кожні 20 хвилин. Серверу XauXat передається токен пристрою, але не кількість контактів або повідомлень, які ви маєте.";
 
 /* No comment provided by engineer. */
 "**Please note**: using the same database on two devices will break the decryption of messages from your connections, as a security protection." = "**Зверніть увагу**: використання однієї і тієї ж бази даних на двох пристроях порушить розшифровку повідомлень з ваших з'єднань, як захист безпеки.";
 
 /* No comment provided by engineer. */
 "**Please note**: you will NOT be able to recover or change passphrase if you lose it." = "**Зверніть увагу: ви НЕ зможете відновити або змінити пароль, якщо втратите його.";
-
-/* No comment provided by engineer. */
-"**Recommended**: device token and end-to-end encrypted notifications are sent to SimpleX Chat push server, but it does not see the message content, size or who it is from." = "**Рекомендується**: токен пристрою та сповіщення надсилаються на сервер сповіщень SimpleX Chat, але не вміст повідомлення, його розмір або від кого воно надійшло.";
 
 /* No comment provided by engineer. */
 "**Scan / Paste link**: to connect via a link you received." = "**Відсканувати / Вставити посилання**: підключитися за отриманим посиланням.";
@@ -118,9 +106,6 @@
 /* No comment provided by engineer. */
 "%@ downloaded" = "%@ встановлено";
 
-/* badge alert */
-"%@ invested in SimpleX Chat crowdfunding." = "%@ інвестував в SimpleX Chat краудфандінг.";
-
 /* notification title */
 "%@ is connected!" = "%@ підключено!";
 
@@ -135,9 +120,6 @@
 
 /* No comment provided by engineer. */
 "%@ servers" = "%@ сервери";
-
-/* badge alert */
-"%@ supports SimpleX Chat." = "%@ підтримує SimpleX Chat.";
 
 /* No comment provided by engineer. */
 "%@ uploaded" = "%@ завантажено";
@@ -156,9 +138,6 @@
 
 /* copied message info */
 "%@:" = "%@:";
-
-/* badge alert */
-"%1$@ supported SimpleX Chat. The badge expired on %2$@." = "%1$@ підтримував SimpleX Chat. Термін дії значка вичерпався %2$@.";
 
 /* time interval */
 "%d days" = "%d днів";
@@ -315,9 +294,6 @@ channel relay bar */
 /* No comment provided by engineer. */
 "`a + b`" = "\\`a + b`";
 
-/* email text */
-"<p>Hi!</p>\n<p><a href=\"%@\">Connect to me via SimpleX Chat</a></p>" = "<p>Привіт!</p>\n<p><a href=\"%@\">Зв'яжіться зі мною через SimpleX Chat</a></p>";
-
 /* No comment provided by engineer. */
 "~strike~" = "\\~закреслити~";
 
@@ -394,9 +370,6 @@ time interval */
 "About operators" = "Про операторів";
 
 /* No comment provided by engineer. */
-"About SimpleX Chat" = "Про чат SimpleX";
-
-/* No comment provided by engineer. */
 "above, then choose:" = "вище, а потім обирайте:";
 
 /* No comment provided by engineer. */
@@ -462,9 +435,6 @@ swipe action */
 
 /* No comment provided by engineer. */
 "Add" = "Додати";
-
-/* No comment provided by engineer. */
-"Add address to your profile, so that your SimpleX contacts can share it with other people. Profile update will be sent to your SimpleX contacts." = "Додайте адресу до свого профілю, щоб ваші контакти в SimpleX могли поділитися нею з іншими людьми. Інформація про оновлення профілю буде надіслана вашим контактам у SimpleX.";
 
 /* No comment provided by engineer. */
 "Add friends" = "Додайте друзів";
@@ -687,9 +657,6 @@ swipe action */
 
 /* No comment provided by engineer. */
 "Allow to send files and media." = "Дозволяє надсилати файли та медіа.";
-
-/* No comment provided by engineer. */
-"Allow to send SimpleX links." = "Дозволити надсилати посилання SimpleX.";
 
 /* No comment provided by engineer. */
 "Allow to send voice messages." = "Дозволити надсилати голосові повідомлення.";
@@ -989,9 +956,6 @@ marked deleted chat item preview text */
 /* No comment provided by engineer. */
 "Both you and your contact can send voice messages." = "Надсилати голосові повідомлення можете як ви, так і ваш контакт.";
 
-/* No comment provided by engineer. */
-"Bulgarian, Finnish, Thai and Ukrainian - thanks to the users and [Weblate](https://github.com/simplex-chat/simplex-chat/tree/stable#help-translating-simplex-chat)!" = "Болгарською, фінською, тайською та українською мовами - завдяки користувачам та [Weblate](https://github.com/simplex-chat/simplex-chat/tree/stable#help-translating-simplex-chat)!";
-
 /* chat link info line */
 "Business address" = "Адреса підприємства";
 
@@ -1003,9 +967,6 @@ marked deleted chat item preview text */
 
 /* No comment provided by engineer. */
 "Businesses" = "Бізнеси";
-
-/* No comment provided by engineer. */
-"By chat profile (default) or [by connection](https://simplex.chat/blog/20230204-simplex-chat-v4-5-user-chat-profiles.html#transport-isolation) (BETA)." = "Через профіль чату (за замовчуванням) або [за з'єднанням](https://simplex.chat/blog/20230204-simplex-chat-v4-5-user-chat-profiles.html#transport-isolation) (BETA).";
 
 /* No comment provided by engineer. */
 "call" = "дзвонити";
@@ -1346,16 +1307,10 @@ server test step */
 "Connect to desktop" = "Підключення до комп'ютера";
 
 /* No comment provided by engineer. */
-"connect to SimpleX Chat developers." = "зв'язатися з розробниками SimpleX Chat.";
-
-/* No comment provided by engineer. */
 "Connect to your friends faster." = "Швидше спілкуйтеся з друзями.";
 
 /* new chat sheet title */
 "Connect to yourself?\nThis is your own one-time link!" = "Підключитися до себе?\nЦе ваше власне одноразове посилання!";
-
-/* new chat sheet title */
-"Connect to yourself?\nThis is your own SimpleX address!" = "З'єднатися з самим собою?\nЦе ваша власна SimpleX-адреса!";
 
 /* new chat sheet title */
 "Connect via contact address" = "Підключіться за контактною адресою";
@@ -1574,16 +1529,10 @@ server test step */
 "Create list" = "Створити список";
 
 /* No comment provided by engineer. */
-"Create new profile in [desktop app](https://simplex.chat/downloads/). 💻" = "Створіть новий профіль у [desktop app](https://simplex.chat/downloads/). 💻";
-
-/* No comment provided by engineer. */
 "Create profile" = "Створити профіль";
 
 /* server test step */
 "Create queue" = "Створити чергу";
-
-/* No comment provided by engineer. */
-"Create SimpleX address" = "Створіть адресу SimpleX";
 
 /* No comment provided by engineer. */
 "Create your address" = "Створіть свою адресу";
@@ -1928,12 +1877,6 @@ alert button */
 "Device" = "Пристрій";
 
 /* No comment provided by engineer. */
-"Device authentication is disabled. Turning off SimpleX Lock." = "Автентифікацію пристрою вимкнено. Вимкнення SimpleX Lock.";
-
-/* No comment provided by engineer. */
-"Device authentication is not enabled. You can turn on SimpleX Lock via Settings, once you enable device authentication." = "Автентифікація пристрою не ввімкнена. Ви можете увімкнути SimpleX Lock у Налаштуваннях, коли увімкнете автентифікацію пристрою.";
-
-/* No comment provided by engineer. */
 "different migration in the app/database: %@ / %@" = "різна міграція в додатку/базі даних: %@ / %@";
 
 /* No comment provided by engineer. */
@@ -1962,9 +1905,6 @@ alert button */
 
 /* No comment provided by engineer. */
 "Disable for all" = "Вимкнути для всіх";
-
-/* authentication reason */
-"Disable SimpleX Lock" = "Вимкнути SimpleX Lock";
 
 /* No comment provided by engineer. */
 "disabled" = "вимкнено";
@@ -2016,9 +1956,6 @@ alert button */
 
 /* No comment provided by engineer. */
 "Do NOT use private routing." = "НЕ використовуйте приватну маршрутизацію.";
-
-/* No comment provided by engineer. */
-"Do NOT use SimpleX for emergency calls." = "НЕ використовуйте SimpleX для екстрених викликів.";
 
 /* No comment provided by engineer. */
 "Documents:" = "Документи:";
@@ -2134,9 +2071,6 @@ chat item action */
 
 /* set passcode view */
 "Enable self-destruct passcode" = "Увімкнути пароль самознищення";
-
-/* authentication reason */
-"Enable SimpleX Lock" = "Увімкнути SimpleX Lock";
 
 /* No comment provided by engineer. */
 "Enable TCP keep-alive" = "Увімкнути TCP keep-alive";
@@ -2675,9 +2609,6 @@ servers warning */
 "For console" = "Для консолі";
 
 /* No comment provided by engineer. */
-"For example, if your contact receives messages via a SimpleX Chat server, your app will deliver them via a Flux server." = "Наприклад, якщо ваш контакт отримує повідомлення через сервер SimpleX Chat, ваш додаток доставлятиме їх через сервер Flux.";
-
-/* No comment provided by engineer. */
 "For me" = "Для мене";
 
 /* No comment provided by engineer. */
@@ -2885,9 +2816,6 @@ servers warning */
 "How it works" = "Як це працює";
 
 /* No comment provided by engineer. */
-"How SimpleX works" = "Як працює SimpleX";
-
-/* No comment provided by engineer. */
 "How to" = "Як зробити";
 
 /* No comment provided by engineer. */
@@ -3024,9 +2952,6 @@ servers warning */
 
 /* No comment provided by engineer. */
 "Initial role" = "Початкова роль";
-
-/* No comment provided by engineer. */
-"Install SimpleX Chat for terminal" = "Встановіть SimpleX Chat для терміналу";
 
 /* No comment provided by engineer. */
 "Instant" = "Миттєво";
@@ -3238,9 +3163,6 @@ servers warning */
 /* No comment provided by engineer. */
 "Less traffic on mobile networks." = "Менше трафіку в мобільних мережах.";
 
-/* email subject */
-"Let's talk in SimpleX Chat" = "Поговоримо в чаті SimpleX";
-
 /* No comment provided by engineer. */
 "Light" = "Світлий";
 
@@ -3377,9 +3299,6 @@ servers warning */
 "Members can send files and media." = "Учасники групи можуть надсилати файли та медіа.";
 
 /* No comment provided by engineer. */
-"Members can send SimpleX links." = "Учасники групи можуть надсилати посилання SimpleX.";
-
-/* No comment provided by engineer. */
 "Members can send voice messages." = "Учасники групи можуть надсилати голосові повідомлення.";
 
 /* No comment provided by engineer. */
@@ -3504,9 +3423,6 @@ servers warning */
 
 /* No comment provided by engineer. */
 "Migration error:" = "Помилка міграції:";
-
-/* No comment provided by engineer. */
-"Migration failed. Tap **Skip** below to continue using the current database. Please report the issue to the app developers via chat or email [chat@simplex.chat](mailto:chat@simplex.chat)." = "Міграція не вдалася. Натисніть **Пропустити** нижче, щоб продовжити використовувати поточну базу даних. Будь ласка, повідомте про проблему розробникам програми через чат або електронну пошту [chat@simplex.chat](mailto:chat@simplex.chat).";
 
 /* No comment provided by engineer. */
 "Migration is completed" = "Міграцію завершено";
@@ -4199,9 +4115,6 @@ alert button */
 "Prohibit sending files and media." = "Заборонити надсилання файлів і медіа.";
 
 /* No comment provided by engineer. */
-"Prohibit sending SimpleX links." = "Заборонити надсилання посилань SimpleX.";
-
-/* No comment provided by engineer. */
 "Prohibit sending voice messages." = "Заборонити надсилання голосових повідомлень.";
 
 /* No comment provided by engineer. */
@@ -4305,9 +4218,6 @@ alert button */
 
 /* No comment provided by engineer. */
 "Receiving via" = "Отримання через";
-
-/* No comment provided by engineer. */
-"Recent history and improved [directory bot](simplex:/contact#/?v=1-4&smp=smp%3A%2F%2Fu2dS9sG8nMNURyZwqASV4yROM28Er0luVTx5X1CsMrU%3D%40smp4.simplex.im%2FeXSPwqTkKyDO3px4fLf1wx3MvPdjdLW3%23%2F%3Fv%3D1-2%26dh%3DMCowBQYDK2VuAyEAaiv6MkMH44L2TcYrt_CsX3ZvM11WgbMEUn0hkIKTOho%253D%26srv%3Do5vmywmrnaxalvz6wi3zicyftgio6psuvyniis6gco6bp6ekl4cqj4id.onion)." = "Нещодавня історія та покращення [directory bot](simplex:/contact#/?v=1-4&smp=smp%3A%2F%2Fu2dS9sG8nMNURyZwqASV4yROM28Er0luVTx5X1CsMrU%3D%40smp4.simplex.im%2FeXSPwqTkKyDO3px4fLf1wx3MvPdjdLW3%23%2F%3Fv%3D1-2%26dh%3DMCowBQYDK2VuAyEAaiv6MkMH44L2TcYrt_CsX3ZvM11WgbMEUn0hkIKTOho%253D%26srv%3Do5vmywmrnaxalvz6wi3zicyftgio6psuvyniis6gco6bp6ekl4cqj4id.onion).";
 
 /* No comment provided by engineer. */
 "Recipient(s) can't see who this message is from." = "Одержувач(и) не бачить, від кого це повідомлення.";
@@ -4691,9 +4601,6 @@ chat item action */
 /* No comment provided by engineer. */
 "Search bar accepts invitation links." = "Рядок пошуку приймає посилання-запрошення.";
 
-/* No comment provided by engineer. */
-"Search or paste SimpleX link" = "Знайдіть або вставте посилання SimpleX";
-
 /* network option */
 "sec" = "сек";
 
@@ -5008,13 +4915,7 @@ chat item action */
 "Share profile" = "Поділіться профілем";
 
 /* No comment provided by engineer. */
-"Share SimpleX address on social media." = "Поділіться адресою SimpleX у соціальних мережах.";
-
-/* No comment provided by engineer. */
 "Share this 1-time invite link" = "Поділіться цим одноразовим посиланням-запрошенням";
-
-/* No comment provided by engineer. */
-"Share to SimpleX" = "Поділіться з SimpleX";
 
 /* No comment provided by engineer. */
 "Share your address" = "Поділіться своєю адресою";
@@ -5024,9 +4925,6 @@ chat item action */
 
 /* No comment provided by engineer. */
 "Short link" = "Коротке посилання";
-
-/* No comment provided by engineer. */
-"Short SimpleX address" = "Коротка адреса SimpleX";
 
 /* No comment provided by engineer. */
 "Show → on messages sent via private routing." = "Показувати → у повідомленнях, надісланих через приватну маршрутизацію.";
@@ -5054,69 +4952,6 @@ chat item action */
 
 /* No comment provided by engineer. */
 "Show:" = "Показати:";
-
-/* No comment provided by engineer. */
-"SimpleX" = "SimpleX";
-
-/* No comment provided by engineer. */
-"SimpleX address" = "Адреса SimpleX";
-
-/* No comment provided by engineer. */
-"SimpleX Address" = "Адреса SimpleX";
-
-/* No comment provided by engineer. */
-"SimpleX address and 1-time links are safe to share via any messenger." = "SimpleX-адреси та одноразові посилання можна безпечно ділитися через будь-який месенджер.";
-
-/* No comment provided by engineer. */
-"SimpleX address or 1-time link?" = "SimpleX адреса або одноразове посилання?";
-
-/* alert title */
-"SimpleX address settings" = "Автоприйняття налаштувань";
-
-/* simplex link type */
-"SimpleX channel link" = "Посилання на канал SimpleX";
-
-/* No comment provided by engineer. */
-"SimpleX Chat and Flux made an agreement to include Flux-operated servers into the app." = "SimpleX Chat і Flux уклали угоду про включення серверів, керованих Flux, у додаток.";
-
-/* No comment provided by engineer. */
-"SimpleX Chat security was audited by Trail of Bits." = "Безпека SimpleX Chat була перевірена компанією Trail of Bits.";
-
-/* simplex link type */
-"SimpleX contact address" = "Контактна адреса SimpleX";
-
-/* notification */
-"SimpleX encrypted message or connection event" = "Зашифроване повідомлення SimpleX або подія підключення";
-
-/* simplex link type */
-"SimpleX group link" = "Посилання на групу SimpleX";
-
-/* chat feature */
-"SimpleX links" = "Посилання SimpleX";
-
-/* No comment provided by engineer. */
-"SimpleX links are prohibited." = "У цій групі заборонені посилання на SimpleX.";
-
-/* No comment provided by engineer. */
-"SimpleX links not allowed" = "Посилання SimpleX заборонені";
-
-/* No comment provided by engineer. */
-"SimpleX Lock" = "SimpleX Lock";
-
-/* No comment provided by engineer. */
-"SimpleX Lock mode" = "Режим SimpleX Lock";
-
-/* No comment provided by engineer. */
-"SimpleX Lock not enabled!" = "SimpleX Lock не ввімкнено!";
-
-/* No comment provided by engineer. */
-"SimpleX Lock turned on" = "SimpleX Lock увімкнено";
-
-/* simplex link type */
-"SimpleX one-time invitation" = "Одноразове запрошення SimpleX";
-
-/* No comment provided by engineer. */
-"SimpleX protocols reviewed by Trail of Bits." = "Протоколи SimpleX, розглянуті Trail of Bits.";
 
 /* No comment provided by engineer. */
 "Simplified incognito mode" = "Спрощений режим інкогніто";
@@ -5217,9 +5052,6 @@ report reason */
 
 /* alert title */
 "Stop sharing address?" = "Припинити ділитися адресою?";
-
-/* authentication reason */
-"Stop SimpleX" = "Зупинити SimpleX";
 
 /* No comment provided by engineer. */
 "Stopping chat" = "Зупинка чату";
@@ -5334,12 +5166,6 @@ server test failure */
 "Tests failed!" = "Тести не пройшли!";
 
 /* No comment provided by engineer. */
-"Thank you for installing SimpleX Chat!" = "Дякуємо, що встановили SimpleX Chat!";
-
-/* No comment provided by engineer. */
-"Thanks to the users – [contribute via Weblate](https://github.com/simplex-chat/simplex-chat/tree/stable#help-translating-simplex-chat)!" = "Дякуємо користувачам - [внесок через Weblate](https://github.com/simplex-chat/simplex-chat/tree/stable#help-translating-simplex-chat)!";
-
-/* No comment provided by engineer. */
 "Thanks to the users – contribute via Weblate!" = "Дякуємо користувачам - зробіть свій внесок через Weblate!";
 
 /* alert message */
@@ -5356,9 +5182,6 @@ server test failure */
 
 /* No comment provided by engineer. */
 "The attempt to change database passphrase was not completed." = "Спроба змінити пароль до бази даних не була завершена.";
-
-/* No comment provided by engineer. */
-"The code you scanned is not a SimpleX link QR code." = "Відсканований вами код не є QR-кодом посилання SimpleX.";
 
 /* No comment provided by engineer. */
 "The connection reached the limit of undelivered messages, your contact may be offline." = "З'єднання досягло ліміту недоставлених повідомлень, ваш контакт може бути офлайн.";
@@ -5419,9 +5242,6 @@ server test failure */
 
 /* No comment provided by engineer. */
 "The servers for new files of your current chat profile **%@**." = "Сервери для нових файлів вашого поточного профілю чату **%@**.";
-
-/* No comment provided by engineer. */
-"The text you pasted is not a SimpleX link." = "Текст, який ви вставили, не є посиланням SimpleX.";
 
 /* No comment provided by engineer. */
 "The uploaded database archive will be permanently removed from the servers." = "Завантажений архів бази даних буде назавжди видалено з серверів.";
@@ -5508,13 +5328,7 @@ server test failure */
 "To protect timezone, image/voice files use UTC." = "Для захисту часового поясу у файлах зображень/голосу використовується UTC.";
 
 /* No comment provided by engineer. */
-"To protect your information, turn on SimpleX Lock.\nYou will be prompted to complete authentication before this feature is enabled." = "Щоб захистити вашу інформацію, увімкніть SimpleX Lock.\nПеред увімкненням цієї функції вам буде запропоновано пройти автентифікацію.";
-
-/* No comment provided by engineer. */
 "To protect your IP address, private routing uses your SMP servers to deliver messages." = "Щоб захистити вашу IP-адресу, приватна маршрутизація використовує ваші SMP-сервери для доставки повідомлень.";
-
-/* No comment provided by engineer. */
-"To protect your privacy, SimpleX uses separate IDs for each of your contacts." = "Щоб захистити конфіденційність, замість ідентифікаторів користувачів, які використовуються на всіх інших платформах, SimpleX має ідентифікатори для черг повідомлень, окремі для кожного з ваших контактів.";
 
 /* No comment provided by engineer. */
 "To receive" = "Щоб отримати";
@@ -5777,9 +5591,6 @@ alert title */
 "Use servers" = "Використовуйте сервери";
 
 /* No comment provided by engineer. */
-"Use SimpleX Chat servers?" = "Використовувати сервери SimpleX Chat?";
-
-/* No comment provided by engineer. */
 "Use SOCKS proxy" = "Використовуйте SOCKS проксі";
 
 /* No comment provided by engineer. */
@@ -5802,9 +5613,6 @@ alert title */
 
 /* No comment provided by engineer. */
 "Username" = "Ім'я користувача";
-
-/* No comment provided by engineer. */
-"Using SimpleX Chat servers." = "Використання серверів SimpleX Chat.";
 
 /* No comment provided by engineer. */
 "v%@" = "v%@";
@@ -6082,9 +5890,6 @@ alert title */
 /* No comment provided by engineer. */
 "You can hide or mute a user profile - swipe it to the right." = "Ви можете приховати або вимкнути звук профілю користувача - проведіть по ньому вправо.";
 
-/* No comment provided by engineer. */
-"You can make it visible to your SimpleX contacts via Settings." = "Ви можете зробити його видимим для ваших контактів у SimpleX за допомогою налаштувань.";
-
 /* notification body */
 "You can now chat with %@" = "Тепер ви можете надсилати повідомлення на адресу %@";
 
@@ -6108,9 +5913,6 @@ alert title */
 
 /* No comment provided by engineer. */
 "You can still view conversation with %@ in the list of chats." = "Ви все ще можете переглянути розмову з %@ у списку чатів.";
-
-/* No comment provided by engineer. */
-"You can turn on SimpleX Lock via Settings." = "Увімкнути SimpleX Lock можна в Налаштуваннях.";
 
 /* No comment provided by engineer. */
 "You can use markdown to format messages:" = "Ви можете використовувати розмітку для форматування повідомлень:";
@@ -6298,9 +6100,6 @@ alert title */
 /* No comment provided by engineer. */
 "Your profile is stored on your device and only shared with your contacts." = "Профіль доступний лише вашим контактам.";
 
-/* No comment provided by engineer. */
-"Your profile is stored on your device and shared only with your contacts. SimpleX servers cannot see your profile." = "Ваш профіль зберігається на вашому пристрої і доступний лише вашим контактам. Сервери SimpleX не бачать ваш профіль.";
-
 /* alert message */
 "Your profile was changed. If you save it, the updated profile will be sent to all your contacts." = "Ваш профіль було змінено. Якщо ви збережете його, оновлений профіль буде надіслано всім вашим контактам.";
 
@@ -6315,9 +6114,6 @@ alert title */
 
 /* No comment provided by engineer. */
 "Your settings" = "Ваші налаштування";
-
-/* No comment provided by engineer. */
-"Your SimpleX address" = "Ваша адреса SimpleX";
 
 /* XauXat */
 "Vault" = "Сейф";
@@ -6689,7 +6485,6 @@ alert title */
 "Included in this build" = "Включено до цієї збірки";
 "Incorrect passcode. %d attempts remaining." = "Неправильний пароль. Залишилося %d спроб.";
 "Incorrect vault PIN. Attempts left: %d" = "Неправильний PIN сейфа. Спроб залишилося: %d";
-"Install the command-line client" = "Встановити клієнт командного рядка";
 "Instant and Periodic require your agreement to the privacy notice and permission from iOS. With Off, open XauXat to check for messages. You can change this later in Settings." = "Негайне та Періодичне вимагають вашої згоди на повідомлення про конфіденційність і дозвіл від iOS. Якщо позначено пункт Вимкнено, відкривати XauXat для перевірки повідомлень. Ви можете змінити це пізніше у Параметри.";
 "Intermediate message relay" = "Проміжна ретрансляція повідомлень";
 "Invalid invite" = "Некоректне запрошення";
@@ -6730,7 +6525,6 @@ alert title */
 "Messages unavailable" = "Повідомлення недоступні";
 "Messages: allowed" = "Повідомлення: дозволено";
 "Messages: blocked" = "Повідомлення: заблоковано";
-"Messaging core" = "Ядро повідомлень";
 "Migrate" = "Міграція";
 "Migration failed. Tap **Skip** below to continue using the current database. Please report the issue through TestFlight beta feedback." = "Спроба міграції зазнала невдачі. Натисніть кнопку **Skip**, щоб продовжити використання поточної бази даних. Будь ласка, повідомте про помилку через TestFlight beta feedback.";
 "Monthly plan" = "Місячний план";
@@ -6947,7 +6741,6 @@ alert title */
 "Sign messages" = "Підписати повідомлення";
 "Signature missing" = "Відсутній підпис";
 "Signing proves you authored this message and can't be denied later." = "Підписування доводить, що ви є автором цього повідомлення, і його не можна заперечити пізніше.";
-"SimpleX public names (BETA)" = "Публічні назви SimpleX (BETA)";
 "Six digit PIN" = "Шестизначний PIN";
 "Slide to cancel" = "Пересунути, щоб скасувати";
 "Soundboard clips must be 15 seconds or shorter." = "Кліпи Soundboard мають тривати не більше 15 секунд.";
@@ -6999,7 +6792,7 @@ alert title */
 "The invite remains valid until it is used or revoked." = "Запрошення залишається чинним до тих пір, поки його не буде використано або скасовано.";
 "The invite will stop working. All existing group members remain connected." = "Запрошення перестане працювати. Всі існуючі члени групи залишаться з’ єднаними.";
 "The local pack could not be opened. Nothing was sent." = "Не вдалося відкрити локальний пакунок. Нічого не надсилається.";
-"The messaging core accepts only the first valid use. XauXat then sends that contact an invitation to this group." = "Ядро повідомлень приймає лише перше коректне використання. XauXat потім надсилає цьому контакту запрошення до цієї групи.";
+"Only the first person to use this link receives an invitation to the group." = "Запрошення до групи отримає лише той, хто першим скористається цим посиланням.";
 "The messaging relay can see your IP address during this test call." = "Ретранслятор повідомлень може бачити вашу IP- адресу під час цього тестового виклику.";
 "The microphone did not capture the full recording. Check your audio input and record again." = "Мікрофон не зафіксував повний запис. Перевірте введення звуку і записайте знову.";
 "The notification mode was not changed. Allow notifications in iOS Settings, then try again in XauXat." = "Режим сповіщення не було змінено. Дозволити сповіщення в налаштуваннях iOS, потім спробувати знову в XauXat.";
@@ -7157,7 +6950,6 @@ alert title */
 "You are not connected to the server used to receive messages from this connection (no subscription)." = "Ви не з’ єднані з сервером, який використовується для отримання повідомлень з цього з’ єднання (не підписано).";
 "You can enable notifications later in XauXat Settings after allowing them in iOS Settings." = "Ви можете увімкнути сповіщення пізніше за допомогою пункту меню Параметри XauXat після того, як ви дозволили їх у пункті меню Параметри iOS.";
 "You can make it visible to your XauXat contacts via Settings." = "Ви можете зробити його видимим для ваших контактів XauXat за допомогою пункту меню Параметри.";
-"You can now invest in SimpleX Chat! 🚀" = "Тепер ви можете інвестувати у SimpleX Chat! 🚀";
 "You can share a link or a QR code - anybody will be able to join the channel." = "Ви можете поділитись посиланням або QR- кодом — будь- хто зможе приєднатися до каналу.";
 "You can share the QR image privately or show it in a video call. To read a saved image, choose it from the photo library on the QR scanner screen." = "Ви можете поділитись зображенням QR приватно або показати його під час відеозв’ язку. Щоб прочитати збережене зображення, оберіть його з бібліотеки фотографій на екрані сканера QR.";
 "You can turn notifications off again at any time. XauXat will then remove its registered push token." = "Ви можете знову вимкнути сповіщення у будь- який час. XauXat тоді вилучить його зареєстрований push-токен.";

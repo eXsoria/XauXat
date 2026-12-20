@@ -9,7 +9,7 @@
 
 import SwiftUI
 import WebKit
-import SimpleXChat
+import XauXatCore
 import AVFoundation
 
 // Spec: spec/services/calls.md#ActiveCallView

@@ -1,5 +1,5 @@
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 
 struct XauXatSupportHomeView: View {
     var body: some View {

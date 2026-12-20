@@ -11,7 +11,7 @@ import SwiftUI
 import Contacts
 import ContactsUI
 import MessageUI
-import SimpleXChat
+import XauXatCore
 
 struct CreateSimpleXAddress: View {
     @EnvironmentObject var m: ChatModel
@@ -85,7 +85,7 @@ struct CreateSimpleXAddress: View {
                         }
                         await MainActor.run { progressIndicator = false }
                     } catch let error {
-                        logger.error("CreateSimpleXAddress create address: \(responseError(error))")
+                        logger.error("Contact address: create address: \(responseError(error))")
                         await MainActor.run {
                             progressIndicator = false
                             showErrorAlert(error, NSLocalizedString("Error creating address", comment: ""))
@@ -153,7 +153,7 @@ struct CreateSimpleXAddress: View {
                     default: ()
                     }
                 case let .failure(error):
-                    logger.error("CreateSimpleXAddress share via email: \(responseError(error))")
+                    logger.error("Contact address: share via email: \(responseError(error))")
                     showErrorAlert(error, NSLocalizedString("Error sending email", comment: ""))
                 }
                 mailViewResult = nil
@@ -182,14 +182,13 @@ struct SendAddressMailView: View {
     var userAddress: UserContactLink
 
     var body: some View {
-        let messageBody = String(format: NSLocalizedString("""
-            <p>Hi!</p>
-            <p><a href="%@">Connect to me via SimpleX Chat</a></p>
-            """, comment: "email text"), simplexChatLink(userAddress.connLinkContact.simplexChatUri(short: false)))
+        let subject = NSLocalizedString("Let's talk in XauXat", comment: "email subject")
+        let link = simplexChatLink(userAddress.connLinkContact.simplexChatUri(short: false))
+        let messageBody = #"<p><a href="\#(link)">\#(subject)</a></p>"#
         MailView(
             isShowing: self.$showMailView,
             result: $mailViewResult,
-            subject: NSLocalizedString("Let's talk in XauXat", comment: "email subject"),
+            subject: subject,
             messageBody: messageBody
         )
     }

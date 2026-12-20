@@ -1,7 +1,7 @@
 import Foundation
 import Combine
 import Network
-import SimpleXChat
+import XauXatCore
 import Tor
 
 @MainActor final class ScriptedProbe {

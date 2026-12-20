@@ -7,7 +7,7 @@
 //
 
 import Foundation
-import SimpleXChat
+import XauXatCore
 
 private var nseSubscribers: [UUID:NSESubscriber] = [:]
 

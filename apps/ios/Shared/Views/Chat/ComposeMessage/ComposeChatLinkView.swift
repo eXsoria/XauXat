@@ -1,5 +1,5 @@
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 
 struct ComposeChatLinkView: View {
     @EnvironmentObject var theme: AppTheme

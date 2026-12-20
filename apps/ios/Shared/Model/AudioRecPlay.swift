@@ -9,7 +9,7 @@
 import Foundation
 import AVFoundation
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 
 enum XauXatVoiceMaskError: LocalizedError {
     case emptyRecording

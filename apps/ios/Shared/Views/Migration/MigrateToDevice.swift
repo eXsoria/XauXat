@@ -8,7 +8,7 @@
 // Spec: spec/database.md
 
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 
 enum MigrationToDeviceState: Codable, Equatable {
     case downloadProgress(link: String, archiveName: String)
@@ -426,7 +426,7 @@ struct MigrateToDevice: View {
     private func downloadLinkDetails(_ link: String) {
         let archiveTime = Date.now
         let ts = archiveTime.ISO8601Format(Date.ISO8601FormatStyle(timeSeparator: .omitted))
-        let archiveName = "simplex-chat.\(ts).zip"
+        let archiveName = "XauXat.\(ts).zip"
         let archivePath = getMigrationTempFilesDirectory().appendingPathComponent(archiveName)
 
         startDownloading(0, link, archivePath.path)
@@ -568,7 +568,7 @@ struct MigrateToDevice: View {
                 appSettings.importIntoApp()
             }
             do {
-                try SimpleX.startChat(refreshInvitations: true)
+                try XauXat.startChat(refreshInvitations: true)
                 AlertManager.shared.showAlertMsg(title: "Chat migrated!", message: "Finalize migration on another device.")
             } catch let error {
                 AlertManager.shared.showAlert(Alert(title: Text("Error starting chat"), message: Text(responseError(error))))

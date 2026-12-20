@@ -7,7 +7,7 @@
 //
 
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 
 struct DeveloperView: View {
     @EnvironmentObject var theme: AppTheme
@@ -22,14 +22,14 @@ struct DeveloperView: View {
         VStack {
             XauXatSettingsList {
                 Section {
-                    ExternalLink(destination: URL(string: "https://github.com/simplex-chat/simplex-chat")!) {
+                    ExternalLink(destination: URL(string: "https://github.com/eXsoria/XauXat")!) {
                         ZStack(alignment: .leading) {
                             Image(colorScheme == .dark ? "github_light" : "github")
                                 .resizable()
                                 .frame(width: 24, height: 24)
                                 .opacity(0.5)
                                 .colorMultiply(theme.colors.secondary)
-                            Text("Install the command-line client")
+                            Text("Read more in our GitHub repository.")
                                 .padding(.leading, 36)
                         }
                     }

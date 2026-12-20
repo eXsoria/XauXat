@@ -5,9 +5,6 @@
 "_italic_" = "\\_dőlt_";
 
 /* No comment provided by engineer. */
-"- connect to [directory service](simplex:/contact#/?v=1-4&smp=smp%3A%2F%2Fu2dS9sG8nMNURyZwqASV4yROM28Er0luVTx5X1CsMrU%3D%40smp4.simplex.im%2FeXSPwqTkKyDO3px4fLf1wx3MvPdjdLW3%23%2F%3Fv%3D1-2%26dh%3DMCowBQYDK2VuAyEAaiv6MkMH44L2TcYrt_CsX3ZvM11WgbMEUn0hkIKTOho%253D%26srv%3Do5vmywmrnaxalvz6wi3zicyftgio6psuvyniis6gco6bp6ekl4cqj4id.onion) (BETA)!\n- delivery receipts (up to 20 members).\n- faster and more stable." = "- kapcsolódás a [könyvtárszolgáltatáshoz](simplex:/contact#/?v=1-4&smp=smp%3A%2F%2Fu2dS9sG8nMNURyZwqASV4yROM28Er0luVTx5X1CsMrU%3D%40smp4.simplex.im%2FeXSPwqTkKyDO3px4fLf1wx3MvPdjdLW3%23%2F%3Fv%3D1-2%26dh%3DMCowBQYDK2VuAyEAaiv6MkMH44L2TcYrt_CsX3ZvM11WgbMEUn0hkIKTOho%253D%26srv%3Do5vmywmrnaxalvz6wi3zicyftgio6psuvyniis6gco6bp6ekl4cqj4id.onion) (béta)!\n- kézbesítési jelentések (legfeljebb 20 tagig).\n- gyorsabb és stabilabb.";
-
-/* No comment provided by engineer. */
 "- more stable message delivery.\n- a bit better groups.\n- and more!" = "- stabilabb üzenetkézbesítés.\n- picit továbbfejlesztett csoportok.\n- és még sok más!";
 
 /* No comment provided by engineer. */
@@ -32,9 +29,6 @@
 "(this device v%@)" = "(ez az eszköz: v%@)";
 
 /* No comment provided by engineer. */
-"[Send us email](mailto:chat@simplex.chat)" = "[Küldjön nekünk e-mailt](mailto:chat@simplex.chat)";
-
-/* No comment provided by engineer. */
 "**Create 1-time link**: to create and share a new invitation link." = "**Partner hozzáadása**: új meghívási hivatkozás létrehozásához, vagy egy kapott hivatkozáson keresztül történő kapcsolódáshoz.";
 
 /* No comment provided by engineer. */
@@ -47,19 +41,13 @@
 "**e2e encrypted** video call" = "**végpontok között titkosított** videóhívás";
 
 /* No comment provided by engineer. */
-"**More private**: check new messages every 20 minutes. Only device token is shared with our push server. It doesn't see how many contacts you have, or any message metadata." = "**Privátabb**: 20 percenként ellenőrzi az új üzeneteket. Az eszköztoken meg lesz osztva a SimpleX Chat kiszolgálóval, de az nem, hogy hány partnere vagy üzenete van.";
-
-/* No comment provided by engineer. */
-"**Most private**: do not use SimpleX Chat push server. The app will check messages in background, when the system allows it, depending on how often you use the app." = "**A legprivátabb**: Az alkalmazás nem használja a SimpleX Chat push-kiszolgálóját. Az alkalmazás a háttérben ellenőrzi az üzeneteket, amikor a rendszer ezt lehetővé teszi, attól függően, hogy Ön milyen gyakran használja az alkalmazást.";
+"**More private**: check new messages every 20 minutes. Only device token is shared with our push server. It doesn't see how many contacts you have, or any message metadata." = "**Privátabb**: 20 percenként ellenőrzi az új üzeneteket. Az eszköztoken meg lesz osztva a XauXat kiszolgálóval, de az nem, hogy hány partnere vagy üzenete van.";
 
 /* No comment provided by engineer. */
 "**Please note**: using the same database on two devices will break the decryption of messages from your connections, as a security protection." = "**Megjegyzés**: ha két eszközön is ugyanazt az adatbázist használja, akkor biztonsági védelemként megszakítja a partnereitől érkező üzenetek visszafejtését.";
 
 /* No comment provided by engineer. */
 "**Please note**: you will NOT be able to recover or change passphrase if you lose it." = "**Megjegyzés**: NEM fogja tudni helyreállítani vagy módosítani a jelmondatot abban az esetben, ha elveszíti.";
-
-/* No comment provided by engineer. */
-"**Recommended**: device token and end-to-end encrypted notifications are sent to SimpleX Chat push server, but it does not see the message content, size or who it is from." = "**Megjegyzés**: az eszköztoken és az értesítések el lesznek küldve a SimpleX Chat értesítési kiszolgálóra, kivéve az üzenet tartalma, mérete vagy az, hogy kitől származik.";
 
 /* No comment provided by engineer. */
 "**Scan / Paste link**: to connect via a link you received." = "**Hivatkozás beolvasása / beillesztése**: egy kapott hivatkozáson keresztüli kapcsolódáshoz.";
@@ -118,9 +106,6 @@
 /* No comment provided by engineer. */
 "%@ downloaded" = "%@ letöltve";
 
-/* badge alert */
-"%@ invested in SimpleX Chat crowdfunding." = "%@ befektetett a SimpleX Chat közösségi finanszírozásába.";
-
 /* notification title */
 "%@ is connected!" = "%@ kapcsolódott!";
 
@@ -135,9 +120,6 @@
 
 /* No comment provided by engineer. */
 "%@ servers" = "%@ kiszolgáló";
-
-/* badge alert */
-"%@ supports SimpleX Chat." = "%@ támogatja a SimpleX Chatet.";
 
 /* No comment provided by engineer. */
 "%@ uploaded" = "%@ feltöltve";
@@ -156,9 +138,6 @@
 
 /* copied message info */
 "%@:" = "%@:";
-
-/* badge alert */
-"%1$@ supported SimpleX Chat. The badge expired on %2$@." = "%1$@ támogatta a SimpleX Chatet. A kitűző lejárt ekkor: %2$@.";
 
 /* time interval */
 "%d days" = "%d nap";
@@ -324,9 +303,6 @@ channel relay bar */
 /* No comment provided by engineer. */
 "`a + b`" = "a + b";
 
-/* email text */
-"<p>Hi!</p>\n<p><a href=\"%@\">Connect to me via SimpleX Chat</a></p>" = "<p>Üdvözlöm!</p>\n<p><a href=\"%@\">Csatlakozzon hozzám a SimpleX Chaten keresztül</a></p>";
-
 /* No comment provided by engineer. */
 "~strike~" = "\\~áthúzott~";
 
@@ -406,9 +382,6 @@ time interval */
 "About operators" = "Az üzemeltetőkről";
 
 /* No comment provided by engineer. */
-"About SimpleX Chat" = "A SimpleX Chat névjegye";
-
-/* No comment provided by engineer. */
 "above, then choose:" = "gombra fent, majd válassza ki:";
 
 /* No comment provided by engineer. */
@@ -483,9 +456,6 @@ swipe action */
 
 /* No comment provided by engineer. */
 "Add" = "Hozzáadás";
-
-/* No comment provided by engineer. */
-"Add address to your profile, so that your SimpleX contacts can share it with other people. Profile update will be sent to your SimpleX contacts." = "Cím hozzáadása a profilhoz, hogy a SimpleX partnerei megoszthassák másokkal. A profilfrissítés el lesz küldve a SimpleX partnerei számára.";
 
 /* No comment provided by engineer. */
 "Add contributors." = "Közreműködők hozzáadása.";
@@ -714,9 +684,6 @@ swipe action */
 
 /* No comment provided by engineer. */
 "Allow to send files and media." = "A fájlok és a médiatartalmak küldése engedélyezve van.";
-
-/* No comment provided by engineer. */
-"Allow to send SimpleX links." = "A SimpleX-hivatkozások küldése engedélyezve van.";
 
 /* No comment provided by engineer. */
 "Allow to send voice messages." = "A hangüzenetek küldése engedélyezve van.";
@@ -1046,9 +1013,6 @@ marked deleted chat item preview text */
 /* compose placeholder for channel owner */
 "Broadcast" = "Közvetítés…";
 
-/* No comment provided by engineer. */
-"Bulgarian, Finnish, Thai and Ukrainian - thanks to the users and [Weblate](https://github.com/simplex-chat/simplex-chat/tree/stable#help-translating-simplex-chat)!" = "Bolgár, finn, thai és ukrán – köszönet a felhasználóknak és a [Weblate-nek](https://github.com/simplex-chat/simplex-chat/tree/stable#help-translating-simplex-chat)!";
-
 /* chat link info line */
 "Business address" = "Üzleti cím";
 
@@ -1060,9 +1024,6 @@ marked deleted chat item preview text */
 
 /* No comment provided by engineer. */
 "Businesses" = "Üzleti";
-
-/* No comment provided by engineer. */
-"By chat profile (default) or [by connection](https://simplex.chat/blog/20230204-simplex-chat-v4-5-user-chat-profiles.html#transport-isolation) (BETA)." = "A csevegési profillal (alapértelmezett), vagy a [kapcsolattal] (https://simplex.chat/blog/20230204-simplex-chat-v4-5-user-chat-profiles.html#transport-isolation) (béta).";
 
 /* No comment provided by engineer. */
 "call" = "hívás";
@@ -1229,9 +1190,6 @@ alert subtitle */
 
 /* alert message */
 "Channel profile was changed. If you save it, the updated profile will be sent to channel subscribers." = "Csatornaprofil módosítva. Ha menti, akkor a frissített profil el lesz küldve a csatorna feliratkozóinak.";
-
-/* No comment provided by engineer. */
-"Channel SimpleX name" = "Csatorna SimpleX-neve";
 
 /* alert title */
 "Channel temporarily unavailable" = "A csatorna ideiglenesen nem érhető el";
@@ -1509,16 +1467,10 @@ server test step */
 "Connect to desktop" = "Társítás számítógéppel";
 
 /* No comment provided by engineer. */
-"connect to SimpleX Chat developers." = "kapcsolódás a SimpleX Chat fejlesztőkhöz.";
-
-/* No comment provided by engineer. */
 "Connect to your friends faster." = "Kapcsolódjon gyorsabban a partnereihez.";
 
 /* new chat sheet title */
 "Connect to yourself?\nThis is your own one-time link!" = "Kapcsolódik saját magához?\nEz a saját egyszer használható meghívója!";
-
-/* new chat sheet title */
-"Connect to yourself?\nThis is your own SimpleX address!" = "Kapcsolódik saját magához?\nEz a saját SimpleX-címe!";
 
 /* new chat sheet title */
 "Connect via contact address" = "Kapcsolódás a kapcsolattartási címen keresztül";
@@ -1764,9 +1716,6 @@ server test step */
 "Create list" = "Lista létrehozása";
 
 /* No comment provided by engineer. */
-"Create new profile in [desktop app](https://simplex.chat/downloads/). 💻" = "Új profil létrehozása a [számítógépes alkalmazásban](https://simplex.chat/downloads/). 💻";
-
-/* No comment provided by engineer. */
 "Create profile" = "Profil létrehozása";
 
 /* No comment provided by engineer. */
@@ -1774,9 +1723,6 @@ server test step */
 
 /* server test step */
 "Create queue" = "Várólista létrehozása";
-
-/* No comment provided by engineer. */
-"Create SimpleX address" = "SimpleX-cím létrehozása";
 
 /* No comment provided by engineer. */
 "Create web preview." = "Előnézet készítése a weboldalakhoz.";
@@ -2160,12 +2106,6 @@ alert button */
 "Device" = "Eszköz";
 
 /* No comment provided by engineer. */
-"Device authentication is disabled. Turning off SimpleX Lock." = "Az eszközön nincs beállítva a képernyőzár. A SimpleX-zár ki van kapcsolva.";
-
-/* No comment provided by engineer. */
-"Device authentication is not enabled. You can turn on SimpleX Lock via Settings, once you enable device authentication." = "Az eszközön nincs beállítva a képernyőzár. A SimpleX-zár az „Adatvédelem és biztonság” menüben kapcsolható be, miután beállította a képernyőzárat az eszközén.";
-
-/* No comment provided by engineer. */
 "different migration in the app/database: %@ / %@" = "különböző átköltöztetés az alkalmazásban/adatbázisban: %@ / %@";
 
 /* No comment provided by engineer. */
@@ -2200,9 +2140,6 @@ alert button */
 
 /* No comment provided by engineer. */
 "Disable for all" = "Letiltás";
-
-/* authentication reason */
-"Disable SimpleX Lock" = "SimpleX-zár kikapcsolása";
 
 /* No comment provided by engineer. */
 "disabled" = "letiltva";
@@ -2260,9 +2197,6 @@ alert button */
 
 /* No comment provided by engineer. */
 "Do NOT use private routing." = "Privát útválasztás használatának elkerülése.";
-
-/* No comment provided by engineer. */
-"Do NOT use SimpleX for emergency calls." = "NE használja a SimpleXet segélyhívásokhoz.";
 
 /* No comment provided by engineer. */
 "Documents:" = "Dokumentumok:";
@@ -2402,9 +2336,6 @@ chat item action */
 
 /* set passcode view */
 "Enable self-destruct passcode" = "Önmegsemmisítő jelkód engedélyezése";
-
-/* authentication reason */
-"Enable SimpleX Lock" = "SimpleX-zár bekapcsolása";
 
 /* No comment provided by engineer. */
 "Enable TCP keep-alive" = "TCP életben tartása";
@@ -3022,9 +2953,6 @@ servers warning */
 "For console" = "Konzolhoz";
 
 /* No comment provided by engineer. */
-"For example, if your contact receives messages via a SimpleX Chat server, your app will deliver them via a Flux server." = "Például, ha a partnere egy SimpleX Chat kiszolgálón keresztül fogadja az üzeneteket, akkor az Ön alkalmazása egy Flux kiszolgálón keresztül fogja azokat kézbesíteni.";
-
-/* No comment provided by engineer. */
 "For me" = "Csak magamnak";
 
 /* No comment provided by engineer. */
@@ -3104,9 +3032,6 @@ servers warning */
 
 /* No comment provided by engineer. */
 "Get notified when mentioned." = "Kapjon értesítést, ha megemlítik.";
-
-/* No comment provided by engineer. */
-"Get SimpleX name (BETA)" = "SimpleX-név beszerzése (béta)";
 
 /* No comment provided by engineer. */
 "Get started" = "Vágjunk bele";
@@ -3248,9 +3173,6 @@ servers warning */
 
 /* alert button */
 "How it works" = "Hogyan működik";
-
-/* No comment provided by engineer. */
-"How SimpleX works" = "Hogyan működik a SimpleX";
 
 /* No comment provided by engineer. */
 "How to" = "Útmutató";
@@ -3401,9 +3323,6 @@ servers warning */
 
 /* No comment provided by engineer. */
 "Initial role" = "Kezdeti szerepkör";
-
-/* No comment provided by engineer. */
-"Install SimpleX Chat for terminal" = "SimpleX Chat telepítése a terminálhoz";
 
 /* No comment provided by engineer. */
 "Instant" = "Azonnali";
@@ -3643,16 +3562,10 @@ servers warning */
 "Less traffic on mobile networks." = "Kevesebb adatforgalom a mobilhálózatokon.";
 
 /* No comment provided by engineer. */
-"Let people connect to you via name registered with your SimpleX address." = "Tegye lehetővé mások számára a kapcsolódást a saját SimpleX-címével regisztrált néven keresztül.";
-
-/* No comment provided by engineer. */
 "Let people join via name registered with this channel link." = "Tegye lehetővé mások számára a csatlakozást az ezzel a csatornahivatkozással regisztrált néven keresztül.";
 
 /* No comment provided by engineer. */
 "Let someone connect to you" = "Legyen elérhető mások számára";
-
-/* email subject */
-"Let's talk in SimpleX Chat" = "Beszélgessünk a SimpleX Chatben";
 
 /* No comment provided by engineer. */
 "Light" = "Világos";
@@ -3811,9 +3724,6 @@ servers warning */
 "Members can send files and media." = "A tagok küldhetnek fájlokat és médiatartalmakat.";
 
 /* No comment provided by engineer. */
-"Members can send SimpleX links." = "A tagok küldhetnek SimpleX-hivatkozásokat.";
-
-/* No comment provided by engineer. */
 "Members can send voice messages." = "A tagok küldhetnek hangüzeneteket.";
 
 /* No comment provided by engineer. */
@@ -3956,9 +3866,6 @@ servers warning */
 
 /* No comment provided by engineer. */
 "Migration error:" = "Átköltöztetési hiba:";
-
-/* No comment provided by engineer. */
-"Migration failed. Tap **Skip** below to continue using the current database. Please report the issue to the app developers via chat or email [chat@simplex.chat](mailto:chat@simplex.chat)." = "Sikertelen átköltöztetés. Koppintson a **Kihagyás** beállításra a jelenlegi adatbázis használatának folytatásához. Jelentse a problémát az alkalmazás fejlesztőinek csevegésben vagy e-mailben [chat@simplex.chat](mailto:chat@simplex.chat).";
 
 /* No comment provided by engineer. */
 "Migration is completed" = "Az átköltöztetés elkészült";
@@ -4268,9 +4175,6 @@ servers warning */
 
 /* No comment provided by engineer. */
 "Non-profit governance" = "Nonprofit irányítás";
-
-/* No comment provided by engineer. */
-"None of your servers are set to resolve SimpleX names. Configure servers, or use a connection link." = "Egyik saját kiszolgálója sincs beállítva a SimpleX-nevek feloldásához. Állítsa be a kiszolgálókat, vagy használjon egy kapcsolattartási hivatkozást.";
 
 /* No comment provided by engineer. */
 "Not a better lock on someone else's door. Not a nicer landlord that respects your privacy, but still keeps the record of all visitors. You are not a guest. You are home. No king can enter it - you are sovereign." = "Nem egy jobb zár mások ajtaján. Nem egy kedvesebb házmester, aki tiszteletben tartja az Ön magánéletét, de mégis nyilvántartást vezet minden látogatójáról. Ön itt nem csak egy vendég. Ön itt otthon van. Nincs az a hatalom, amely beléphetne ide - Ön itt szuverén.";
@@ -4763,7 +4667,6 @@ alert button */
 
 /* alert message
 alert title */
-"Profile update will be sent to your SimpleX contacts." = "A profilfrissítés el lesz küldve a SimpleX partnerei számára.";
 
 /* No comment provided by engineer. */
 "Prohibit audio/video calls." = "A hívások kezdeményezése le van tiltva.";
@@ -4794,9 +4697,6 @@ alert title */
 
 /* No comment provided by engineer. */
 "Prohibit sending files and media." = "A fájlok és a médiatartalmak küldése le van tiltva.";
-
-/* No comment provided by engineer. */
-"Prohibit sending SimpleX links." = "A SimpleX-hivatkozások küldése le van tiltva.";
 
 /* No comment provided by engineer. */
 "Prohibit sending voice messages." = "A hangüzenetek küldése le van tiltva.";
@@ -4908,9 +4808,6 @@ alert title */
 
 /* No comment provided by engineer. */
 "Receiving via" = "Fogadás a következőn keresztül:";
-
-/* No comment provided by engineer. */
-"Recent history and improved [directory bot](simplex:/contact#/?v=1-4&smp=smp%3A%2F%2Fu2dS9sG8nMNURyZwqASV4yROM28Er0luVTx5X1CsMrU%3D%40smp4.simplex.im%2FeXSPwqTkKyDO3px4fLf1wx3MvPdjdLW3%23%2F%3Fv%3D1-2%26dh%3DMCowBQYDK2VuAyEAaiv6MkMH44L2TcYrt_CsX3ZvM11WgbMEUn0hkIKTOho%253D%26srv%3Do5vmywmrnaxalvz6wi3zicyftgio6psuvyniis6gco6bp6ekl4cqj4id.onion)." = "Legutóbbi előzmények és továbbfejlesztett [könyvtárbot](simplex:/contact#/?v=1-4&smp=smp%3A%2F%2Fu2dS9sG8nMNURyZwqASV4yROM28Er0luVTx5X1CsMrU%3D%40smp4.simplex.im%2FeXSPwqTkKyDO3px4fLf1wx3MvPdjdLW3%23%2F%3Fv%3D1-2%26dh%3DMCowBQYDK2VuAyEAaiv6MkMH44L2TcYrt_CsX3ZvM11WgbMEUn0hkIKTOho%253D%26srv%3Do5vmywmrnaxalvz6wi3zicyftgio6psuvyniis6gco6bp6ekl4cqj4id.onion).";
 
 /* No comment provided by engineer. */
 "Recipient(s) can't see who this message is from." = "A címzett(ek) nem látja(k), hogy kitől származik ez az üzenet.";
@@ -5325,9 +5222,6 @@ chat item action */
 "Save servers?" = "Menti a kiszolgálókat?";
 
 /* alert title */
-"Save SimpleX name?" = "Menti a SimpleX-nevet?";
-
-/* alert title */
 "Save webpage settings?" = "Menti a weboldal beállításait?";
 
 /* No comment provided by engineer. */
@@ -5395,9 +5289,6 @@ chat item action */
 
 /* No comment provided by engineer. */
 "Search links" = "Hivatkozások keresése";
-
-/* No comment provided by engineer. */
-"Search or paste SimpleX link" = "Keressen vagy adjon meg egy SimpleX-hivatkozást";
 
 /* No comment provided by engineer. */
 "Search videos" = "Videók keresése";
@@ -5512,9 +5403,6 @@ chat item action */
 
 /* No comment provided by engineer. */
 "Send request without message" = "Kérés küldése üzenet nélkül";
-
-/* No comment provided by engineer. */
-"Send the link via any messenger - it's secure. Ask to paste into SimpleX." = "Küldje el a hivatkozást bármilyen üzenetváltó alkalmazáson keresztül – ez egy biztonságos módszer – és kérje meg a partnerét, hogy illessze be a SimpleX alkalmazásba.";
 
 /* No comment provided by engineer. */
 "Send them from gallery or custom keyboards." = "Küldje el őket a galériából vagy az egyéni billentyűzetekről.";
@@ -5727,9 +5615,6 @@ chat item action */
 /* No comment provided by engineer. */
 "Share address publicly" = "Cím nyilvános megosztása";
 
-/* alert title */
-"Share address with SimpleX contacts?" = "Megosztja a címet a SimpleX partnereivel?";
-
 /* No comment provided by engineer. */
 "Share channel" = "Csatorna megosztása";
 
@@ -5752,19 +5637,10 @@ chat item action */
 "Share relay address" = "Átjátszó címének megosztása";
 
 /* No comment provided by engineer. */
-"Share SimpleX address on social media." = "SimpleX-cím megosztása a közösségi médiában.";
-
-/* No comment provided by engineer. */
 "Share this 1-time invite link" = "Ennek az egyszer használható meghívónak a megosztása";
 
 /* No comment provided by engineer. */
-"Share to SimpleX" = "Megosztás a SimpleXben";
-
-/* No comment provided by engineer. */
 "Share via chat" = "Megosztás egy csevegésen keresztül";
-
-/* No comment provided by engineer. */
-"Share with SimpleX contacts" = "Megosztás a SimpleX partnerekkel";
 
 /* No comment provided by engineer. */
 "Share your address" = "Saját cím megosztása";
@@ -5774,9 +5650,6 @@ chat item action */
 
 /* No comment provided by engineer. */
 "Short link" = "Rövid hivatkozás";
-
-/* No comment provided by engineer. */
-"Short SimpleX address" = "Rövid SimpleX-cím";
 
 /* No comment provided by engineer. */
 "Show → on messages sent via private routing." = "Egy „→” jel megjelenítése a privát útválasztáson keresztül küldött üzeneteknél.";
@@ -5826,84 +5699,6 @@ copied message info */
 
 /* No comment provided by engineer. */
 "Signing proves you authored this message and can't be denied later." = "Az aláírás igazolja, hogy Ön írta ezt az üzenetet, és azt később már nem lehet letagadni.";
-
-/* No comment provided by engineer. */
-"SimpleX" = "SimpleX";
-
-/* No comment provided by engineer. */
-"SimpleX address" = "SimpleX-cím";
-
-/* No comment provided by engineer. */
-"SimpleX Address" = "SimpleX-cím";
-
-/* No comment provided by engineer. */
-"SimpleX address and 1-time links are safe to share via any messenger." = "A SimpleX-cím és az egyszer használható meghívó biztonságosan megosztható bármilyen üzenetváltó alkalmazáson keresztül.";
-
-/* No comment provided by engineer. */
-"SimpleX address or 1-time link?" = "SimpleX-cím vagy egyszer használható meghívó?";
-
-/* alert title */
-"SimpleX address settings" = "SimpleX-címbeállítások";
-
-/* simplex link type */
-"SimpleX channel link" = "SimpleX-csatornahivatkozás";
-
-/* No comment provided by engineer. */
-"SimpleX Chat and Flux made an agreement to include Flux-operated servers into the app." = "A SimpleX Chat és a Flux megállapodást kötött arról, hogy a Flux által üzemeltetett kiszolgálókat beépítik az alkalmazásba.";
-
-/* No comment provided by engineer. */
-"SimpleX Chat security was audited by Trail of Bits." = "A SimpleX Chat biztonsága a Trail of Bits által lett auditálva.";
-
-/* simplex link type */
-"SimpleX contact address" = "SimpleX kapcsolattartási cím";
-
-/* notification */
-"SimpleX encrypted message or connection event" = "SimpleX titkosított üzenet vagy kapcsolati esemény";
-
-/* simplex link type */
-"SimpleX group link" = "SimpleX-csoporthivatkozás";
-
-/* chat feature */
-"SimpleX links" = "SimpleX-hivatkozások";
-
-/* No comment provided by engineer. */
-"SimpleX links are prohibited." = "A SimpleX-hivatkozások küldése le van tiltva.";
-
-/* No comment provided by engineer. */
-"SimpleX links not allowed" = "A SimpleX-hivatkozások küldése le van tiltva";
-
-/* No comment provided by engineer. */
-"SimpleX Lock" = "SimpleX-zár";
-
-/* No comment provided by engineer. */
-"SimpleX Lock mode" = "Zárolási mód";
-
-/* No comment provided by engineer. */
-"SimpleX Lock not enabled!" = "A SimpleX-zár nincs bekapcsolva!";
-
-/* No comment provided by engineer. */
-"SimpleX Lock turned on" = "SimpleX-zár bekapcsolva";
-
-/* No comment provided by engineer. */
-"SimpleX name" = "SimpleX-név";
-
-/* No comment provided by engineer. */
-"SimpleX name error" = "Hibás SimpleX-név";
-
-/* alert title */
-"SimpleX name not verified" = "Nincs ellenőrizve a SimpleX-név";
-
-/* simplex link type */
-"SimpleX one-time invitation" = "Egyszer használható SimpleX meghívó";
-
-/* No comment provided by engineer. */
-"SimpleX protocols reviewed by Trail of Bits." = "A SimpleX protokollokat a Trail of Bits auditálta.";
-
-/* No comment provided by engineer. */
-"SimpleX public names (BETA)" = "Nyilvános SimpleX-nevek (béta)";
-
-/* simplex link type */
-"SimpleX relay address" = "SimpleX-átjátszó címe";
 
 /* No comment provided by engineer. */
 "Simplified incognito mode" = "Egyszerűsített inkognitómód";
@@ -6008,9 +5803,6 @@ report reason */
 /* alert title */
 "Stop sharing address?" = "Megállítja a címmegosztást?";
 
-/* authentication reason */
-"Stop SimpleX" = "SimpleX megállítása";
-
 /* No comment provided by engineer. */
 "Stopping chat" = "Csevegés megállítása folyamatban";
 
@@ -6064,9 +5856,6 @@ report reason */
 
 /* No comment provided by engineer. */
 "Subscribers can send files and media." = "A feliratkozók küldhetnek fájlokat és médiatartalmakat.";
-
-/* No comment provided by engineer. */
-"Subscribers can send SimpleX links." = "A feliratkozók küldhetnek SimpleX-hivatkozásokat.";
 
 /* No comment provided by engineer. */
 "Subscribers can send voice messages." = "A feliratkozók küldhetnek hangüzeneteket.";
@@ -6187,12 +5976,6 @@ server test failure */
 "Tests failed!" = "Sikertelen tesztek!";
 
 /* No comment provided by engineer. */
-"Thank you for installing SimpleX Chat!" = "Köszönjük, hogy telepítette a SimpleX Chatet!";
-
-/* No comment provided by engineer. */
-"Thanks to the users – [contribute via Weblate](https://github.com/simplex-chat/simplex-chat/tree/stable#help-translating-simplex-chat)!" = "Köszönet a felhasználóknak [a Weblate-en való közreműködésért](https://github.com/simplex-chat/simplex-chat/tree/stable#help-translating-simplex-chat)!";
-
-/* No comment provided by engineer. */
 "Thanks to the users – contribute via Weblate!" = "Köszönet a felhasználóknak a Weblate-en való közreműködésért!";
 
 /* alert message */
@@ -6218,9 +6001,6 @@ server test failure */
 
 /* alert message */
 "The channel required this message to be signed, but the signature is missing." = "A csatorna megköveteli az üzenet aláírását, de az hiányzik.";
-
-/* No comment provided by engineer. */
-"The code you scanned is not a SimpleX link QR code." = "A beolvasott QR-kód nem egy SimpleX-hivatkozás.";
 
 /* conn error description */
 "The connection reached the limit of undelivered messages" = "A kapcsolat elérte a kézbesítetlen üzenetek korlátját";
@@ -6290,21 +6070,6 @@ server test failure */
 
 /* No comment provided by engineer. */
 "The servers for new files of your current chat profile **%@**." = "A jelenlegi **%@** nevű csevegési profiljához tartozó új fájlok kiszolgálói.";
-
-/* alert message */
-"The SimpleX name @%@ is registered without SimpleX address. Add your SimpleX address to the name via the registration page." = "A(z) @%@ SimpleX-név SimpleX-cím nélkül lett regisztrálva. A regisztrációs oldalon adja hozzá a névhez a saját SimpleX-címét.";
-
-/* alert message */
-"The SimpleX name #%@ is registered without channel link. Add channel link to the name via the registration page." = "A(z) #%@ SimpleX-név csatornahivatkozás nélkül lett regisztrálva. A regisztrációs oldalon adjon hozzá a névhez egy csatornahivatkozást.";
-
-/* No comment provided by engineer. */
-"The SimpleX name %@ is registered, but it has no valid link." = "A(z) %@ SimpleX-név regisztrálva van, de nem rendelkezik érvényes hivatkozással.";
-
-/* No comment provided by engineer. */
-"The SimpleX name %@ is registered, but not added to profile. Please add it to your address or channel profile, if you are the owner." = "A(z) %@ SimpleX-név regisztrálva van, de nincs hozzáadva a profilhoz. Adja hozzá a címéhez vagy a csatornaprofiljához, amennyiben Ön a tulajdonosa.";
-
-/* No comment provided by engineer. */
-"The text you pasted is not a SimpleX link." = "A beillesztett szöveg nem egy SimpleX-hivatkozás.";
 
 /* No comment provided by engineer. */
 "The uploaded database archive will be permanently removed from the servers." = "A feltöltött adatbázis-archívum véglegesen el lesz távolítva a kiszolgálókról.";
@@ -6392,9 +6157,6 @@ alert subtitle */
 "This setting is for your current profile **%@**." = "Ez a beállítás csak a jelenlegi **%@** nevű csevegési profiljára vonatkozik.";
 
 /* No comment provided by engineer. */
-"This SimpleX name is not registered. Please check the name." = "Ez a SimpleX-név nincs regisztrálva. Ellenőrizze a nevet.";
-
-/* No comment provided by engineer. */
 "Time to disappear is set only for new contacts." = "Az üzeneteltűnési idő csak az új partnerekre vonatkozik.";
 
 /* No comment provided by engineer. */
@@ -6413,22 +6175,13 @@ alert subtitle */
 "To make a new connection" = "Új kapcsolat létrehozásához";
 
 /* No comment provided by engineer. */
-"To make SimpleX Network last." = "A SimpleX hálózat hosszú távú működésének biztosítása érdekében.";
-
-/* No comment provided by engineer. */
 "To protect against your link being replaced, you can compare contact security codes." = "A hivatkozás cseréje elleni védelem érdekében összehasonlíthatja a biztonsági kódokat a partnerével.";
 
 /* No comment provided by engineer. */
 "To protect timezone, image/voice files use UTC." = "Az időzóna védelmének érdekében a kép-/hangfájlok UTC-t használnak.";
 
 /* No comment provided by engineer. */
-"To protect your information, turn on SimpleX Lock.\nYou will be prompted to complete authentication before this feature is enabled." = "A biztonsága érdekében kapcsolja be a SimpleX-zár funkciót.\nA funkció bekapcsolása előtt a rendszer felszólítja a képernyőzár beállítására az eszközén.";
-
-/* No comment provided by engineer. */
 "To protect your IP address, private routing uses your SMP servers to deliver messages." = "Az IP-cím védelmének érdekében a privát útválasztás az SMP-kiszolgálókat használja az üzenetek kézbesítéséhez.";
-
-/* No comment provided by engineer. */
-"To protect your privacy, SimpleX uses separate IDs for each of your contacts." = "Adatainak védelme érdekében a SimpleX külön azonosítókat használ minden egyes kapcsolatához.";
 
 /* No comment provided by engineer. */
 "To receive" = "Üzenetek fogadásához";
@@ -6727,9 +6480,6 @@ alert title */
 "Use servers" = "Kiszolgálók használata";
 
 /* No comment provided by engineer. */
-"Use SimpleX Chat servers?" = "SimpleX Chat kiszolgálók használata?";
-
-/* No comment provided by engineer. */
 "Use SOCKS proxy" = "SOCKS proxy használata";
 
 /* No comment provided by engineer. */
@@ -6760,9 +6510,6 @@ alert title */
 "Username" = "Felhasználónév";
 
 /* No comment provided by engineer. */
-"Using SimpleX Chat servers." = "SimpleX Chat kiszolgálók használatban.";
-
-/* No comment provided by engineer. */
 "v%@" = "v%@";
 
 /* relay test step */
@@ -6791,9 +6538,6 @@ alert title */
 
 /* No comment provided by engineer. */
 "Verify security code" = "Biztonsági kód ellenőrzése";
-
-/* No comment provided by engineer. */
-"Verify SimpleX names" = "SimpleX-nevek ellenőrzése";
 
 /* relay hostname */
 "via %@" = "a következőn keresztül: %@";
@@ -6955,9 +6699,6 @@ alert title */
 "When you share an incognito profile with somebody, this profile will be used for the groups they invite you to." = "Ha egy inkognitóprofilt oszt meg valamelyik partnerével, a rendszer ezt az inkognitóprofilt fogja használni azokban a csoportokban, ahová az adott partnere meghívja Önt.";
 
 /* No comment provided by engineer. */
-"Why SimpleX is built." = "Miért jött létre a SimpleX?";
-
-/* No comment provided by engineer. */
 "WiFi" = "Wi-Fi";
 
 /* No comment provided by engineer. */
@@ -7086,9 +6827,6 @@ alert title */
 /* No comment provided by engineer. */
 "You can hide or mute a user profile - swipe it to the right." = "Elrejtheti vagy lenémíthatja a felhasználó -profiljait – csúsztassa jobbra a profilt.";
 
-/* No comment provided by engineer. */
-"You can make it visible to your SimpleX contacts via Settings." = "Láthatóvá teheti a SimpleXbeli partnerei számára a beállításokban.";
-
 /* notification body */
 "You can now chat with %@" = "Mostantól küldhet üzeneteket %@ számára";
 
@@ -7108,19 +6846,13 @@ alert title */
 "You can share a link or a QR code - anybody will be able to join the group. You won't lose members of the group if you later delete it." = "Megoszthat egy hivatkozást vagy QR-kódot – így bárki csatlakozhat a csoporthoz. Ha a csoporthivatkozást később törli, akkor nem fogja elveszíteni a csoport meglévő tagjait.";
 
 /* No comment provided by engineer. */
-"You can share this address with your contacts to let them connect with **%@**." = "Megoszthatja ezt a SimpleX-címet a partnereivel, hogy kapcsolatba léphessenek vele: **%@**.";
+"You can share this address with your contacts to let them connect with **%@**." = "Megoszthatja ezt a XauXat-címet a partnereivel, hogy kapcsolatba léphessenek vele: **%@**.";
 
 /* No comment provided by engineer. */
 "You can start chat via app Settings / Database or by restarting the app" = "A csevegés elindítható az alkalmazás „Beállítások / Adatbázis” menüjében vagy az alkalmazás újraindításával";
 
 /* No comment provided by engineer. */
 "You can still view conversation with %@ in the list of chats." = "A(z) %@ nevű partnerével folytatott beszélgetéseit továbbra is megtekintheti a csevegések listájában.";
-
-/* badge alert */
-"You can support SimpleX starting from v7 of the app." = "A SimpleXet az alkalmazás v7-es verziójától kezdve támogathatja.";
-
-/* No comment provided by engineer. */
-"You can turn on SimpleX Lock via Settings." = "A SimpleX-zár az „Adatvédelem és biztonság” menüben kapcsolható be.";
 
 /* No comment provided by engineer. */
 "You can use markdown to format messages:" = "Üzenetek formázása a szövegbe szúrt speciális karakterekkel:";
@@ -7335,9 +7067,6 @@ alert title */
 /* No comment provided by engineer. */
 "Your profile is stored on your device and only shared with your contacts." = "A profilja az eszközén van tárolva és csak a partnereivel van megosztva.";
 
-/* No comment provided by engineer. */
-"Your profile is stored on your device and shared only with your contacts. SimpleX servers cannot see your profile." = "A profilja az eszközén van tárolva és csak a partnereivel van megosztva. A SimpleX kiszolgálók nem láthatják a profilját.";
-
 /* alert message */
 "Your profile was changed. If you save it, the updated profile will be sent to all your contacts." = "A profilja módosult. Ha menti, akkor a profilfrissítés el lesz küldve a partnerei számára.";
 
@@ -7361,12 +7090,6 @@ alert title */
 
 /* No comment provided by engineer. */
 "Your settings" = "Beállítások";
-
-/* No comment provided by engineer. */
-"Your SimpleX address" = "Profil SimpleX-címe";
-
-/* No comment provided by engineer. */
-"Your SimpleX name" = "Saját SimpleX-név";
 
 /* XauXat */
 "Vault" = "Széf";
@@ -7606,7 +7329,6 @@ alert title */
 "Included in this build" = "Tartalmazza ezt a buildet";
 "Incorrect passcode. %d attempts remaining." = "Hibás jelszó. %d próbálkozás maradt.";
 "Incorrect vault PIN. Attempts left: %d" = "Helytelen trezor PIN-kód. Maradt kísérletek: %d";
-"Install the command-line client" = "A parancssori kliens telepítése";
 "Instant and Periodic require your agreement to the privacy notice and permission from iOS. With Off, open XauXat to check for messages. You can change this later in Settings." = "Az azonnali és az ismétlődő fizetéshez el kell fogadnod az adatvédelmi nyilatkozatot, és engedélyt kell kérned az iOS rendszertől. Off érték esetén nyissa meg az XauXat-t az üzenetek ellenőrzéséhez. Ezt később módosíthatja a Beállítások menüben.";
 "Intermediate message relay" = "Közbenső üzenet relé";
 "Invalid invite" = "Érvénytelen meghívó";
@@ -7640,7 +7362,6 @@ alert title */
 "Messages unavailable" = "Az üzenetek nem érhetők el";
 "Messages: allowed" = "Üzenetek: engedélyezve van";
 "Messages: blocked" = "Üzenetek: blokkolt";
-"Messaging core" = "Az üzenetküldés magja";
 "Migration failed. Tap **Skip** below to continue using the current database. Please report the issue through TestFlight beta feedback." = "Az áttelepítés sikertelen volt. A jelenlegi adatbázis használatának folytatásához koppintson alább az **Skip** elemre. Kérjük, jelentse a problémát az TestFlight béta visszajelzésen keresztül.";
 "Monthly plan" = "Havi díjszabás";
 "More privacy. More control." = "Több magánszféra. Több irányítás.";
@@ -7840,7 +7561,7 @@ alert title */
 "The invite remains valid until it is used or revoked." = "A meghívó addig marad érvényben, amíg nem használja fel vagy nem vonja vissza.";
 "The invite will stop working. All existing group members remain connected." = "A meghívó nem fog működni. Az összes meglévő csoporttag csatlakoztatva marad.";
 "The local pack could not be opened. Nothing was sent." = "A helyi csomag nem nyitható meg. Semmi sem került elküldésre.";
-"The messaging core accepts only the first valid use. XauXat then sends that contact an invitation to this group." = "Az üzenetküldő mag csak az első érvényes használatot fogadja el. Az XauXat ezután meghívót küld az adott partnernek erre a csoportra.";
+"Only the first person to use this link receives an invitation to the group." = "Csak az kap meghívót a csoportba, aki elsőként használja ezt a hivatkozást.";
 "The messaging relay can see your IP address during this test call." = "A teszthívás során az üzenetküldő továbbító láthatja az IP-címét.";
 "The microphone did not capture the full recording. Check your audio input and record again." = "A mikrofon nem rögzítette a teljes felvételt. Ellenőrizze a hangbemenetet, és rögzítse újra.";
 "The notification mode was not changed. Allow notifications in iOS Settings, then try again in XauXat." = "Az értesítési mód nem változott. Engedélyezze az értesítéseket az iOS beállításaiban, majd próbálkozzon újra az XauXat-ben.";
@@ -7975,7 +7696,6 @@ alert title */
 "XauXat will permanently revoke the invite when this duration ends." = "A XauXat véglegesen visszavonja a meghívást, amikor ez az időtartam lejár.";
 "You can enable notifications later in XauXat Settings after allowing them in iOS Settings." = "Később engedélyezheti az értesítéseket a XauXat beállításokban, miután engedélyezte őket az iOS Beállításokban.";
 "You can make it visible to your XauXat contacts via Settings." = "Lehet, hogy ez látható a XauXat kapcsolatok révén a Beállítások.";
-"You can now invest in SimpleX Chat! 🚀" = "Most már befektethet a SimpleX Chat-be! 🚀";
 "You can share the QR image privately or show it in a video call. To read a saved image, choose it from the photo library on the QR scanner screen." = "Megoszthatja a QR képet magánjellegűen, vagy megmutathatja egy videohívás során. A mentett kép olvasásához válassza ki a QR-kód olvasó képernyőjén található fényképkönyvtárból.";
 "You can turn notifications off again at any time. XauXat will then remove its registered push token." = "Az értesítéseket bármikor újra kikapcsolhatja. Az XauXat ezután eltávolítja a regisztrált push tokenjét.";
 "You can view the invitation QR code again in connection details." = "A meghívó QR-kódját újra megtekintheti a kapcsolat részletei között.";

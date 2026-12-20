@@ -7,7 +7,7 @@
 import WebRTC
 import LZString
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 
 /// In-call network recovery for one peer connection.
 ///

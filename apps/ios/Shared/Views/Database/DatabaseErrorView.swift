@@ -8,7 +8,7 @@
 // Spec: spec/database.md
 
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 
 struct DatabaseErrorView: View {
     @EnvironmentObject var m: ChatModel
@@ -114,7 +114,7 @@ struct DatabaseErrorView: View {
             case let .errorSQL(dbFile, migrationSQLError):
                 titleText("Database error")
                 fileNameText(dbFile, font: .callout)
-                errorView(Text("Error: \(migrationSQLError)"))
+                errorView(Text("Error: \(xauXatDiagnosticText(migrationSQLError))"))
             case .errorKeychain:
                 titleText("Keychain error")
                 errorView(Text("Cannot access keychain to save database password"))
@@ -125,7 +125,7 @@ struct DatabaseErrorView: View {
 
             case let .unknown(json):
                 titleText("Database error")
-                errorView(Text("Unknown database error: \(json)"))
+                errorView(Text("Unknown database error: \(xauXatDiagnosticText(json))"))
             case .ok:
                 EmptyView()
             }
@@ -151,7 +151,7 @@ struct DatabaseErrorView: View {
     }
 
     private func fileNameText(_ f: String, font: Font = .caption) -> Text {
-        Text("File: \((f as NSString).lastPathComponent)").font(font)
+        Text("File: \(xauXatDiagnosticText((f as NSString).lastPathComponent))").font(font)
     }
 
     private func migrationsText(_ ms: [String]) -> some View {

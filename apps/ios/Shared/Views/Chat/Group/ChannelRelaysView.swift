@@ -7,7 +7,7 @@
 //
 
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 
 struct ChannelRelaysView: View {
     @ObservedObject var chat: Chat
@@ -162,12 +162,12 @@ func hostFromRelayLink(_ link: String) -> String {
     if let ft = parseSimpleXMarkdown(link) {
         for f in ft {
             if case let .simplexLink(_, _, _, smpHosts) = f.format,
-               let host = smpHosts.first {
+               let host = RelayDisplay.linkHost(smpHosts) {
                 return host
             }
         }
     }
-    return link
+    return RelayDisplay.linkHost([link]) ?? NSLocalizedString("Unavailable", comment: "Unknown relay")
 }
 
 #Preview {

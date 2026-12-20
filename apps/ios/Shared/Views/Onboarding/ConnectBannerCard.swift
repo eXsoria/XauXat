@@ -6,7 +6,7 @@
 //
 
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 
 private let bannerImageRatio: CGFloat = 800 / 505
 

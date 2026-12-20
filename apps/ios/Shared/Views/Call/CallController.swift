@@ -13,7 +13,7 @@ import CallKit
 import StoreKit
 import PushKit
 import AVFoundation
-import SimpleXChat
+import XauXatCore
 import WebRTC
 
 // Spec: spec/services/calls.md#CallController

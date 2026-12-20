@@ -7,7 +7,7 @@
 //
 
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 
 private let memberCriterias: [(criteria: MemberCriteria?, text: LocalizedStringKey)] = [
     (nil, "off"),

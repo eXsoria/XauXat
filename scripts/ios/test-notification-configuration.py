@@ -88,7 +88,7 @@ class NotificationConfigurationTests(unittest.TestCase):
 
     def make_app(self, root, endpoint=ENCODED):
         app = root / "XauXat.app"
-        for bundle in (app, app / "PlugIns/SimpleX NSE.appex", app / "PlugIns/SimpleX SE.appex"):
+        for bundle in (app, app / "PlugIns/XauXatNotifications.appex", app / "PlugIns/XauXatShare.appex"):
             bundle.mkdir(parents=True, exist_ok=True)
             (bundle / "Info.plist").write_bytes(plistlib.dumps({config.SERVER_KEY: endpoint}))
         return app
@@ -108,7 +108,7 @@ class NotificationConfigurationTests(unittest.TestCase):
     def test_mismatched_extension_endpoint_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
             app = self.make_app(Path(directory))
-            (app / "PlugIns/SimpleX NSE.appex/Info.plist").write_bytes(plistlib.dumps({config.SERVER_KEY: ""}))
+            (app / "PlugIns/XauXatNotifications.appex/Info.plist").write_bytes(plistlib.dumps({config.SERVER_KEY: ""}))
             with self.assertRaises(ValueError):
                 config.verify_app(app, True, False, False)
 

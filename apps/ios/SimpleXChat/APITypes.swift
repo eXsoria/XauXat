@@ -119,7 +119,7 @@ private final class LargeStackRunner: NSObject {
         super.init()
         let t = Thread(target: self, selector: #selector(loop), object: nil)
         t.stackSize = stackSizeLimit
-        t.name = "chat.simplex.decoding"
+        t.name = "pt.exsoria.xauxat.decoding"
         t.qualityOfService = .default
         t.start()
         thread = t
@@ -255,6 +255,79 @@ public struct ServerAddress: Decodable {
         keyHash: "LcJUMfVhwD8yxjAiSaDzzGF3-kLG4Uh0Fl_ZIjrRwjI=",
         basicAuth: "server_password"
     )
+}
+
+/// Presentation only. The core needs the original URI for identity and routing.
+public enum RelayDisplay {
+    // Queue and notification data can contain either a URI or just the host list.
+    // The optional port belongs to the whole comma-separated list.
+    private static func authority(_ server: String) -> String {
+        let value = server.trimmingCharacters(in: .whitespacesAndNewlines)
+        let start = value.range(of: "://")?.upperBound ?? value.startIndex
+        let address = value[start...]
+        guard !address.contains(where: { "/?#".contains($0) }) else { return "" }
+        guard let separator = address.lastIndex(of: "@") else { return String(address) }
+        return String(address[address.index(after: separator)...])
+    }
+
+    private static let base32 = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyz234567")
+
+    private static func isOnionHost(_ host: String) -> Bool {
+        guard host.hasSuffix(".onion") else { return false }
+        let name = host.dropLast(".onion".count)
+        return name.utf8.count == 56 && name.unicodeScalars.allSatisfy(base32.contains)
+    }
+
+    public static func onionAddress(_ server: String) -> String? {
+        var hosts = authority(server)
+        var port = ""
+        if let colon = hosts.lastIndex(of: ":") {
+            guard let number = UInt16(hosts[hosts.index(after: colon)...]), number > 0 else { return nil }
+            port = ":\(number)"
+            hosts.removeSubrange(colon...)
+        }
+        for alias in hosts.split(separator: ",") {
+            let host = alias.trimmingCharacters(in: .whitespaces).lowercased()
+            if isOnionHost(host) { return host + port }
+        }
+        return nil
+    }
+
+    public static func onionAddresses(_ servers: [String]) -> [String] {
+        var seen = Set<String>()
+        return servers.compactMap(onionAddress).filter { seen.insert($0).inserted }
+    }
+
+    // Configuration, approval and error messages must still identify custom DNS-only servers.
+    public static func serverName(_ server: String) -> String {
+        if let onion = onionAddress(server) { return onion }
+        let first = authority(server).prefix { $0 != "," }
+        return linkHost([String(first)]) ?? NSLocalizedString("Unavailable", comment: "Missing server name")
+    }
+
+    // A short invitation may carry only a relay identifier, not the onion host.
+    public static func linkHost(_ hosts: [String]) -> String? {
+        if let onion = onionAddresses(hosts).first {
+            return "\(onion.prefix(8))…\(onion.suffix(11))"
+        }
+        guard let first = hosts.first else { return nil }
+        let host = URLComponents(string: first)?.host ?? first
+        if host.range(of: #"^smp[0-9]+\.simplex\.im$"#, options: [.regularExpression, .caseInsensitive]) != nil {
+            return String(host.prefix { $0 != "." }).uppercased()
+        }
+        guard !host.isEmpty, !host.lowercased().contains("simplex"), !host.contains("/"), !host.contains("@") else { return nil }
+        return host
+    }
+
+    public static func presetName(_ name: String) -> String {
+        let prefix = "SimpleX Chat Relay "
+        guard name.hasPrefix(prefix), let number = Int(name.dropFirst(prefix.count)) else { return name }
+        return "\(NSLocalizedString("Chat relay", comment: "Preset channel relay")) \(number)"
+    }
+
+    public static func routeLabel(_ server: String) -> String {
+        onionAddress(server) ?? NSLocalizedString("Unavailable", comment: "No onion address for this relay")
+    }
 }
 
 public struct NetCfg: Codable, Equatable {

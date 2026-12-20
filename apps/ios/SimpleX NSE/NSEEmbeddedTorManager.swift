@@ -10,7 +10,7 @@
 import Foundation
 import Network
 import OSLog
-import SimpleXChat
+import XauXatCore
 @preconcurrency import Tor
 
 final class NSEEmbeddedTorManager {

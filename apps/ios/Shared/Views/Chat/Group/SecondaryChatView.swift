@@ -7,7 +7,7 @@
 //
 
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 
 struct SecondaryChatView: View {
     @Environment(\.dismiss) var dismiss

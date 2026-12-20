@@ -8,7 +8,7 @@
 // Spec: spec/client/chat-view.md
 
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 
 let SMALL_GROUPS_RCPS_MEM_LIMIT: Int = 20
 

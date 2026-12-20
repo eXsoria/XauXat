@@ -8,7 +8,7 @@
 // Spec: spec/architecture.md
 
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 
 private enum NetworkAlert: Identifiable {
     case error(err: String)
@@ -182,17 +182,17 @@ struct NetworkAndServers: View {
                 operatorIndex: operatorIndex,
                 useOperator: serverOperator.enabled
             )
-            .navigationBarTitle("\(serverOperator.tradeName) servers")
+            .navigationBarTitle("\(serverOperator.displayName) servers")
             .modifier(ThemedBackground(grouped: true))
             .navigationBarTitleDisplayMode(.inline)
         } label: {
             HStack {
-                Image(serverOperator.logo(colorScheme))
+                serverOperator.logo(colorScheme)
                     .resizable()
                     .scaledToFit()
                     .grayscale(serverOperator.enabled ? 0.0 : 1.0)
                     .frame(width: 24, height: 24)
-                Text(serverOperator.tradeName)
+                Text(serverOperator.displayName)
                     .foregroundColor(serverOperator.enabled ? theme.colors.onBackground : theme.colors.secondary)
 
                 if ss.servers.userServers[operatorIndex] != ss.servers.currUserServers[operatorIndex] {

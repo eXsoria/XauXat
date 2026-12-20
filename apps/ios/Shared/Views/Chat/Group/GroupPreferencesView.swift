@@ -7,7 +7,7 @@
 //
 
 import SwiftUI
-import SimpleXChat
+import XauXatCore
 
 private let featureRoles: [(role: GroupMemberRole?, text: LocalizedStringKey)] = [
     (nil, "all members"),
