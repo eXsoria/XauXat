@@ -2707,6 +2707,8 @@ createMemberConnection_ db userId groupMemberId agentConnId chatV peerChatVRange
 
 updateGroupProfile :: DB.Connection -> User -> GroupInfo -> GroupProfile -> ExceptT StoreError IO GroupInfo
 updateGroupProfile db user@User {userId} g@GroupInfo {groupId, localDisplayName, groupProfile = GroupProfile {displayName, publicGroup = oldPublicGroup}} p'@GroupProfile {displayName = newName, fullName, shortDescr, description, image, publicGroup, groupPreferences, memberAdmission}
+  | not (validVaultUpdate g updated) =
+      throwError $ SEInternalError "shared vault preferences cannot be changed"
   | displayName == newName = liftIO $ do
       currentTs <- getCurrentTime
       updateGroupProfile_ currentTs
@@ -2720,6 +2722,7 @@ updateGroupProfile db user@User {userId} g@GroupInfo {groupId, localDisplayName,
         clearVerificationIfClaimChanged
         pure $ Right $ (g' :: GroupInfo) {localDisplayName = ldn, groupProfile = p', fullGroupPreferences}
   where
+    updated = (g :: GroupInfo) {groupProfile = p', fullGroupPreferences}
     fullGroupPreferences = mergeGroupPreferences groupPreferences
     groupClaim pg = domain <$> (pg >>= publicGroupAccess >>= groupDomainClaim)
     claimChanged = groupClaim oldPublicGroup /= groupClaim publicGroup

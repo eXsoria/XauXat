@@ -1129,7 +1129,7 @@ func receivedMsgNtf(_ res: NSEChatEvent) async -> (String, NSENotificationData)?
         if let chatItem = chatItems.first {
             let cInfo = chatItem.chatInfo
             var cItem = chatItem.chatItem
-            if let file = cItem.autoReceiveFile() {
+            if !cInfo.isSharedVault, let file = cItem.autoReceiveFile() {
                 cItem = autoReceiveFile(file) ?? cItem
             }
             // Keep receiving messages, but exclude hidden chats before counting

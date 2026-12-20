@@ -2905,3 +2905,10 @@
 "Set app PIN" = "Definir PIN do XauXat";
 "Changing this PIN updates everything that uses the app PIN. Separate PINs stay the same." = "Ao mudares este PIN, alteras o acesso a tudo o que usa o PIN de desbloqueio do XauXat. Os PINs próprios mantêm-se.";
 "Set a separate PIN for hidden groups before changing the lock mode." = "Antes de mudares o modo de bloqueio, define um PIN próprio para os grupos arquivados em cada perfil que usa o PIN do XauXat.";
+"Shared vaults" = "Cofres partilhados";
+"Shared vault" = "Cofre partilhado";
+"Create shared vault" = "Criar cofre partilhado";
+"Join shared vault" = "Entrar no cofre partilhado";
+"I understand" = "Compreendo";
+"Delete only for me" = "Apagar só para mim";
+"Everyone needs XauXat Plus. Files you download stay on this device. Deleting a file only removes your copy. Deleting your account, uninstalling XauXat or activating the kill switch won’t delete anyone else’s copies." = "Todos os participantes precisam do XauXat Plus. Os ficheiros que descarregares ficam guardados neste dispositivo. Se apagares um ficheiro, só apagas a tua cópia. Apagar a conta, desinstalar o XauXat ou ativar o kill switch não elimina as cópias dos outros participantes.";

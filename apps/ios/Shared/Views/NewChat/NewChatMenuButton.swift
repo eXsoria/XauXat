@@ -235,7 +235,7 @@ struct ContactsList: View {
     
     var body: some View {
         let contactChats = chatModel.chats.filter {
-            !xauXatIsChatHidden($0.id) && chatPredicate($0, !searchText.isEmpty)
+            !$0.chatInfo.isSharedVault && !xauXatIsChatHidden($0.id) && chatPredicate($0, !searchText.isEmpty)
         }
         let filteredContactChats = filteredContactChats(
             showUnreadAndFavorites: showUnreadAndFavorites,

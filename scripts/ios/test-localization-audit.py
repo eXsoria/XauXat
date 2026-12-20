@@ -46,6 +46,14 @@ class LocalizationAudit(unittest.TestCase):
             with self.subTest(key=key):
                 self.assertEqual(strings[key], label)
 
+    def test_shared_vault_notice(self):
+        strings = audit["catalog"](ios / "pt.lproj/Localizable.strings")
+        self.assertEqual(strings["Delete only for me"], "Apagar só para mim")
+        notice, = [v for k, v in strings.items() if k.startswith("Everyone needs XauXat Plus.")]
+        for phrase in ("Todos os participantes", "neste dispositivo", "só apagas a tua cópia",
+                       "Apagar a conta", "desinstalar", "kill switch", "não elimina as cópias dos outros"):
+            self.assertIn(phrase, notice)
+
     def test_portuguese_deletion_windows(self):
         strings = audit["catalog"](ios / "pt.lproj/Localizable.strings")
         for key in ("Allow your contacts to irreversibly delete sent messages. (24 hours)",

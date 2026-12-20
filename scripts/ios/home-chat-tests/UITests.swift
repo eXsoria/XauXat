@@ -431,7 +431,7 @@ final class HomeChatTests: XCTestCase {
         let group = app.buttons["xauxat.chat.#7"]
         XCTAssertTrue(group.waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Groups"].exists)
-        for id in ["@7", "*7", "#8", "#9", "#10"] {
+        for id in ["@7", "*7", "#8", "#9", "#10", "#11"] {
             XCTAssertFalse(app.buttons["xauxat.chat.\(id)"].exists)
         }
         let start = group.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
@@ -442,7 +442,7 @@ final class HomeChatTests: XCTestCase {
         search.tap()
         search.typeText("GROUP")
         XCTAssertTrue(group.exists)
-        for id in ["@7", "*7", "#8", "#9", "#10"] {
+        for id in ["@7", "*7", "#8", "#9", "#10", "#11"] {
             XCTAssertFalse(app.buttons["xauxat.chat.\(id)"].exists)
         }
         search.typeText("absent")

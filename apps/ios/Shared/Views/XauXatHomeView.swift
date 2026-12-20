@@ -783,14 +783,18 @@ struct XauXatHomeView: View {
 
     @ViewBuilder private func chatView() -> some View {
         if let chatId = chatModel.chatId, let chat = chatModel.getChat(chatId) {
-            let itemsModel = ItemsModel.shared
-            ChatView(
-                chat: chat,
-                im: itemsModel,
-                mergedItems: BoxedValue(MergedItems.create(itemsModel, [])),
-                floatingButtonModel: FloatingButtonModel(im: itemsModel),
-                scrollToItemId: $scrollToItemId
-            )
+            if chat.chatInfo.isSharedVault && !plusEntitlements.isAuthorized(for: .sharedVaults) {
+                XauXatPlusView()
+            } else {
+                let itemsModel = ItemsModel.shared
+                ChatView(
+                    chat: chat,
+                    im: itemsModel,
+                    mergedItems: BoxedValue(MergedItems.create(itemsModel, [])),
+                    floatingButtonModel: FloatingButtonModel(im: itemsModel),
+                    scrollToItemId: $scrollToItemId
+                )
+            }
         }
     }
 }
@@ -1013,6 +1017,7 @@ private struct XauXatChatsView: View {
         let availableChats = chatModel.chats.filter { chat in
             guard !chat.chatInfo.chatDeleted,
                   !chat.chatInfo.contactCard,
+                  !chat.chatInfo.isSharedVault,
                   !hidden.contains(chat.id) else {
                 return false
             }
@@ -1456,15 +1461,70 @@ private struct VaultEditor: View {
     }
 }
 
+private struct SharedVaultRow: View {
+    @EnvironmentObject private var plus: XauXatPlusEntitlements
+    let showPlus: () -> Void
+    @ObservedObject var chat: Chat
+    let palette: XauXatPalette
+    @State private var joining = false
+    @State private var confirmJoin = false
+
+    var body: some View {
+        if let group = chat.chatInfo.groupInfo {
+            let invited = group.membership.memberStatus == .memInvited
+            Button {
+                guard plus.isAuthorized(for: .sharedVaults) else { showPlus(); return }
+                if invited { confirmJoin = true }
+                else { ItemsModel.shared.loadOpenChat(chat.id) }
+            } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "person.2.fill")
+                        .foregroundStyle(palette.ink)
+                        .frame(width: 44, height: 44)
+                        .background(palette.raised, in: Circle())
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(group.displayName).font(.headline).foregroundStyle(palette.ink).lineLimit(1)
+                        Text(invited ? LocalizedStringKey("Join shared vault") : "Shared vault")
+                            .font(.caption).foregroundStyle(palette.muted)
+                    }
+                    Spacer()
+                    if joining { ProgressView() }
+                    else { Image(systemName: invited ? "person.badge.plus" : "lock.fill").foregroundStyle(palette.muted) }
+                }
+                .padding(.vertical, 10)
+                .contentShape(Rectangle())
+            }
+            .disabled(joining)
+            .accessibilityIdentifier("xauxat.vault.shared.\(chat.id)")
+            .alert("Join shared vault", isPresented: $confirmJoin) {
+                Button("Join shared vault") {
+                    guard ChatModel.shared.getChat(chat.id) === chat, invited else { return }
+                    joining = true
+                    joinGroup(group.groupId, sharedVault: true) { await MainActor.run { joining = false } }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: { Text(sharedVaultNotice) }
+        }
+    }
+}
+
 private struct XauXatNotesView: View {
     @StateObject private var deletion = XauXatDeletion()
     @EnvironmentObject private var chatModel: ChatModel
     @EnvironmentObject private var plus: XauXatPlusEntitlements
     @Environment(\.scenePhase) private var phase
     @State private var editing: VaultEditSession?
+    @State private var creatingSharedVault = false
     @State private var creating = false
     @State private var showPlus = false
     let palette: XauXatPalette
+
+    private var sharedVaults: [Chat] {
+        chatModel.chats.filter { chat in
+            guard case .group(_, nil) = chat.chatInfo else { return false }
+            return chat.chatInfo.isSharedVault && !chat.chatInfo.chatDeleted && !xauXatIsChatHidden(chat.id)
+        }
+    }
 
     private var folders: [NoteFolder] {
         chatModel.chats.compactMap { chat -> NoteFolder? in
@@ -1489,13 +1549,11 @@ private struct XauXatNotesView: View {
                 .padding(.horizontal, 22)
                 .padding(.top, 4)
                 .padding(.bottom, 18)
-            if folders.isEmpty {
-                Text("Vault unavailable")
-                    .foregroundStyle(palette.muted)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                ScrollView {
-                    LazyVStack(spacing: 4) {
+            ScrollView {
+                LazyVStack(spacing: 4) {
+                    if folders.isEmpty {
+                        Text("Vault unavailable").foregroundStyle(palette.muted)
+                    } else {
                         ForEach(folders) { folder in
                             if let chat = chatModel.getChat(folder.id) {
                                 let record = try? chatModel.vaultRecord(folder)
@@ -1520,15 +1578,50 @@ private struct XauXatNotesView: View {
                         }
                         .disabled(deletion.selection != nil)
                     }
-                    .buttonStyle(.plain)
-                    .padding(.horizontal, 22)
-                    .disabled(creating || chatModel.vaultPINRequest != nil || chatModel.chatRunning != true)
+                    if deletion.selection == nil {
+                        Divider().padding(.vertical, 10)
+                        Text("Shared vaults")
+                            .font(.headline)
+                            .foregroundStyle(palette.ink)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        ForEach(sharedVaults, id: \.viewId) { chat in
+                            SharedVaultRow(showPlus: { showPlus = true }, chat: chat, palette: palette)
+                        }
+                        Button {
+                            if plus.isAuthorized(for: .sharedVaults) { creatingSharedVault = true }
+                            else { showPlus = true }
+                        } label: {
+                            HStack {
+                                Label("Create shared vault", systemImage: "person.2.badge.plus")
+                                Spacer()
+                                Text(verbatim: "Plus").font(.caption.bold()).foregroundStyle(palette.muted)
+                            }
+                            .font(.headline)
+                            .foregroundStyle(palette.ink)
+                            .padding(.vertical, 16)
+                        }
+                        .accessibilityIdentifier("xauxat.vault.createShared")
+                    }
                 }
+                .buttonStyle(.plain)
+                .padding(.horizontal, 22)
+                .disabled(creating || chatModel.vaultPINRequest != nil || chatModel.chatRunning != true)
             }
+        }
+        .sheet(isPresented: $creatingSharedVault) {
+            NavigationView {
+                AddGroupView(sharedVault: true)
+                    .navigationTitle("Create shared vault")
+                    .navigationBarTitleDisplayMode(.inline)
+            }
+            .navigationViewStyle(.stack)
         }
         .sheet(item: $editing) { session in VaultEditor(editing: $editing, session: session) }
         .sheet(isPresented: $showPlus) { NavigationView { XauXatPlusView() } }
-        .onChange(of: chatModel.currentUser?.userId) { _ in editing = nil }
+        .onChange(of: chatModel.currentUser?.userId) { _ in
+            editing = nil
+            creatingSharedVault = false
+        }
         .onChange(of: phase) { if $0 == .background { editing = nil } }
     }
 
@@ -1818,7 +1911,7 @@ private enum XauXatDeleteKind {
         switch chat.chatInfo {
         case let .direct(contact):
             return self != .vault && !contact.isContactCard
-        case .group: return self == .conversations
+        case .group: return self == .conversations && !chat.chatInfo.isSharedVault
         case .local: return self == .vault
         default: return false
         }

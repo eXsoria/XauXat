@@ -175,7 +175,7 @@ func apiLoadMessages(
         }
     }
     guard isCurrent() else { return false }
-    if (paginationIsInitial || paginationIsLast), im.secondaryIMFilter == nil,
+    if !chat.chatInfo.isSharedVault, (paginationIsInitial || paginationIsLast), im.secondaryIMFilter == nil,
        let user = chatModel.currentUser {
         let pending = chat.chatItems.reversed().compactMap { $0.autoReceiveFile()?.fileId }
         if !pending.isEmpty {

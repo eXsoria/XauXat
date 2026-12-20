@@ -75,6 +75,9 @@ struct AddGroupMembersViewCommon: View {
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
 
+                if groupInfo.isSharedVault {
+                    Text(sharedVaultNotice).font(.callout)
+                }
                 if (membersToAdd.isEmpty) {
                     Text("No contacts to add")
                         .foregroundColor(theme.colors.secondary)
@@ -84,7 +87,7 @@ struct AddGroupMembersViewCommon: View {
                 } else {
                     let count = selectedContacts.count
                     Section {
-                        if creatingGroup {
+                        if creatingGroup && !groupInfo.isSharedVault {
                             GroupPreferencesButton(
                                 groupInfo: $groupInfo,
                                 preferences: groupInfo.fullGroupPreferences,
@@ -92,7 +95,7 @@ struct AddGroupMembersViewCommon: View {
                                 creatingGroup: true
                             )
                         }
-                        rolePicker()
+                        if !groupInfo.isSharedVault { rolePicker() }
                         inviteMembersButton()
                             .disabled(count < 1 || loadingGroupCapacity || count > remaining)
                     } footer: {
@@ -206,6 +209,7 @@ struct AddGroupMembersViewCommon: View {
                         allowLargeGroup: canUseLargeGroups,
                         stillEligible: {
                             owner == chatModel.currentUser?.userId && scope == xauXatStorageScope()
+                                && (!groupInfo.isSharedVault || plusEntitlements.isAuthorized(for: .sharedVaults))
                                 && filterMembersToAdd(chatModel.groupMembers).contains { $0.apiId == contactId }
                         }
                     )

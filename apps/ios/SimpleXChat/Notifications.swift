@@ -84,8 +84,8 @@ public func createContactConnectedNtf(_ user: any UserLike, _ contact: Contact, 
 public func createMessageReceivedNtf(_ user: any UserLike, _ cInfo: ChatInfo, _ cItem: ChatItem, _ badgeCount: Int) -> UNMutableNotificationContent {
     let previewMode = xauXatNtfPreviewMode
     let protectedProfile = xauXatIsProtectedProfile(user)
-    let protected = xauXatIsChatLocked(cInfo.id) || xauXatIsChatHidden(cInfo.id) || protectedProfile
-    let hidden = xauXatIsChatHidden(cInfo.id) || protectedProfile
+    let protected = xauXatIsChatLocked(cInfo.id) || xauXatIsChatHidden(cInfo.id) || protectedProfile || cInfo.isSharedVault
+    let hidden = xauXatIsChatHidden(cInfo.id) || protectedProfile || cInfo.isSharedVault
     var title: String
     if protected {
         title = NSLocalizedString("XauXat", comment: "locked conversation notification title")
@@ -98,7 +98,7 @@ public func createMessageReceivedNtf(_ user: any UserLike, _ cInfo: ChatInfo, _ 
         categoryIdentifier: ntfCategoryMessageReceived,
         title: title,
         body: !protected && previewMode == .message ? xauXatCodeLockedNotificationBody(cItem, isChannel: cInfo.isChannel) : NSLocalizedString("new message", comment: "notification"),
-        targetContentIdentifier: cInfo.id,
+        targetContentIdentifier: cInfo.isSharedVault ? nil : cInfo.id,
         userInfo: ["userId": user.userId],
 //            userInfo: ["chatId": cInfo.id, "chatItemId": cItem.id]
         badgeCount: hidden ? nil : badgeCount

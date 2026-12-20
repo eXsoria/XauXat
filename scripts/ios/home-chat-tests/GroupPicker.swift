@@ -27,6 +27,7 @@ struct Contact {
 enum MsgFilter { case all, mentions, none }
 struct Settings { let enableNtfs: MsgFilter }
 struct Info {
+    var isSharedVault = false
     let contact: Contact?
     var sendMsgEnabled = true
     var chatSettings: Settings? {

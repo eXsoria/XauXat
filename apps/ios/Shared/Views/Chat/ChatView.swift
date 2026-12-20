@@ -142,6 +142,20 @@ struct ChatView: View {
                 .accessibilityHidden(true)
             }
             VStack(spacing: 0) {
+                if chat.chatInfo.isSharedVault {
+                    HStack {
+                        Label("Shared vault", systemImage: "lock.fill")
+                        Spacer()
+                        if contentFilter == .files {
+                            Button("All messages", action: closeSearch)
+                        } else {
+                            Button("Files") { setContentFilter(.files) }
+                        }
+                    }
+                    .font(.subheadline.weight(.medium))
+                    .padding(.horizontal)
+                    .padding(.vertical, 8)
+                }
                 ZStack(alignment: .bottomTrailing) {
                     if userMemberKnockingChat {
                         ZStack(alignment: .top) {
@@ -298,11 +312,11 @@ struct ChatView: View {
         .navigationBarTitleDisplayMode(.inline)
         .environmentObject(theme)
         .confirmationDialog(selectedChatItems?.count == 1 ? "Delete message?" : "Delete \((selectedChatItems?.count ?? 0)) messages?", isPresented: $showDeleteSelectedMessages, titleVisibility: .visible) {
-            Button("Delete for me", role: .destructive) {
+            Button(chat.chatInfo.isSharedVault ? LocalizedStringKey("Delete only for me") : "Delete for me", role: .destructive) {
                 if let selected = selectedChatItems {
                     deleteMessages(chat, selected.sorted(), .cidmInternal, moderate: false, deletedSelectedMessages)                }
             }
-            if allowToDeleteSelectedMessagesForAll {
+            if !chat.chatInfo.isSharedVault && allowToDeleteSelectedMessagesForAll {
                 Button(broadcastDeleteButtonText(chat), role: .destructive) {
                     if let selected = selectedChatItems {
                         allowToDeleteSelectedMessagesForAll = false
@@ -708,7 +722,7 @@ struct ChatView: View {
                 HStack {
                     contentFilterMenu(withLabel: false)
                     Menu {
-                        if groupInfo.canAddMembers {
+                        if groupInfo.canAddMembers && !(chat.chatInfo.incognito && groupInfo.isSharedVault) {
                             if chat.chatInfo.incognito || groupInfo.useRelays {
                                 groupLinkButton()
                             } else {
@@ -716,7 +730,7 @@ struct ChatView: View {
                             }
                         }
                         searchButton()
-                        autoDeleteButton()
+                        if !groupInfo.isSharedVault { autoDeleteButton() }
                         ToggleNtfsButton(chat: chat)
                     } label: {
                         Image(systemName: "ellipsis")
@@ -2318,11 +2332,11 @@ struct ChatView: View {
                             deleteMessage(.cidmHistory, moderate: false)
                         }
                     } else {
-                        Button("Delete for me", role: .destructive) {
+                        Button(chat.chatInfo.isSharedVault ? LocalizedStringKey("Delete only for me") : "Delete for me", role: .destructive) {
                             deleteMessage(.cidmInternal, moderate: false)
                         }
                     }
-                    if let di = deletingItem, di.meta.deletable && !di.localNote && !di.isReport {
+                    if !chat.chatInfo.isSharedVault, let di = deletingItem, di.meta.deletable && !di.localNote && !di.isReport {
                         Button(broadcastDeleteButtonText(chat), role: .destructive) {
                             deleteMessage(.cidmBroadcast, moderate: false)
                         }
@@ -2334,7 +2348,7 @@ struct ChatView: View {
                             deleteMessages(chat, deletingItems, .cidmHistory, moderate: false)
                         }
                     } else {
-                        Button("Delete for me", role: .destructive) {
+                        Button(chat.chatInfo.isSharedVault ? LocalizedStringKey("Delete only for me") : "Delete for me", role: .destructive) {
                             deleteMessages(chat, deletingItems, moderate: false)
                         }
                     }
@@ -2488,7 +2502,7 @@ struct ChatView: View {
                     deleteButton(ci)
                 }
                 if !ci.chatDir.sent {
-                    if let (groupInfo, _) = ci.memberToModerate(chat.chatInfo) {
+                    if !chat.chatInfo.isSharedVault, let (groupInfo, _) = ci.memberToModerate(chat.chatInfo) {
                         moderateButton(ci, groupInfo)
                     } else if ci.meta.itemDeleted == nil && chat.groupFeatureEnabled(.reports),
                               case let .group(gInfo, _) = chat.chatInfo,

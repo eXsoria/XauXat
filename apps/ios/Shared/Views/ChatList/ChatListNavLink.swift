@@ -759,11 +759,11 @@ func connectContactViaAddress(_ contactId: Int64, _ incognito: Bool, showAlert: 
     return false
 }
 
-func joinGroup(_ groupId: Int64, _ onComplete: @escaping () async -> Void) {
+func joinGroup(_ groupId: Int64, sharedVault: Bool = false, _ onComplete: @escaping () async -> Void) {
     Task {
         logger.debug("joinGroup")
         do {
-            if let r = try await apiJoinGroup(groupId) {
+            if let r = try await apiJoinGroup(groupId, sharedVault: sharedVault) {
                 switch r {
                 case let .joined(groupInfo):
                     await MainActor.run { ChatModel.shared.updateGroup(groupInfo) }

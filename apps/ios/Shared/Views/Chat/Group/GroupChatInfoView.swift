@@ -141,7 +141,7 @@ struct GroupChatInfoView: View {
                                     .foregroundColor(theme.colors.secondary)
                             }
                         }
-                    } else {
+                    } else if !groupInfo.isSharedVault {
                         Section {
                             if groupInfo.canAddMembers && groupInfo.businessChat == nil {
                                 groupLinkButton()
@@ -166,34 +166,38 @@ struct GroupChatInfoView: View {
                         Text("Locked conversations hide message previews.")
                     }
 
-                    Section {
-                        XauXatHiddenChatButton(chatID: chat.id, isGroup: true)
-                    } footer: {
-                        if HiddenGroupAccess.usesAppPIN {
-                            Text("To open groups with the app PIN, tap the archive button in chat search.")
-                        } else {
-                            Text("Enter your hidden groups PIN in chat search and tap Search. Notifications stay off while the group is hidden.")
+                    if groupInfo.isSharedVault {
+                        Section { Text(sharedVaultNotice).font(.callout) }
+                    } else {
+                        Section {
+                            XauXatHiddenChatButton(chatID: chat.id, isGroup: true)
+                        } footer: {
+                            if HiddenGroupAccess.usesAppPIN {
+                                Text("To open groups with the app PIN, tap the archive button in chat search.")
+                            } else {
+                                Text("Enter your hidden groups PIN in chat search and tap Search. Notifications stay off while the group is hidden.")
+                            }
                         }
-                    }
 
-                    Section {
-                        if groupInfo.isOwner && groupInfo.businessChat == nil {
-                            editGroupButton()
+                        Section {
+                            if groupInfo.isOwner && groupInfo.businessChat == nil {
+                                editGroupButton()
+                            }
+                            if groupInfo.groupProfile.description != nil || (groupInfo.isOwner && groupInfo.businessChat == nil) {
+                                addOrEditWelcomeMessage()
+                            }
+                            GroupPreferencesButton(groupInfo: $groupInfo, preferences: groupInfo.fullGroupPreferences, currentPreferences: groupInfo.fullGroupPreferences)
+                        } footer: {
+                            let label: LocalizedStringKey = (
+                                groupInfo.useRelays
+                                ? "Only channel owners can change channel preferences."
+                                : groupInfo.businessChat == nil
+                                ? "Only group owners can change group features. Admins can also change who may invite members."
+                                : "Only chat owners can change preferences."
+                            )
+                            Text(label)
+                                .foregroundColor(theme.colors.secondary)
                         }
-                        if groupInfo.groupProfile.description != nil || (groupInfo.isOwner && groupInfo.businessChat == nil) {
-                            addOrEditWelcomeMessage()
-                        }
-                        GroupPreferencesButton(groupInfo: $groupInfo, preferences: groupInfo.fullGroupPreferences, currentPreferences: groupInfo.fullGroupPreferences)
-                    } footer: {
-                        let label: LocalizedStringKey = (
-                            groupInfo.useRelays
-                            ? "Only channel owners can change channel preferences."
-                            : groupInfo.businessChat == nil
-                            ? "Only group owners can change group features. Admins can also change who may invite members."
-                            : "Only chat owners can change preferences."
-                        )
-                        Text(label)
-                            .foregroundColor(theme.colors.secondary)
                     }
 
                     Section {
@@ -209,9 +213,11 @@ struct GroupChatInfoView: View {
                         } label: {
                             Label("Chat theme", systemImage: "photo")
                         }
-                        ChatTTLOption(chat: chat, progressIndicator: $progressIndicator, retentionQuery: retentionQuery)
+                        if !groupInfo.isSharedVault {
+                            ChatTTLOption(chat: chat, progressIndicator: $progressIndicator, retentionQuery: retentionQuery)
+                        }
                     } footer: {
-                        Text("Delete chat messages from your device.")
+                        if !groupInfo.isSharedVault { Text("Delete chat messages from your device.") }
                     }
 
                     if !groupInfo.nextConnectPrepared && !groupInfo.useRelays {
@@ -250,7 +256,7 @@ struct GroupChatInfoView: View {
                             channelRelaysButton()
                         }
                         clearChatButton()
-                        if groupInfo.canDelete {
+                        if groupInfo.canDelete && (!groupInfo.isSharedVault || !groupInfo.membership.memberCurrentOrPending) {
                             deleteGroupButton()
                         }
                         if groupInfo.membership.memberCurrentOrPending {
@@ -994,12 +1000,12 @@ func showRemoveMemberAlert(_ groupInfo: GroupInfo, _ mem: GroupMember, dismiss: 
             actions: {[
                 UIAlertAction(title: NSLocalizedString("Remove", comment: "alert action"), style: .destructive) { _ in
                     removeMember(groupInfo, mem, withMessages: false, dismiss: dismiss)
-                },
+                }
+            ] + (groupInfo.isSharedVault ? [] : [
                 UIAlertAction(title: NSLocalizedString("Remove and delete messages", comment: "alert action"), style: .destructive) { _ in
                     removeMember(groupInfo, mem, withMessages: true, dismiss: dismiss)
-                },
-                cancelAlertAction
-            ]}
+                }
+            ]) + [cancelAlertAction] }
         )
     }
 }

@@ -7383,3 +7383,10 @@ alert title */
 "Set app PIN" = "Uygulama PIN’i belirle";
 "Changing this PIN updates everything that uses the app PIN. Separate PINs stay the same." = "Değişiklik, uygulama PIN’inin kullanıldığı her yerde geçerlidir. Ayrı PIN’ler değişmez.";
 "Set a separate PIN for hidden groups before changing the lock mode." = "Kilit modunu değiştirmeden önce gizli gruplar için ayrı bir PIN belirleyin.";
+"Shared vaults" = "Paylaşılan kasalar";
+"Shared vault" = "Paylaşılan kasa";
+"Create shared vault" = "Paylaşılan kasa oluştur";
+"Join shared vault" = "Paylaşılan kasaya katıl";
+"I understand" = "Anladım";
+"Delete only for me" = "Yalnızca benden sil";
+"Everyone needs XauXat Plus. Files you download stay on this device. Deleting a file only removes your copy. Deleting your account, uninstalling XauXat or activating the kill switch won’t delete anyone else’s copies." = "Tüm katılımcıların XauXat Plus kullanması gerekir. İndirdiğin dosyalar bu cihazda kalır. Bir dosyayı sildiğinde yalnızca senin kopyan silinir. Hesabını silmek, XauXat’ı kaldırmak veya kill switch özelliğini etkinleştirmek diğer katılımcıların kopyalarını silmez.";

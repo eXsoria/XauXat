@@ -14,6 +14,7 @@ struct Contact {
 struct TestGroup {
     let id: String
     var isChannel = false
+    var isSharedVault = false
 }
 enum ChatInfo {
     case direct(contact: Contact), group(TestGroup, String?), local, contactConnection
@@ -39,6 +40,10 @@ enum ChatInfo {
     var nextNtfMode: NtfMode? { nil }
     var hasMentions: Bool { false }
     var isChannel: Bool { false }
+    var isSharedVault: Bool {
+        if case let .group(info, _) = self { return info.isSharedVault }
+        return false
+    }
 }
 struct NtfMode {
     var icon: String { "bell" }
@@ -268,7 +273,8 @@ func clearChat(_ chat: Chat) async {
                 Chat(chatInfo: .group(TestGroup(id: "#7"), nil)),
                 Chat(chatInfo: .group(TestGroup(id: "#8"), nil)),
                 Chat(chatInfo: .group(TestGroup(id: "#9", isChannel: true), nil)),
-                Chat(chatInfo: .group(TestGroup(id: "#10"), "reports"))
+                Chat(chatInfo: .group(TestGroup(id: "#10"), "reports")),
+                Chat(chatInfo: .group(TestGroup(id: "#11", isSharedVault: true), nil))
             ]
         } else if args.contains("group-and-contact") {
             ChatModel.shared.chats = [Chat(chatInfo: .group(TestGroup(id: "#7"), nil)), contact]

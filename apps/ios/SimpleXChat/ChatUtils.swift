@@ -56,7 +56,7 @@ extension ChatLike {
 
 public func filterChatsToForwardTo<C: ChatLike>(chats: [C], includeLocal: Bool = true) -> [C] {
     var filteredChats = chats.filter { c in
-        c.chatInfo.chatType != .local && canForwardToChat(c.chatInfo)
+        c.chatInfo.chatType != .local && !c.chatInfo.isSharedVault && canForwardToChat(c.chatInfo)
     }
     // The unqualified Share/Forward destination must never follow recency.
     if includeLocal, let privateNotes = chats.first(where: { chat in

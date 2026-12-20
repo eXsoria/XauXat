@@ -143,6 +143,7 @@ final class ConversationAccess {
         if let chatID {
             guard let target = model.getChat(chatID), !model.deletedChats.contains(chatID),
                   target.chatInfo.chatType == .direct || target.chatInfo.chatType == .group else { throw CancellationError() }
+            guard !target.chatInfo.isSharedVault || XauXatPlusEntitlements.shared.isAuthorized(for: .sharedVaults) else { throw CancellationError() }
             chat = target
             hidden = hiddenIDs.contains(chatID)
             original = try xauXatConversationLocks()[chatID]
@@ -152,7 +153,7 @@ final class ConversationAccess {
             switch action {
             case .setup: guard original == nil else { throw CancellationError() }
             case .remove: guard original != nil else { throw CancellationError() }
-            case .open: guard original != nil || hidden else { throw CancellationError() }
+            case .open: guard original != nil || hidden || target.chatInfo.isSharedVault else { throw CancellationError() }
             case .hide: guard !hidden else { throw CancellationError() }
             case .show: guard hidden else { throw CancellationError() }
             case .manageHidden, .configureArchivePIN, .openArchive: throw CancellationError()
@@ -183,6 +184,7 @@ final class ConversationAccess {
               let ids = try? xauXatReadHiddenChats(), hidden == ids.contains(chat.id),
               let locks = try? xauXatConversationLocks() else { return false }
         return locks[chat.id] == original
+            && (!chat.chatInfo.isSharedVault || XauXatPlusEntitlements.shared.isAuthorized(for: .sharedVaults))
     }
 
     func replace(_ record: VaultPINRecord?) throws {
@@ -243,6 +245,7 @@ final class ConversationAccess {
             if let chat {
                 guard model.getChat(chat.id) === chat, !model.deletedChats.contains(chat.id),
                       let locks = try? xauXatConversationLocks(),
+                      !chat.chatInfo.isSharedVault || XauXatPlusEntitlements.shared.isAuthorized(for: .sharedVaults),
                       locks[chat.id] == original else { return }
                 if (action == .setup || action == .hide), model.chatId == chat.id {
                     // Close the chat and its detail sheet after dismissing our own controller.

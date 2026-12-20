@@ -360,6 +360,7 @@ instance GroupPreferenceI FullGroupPreferences where
 data GroupPreferences = GroupPreferences
   { timedMessages :: Maybe TimedMessagesGroupPreference,
     membersCanSend :: Maybe Bool,
+    sharedVault :: Maybe Bool,
     directMessages :: Maybe DirectMessagesGroupPreference,
     fullDelete :: Maybe FullDeleteGroupPreference,
     reactions :: Maybe ReactionsGroupPreference,
@@ -459,6 +460,7 @@ instance FromJSON a => FromJSON (ListDef a) where
 data FullGroupPreferences = FullGroupPreferences
   { timedMessages :: TimedMessagesGroupPreference,
     membersCanSend :: Maybe Bool,
+    sharedVault :: Maybe Bool,
     directMessages :: DirectMessagesGroupPreference,
     fullDelete :: FullDeleteGroupPreference,
     reactions :: ReactionsGroupPreference,
@@ -532,6 +534,7 @@ defaultGroupPrefs =
   FullGroupPreferences
     { timedMessages = TimedMessagesGroupPreference {enable = FEOff, ttl = Just 86400},
       membersCanSend = Nothing,
+      sharedVault = Nothing,
       directMessages = DirectMessagesGroupPreference {enable = FEOff, role = Nothing},
       fullDelete = FullDeleteGroupPreference {enable = FEOff, role = Nothing},
       reactions = ReactionsGroupPreference {enable = FEOn},
@@ -548,7 +551,7 @@ defaultGroupPrefs =
     }
 
 emptyGroupPrefs :: GroupPreferences
-emptyGroupPrefs = GroupPreferences Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing
+emptyGroupPrefs = GroupPreferences Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing
 
 businessGroupPrefs :: Preferences -> GroupPreferences
 businessGroupPrefs Preferences {timedMessages, fullDelete, reactions, voice, files, sessions, commands} =
@@ -572,6 +575,7 @@ defaultBusinessGroupPrefs =
   GroupPreferences
     { timedMessages = Just $ TimedMessagesGroupPreference FEOff Nothing,
       membersCanSend = Nothing,
+      sharedVault = Nothing,
       directMessages = Just $ DirectMessagesGroupPreference FEOff Nothing,
       fullDelete = Just $ FullDeleteGroupPreference FEOn (Just GRModerator),
       reactions = Just $ ReactionsGroupPreference FEOn,
@@ -1061,16 +1065,17 @@ fullPreferences' userPreferences =
 mergeGroupPreferences :: Maybe GroupPreferences -> FullGroupPreferences
 mergeGroupPreferences groupPreferences =
   FullGroupPreferences
-    { timedMessages = pref SGFTimedMessages,
+    { timedMessages = if vault then TimedMessagesGroupPreference FEOff Nothing else pref SGFTimedMessages,
       membersCanSend = sendSetting,
+      sharedVault = vaultSetting,
       directMessages = pref SGFDirectMessages,
-      fullDelete = pref SGFFullDelete,
+      fullDelete = if vault then FullDeleteGroupPreference FEOff Nothing else pref SGFFullDelete,
       reactions = pref SGFReactions,
       voice = pref SGFVoice,
       files = pref SGFFiles,
       simplexLinks = pref SGFSimplexLinks,
       reports = pref SGFReports,
-      history = pref SGFHistory,
+      history = if vault then HistoryGroupPreference FEOff else pref SGFHistory,
       support = pref SGFSupport,
       sessions = pref SGFSessions,
       comments = pref SGFComments,
@@ -1078,15 +1083,18 @@ mergeGroupPreferences groupPreferences =
       commands = ListDef $ fromMaybe [] $ groupPreferences >>= commands_
     }
   where
+    vault = vaultSetting == Just True
+    vaultSetting = groupPreferences >>= \GroupPreferences {sharedVault} -> sharedVault
     sendSetting = groupPreferences >>= \GroupPreferences {membersCanSend} -> membersCanSend
     pref :: SGroupFeature f -> GroupFeaturePreference f
     pref pt = fromMaybe (getGroupPreference pt defaultGroupPrefs) (groupPreferences >>= groupPrefSel pt)
 
 toGroupPreferences :: FullGroupPreferences -> GroupPreferences
-toGroupPreferences groupPreferences@FullGroupPreferences {membersCanSend = sendSetting, commands = ListDef cmds} =
+toGroupPreferences groupPreferences@FullGroupPreferences {membersCanSend = sendSetting, sharedVault = vaultSetting, commands = ListDef cmds} =
   GroupPreferences
     { timedMessages = pref SGFTimedMessages,
       membersCanSend = sendSetting,
+      sharedVault = vaultSetting,
       directMessages = pref SGFDirectMessages,
       fullDelete = pref SGFFullDelete,
       reactions = pref SGFReactions,

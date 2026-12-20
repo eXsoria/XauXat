@@ -86,6 +86,7 @@ chatGroupTests = do
     it "group message update" testGroupMessageUpdate
     it "short local retention expires group items without waiting twelve hours" testShortGroupRetention
     it "restrict and restore member posting without changing roles" testGroupPosting
+    it "require explicit vault consent and keep deletions local" testSharedVault
     it "group message edit history" testGroupMessageEditHistory
     it "group message delete" testGroupMessageDelete
     it "group message delete multiple" testGroupMessageDeleteMultiple
@@ -1241,6 +1242,40 @@ testShortGroupRetention = testChat2 aliceProfile bobProfile $ \alice bob -> do
   alice #$> ("/_ttl 1 #1 2", id, "ok")
   alice #$> ("/_get chat #1 count=100", chat, [(1, "chat banner"), (0, "recent")])
   bob #$> ("/_get chat #1 count=2", chat, [(0, "old"), (1, "recent")])
+
+testSharedVault :: HasCallStack => TestParams -> IO ()
+testSharedVault = testChat2 aliceProfile bobProfile $ \alice bob -> withXFTPServer $ do
+  connectUsers alice bob
+  alice ##> "/_group 1 incognito=off {\"displayName\":\"vault\",\"fullName\":\"\",\"groupPreferences\":{\"sharedVault\":true}}"
+  alice <## "group #vault is created"
+  alice <## "to add members use /a vault <name> or /create link #vault"
+  addMember "vault" alice bob GRMember
+  bob ##> "/_join #1"
+  bob <## "bad chat command: wrong invitation type"
+  bob ##> "/_join_vault #1"
+  concurrently_ (alice <## "#vault: bob joined the group") (bob <## "#vault: you joined the group")
+  alice #$> ("/_files_folder ./tests/tmp/alice_app_files", id, "ok")
+  bob #$> ("/_files_folder ./tests/tmp/bob_app_files", id, "ok")
+  copyFile "./tests/fixtures/test.jpg" "./tests/tmp/alice_app_files/test.jpg"
+  alice ##> "/_send #1 json [{\"filePath\":\"test.jpg\",\"msgContent\":{\"type\":\"text\",\"text\":\"original\"}}]"
+  alice <# "#vault original"
+  alice <# "/f #vault test.jpg"
+  alice <## "use /fc 1 to cancel sending"
+  bob <# "#vault alice> original"
+  bob <# "#vault alice> sends file test.jpg (136.5 KiB / 139737 bytes)"
+  bob <## "use /fr 1 [<dir>/ | <path>] to receive it"
+  alice <## "completed uploading file 1 (test.jpg) for #vault"
+  bob ##> "/fr 1"
+  bob <### ["saving file 1 from alice to test.jpg", "started receiving file 1 (test.jpg) from alice"]
+  bob <## "completed receiving file 1 (test.jpg) from alice"
+  item <- lastItemId alice
+  alice #$> ("/_delete item #1 " <> item <> " broadcast", id, "cannot delete this item")
+  checkActionDeletesFile "./tests/tmp/alice_app_files/test.jpg" $
+    alice #$> ("/_delete item #1 " <> item <> " internal", id, "message deleted")
+  alice #> "#vault next"
+  bob <# "#vault alice> next"
+  src <- B.readFile "./tests/fixtures/test.jpg"
+  B.readFile "./tests/tmp/bob_app_files/test.jpg" `shouldReturn` src
 
 testGroupPosting :: HasCallStack => TestParams -> IO ()
 testGroupPosting = testChat2 aliceProfile bobProfile $ \alice bob -> do

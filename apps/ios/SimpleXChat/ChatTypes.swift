@@ -1345,6 +1345,7 @@ public enum FeatureAllowed: String, Codable, Identifiable, Hashable {
 public struct FullGroupPreferences: Decodable, Equatable, Hashable {
     public var timedMessages: TimedMessagesGroupPreference
     public var membersCanSend: Bool?
+    public var sharedVault: Bool?
     public var directMessages: RoleGroupPreference
     public var fullDelete: GroupPreference
     public var reactions: GroupPreference
@@ -1360,6 +1361,7 @@ public struct FullGroupPreferences: Decodable, Equatable, Hashable {
     public init(
         timedMessages: TimedMessagesGroupPreference,
         membersCanSend: Bool? = nil,
+        sharedVault: Bool? = nil,
         directMessages: RoleGroupPreference,
         fullDelete: GroupPreference,
         reactions: GroupPreference,
@@ -1374,6 +1376,7 @@ public struct FullGroupPreferences: Decodable, Equatable, Hashable {
     ) {
         self.timedMessages = timedMessages
         self.membersCanSend = membersCanSend
+        self.sharedVault = sharedVault
         self.directMessages = directMessages
         self.fullDelete = fullDelete
         self.reactions = reactions
@@ -1406,6 +1409,7 @@ public struct FullGroupPreferences: Decodable, Equatable, Hashable {
 public struct GroupPreferences: Codable, Hashable {
     public var timedMessages: TimedMessagesGroupPreference?
     public var membersCanSend: Bool?
+    public var sharedVault: Bool?
     public var directMessages: RoleGroupPreference?
     public var fullDelete: GroupPreference?
     public var reactions: GroupPreference?
@@ -1421,6 +1425,7 @@ public struct GroupPreferences: Codable, Hashable {
     public init(
         timedMessages: TimedMessagesGroupPreference? = nil,
         membersCanSend: Bool? = nil,
+        sharedVault: Bool? = nil,
         directMessages: RoleGroupPreference? = nil,
         fullDelete: GroupPreference? = nil,
         reactions: GroupPreference? = nil,
@@ -1435,6 +1440,7 @@ public struct GroupPreferences: Codable, Hashable {
     ) {
         self.timedMessages = timedMessages
         self.membersCanSend = membersCanSend
+        self.sharedVault = sharedVault
         self.directMessages = directMessages
         self.fullDelete = fullDelete
         self.reactions = reactions
@@ -1447,6 +1453,17 @@ public struct GroupPreferences: Codable, Hashable {
         self.signMessages = signMessages
         self.commands = commands
     }
+
+    public static let sharedVaultDefaults = GroupPreferences(
+        timedMessages: TimedMessagesGroupPreference(enable: .off),
+        sharedVault: true,
+        directMessages: RoleGroupPreference(enable: .off, role: nil),
+        fullDelete: GroupPreference(enable: .off),
+        files: RoleGroupPreference(enable: .on, role: nil),
+        reports: GroupPreference(enable: .off),
+        history: GroupPreference(enable: .off),
+        support: GroupPreference(enable: .off)
+    )
 
     public static let sampleData = GroupPreferences(
         timedMessages: TimedMessagesGroupPreference(enable: .off),
@@ -1467,6 +1484,7 @@ public func toGroupPreferences(_ fullPreferences: FullGroupPreferences) -> Group
     GroupPreferences(
         timedMessages: fullPreferences.timedMessages,
         membersCanSend: fullPreferences.membersCanSend,
+        sharedVault: fullPreferences.sharedVault,
         directMessages: fullPreferences.directMessages,
         fullDelete: fullPreferences.fullDelete,
         reactions: fullPreferences.reactions,
@@ -1861,6 +1879,8 @@ public enum ChatInfo: Identifiable, Decodable, NamedChat, Hashable {
         default: return nil
         }
     }
+
+    public var isSharedVault: Bool { groupInfo?.isSharedVault == true }
 
     public var isChannel: Bool {
         groupInfo?.useRelays == true
@@ -2616,6 +2636,9 @@ public struct GroupInfo: Identifiable, Decodable, NamedChat, Hashable {
     public var nextConnectPrepared: Bool { if let preparedGroup { !preparedGroup.connLinkStartedConnection } else { false } }
     public var profileChangeProhibited: Bool { preparedGroup?.connLinkPreparedConnection ?? false }
     public var isChannel: Bool { groupProfile.isChannel }
+    public var isSharedVault: Bool {
+        !useRelays && !isChannel && businessChat == nil && fullGroupPreferences.sharedVault == true
+    }
     public var displayName: String { localAlias == "" ? groupProfile.displayName : localAlias }
     public var fullName: String { get { groupProfile.fullName } }
     public var shortDescr: String? { groupProfile.shortDescr }

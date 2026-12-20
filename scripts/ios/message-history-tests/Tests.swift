@@ -25,7 +25,7 @@ struct ChatItem: Equatable {
     func autoReceiveFile() -> PendingFile? { pendingFile }
 }
 struct PendingFile: Equatable { var fileId: Int64 }
-struct ChatInfo { var id: String; var chatType = ChatType.direct }
+struct ChatInfo { var id: String; var chatType = ChatType.direct; var isSharedVault = false }
 struct ChatStats { var unreadCount = 0 }
 struct Chat {
     var id: String { chatInfo.id }
@@ -351,6 +351,18 @@ func apiGetChat(chatId: ChatId, scope: GroupChatScope?, contentTag: MsgContentTa
                 try? await Task.sleep(for: .milliseconds(5))
             }
             expect(receivedAttachmentBatches == [Array((2...13).reversed()), [1]], "Recover every eligible attachment newest first, in batches of at most 12")
+        }
+
+        for pagination: ChatPagination in [.initial(count: 50), .last(count: 50)] {
+            im = reset()
+            receivedAttachmentBatches = []
+            fetch = { id, _, _ in
+                let item = ChatItem(id: 1, pendingFile: PendingFile(fileId: 1))
+                return (Chat(chatInfo: ChatInfo(id: id, isSharedVault: true), chatItems: [item]), NavigationInfo())
+            }
+            let loaded = await apiLoadMessages("a", im, pagination)
+            try? await Task.sleep(for: .milliseconds(50))
+            expect(loaded && receivedAttachmentBatches.isEmpty, "A shared vault only downloads files on request")
         }
 
         // P1: the real authorized-open function must not navigate when Face ID

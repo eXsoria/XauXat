@@ -795,7 +795,9 @@ processAgentMessageConn cxt user@User {userId} corrId agentConnId agentMessage =
         case memberCategory m of
           GCInviteeMember ->
             case chatMsgEvent of
-              XGrpAcpt memId
+              XGrpAcpt memId vault
+                -- A legacy client could otherwise accept a vault as an ordinary group.
+                | (vault == Just True) /= isSharedVault gInfo -> messageError "x.grp.acpt: wrong invitation type"
                 | sameMemberId memId m -> do
                     withStore $ \db -> liftIO $ updateGroupMemberStatus db userId m GSMemAccepted
                     -- [async agent commands] no continuation needed, but command should be asynchronous for stability
@@ -2331,6 +2333,7 @@ processAgentMessageConn cxt user@User {userId} corrId agentConnId agentMessage =
               pure Nothing
 
     groupMessageDelete :: GroupInfo -> Maybe GroupMember -> SharedMsgId -> Maybe MemberId -> Maybe MsgScope -> Bool -> RcvMessage -> UTCTime -> CM (Maybe DeliveryTaskContext)
+    groupMessageDelete gInfo _ _ _ _ _ _ _ | isSharedVault gInfo = pure Nothing
     groupMessageDelete gInfo@GroupInfo {membership} m_ sharedMsgId sndMemberId_ scope_ onlyHistory rcvMsg brokerTs =
       findItem >>= \case
         Right cci@(CChatItem _ ci@ChatItem {chatDir}) -> requireVerifiedDelete cci $ case (chatDir, m_) of
@@ -2654,10 +2657,10 @@ processAgentMessageConn cxt user@User {userId} corrId agentConnId agentMessage =
             (gInfo@GroupInfo {groupId, localDisplayName, groupProfile, membership}, hostId) <- withStore $ \db -> createGroupInvitation db cxt user ct inv customUserProfileId
             void $ createChatItem user (CDGroupSnd gInfo Nothing) False CIChatBanner Nothing Nothing (Just epochStart)
             let GroupMember {groupMemberId, memberId = membershipMemId} = membership
-            if sameGroupLinkId groupLinkId groupLinkId'
+            if not (isSharedVault gInfo) && sameGroupLinkId groupLinkId groupLinkId'
               then do
                 subMode <- chatReadVar subscriptionMode
-                dm <- encodeConnInfo $ XGrpAcpt membershipMemId
+                dm <- encodeConnInfo $ XGrpAcpt membershipMemId Nothing
                 connIds@(cmdId, acId) <- prepareAgentJoin user Nothing True connRequest
                 withStore' $ \db -> do
                   setViaGroupLinkUri db groupId connId
@@ -3681,6 +3684,7 @@ processAgentMessageConn cxt user@User {userId} corrId agentConnId agentMessage =
           groupMsgToView cInfo ci
         deleteMessages :: GroupInfo -> GroupMember -> CM ()
         deleteMessages gInfo' delMem
+          | isSharedVault gInfo' = pure ()
           | groupFeatureMemberAllowed SGFFullDelete m gInfo' = deleteGroupMemberCIs user gInfo' delMem
           | otherwise = markGroupMemberCIsDeleted user gInfo' delMem m
         forwardToMember :: GroupMember -> CM ()
@@ -3768,6 +3772,8 @@ processAgentMessageConn cxt user@User {userId} corrId agentConnId agentMessage =
     updateGroupPrefs_ :: Maybe MsgSigStatus -> GroupInfo -> GroupMember -> GroupPreferences -> CM ()
     updateGroupPrefs_ msgSigned g@GroupInfo {groupProfile = p} m ps' =
       unless (groupPreferences p == Just ps') $ do
+        let updated = (g :: GroupInfo) {fullGroupPreferences = mergeGroupPreferences (Just ps')}
+        unless (validVaultUpdate g updated) $ throwChatError $ CECommandError "shared vault preferences cannot be changed"
         g' <- withStore' $ \db -> updateGroupPreferences db user g ps'
         toView $ CEvtGroupUpdated user g g' (Just m) msgSigned
         (g'', m', scopeInfo) <- mkGroupChatScope g' m

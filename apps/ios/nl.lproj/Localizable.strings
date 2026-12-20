@@ -7052,3 +7052,10 @@ server test failure */
 "Set app PIN" = "Pincode voor de app instellen";
 "Changing this PIN updates everything that uses the app PIN. Separate PINs stay the same." = "De wijziging geldt overal waar je de pincode van de app gebruikt. Aparte pincodes blijven gelijk.";
 "Set a separate PIN for hidden groups before changing the lock mode." = "Stel een aparte pincode in voor verborgen groepen voordat je de vergrendelingsmodus wijzigt.";
+"Shared vaults" = "Gedeelde kluizen";
+"Shared vault" = "Gedeelde kluis";
+"Create shared vault" = "Gedeelde kluis maken";
+"Join shared vault" = "Deelnemen aan gedeelde kluis";
+"I understand" = "Ik begrijp het";
+"Delete only for me" = "Alleen voor mij verwijderen";
+"Everyone needs XauXat Plus. Files you download stay on this device. Deleting a file only removes your copy. Deleting your account, uninstalling XauXat or activating the kill switch won’t delete anyone else’s copies." = "Iedereen heeft XauXat Plus nodig. Gedownloade bestanden blijven op dit apparaat staan. Als je een bestand verwijdert, verwijder je alleen jouw kopie. Je account verwijderen, XauXat verwijderen of de kill switch activeren wist de kopieën van anderen niet.";

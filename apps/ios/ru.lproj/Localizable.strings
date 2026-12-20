@@ -8145,3 +8145,10 @@ alert title */
 "Set app PIN" = "Задать ПИН-код приложения";
 "Changing this PIN updates everything that uses the app PIN. Separate PINs stay the same." = "Изменение действует везде, где используется ПИН-код приложения. Отдельные ПИН-коды не меняются.";
 "Set a separate PIN for hidden groups before changing the lock mode." = "Перед сменой режима блокировки задайте отдельный ПИН-код для скрытых групп.";
+"Shared vaults" = "Общие сейфы";
+"Shared vault" = "Общий сейф";
+"Create shared vault" = "Создать общий сейф";
+"Join shared vault" = "Войти в общий сейф";
+"I understand" = "Понятно";
+"Delete only for me" = "Удалить только у меня";
+"Everyone needs XauXat Plus. Files you download stay on this device. Deleting a file only removes your copy. Deleting your account, uninstalling XauXat or activating the kill switch won’t delete anyone else’s copies." = "Всем участникам нужен XauXat Plus. Загруженные файлы хранятся на этом устройстве. При удалении файла удаляется только ваша копия. Удаление аккаунта, удаление XauXat или активация kill switch не удаляет копии других участников.";

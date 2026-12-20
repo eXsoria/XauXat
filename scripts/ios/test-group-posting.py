@@ -14,6 +14,11 @@ def section(start, end):
     return source[i:source.index(end, i)]
 
 
+app = (root / "apps/ios/Shared/SimpleXApp.swift").read_text(encoding="utf-8")
+feature = app[app.index("enum XauXatPlusFeature:"):app.index("@MainActor\nprotocol XauXatPlusAuthorizing")]
+status = app[app.index("enum XauXatPlusStatus:"):app.index("@MainActor\nfinal class XauXatPlusEntitlements")]
+policy = app[app.index("    var hasAccess:", app.index("final class XauXatPlusEntitlements")):app.index("    func start()", app.index("final class XauXatPlusEntitlements"))]
+
 swift = """
 import Foundation
 public struct ChatBotCommand: Codable, Hashable {}
@@ -26,13 +31,49 @@ struct GroupInfo {
     var fullGroupPreferences: FullGroupPreferences
     var businessChat: Bool? = nil
     var useRelays = false
-""" + section("    public var canSendToGroup:", "    public var canManageInvitePermissions:") + """
+    var isChannel = false
+""" + section("    public var isSharedVault: Bool {\n        !useRelays", "    public var displayName:") + section("    public var canSendToGroup:", "    public var canManageInvitePermissions:") + """
 }
+
+""" + feature + status + """
+enum XauXatPlusConfiguration { static var includedInBuild = false }
+struct Entitlements {
+    var status: XauXatPlusStatus
+""" + policy + """
+}
+for state in [XauXatPlusStatus.checking, .notPurchased, .expired(expiresAt: nil), .revoked(at: nil), .unverified, .unavailable] {
+    let plus = Entitlements(status: state)
+    precondition(!plus.isAuthorized(for: .sharedVaults))
+}
+precondition(Entitlements(status: .active(expiresAt: nil, willAutoRenew: false)).isAuthorized(for: .sharedVaults))
+XauXatPlusConfiguration.includedInBuild = true
+precondition(Entitlements(status: .notPurchased).isAuthorized(for: .sharedVaults))
 
 let decoder = JSONDecoder()
 let encoder = JSONEncoder()
 let legacy = try decoder.decode(GroupPreferences.self, from: Data("{}".utf8))
-precondition(legacy.membersCanSend != false)
+precondition(legacy.membersCanSend != false && legacy.sharedVault == nil)
+let vaultData = try encoder.encode(GroupPreferences.sharedVaultDefaults)
+let vault = try decoder.decode(GroupPreferences.self, from: vaultData)
+precondition(vault.sharedVault == true && vault.files?.enable == .on)
+precondition(vault.timedMessages?.enable == .off && vault.history?.enable == .off)
+precondition(vault.fullDelete?.enable == .off && vault.directMessages?.enable == .off)
+var shared = GroupInfo(membership: GroupMember(memberRole: .member), fullGroupPreferences: .sampleData)
+precondition(!shared.isSharedVault)
+shared.fullGroupPreferences.sharedVault = true
+precondition(shared.isSharedVault && shared.canSendToGroup)
+let savedVault = try encoder.encode(toGroupPreferences(shared.fullGroupPreferences))
+let restored = try decoder.decode(FullGroupPreferences.self, from: savedVault)
+precondition(restored.sharedVault == true)
+shared.useRelays = true
+precondition(!shared.isSharedVault)
+shared.useRelays = false
+shared.isChannel = true
+precondition(!shared.isSharedVault)
+shared.isChannel = false
+shared.businessChat = true
+precondition(!shared.isSharedVault)
+print("Shared vault preferences, scope and Plus entitlement checks passed.")
 var group = GroupInfo(membership: GroupMember(memberRole: .member), fullGroupPreferences: .sampleData)
 precondition(group.canSendToGroup && group.fullGroupPreferences.directMessages.enable == .off)
 for enabled in [nil, true, false] as [Bool?] {

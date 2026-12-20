@@ -7692,3 +7692,10 @@ server test failure */
 "Set app PIN" = "Définir le code PIN de l’appli";
 "Changing this PIN updates everything that uses the app PIN. Separate PINs stay the same." = "Ce changement s’applique partout où le code PIN de l’appli est utilisé. Les codes PIN distincts restent inchangés.";
 "Set a separate PIN for hidden groups before changing the lock mode." = "Définissez un code PIN distinct pour les groupes masqués avant de changer de mode de verrouillage.";
+"Shared vaults" = "Coffres partagés";
+"Shared vault" = "Coffre partagé";
+"Create shared vault" = "Créer un coffre partagé";
+"Join shared vault" = "Rejoindre le coffre partagé";
+"I understand" = "Je comprends";
+"Delete only for me" = "Supprimer pour moi uniquement";
+"Everyone needs XauXat Plus. Files you download stay on this device. Deleting a file only removes your copy. Deleting your account, uninstalling XauXat or activating the kill switch won’t delete anyone else’s copies." = "Chaque participant doit avoir XauXat Plus. Les fichiers téléchargés restent sur cet appareil. Si vous supprimez un fichier, seule votre copie est effacée. Supprimer votre compte, désinstaller XauXat ou activer le kill switch n’efface pas les copies des autres participants.";
