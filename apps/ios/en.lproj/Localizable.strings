@@ -71,7 +71,7 @@
 "Unlock chat" = "Unlock";
 "Hide chat" = "Hide";
 "Hidden groups PIN" = "Hidden groups PIN";
-"To open groups with the app PIN, tap the archive button in chat search." = "To open groups with the app PIN, tap the archive button in chat search.";
+"To open groups with the app PIN, tap the archive button in group search." = "To open groups with the app PIN, tap the archive button in group search.";
 "Set app PIN" = "Set app PIN";
 "Changing this PIN updates everything that uses the app PIN. Separate PINs stay the same." = "Changing this PIN updates everything that uses the app PIN. Separate PINs stay the same.";
 "Set a separate PIN for hidden groups before changing the lock mode." = "Set a separate PIN for hidden groups before changing the lock mode.";
@@ -82,3 +82,10 @@
 "I understand" = "I understand";
 "Delete only for me" = "Delete only for me";
 "Everyone needs XauXat Plus. Files you download stay on this device. Deleting a file only removes your copy. Deleting your account, uninstalling XauXat or activating the kill switch won’t delete anyone else’s copies." = "Everyone needs XauXat Plus. Files you download stay on this device. Deleting a file only removes your copy. Deleting your account, uninstalling XauXat or activating the kill switch won’t delete anyone else’s copies.";
+"Invite to shared vault" = "Invite to shared vault";
+"Leave shared vault" = "Leave shared vault";
+"invitation to shared vault %@" = "invitation to shared vault %@";
+"This shared vault has reached its member limit." = "This shared vault has reached its member limit.";
+"You can't invite an incognito contact using your main profile." = "You can't invite an incognito contact using your main profile.";
+"%lld of %lld member spots used" = "%lld of %lld member spots used";
+"This shared vault is no longer available." = "This shared vault is no longer available.";

@@ -5437,7 +5437,7 @@ server test failure */
 "Free includes 5 files. Remove files or use XauXat Plus to save more. You can still add text notes." = "Zdarma obsahuje 5 souborů. Odstraňte soubory nebo použijte XauXat Plus ušetřit více. Stále můžete přidávat textové poznámky.";
 "Free includes one local vault with 5 files and unlimited text notes. Files stay on this iPhone." = "Zdarma zahrnuje jeden místní trezor s 5 soubory a neomezené textové poznámky. Soubory zůstanou v tomto iPhonu.";
 "Green" = "Zelená";
-"Group history is cleared only for you. Active contacts are kept. Inactive contacts are removed with their messages." = "Historie skupiny je vymazána pouze pro vás. Aktivní kontakty jsou udržovány. Neaktivní kontakty jsou odstraněny spolu s jejich zprávami.";
+"Chat history is cleared only for you. Active contacts are kept. Inactive contacts are removed with their messages." = "Historie chatu se vymaže jen vám. Aktivní kontakty jsou udržovány. Neaktivní kontakty jsou odstraněny spolu s jejich zprávami.";
 "Icon color" = "Barva ikony";
 "Invite code" = "Pozvánkový kód";
 "New group or invitation" = "Nová skupina nebo pozvánka";
@@ -5525,11 +5525,11 @@ server test failure */
 "Enter hidden groups PIN" = "Zadejte PIN skrytých skupin";
 "New hidden groups PIN" = "Nový PIN skrytých skupin";
 "Confirm hidden groups PIN" = "Potvrďte PIN skrytých skupin";
-"Enter your hidden groups PIN in chat search and tap Search. Notifications stay off while the group is hidden." = "Zadejte PIN skrytých skupin do vyhledávání chatů a klepněte na Hledat. Dokud je skupina skrytá, oznámení zůstanou vypnutá.";
+"Enter your hidden groups PIN in group search and tap Search. Notifications stay off while the group is hidden." = "Zadejte PIN skrytých skupin do vyhledávání skupin a klepněte na Hledat. Dokud je skupina skrytá, oznámení zůstanou vypnutá.";
 "Create one PIN for all hidden groups in this profile. Three wrong attempts lock access for one hour." = "Vytvořte jeden PIN pro všechny skryté skupiny tohoto profilu. Tři chybné pokusy zablokují přístup na hodinu.";
 "Hide chat" = "Skrýt";
 "Hidden groups PIN" = "PIN skrytých skupin";
-"To open groups with the app PIN, tap the archive button in chat search." = "Skupiny otevřete pomocí PINu aplikace klepnutím na archiv ve vyhledávání chatů.";
+"To open groups with the app PIN, tap the archive button in group search." = "Skupiny otevřete pomocí PINu aplikace klepnutím na archiv ve vyhledávání skupin.";
 "Set app PIN" = "Nastavit PIN aplikace";
 "Changing this PIN updates everything that uses the app PIN. Separate PINs stay the same." = "Změna platí všude, kde se používá PIN aplikace. Samostatné PINy se nezmění.";
 "Set a separate PIN for hidden groups before changing the lock mode." = "Před změnou režimu zámku nastavte pro skryté skupiny samostatný PIN.";
@@ -5540,3 +5540,10 @@ server test failure */
 "I understand" = "Rozumím";
 "Delete only for me" = "Smazat jen u mě";
 "Everyone needs XauXat Plus. Files you download stay on this device. Deleting a file only removes your copy. Deleting your account, uninstalling XauXat or activating the kill switch won’t delete anyone else’s copies." = "Všichni účastníci potřebují XauXat Plus. Stažené soubory zůstanou v tomto zařízení. Smazáním souboru odstraníte pouze svou kopii. Smazání účtu, odinstalování aplikace XauXat ani aktivace funkce kill switch neodstraní kopie ostatních.";
+"Invite to shared vault" = "Pozvat do sdíleného trezoru";
+"Leave shared vault" = "Opustit sdílený trezor";
+"invitation to shared vault %@" = "pozvánka do sdíleného trezoru %@";
+"This shared vault has reached its member limit." = "Sdílený trezor dosáhl limitu členů.";
+"You can't invite an incognito contact using your main profile." = "Ze svého hlavního profilu nemůžete pozvat anonymní kontakt.";
+"%lld of %lld member spots used" = "Obsazená místa: %lld z %lld";
+"This shared vault is no longer available." = "Tento sdílený trezor již není dostupný.";

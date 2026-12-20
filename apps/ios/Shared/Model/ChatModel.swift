@@ -1231,16 +1231,27 @@ final class ChatModel: ObservableObject {
 
     // Spec: spec/state.md#totalUnreadCountForAllUsers
     func xauXatVisibleUnreadCountForCurrentUser(excludingLocked: Bool = false) -> Int {
-        // Use one Keychain snapshot for the whole badge. A failed read must
+        let counts = xauXatVisibleUnreadCountsForCurrentUser(excludingLocked: excludingLocked)
+        return counts.chats + counts.groups
+    }
+
+    func xauXatVisibleUnreadCountsForCurrentUser(excludingLocked: Bool) -> (chats: Int, groups: Int) {
+        // Use one Keychain snapshot for both badges. A failed read must
         // not expose a count while the user's privacy settings are unavailable.
         let excluded = excludingLocked ? xauXatPickerExclusions() : (try? xauXatReadHiddenChats())
-        guard let excluded else { return 0 }
-        return chats.reduce(into: 0) { unread, chat in
+        guard let excluded else { return (0, 0) }
+        return chats.reduce(into: (chats: 0, groups: 0)) { unread, chat in
             guard !chat.chatInfo.isSharedVault, !excluded.contains(chat.id) else { return }
+            let count: Int
             switch chat.chatInfo.chatSettings?.enableNtfs {
-            case .all: unread += chat.chatStats.unreadCount
-            case .mentions: unread += chat.chatStats.unreadMentions
-            default: ()
+            case .all: count = chat.chatStats.unreadCount
+            case .mentions: count = chat.chatStats.unreadMentions
+            default: return
+            }
+            if let group = chat.chatInfo.groupInfo, !group.isChannel {
+                unread.groups += count
+            } else {
+                unread.chats += count
             }
         }
     }

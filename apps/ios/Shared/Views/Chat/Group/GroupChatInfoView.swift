@@ -173,9 +173,9 @@ struct GroupChatInfoView: View {
                             XauXatHiddenChatButton(chatID: chat.id, isGroup: true)
                         } footer: {
                             if HiddenGroupAccess.usesAppPIN {
-                                Text("To open groups with the app PIN, tap the archive button in chat search.")
+                                Text("To open groups with the app PIN, tap the archive button in group search.")
                             } else {
-                                Text("Enter your hidden groups PIN in chat search and tap Search. Notifications stay off while the group is hidden.")
+                                Text("Enter your hidden groups PIN in group search and tap Search. Notifications stay off while the group is hidden.")
                             }
                         }
 
@@ -853,7 +853,8 @@ struct GroupChatInfoView: View {
     }
 
     @ViewBuilder private func deleteGroupButton() -> some View {
-        let label: LocalizedStringKey = groupInfo.useRelays ? "Delete channel" : groupInfo.businessChat == nil ? "Delete group" : "Delete chat"
+        let label: LocalizedStringKey = groupInfo.isSharedVault ? "Delete only for me"
+            : groupInfo.useRelays ? "Delete channel" : groupInfo.businessChat == nil ? "Delete group" : "Delete chat"
         Button(role: .destructive) {
             alert = .deleteGroupAlert
         } label: {
@@ -872,7 +873,8 @@ struct GroupChatInfoView: View {
     }
 
     private func leaveGroupButton() -> some View {
-        let label: LocalizedStringKey = groupInfo.useRelays ? "Leave channel" : groupInfo.businessChat == nil ? "Leave group" : "Leave chat"
+        let label: LocalizedStringKey = groupInfo.isSharedVault ? "Leave shared vault"
+            : groupInfo.useRelays ? "Leave channel" : groupInfo.businessChat == nil ? "Leave group" : "Leave chat"
         return Button(role: .destructive) {
             alert = .leaveGroupAlert
         } label: {
@@ -883,7 +885,8 @@ struct GroupChatInfoView: View {
 
     // TODO reuse this and clearChatAlert with ChatInfoView
     private func deleteGroupAlert() -> Alert {
-        let label: LocalizedStringKey = groupInfo.useRelays ? "Delete channel?" : groupInfo.businessChat == nil ? "Delete group?" : "Delete chat?"
+        let label: LocalizedStringKey = groupInfo.isSharedVault ? "Delete only for me"
+            : groupInfo.useRelays ? "Delete channel?" : groupInfo.businessChat == nil ? "Delete group?" : "Delete chat?"
         return Alert(
             title: Text(label),
             message: Text(chat.chatInfo.displayName + "\n\n") + deleteGroupAlertMessage(groupInfo),
@@ -906,11 +909,12 @@ struct GroupChatInfoView: View {
     }
 
     private func leaveGroupAlert() -> Alert {
-        let titleLabel: LocalizedStringKey = groupInfo.useRelays ? "Leave channel?" : groupInfo.businessChat == nil ? "Leave group?" : "Leave chat?"
+        let titleLabel: LocalizedStringKey = groupInfo.isSharedVault ? "Leave shared vault"
+            : groupInfo.useRelays ? "Leave channel?" : groupInfo.businessChat == nil ? "Leave group?" : "Leave chat?"
         let messageLabel: LocalizedStringKey = (
             groupInfo.useRelays
             ? "You will stop receiving messages from this channel. Chat history will be preserved."
-            : groupInfo.businessChat == nil
+            : groupInfo.businessChat == nil && !groupInfo.isSharedVault
             ? "You will stop receiving messages from this group. Chat history will be preserved."
             : "You will stop receiving messages from this chat. Chat history will be preserved."
         )
@@ -994,7 +998,7 @@ func showRemoveMemberAlert(_ groupInfo: GroupInfo, _ mem: GroupMember, dismiss: 
     } else {
         showAlert(
             NSLocalizedString("Remove member?", comment: "alert title"),
-            message: groupInfo.businessChat == nil
+            message: groupInfo.businessChat == nil && !groupInfo.isSharedVault
                 ? NSLocalizedString("Member will be removed from group - this cannot be undone!", comment: "alert message")
                 : NSLocalizedString("Member will be removed from chat - this cannot be undone!", comment: "alert message"),
             actions: {[
@@ -1041,7 +1045,7 @@ func deleteGroupAlertMessage(_ groupInfo: GroupInfo) -> Text {
         groupInfo.membership.memberCurrent
             ? Text("Channel will be deleted for all subscribers - this cannot be undone!")
             : Text("Channel will be deleted for you - this cannot be undone!")
-    ) : groupInfo.businessChat == nil ? (
+    ) : groupInfo.businessChat == nil && !groupInfo.isSharedVault ? (
         groupInfo.membership.memberCurrent
             ? Text("Group will be deleted for all members - this cannot be undone!")
             : Text("Group will be deleted for you - this cannot be undone!")

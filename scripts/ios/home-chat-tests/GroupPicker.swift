@@ -26,7 +26,9 @@ struct Contact {
 }
 enum MsgFilter { case all, mentions, none }
 struct Settings { let enableNtfs: MsgFilter }
+struct TestGroup { let id: String; var isChannel = false }
 struct Info {
+    var groupInfo: TestGroup? = nil
     var isSharedVault = false
     let contact: Contact?
     var sendMsgEnabled = true
@@ -36,14 +38,14 @@ struct Info {
 }
 struct Chat {
     let chatInfo: Info
-    var id: String { chatInfo.contact!.id }
+    var id: String { chatInfo.groupInfo?.id ?? chatInfo.contact!.id }
     let chatStats = (unreadCount: 7, unreadMentions: 2)
 }
 struct GroupMember { let memberContactId: Int64?; var memberCurrent = true }
 struct GMember { let wrapped: GroupMember }
 struct ChatModel {
     static let shared = ChatModel()
-    let chats = (1...4).map { Chat(chatInfo: Info(contact: Contact(apiId: Int64($0)))) }
+    var chats = (1...4).map { Chat(chatInfo: Info(contact: Contact(apiId: Int64($0)))) }
 }
 
 enum GroupMemberRole { case member }
@@ -69,6 +71,17 @@ func chatSendCmd(_ cmd: Command) async throws -> ChatResponse2 {
         func available() -> [Int64] { filterMembersToAdd(members).map(\.apiId) }
         precondition(available() == [1, 2, 4])
         let model = ChatModel.shared
+        var mixed = model
+        mixed.chats += [
+            Chat(chatInfo: Info(groupInfo: TestGroup(id: "#1"), contact: nil)),
+            Chat(chatInfo: Info(groupInfo: TestGroup(id: "#2", isChannel: true), contact: nil)),
+            Chat(chatInfo: Info(groupInfo: TestGroup(id: "#3"), isSharedVault: true, contact: nil))
+        ]
+        let counts = mixed.xauXatVisibleUnreadCountsForCurrentUser(excludingLocked: true)
+        precondition(counts.chats == 23 && counts.groups == 7)
+        precondition(mixed.xauXatVisibleUnreadCountForCurrentUser() == 30)
+        records["hidden"] = Data(##"["#1"]"##.utf8)
+        precondition(mixed.xauXatVisibleUnreadCountsForCurrentUser(excludingLocked: true).groups == 0)
         precondition(model.xauXatVisibleUnreadCountForCurrentUser(excludingLocked: true) == 16)
         records["locks"] = Data(#"["@1"]"#.utf8)
         records["hidden"] = Data("invalid".utf8)

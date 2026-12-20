@@ -7248,7 +7248,7 @@ alert title */
 "Free includes 5 files. Remove files or use XauXat Plus to save more. You can still add text notes." = "Darmowe obejmuje 5 plików. Usuń pliki lub użyj XauXat Plus, aby zapisać więcej. Nadal możesz dodawać notatki tekstowe.";
 "Free includes one local vault with 5 files and unlimited text notes. Files stay on this iPhone." = "Darmowy zawiera jeden lokalny skarbiec z 5 plików i nieograniczoną liczbę notatek tekstowych. Pliki pozostają na tym telefonie iPhone.";
 "Green" = "Zielony";
-"Group history is cleared only for you. Active contacts are kept. Inactive contacts are removed with their messages." = "Historia grupy jest czyszczona tylko dla Ciebie. Aktywne kontakty są utrzymywane. Nieaktywne kontakty są usuwane wraz z ich wiadomościami.";
+"Chat history is cleared only for you. Active contacts are kept. Inactive contacts are removed with their messages." = "Historia czatu jest usuwana tylko u Ciebie. Aktywne kontakty są utrzymywane. Nieaktywne kontakty są usuwane wraz z ich wiadomościami.";
 "Icon color" = "Kolor ikony";
 "Invite code" = "Kod zaproszeniowy";
 "New group or invitation" = "Nowa grupa lub zaproszenie";
@@ -7336,11 +7336,11 @@ alert title */
 "Enter hidden groups PIN" = "Wpisz PIN ukrytych grup";
 "New hidden groups PIN" = "Nowy PIN ukrytych grup";
 "Confirm hidden groups PIN" = "Potwierdź PIN ukrytych grup";
-"Enter your hidden groups PIN in chat search and tap Search. Notifications stay off while the group is hidden." = "Wpisz PIN ukrytych grup w wyszukiwarce czatów i stuknij Szukaj. Powiadomienia pozostają wyłączone, gdy grupa jest ukryta.";
+"Enter your hidden groups PIN in group search and tap Search. Notifications stay off while the group is hidden." = "Wpisz PIN ukrytych grup w wyszukiwarce grup i stuknij Szukaj. Powiadomienia pozostają wyłączone, gdy grupa jest ukryta.";
 "Create one PIN for all hidden groups in this profile. Three wrong attempts lock access for one hour." = "Utwórz jeden PIN dla wszystkich ukrytych grup tego profilu. Trzy błędne próby blokują dostęp na godzinę.";
 "Hide chat" = "Ukryj";
 "Hidden groups PIN" = "PIN ukrytych grup";
-"To open groups with the app PIN, tap the archive button in chat search." = "Aby otworzyć grupy kodem PIN aplikacji, stuknij przycisk archiwum w wyszukiwarce czatów.";
+"To open groups with the app PIN, tap the archive button in group search." = "Aby otworzyć grupy kodem PIN aplikacji, stuknij przycisk archiwum w wyszukiwarce grup.";
 "Set app PIN" = "Ustaw PIN aplikacji";
 "Changing this PIN updates everything that uses the app PIN. Separate PINs stay the same." = "Zmiana dotyczy wszystkich miejsc, w których używasz kodu PIN aplikacji. Osobne kody PIN pozostają bez zmian.";
 "Set a separate PIN for hidden groups before changing the lock mode." = "Przed zmianą trybu blokady ustaw osobny PIN dla ukrytych grup.";
@@ -7351,3 +7351,10 @@ alert title */
 "I understand" = "Rozumiem";
 "Delete only for me" = "Usuń tylko u mnie";
 "Everyone needs XauXat Plus. Files you download stay on this device. Deleting a file only removes your copy. Deleting your account, uninstalling XauXat or activating the kill switch won’t delete anyone else’s copies." = "Każdy uczestnik potrzebuje XauXat Plus. Pobrane pliki zostają na tym urządzeniu. Usunięcie pliku kasuje tylko Twoją kopię. Usunięcie konta, odinstalowanie XauXat lub włączenie funkcji kill switch nie usuwa kopii innych uczestników.";
+"Invite to shared vault" = "Zaproś do wspólnego sejfu";
+"Leave shared vault" = "Opuść wspólny sejf";
+"invitation to shared vault %@" = "zaproszenie do wspólnego sejfu %@";
+"This shared vault has reached its member limit." = "Osiągnięto limit członków wspólnego sejfu.";
+"You can't invite an incognito contact using your main profile." = "Nie można zaprosić kontaktu incognito za pomocą głównego profilu.";
+"%lld of %lld member spots used" = "Zajęte miejsca: %lld z %lld";
+"This shared vault is no longer available." = "Ten wspólny sejf nie jest już dostępny.";

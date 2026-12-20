@@ -4894,7 +4894,7 @@ server test failure */
 "Free includes 5 files. Remove files or use XauXat Plus to save more. You can still add text notes." = "Vapaa sisältää 5 tiedostoja. Poista tiedostot tai käytä XauXat Plus säästää enemmän. Voit edelleen lisätä tekstimuistiinpanoja.";
 "Free includes one local vault with 5 files and unlimited text notes. Files stay on this iPhone." = "Ilmainen sisältää yhden paikallisen holvin, jossa on 5 tiedostoa ja rajoittamaton tekstimuistiinpano. Tiedostot pysyvät tässä iPhonessa.";
 "Green" = "Vihreä";
-"Group history is cleared only for you. Active contacts are kept. Inactive contacts are removed with their messages." = "Ryhmän historia tyhjennetään vain sinulle. Aktiiviset yhteystiedot säilytetään. Ei-aktiiviset yhteystiedot poistetaan viesteineen.";
+"Chat history is cleared only for you. Active contacts are kept. Inactive contacts are removed with their messages." = "Keskusteluhistoria poistetaan vain sinulta. Aktiiviset yhteystiedot säilytetään. Ei-aktiiviset yhteystiedot poistetaan viesteineen.";
 "Icon color" = "Kuvakkeen väri";
 "Invite code" = "Kutsukoodi";
 "New group or invitation" = "Uusi ryhmä tai kutsu";
@@ -4982,11 +4982,11 @@ server test failure */
 "Enter hidden groups PIN" = "Syötä piilotettujen ryhmien PIN-koodi";
 "New hidden groups PIN" = "Uusi piilotettujen ryhmien PIN-koodi";
 "Confirm hidden groups PIN" = "Vahvista piilotettujen ryhmien PIN-koodi";
-"Enter your hidden groups PIN in chat search and tap Search. Notifications stay off while the group is hidden." = "Kirjoita piilotettujen ryhmien PIN-koodi keskusteluhakuun ja napauta Hae. Ilmoitukset pysyvät poissa käytöstä, kun ryhmä on piilotettu.";
+"Enter your hidden groups PIN in group search and tap Search. Notifications stay off while the group is hidden." = "Kirjoita piilotettujen ryhmien PIN-koodi ryhmähakuun ja napauta Hae. Ilmoitukset pysyvät poissa käytöstä, kun ryhmä on piilotettu.";
 "Create one PIN for all hidden groups in this profile. Three wrong attempts lock access for one hour." = "Luo yhteinen PIN-koodi tämän profiilin kaikille piilotetuille ryhmille. Kolme väärää yritystä estää pääsyn tunniksi.";
 "Hide chat" = "Piilota";
 "Hidden groups PIN" = "Piilotettujen ryhmien PIN";
-"To open groups with the app PIN, tap the archive button in chat search." = "Avaa ryhmät sovelluksen PIN-koodilla napauttamalla arkistopainiketta keskusteluhaussa.";
+"To open groups with the app PIN, tap the archive button in group search." = "Avaa ryhmät sovelluksen PIN-koodilla napauttamalla arkistopainiketta ryhmähaussa.";
 "Set app PIN" = "Aseta sovelluksen PIN";
 "Changing this PIN updates everything that uses the app PIN. Separate PINs stay the same." = "Muutos koskee kaikkia sovelluksen PIN-koodia käyttäviä kohteita. Erilliset PIN-koodit eivät muutu.";
 "Set a separate PIN for hidden groups before changing the lock mode." = "Aseta piilotetuille ryhmille erillinen PIN-koodi ennen lukitustilan vaihtamista.";
@@ -4997,3 +4997,10 @@ server test failure */
 "I understand" = "Ymmärrän";
 "Delete only for me" = "Poista vain minulta";
 "Everyone needs XauXat Plus. Files you download stay on this device. Deleting a file only removes your copy. Deleting your account, uninstalling XauXat or activating the kill switch won’t delete anyone else’s copies." = "Kaikki osallistujat tarvitsevat XauXat Plus -tilauksen. Ladatut tiedostot jäävät tälle laitteelle. Tiedoston poistaminen poistaa vain oman kopiosi. Tilin tai XauXatin poistaminen tai kill switch -toiminnon käyttö ei poista muiden kopioita.";
+"Invite to shared vault" = "Kutsu jaettuun holviin";
+"Leave shared vault" = "Poistu jaetusta holvista";
+"invitation to shared vault %@" = "kutsu jaettuun holviin %@";
+"This shared vault has reached its member limit." = "Jaetun holvin jäsenraja on saavutettu.";
+"You can't invite an incognito contact using your main profile." = "Et voi kutsua incognito-yhteystietoa pääprofiilillasi.";
+"%lld of %lld member spots used" = "Jäsenpaikkoja käytössä %lld/%lld";
+"This shared vault is no longer available." = "Tämä jaettu holvi ei ole enää käytettävissä.";

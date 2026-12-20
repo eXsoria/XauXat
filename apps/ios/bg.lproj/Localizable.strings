@@ -6029,7 +6029,7 @@ server test failure */
 "Free includes 5 files. Remove files or use XauXat Plus to save more. You can still add text notes." = "Безплатният план включва 5 файла. Изтрийте файлове или използвайте XauXat Plus за повече. Може да добавяте текстови бележки.";
 "Free includes one local vault with 5 files and unlimited text notes. Files stay on this iPhone." = "Безплатно включва един местен трезор с 5 файла и неограничени текстови бележки. Файловете остават на този телефон.";
 "Green" = "Зелено";
-"Group history is cleared only for you. Active contacts are kept. Inactive contacts are removed with their messages." = "Хронологията на групата се изчиства само за вас. Активни контакти са запазени. Неактивните контакти се премахват с техните съобщения.";
+"Chat history is cleared only for you. Active contacts are kept. Inactive contacts are removed with their messages." = "Историята на чата се изчиства само за вас. Активни контакти са запазени. Неактивните контакти се премахват с техните съобщения.";
 "Icon color" = "Цвят на икона";
 "Invite code" = "Код за покана";
 "New group or invitation" = "Нова група или покана";
@@ -6117,11 +6117,11 @@ server test failure */
 "Enter hidden groups PIN" = "Въведете ПИН за скритите групи";
 "New hidden groups PIN" = "Нов ПИН за скритите групи";
 "Confirm hidden groups PIN" = "Потвърдете ПИН за скритите групи";
-"Enter your hidden groups PIN in chat search and tap Search. Notifications stay off while the group is hidden." = "Въведете ПИН за скритите групи в търсачката за чатове и докоснете Търсене. Известията остават изключени, докато групата е скрита.";
+"Enter your hidden groups PIN in group search and tap Search. Notifications stay off while the group is hidden." = "Въведете ПИН за скритите групи в търсачката за групи и докоснете Търсене. Известията остават изключени, докато групата е скрита.";
 "Create one PIN for all hidden groups in this profile. Three wrong attempts lock access for one hour." = "Създайте общ ПИН за всички скрити групи в този профил. Три грешни опита блокират достъпа за един час.";
 "Hide chat" = "Скрий";
 "Hidden groups PIN" = "ПИН за скритите групи";
-"To open groups with the app PIN, tap the archive button in chat search." = "За да отворите групите с ПИН на приложението, докоснете архива в търсенето на чатове.";
+"To open groups with the app PIN, tap the archive button in group search." = "За да отворите групите с ПИН на приложението, докоснете архива в търсенето на групи.";
 "Set app PIN" = "Задаване на ПИН за приложението";
 "Changing this PIN updates everything that uses the app PIN. Separate PINs stay the same." = "Промяната важи навсякъде, където се използва ПИН на приложението. Отделните ПИН кодове не се променят.";
 "Set a separate PIN for hidden groups before changing the lock mode." = "Задайте отделен ПИН за скритите групи, преди да промените режима на заключване.";
@@ -6132,3 +6132,10 @@ server test failure */
 "I understand" = "Разбирам";
 "Delete only for me" = "Изтриване само при мен";
 "Everyone needs XauXat Plus. Files you download stay on this device. Deleting a file only removes your copy. Deleting your account, uninstalling XauXat or activating the kill switch won’t delete anyone else’s copies." = "Всеки участник се нуждае от XauXat Plus. Изтеглените файлове остават на това устройство. При изтриване на файл премахвате само своето копие. Изтриването на профила, деинсталирането на XauXat или активирането на kill switch не премахва копията на другите участници.";
+"Invite to shared vault" = "Покана за споделения сейф";
+"Leave shared vault" = "Напускане на споделения сейф";
+"invitation to shared vault %@" = "покана за споделения сейф %@";
+"This shared vault has reached its member limit." = "Достигнат е лимитът за членове на споделения сейф.";
+"You can't invite an incognito contact using your main profile." = "Не можете да каните инкогнито контакт чрез основния си профил.";
+"%lld of %lld member spots used" = "Заети места: %lld от %lld";
+"This shared vault is no longer available." = "Този споделен сейф вече не е наличен.";

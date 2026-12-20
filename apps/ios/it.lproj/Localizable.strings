@@ -8047,7 +8047,7 @@ alert title */
 "Free includes 5 files. Remove files or use XauXat Plus to save more. You can still add text notes." = "Gratis include 5 file. Rimuovi i file o usa XauXat Plus per risparmiare di più. È ancora possibile aggiungere note di testo.";
 "Free includes one local vault with 5 files and unlimited text notes. Files stay on this iPhone." = "Free include una cassaforte locale con 5 file e note di testo illimitate. I file rimangono su questo iPhone.";
 "Green" = "Verde";
-"Group history is cleared only for you. Active contacts are kept. Inactive contacts are removed with their messages." = "La cronologia del gruppo viene cancellata solo per te. I contatti attivi vengono mantenuti. I contatti inattivi vengono rimossi con i loro messaggi.";
+"Chat history is cleared only for you. Active contacts are kept. Inactive contacts are removed with their messages." = "La cronologia della chat viene cancellata solo per te. I contatti attivi vengono mantenuti. I contatti inattivi vengono rimossi con i loro messaggi.";
 "Icon color" = "Colore icona";
 "Invite code" = "Codice di invito";
 "New group or invitation" = "Nuovo gruppo o invito";
@@ -8135,11 +8135,11 @@ alert title */
 "Enter hidden groups PIN" = "Inserisci il PIN dei gruppi nascosti";
 "New hidden groups PIN" = "Nuovo PIN dei gruppi nascosti";
 "Confirm hidden groups PIN" = "Conferma il PIN dei gruppi nascosti";
-"Enter your hidden groups PIN in chat search and tap Search. Notifications stay off while the group is hidden." = "Inserisci il PIN dei gruppi nascosti nella ricerca delle chat e tocca Cerca. Le notifiche restano disattivate finché il gruppo è nascosto.";
+"Enter your hidden groups PIN in group search and tap Search. Notifications stay off while the group is hidden." = "Inserisci il PIN dei gruppi nascosti nella ricerca dei gruppi e tocca Cerca. Le notifiche restano disattivate finché il gruppo è nascosto.";
 "Create one PIN for all hidden groups in this profile. Three wrong attempts lock access for one hour." = "Crea un solo PIN per tutti i gruppi nascosti di questo profilo. Tre tentativi errati bloccano l’accesso per un’ora.";
 "Hide chat" = "Nascondi";
 "Hidden groups PIN" = "PIN dei gruppi nascosti";
-"To open groups with the app PIN, tap the archive button in chat search." = "Per aprire i gruppi con il PIN dell’app, tocca il pulsante dell’archivio nella ricerca delle chat.";
+"To open groups with the app PIN, tap the archive button in group search." = "Per aprire i gruppi con il PIN dell’app, tocca il pulsante dell’archivio nella ricerca dei gruppi.";
 "Set app PIN" = "Imposta PIN dell’app";
 "Changing this PIN updates everything that uses the app PIN. Separate PINs stay the same." = "La modifica si applica ovunque si usi il PIN dell’app. I PIN separati restano invariati.";
 "Set a separate PIN for hidden groups before changing the lock mode." = "Imposta un PIN separato per i gruppi nascosti prima di cambiare la modalità di blocco.";
@@ -8150,3 +8150,10 @@ alert title */
 "I understand" = "Ho capito";
 "Delete only for me" = "Elimina solo per me";
 "Everyone needs XauXat Plus. Files you download stay on this device. Deleting a file only removes your copy. Deleting your account, uninstalling XauXat or activating the kill switch won’t delete anyone else’s copies." = "Tutti i partecipanti devono avere XauXat Plus. I file scaricati restano su questo dispositivo. Se elimini un file, rimuovi solo la tua copia. Eliminare l’account, disinstallare XauXat o attivare il kill switch non cancella le copie degli altri partecipanti.";
+"Invite to shared vault" = "Invita nella cassaforte condivisa";
+"Leave shared vault" = "Esci dalla cassaforte condivisa";
+"invitation to shared vault %@" = "invito alla cassaforte condivisa %@";
+"This shared vault has reached its member limit." = "Questa cassaforte condivisa ha raggiunto il limite di membri.";
+"You can't invite an incognito contact using your main profile." = "Non puoi invitare un contatto in incognito con il tuo profilo principale.";
+"%lld of %lld member spots used" = "%lld posti occupati su %lld";
+"This shared vault is no longer available." = "Questa cassaforte condivisa non è più disponibile.";

@@ -13,13 +13,13 @@ FORMAT = re.compile(r'%(?:[1-9]\d*\$)?(?:l{1,2}|z)?[@diufs]')
 # notification values in XauXatHomeView are both Strings and use %@.
 HOME_STRING_ARGUMENT = re.compile(r'\\\((?:errorMessage|status\.text)\)')
 HOME_CONDITIONAL = re.compile(
-    r'(?:\bprimaryButton\(\s*|\btitle:\s*)[^"\n?]*\?\s*'
+    r'(?:\bXauXatPrimaryButton\(\s*label:\s*|\btitle:\s*)[^"\n?]*\?\s*'
     r'("(?:[^"\\]|\\.)*")\s*:\s*("(?:[^"\\]|\\.)*")'
 )
 LITERAL = re.compile(
-    r'(?:\b(?:Text|Button|Label|Toggle|Picker|Section|TextField|SecureField|'
+    r'(?:\bXauXatPrimaryButton\(\s*label:\s*|\b(?:Text|Button|Label|Toggle|Picker|Section|TextField|SecureField|'
     r'NSLocalizedString|accessibilityLabel|accessibilityHint|alert|navigationTitle|'
-    r'XauXatSectionTitle|primaryButton)\(\s*|\b(?:localized|title|subtitle):\s*)'
+    r'XauXatSectionTitle)\(\s*|\b(?:localized|title|subtitle):\s*)'
     r'("(?:[^"\\]|\\.)*")'
 )
 BASE = {"Chats", "Contacts", "Vault", "Settings", "App Lock", "Private connection",

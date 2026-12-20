@@ -84,6 +84,29 @@ private struct XauXatPalette {
     }
 }
 
+struct XauXatPrimaryButton: View {
+    @Environment(\.colorScheme) private var colorScheme
+    let label: LocalizedStringKey
+    let enabled: Bool
+    var compactLabel = false
+    let action: () -> Void
+
+    var body: some View {
+        let palette = XauXatPalette(colorScheme)
+        Button(action: action) {
+            Text(label)
+                .font(.system(size: compactLabel ? 13 : 16, weight: .semibold, design: .default))
+                .tracking(0.2)
+                .foregroundStyle(enabled ? palette.ivoryInk : palette.faint)
+                .frame(maxWidth: .infinity, minHeight: 52)
+                .background(enabled ? palette.ivory : palette.surface)
+                .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
+    }
+}
+
 private enum XauXatOnboardingField: Hashable {
     case displayName
     case pin
@@ -244,7 +267,7 @@ struct XauXatWelcomeView: View {
                     .tracking(1.2)
                     .foregroundStyle(palette.muted)
 
-                primaryButton("CONTINUE PRIVATELY", enabled: true, compactLabel: true) {
+                XauXatPrimaryButton(label: "CONTINUE PRIVATELY", enabled: true, compactLabel: true) {
                     step = 1
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
                         focusedField = .displayName
@@ -316,8 +339,8 @@ struct XauXatWelcomeView: View {
 
             Spacer(minLength: 24)
 
-            primaryButton(
-                "Continue",
+            XauXatPrimaryButton(
+                label: "Continue",
                 enabled: validName,
                 action: advanceToPIN
             )
@@ -394,8 +417,8 @@ struct XauXatWelcomeView: View {
 
             Spacer(minLength: 18)
 
-            primaryButton(
-                "Continue",
+            XauXatPrimaryButton(
+                label: "Continue",
                 enabled: validPIN,
                 action: advanceToNotifications
             )
@@ -450,8 +473,8 @@ struct XauXatWelcomeView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
-                primaryButton(
-                    isCompleting ? "Finishing…" : "Finish",
+                XauXatPrimaryButton(
+                    label: isCompleting ? "Finishing…" : "Finish",
                     enabled: notificationMode != nil && !isCompleting,
                     action: finishOnboarding
                 )
@@ -491,20 +514,6 @@ struct XauXatWelcomeView: View {
         guard proposedNotificationMode == mode else { return }
         notificationMode = mode
         proposedNotificationMode = nil
-    }
-
-    private func primaryButton(_ label: LocalizedStringKey, enabled: Bool, compactLabel: Bool = false, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(label)
-                .font(.system(size: compactLabel ? 13 : 16, weight: .semibold, design: .default))
-                .tracking(0.2)
-                .foregroundStyle(enabled ? palette.ivoryInk : palette.faint)
-                .frame(maxWidth: .infinity, minHeight: 52)
-                .background(enabled ? palette.ivory : palette.surface)
-                .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .disabled(!enabled)
     }
 
     private func advanceToPIN() {
@@ -678,7 +687,7 @@ struct XauXatHomeView: View {
             XauXatBottomNavigation(
                 palette: palette,
                 selection: $tab,
-                unreadCount: chatModel.xauXatVisibleUnreadCountForCurrentUser(excludingLocked: true)
+                unreadCounts: chatModel.xauXatVisibleUnreadCountsForCurrentUser(excludingLocked: true)
             ) { tab in
                 VStack(spacing: 0) {
                     XauXatHeader(
@@ -1021,16 +1030,15 @@ private struct XauXatChatsView: View {
                 return false
             }
 
-            if groupsOnly {
-                // Secondary conversations (support and reports) belong to their parent.
-                guard case let .group(info, nil) = chat.chatInfo else { return false }
-                return !info.isChannel
-            }
-            if case .local = chat.chatInfo {
+            switch chat.chatInfo {
+            case let .group(info, nil):
+                return groupsOnly ? !info.isChannel : info.isChannel
+            case .group, .local:
+                // Support and reports belong to their parent. Local vaults have their own tab.
                 return false
+            default:
+                return !groupsOnly
             }
-
-            return true
         }
 
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -1053,7 +1061,7 @@ private struct XauXatChatsView: View {
 
     private func submitSearch() {
         // Only explicit submission counts as an attempt, never intermediate keystrokes.
-        guard searchText.utf8.count == 6, searchText.allSatisfy({ $0.isNumber }) else { return }
+        guard groupsOnly, searchText.utf8.count == 6, searchText.allSatisfy({ $0.isNumber }) else { return }
         searchTask?.cancel()
         let query = searchText
         searchTask = Task { @MainActor in
@@ -1066,7 +1074,7 @@ private struct XauXatChatsView: View {
 
     private func hiddenResults(_ access: HiddenGroupAccess) -> some View {
         let archived = chatModel.chats.filter { chat in
-            guard case .group(_, nil) = chat.chatInfo else { return false }
+            guard case .group(_, nil) = chat.chatInfo, !chat.chatInfo.isSharedVault else { return false }
             return access.contains(chat.id) && !chat.chatInfo.chatDeleted
         }
         return VStack(spacing: 0) {
@@ -1120,7 +1128,7 @@ private struct XauXatChatsView: View {
                 .onSubmit { submitSearch() }
                 .onChange(of: searchText) { _ in searchTask?.cancel() }
 
-            if HiddenGroupAccess.usesAppPIN {
+            if groupsOnly && HiddenGroupAccess.usesAppPIN {
                 Button {
                     closeHiddenSearch()
                     HiddenGroupAccess.openLinkedArchive { archive in
@@ -1847,7 +1855,7 @@ private enum XauXatDeleteKind {
 
     var warning: LocalizedStringKey {
         switch self {
-        case .conversations: return "Group history is cleared only for you. Active contacts are kept. Inactive contacts are removed with their messages."
+        case .conversations: return "Chat history is cleared only for you. Active contacts are kept. Inactive contacts are removed with their messages."
         case .contacts: return "The selected contacts and their conversations will be permanently deleted."
         case .vault: return "All messages and files in the selected vaults will be permanently deleted. The vaults and their locks will remain."
         }
@@ -1999,7 +2007,9 @@ private struct XauXatDeletionBar: View {
             }
             Button("Cancel", role: .cancel) { pending = [] }
         } message: {
-            if let selectedName {
+            if kind == .conversations && pending.allSatisfy({ $0.active == nil }) {
+                Text("All messages will be deleted - this cannot be undone! The messages will be deleted ONLY for you.")
+            } else if let selectedName {
                 Text(kind.warning) + Text(verbatim: "\n\n" + pending.map { selectedName($0.chat) }.joined(separator: "\n"))
             } else {
                 Text(kind.warning)
@@ -4106,8 +4116,16 @@ private struct XauXatValueRow: View {
 private struct XauXatBottomNavigation<Content: View>: View {
     let palette: XauXatPalette
     @Binding var selection: XauXatTab
-    let unreadCount: Int
+    let unreadCounts: (chats: Int, groups: Int)
     let content: (XauXatTab) -> Content
+
+    private func unreadCount(for tab: XauXatTab) -> Int {
+        switch tab {
+        case .chats: unreadCounts.chats
+        case .groups: unreadCounts.groups
+        default: 0
+        }
+    }
 
     @Namespace private var indicator
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -4128,7 +4146,7 @@ private struct XauXatBottomNavigation<Content: View>: View {
                             tabIcon(tab)
                         }
                     }
-                    .badge(tab == .chats ? unreadCount : 0)
+                    .badge(unreadCount(for: tab))
                     .accessibilityIdentifier("xauxat.tab.\(tab.rawValue)")
                 }
             }
@@ -4151,7 +4169,7 @@ private struct XauXatBottomNavigation<Content: View>: View {
         HStack(spacing: 0) {
             ForEach(XauXatTab.allCases) { tab in
                 let selected = selection == tab
-                let count = tab == .chats ? unreadCount : 0
+                let count = unreadCount(for: tab)
                 Button {
                     selection = tab
                 } label: {

@@ -6956,7 +6956,7 @@ server test failure */
 "Free includes 5 files. Remove files or use XauXat Plus to save more. You can still add text notes." = "Gratis bevat 5 bestanden. Verwijder bestanden of gebruik XauXat Plus om meer te besparen. U kunt nog steeds tekstnotities toevoegen.";
 "Free includes one local vault with 5 files and unlimited text notes. Files stay on this iPhone." = "Gratis bevat een lokale kluis met 5 bestanden en onbeperkt tekstnotities. Bestanden blijven op deze iPhone staan.";
 "Green" = "Groen";
-"Group history is cleared only for you. Active contacts are kept. Inactive contacts are removed with their messages." = "De groepsgeschiedenis wordt alleen voor u gewist. Actieve contacten blijven behouden. Inactieve contacten worden verwijderd met hun berichten.";
+"Chat history is cleared only for you. Active contacts are kept. Inactive contacts are removed with their messages." = "De chatgeschiedenis wordt alleen voor u gewist. Actieve contacten blijven behouden. Inactieve contacten worden verwijderd met hun berichten.";
 "Icon color" = "Pictogramkleur";
 "Invite code" = "Uitnodigingscode invoeren";
 "New group or invitation" = "Nieuwe groep of uitnodiging";
@@ -7044,11 +7044,11 @@ server test failure */
 "Enter hidden groups PIN" = "Voer de pincode voor verborgen groepen in";
 "New hidden groups PIN" = "Nieuwe pincode voor verborgen groepen";
 "Confirm hidden groups PIN" = "Bevestig de pincode voor verborgen groepen";
-"Enter your hidden groups PIN in chat search and tap Search. Notifications stay off while the group is hidden." = "Voer de pincode voor verborgen groepen in het zoekveld voor chats in en tik op Zoek. Meldingen blijven uit zolang de groep verborgen is.";
+"Enter your hidden groups PIN in group search and tap Search. Notifications stay off while the group is hidden." = "Voer de pincode voor verborgen groepen in het zoekveld voor groepen in en tik op Zoek. Meldingen blijven uit zolang de groep verborgen is.";
 "Create one PIN for all hidden groups in this profile. Three wrong attempts lock access for one hour." = "Maak één pincode voor alle verborgen groepen van dit profiel. Na drie foute pogingen wordt de toegang één uur geblokkeerd.";
 "Hide chat" = "Verbergen";
 "Hidden groups PIN" = "Pincode voor verborgen groepen";
-"To open groups with the app PIN, tap the archive button in chat search." = "Tik in de chatzoekbalk op het archief om groepen met de pincode van de app te openen.";
+"To open groups with the app PIN, tap the archive button in group search." = "Tik in de zoekbalk voor groepen op het archief om groepen met de pincode van de app te openen.";
 "Set app PIN" = "Pincode voor de app instellen";
 "Changing this PIN updates everything that uses the app PIN. Separate PINs stay the same." = "De wijziging geldt overal waar je de pincode van de app gebruikt. Aparte pincodes blijven gelijk.";
 "Set a separate PIN for hidden groups before changing the lock mode." = "Stel een aparte pincode in voor verborgen groepen voordat je de vergrendelingsmodus wijzigt.";
@@ -7059,3 +7059,10 @@ server test failure */
 "I understand" = "Ik begrijp het";
 "Delete only for me" = "Alleen voor mij verwijderen";
 "Everyone needs XauXat Plus. Files you download stay on this device. Deleting a file only removes your copy. Deleting your account, uninstalling XauXat or activating the kill switch won’t delete anyone else’s copies." = "Iedereen heeft XauXat Plus nodig. Gedownloade bestanden blijven op dit apparaat staan. Als je een bestand verwijdert, verwijder je alleen jouw kopie. Je account verwijderen, XauXat verwijderen of de kill switch activeren wist de kopieën van anderen niet.";
+"Invite to shared vault" = "Uitnodigen voor gedeelde kluis";
+"Leave shared vault" = "Gedeelde kluis verlaten";
+"invitation to shared vault %@" = "uitnodiging voor gedeelde kluis %@";
+"This shared vault has reached its member limit." = "Het maximale aantal leden van deze gedeelde kluis is bereikt.";
+"You can't invite an incognito contact using your main profile." = "Je kunt met je hoofdprofiel geen incognitocontact uitnodigen.";
+"%lld of %lld member spots used" = "%lld van %lld plaatsen bezet";
+"This shared vault is no longer available." = "Deze gedeelde kluis is niet meer beschikbaar.";

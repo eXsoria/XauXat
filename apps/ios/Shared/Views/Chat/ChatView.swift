@@ -1220,7 +1220,9 @@ struct ChatView: View {
             case let .group(groupInfo, _):
                 switch groupInfo.businessChat?.chatType {
                 case .none:
-                    if groupInfo.nextConnectPrepared {
+                    if groupInfo.isSharedVault {
+                        groupInfo.nextConnectPrepared ? "Join shared vault" : "Shared vault"
+                    } else if groupInfo.nextConnectPrepared {
                         groupInfo.useRelays
                             ? "Tap Join channel"
                             : "Tap Join group"
@@ -2145,7 +2147,9 @@ struct ChatView: View {
                                 }
                                 if memCount == 1 && (member.memberRole > .member || ci.meta.showGroupAsSender) {
                                     let (name, role) = if ci.meta.showGroupAsSender {
-                                        (groupInfo.chatViewName, NSLocalizedString("group", comment: "shown on group welcome message"))
+                                        (groupInfo.chatViewName, groupInfo.isSharedVault
+                                            ? NSLocalizedString("Shared vault", comment: "vault welcome message")
+                                            : NSLocalizedString("group", comment: "shown on group welcome message"))
                                     } else {
                                         (member.chatViewName, member.memberRole.text(isChannel: groupInfo.isChannel))
                                     }

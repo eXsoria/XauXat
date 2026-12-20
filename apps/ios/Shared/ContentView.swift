@@ -980,19 +980,22 @@ struct XauXatMask: View {
         guard enabled else { return }
         // Alterna a direção em cada ciclo.
         var startsLeft = true
+        // A primeira piscadela da máscara do canto surge mais cedo.
+        var compactBlinkDelay: UInt64 = 1_500_000_000
 
         while !Task.isCancelled {
 
             // Olhar em frente.
-            try? await Task.sleep(nanoseconds: compact ? 6_000_000_000 : 900_000_000)
+            try? await Task.sleep(nanoseconds: compact ? compactBlinkDelay : 900_000_000)
             if Task.isCancelled { break }
+            compactBlinkDelay = 4_800_000_000
 
             // Blink normal no centro.
             await blink()
             if Task.isCancelled { break }
 
             // Continua imóvel durante algum tempo.
-            try? await Task.sleep(nanoseconds: 1_250_000_000)
+            try? await Task.sleep(nanoseconds: compact ? 1_000_000_000 : 1_250_000_000)
             if Task.isCancelled { break }
 
             // Primeiro lado deste ciclo.
@@ -1032,15 +1035,15 @@ struct XauXatMask: View {
                 gazeY = 0
             }
 
-            // Fica bastante tempo imóvel no centro.
-            try? await Task.sleep(nanoseconds: compact ? 10_000_000_000 : 1_450_000_000)
+            // Pausa ao centro antes de piscar.
+            try? await Task.sleep(nanoseconds: compact ? 8_000_000_000 : 1_450_000_000)
             if Task.isCancelled { break }
 
             // Novo blink no centro.
             await blink()
             if Task.isCancelled { break }
 
-            try? await Task.sleep(nanoseconds: 1_100_000_000)
+            try? await Task.sleep(nanoseconds: compact ? 880_000_000 : 1_100_000_000)
             if Task.isCancelled { break }
 
             // Próximo ciclo começa pelo lado oposto.

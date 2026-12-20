@@ -7287,7 +7287,7 @@ alert title */
 "Free includes 5 files. Remove files or use XauXat Plus to save more. You can still add text notes." = "Bedava 5 dosya içerir. Dosyaları kaldırın veya daha fazlasını saklamak için XauXat Plus kullanın. Hâlâ metin notları ekleyebilirsiniz.";
 "Free includes one local vault with 5 files and unlimited text notes. Files stay on this iPhone." = "Ücretsiz, 5 dosya ve sınırsız metin notlarıyla bir yerel kasa içerir. Dosyalar bu iPhone'da kalıyor.";
 "Green" = "Yeşil";
-"Group history is cleared only for you. Active contacts are kept. Inactive contacts are removed with their messages." = "Grup geçmişi sadece sizin için temizlenir. Aktif temaslar devam ediyor. Etkin olmayan kişiler mesajlarıyla birlikte kaldırılır.";
+"Chat history is cleared only for you. Active contacts are kept. Inactive contacts are removed with their messages." = "Sohbet geçmişi yalnızca sizin için silinir. Aktif temaslar devam ediyor. Etkin olmayan kişiler mesajlarıyla birlikte kaldırılır.";
 "Icon color" = "İkon rengi";
 "Invite code" = "Davet kodu";
 "New group or invitation" = "Yeni grup veya davet";
@@ -7375,11 +7375,11 @@ alert title */
 "Enter hidden groups PIN" = "Gizli grupların PIN kodunu gir";
 "New hidden groups PIN" = "Yeni gizli gruplar PIN kodu";
 "Confirm hidden groups PIN" = "Gizli grupların PIN kodunu doğrula";
-"Enter your hidden groups PIN in chat search and tap Search. Notifications stay off while the group is hidden." = "Gizli grupların PIN kodunu sohbet aramasına gir ve Ara’ya dokun. Grup gizliyken bildirimler kapalı kalır.";
+"Enter your hidden groups PIN in group search and tap Search. Notifications stay off while the group is hidden." = "Gizli grupların PIN kodunu grup aramasına gir ve Ara’ya dokun. Grup gizliyken bildirimler kapalı kalır.";
 "Create one PIN for all hidden groups in this profile. Three wrong attempts lock access for one hour." = "Bu profildeki tüm gizli gruplar için tek bir PIN oluştur. Üç yanlış deneme erişimi bir saat boyunca engeller.";
 "Hide chat" = "Gizle";
 "Hidden groups PIN" = "Gizli grupların PIN’i";
-"To open groups with the app PIN, tap the archive button in chat search." = "Grupları uygulama PIN’iyle açmak için sohbet aramasında arşiv düğmesine dokunun.";
+"To open groups with the app PIN, tap the archive button in group search." = "Grupları uygulama PIN’iyle açmak için grup aramasında arşiv düğmesine dokunun.";
 "Set app PIN" = "Uygulama PIN’i belirle";
 "Changing this PIN updates everything that uses the app PIN. Separate PINs stay the same." = "Değişiklik, uygulama PIN’inin kullanıldığı her yerde geçerlidir. Ayrı PIN’ler değişmez.";
 "Set a separate PIN for hidden groups before changing the lock mode." = "Kilit modunu değiştirmeden önce gizli gruplar için ayrı bir PIN belirleyin.";
@@ -7390,3 +7390,10 @@ alert title */
 "I understand" = "Anladım";
 "Delete only for me" = "Yalnızca benden sil";
 "Everyone needs XauXat Plus. Files you download stay on this device. Deleting a file only removes your copy. Deleting your account, uninstalling XauXat or activating the kill switch won’t delete anyone else’s copies." = "Tüm katılımcıların XauXat Plus kullanması gerekir. İndirdiğin dosyalar bu cihazda kalır. Bir dosyayı sildiğinde yalnızca senin kopyan silinir. Hesabını silmek, XauXat’ı kaldırmak veya kill switch özelliğini etkinleştirmek diğer katılımcıların kopyalarını silmez.";
+"Invite to shared vault" = "Paylaşılan kasaya davet et";
+"Leave shared vault" = "Paylaşılan kasadan ayrıl";
+"invitation to shared vault %@" = "%@ adlı paylaşılan kasaya davet";
+"This shared vault has reached its member limit." = "Bu paylaşılan kasanın üye sınırına ulaşıldı.";
+"You can't invite an incognito contact using your main profile." = "Ana profilinle gizli bir kişiyi davet edemezsin.";
+"%lld of %lld member spots used" = "Dolu yer sayısı: %lld/%lld";
+"This shared vault is no longer available." = "Bu paylaşılan kasa artık kullanılamıyor.";
