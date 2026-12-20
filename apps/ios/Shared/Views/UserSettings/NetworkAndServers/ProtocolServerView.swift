@@ -77,7 +77,7 @@ struct ProtocolServerView: View {
         return VStack {
             XauXatSettingsList {
                 Section(header: Text("Preset server address").foregroundColor(theme.colors.secondary)) {
-                    Text(serverToEdit.server)
+                    Text(verbatim: serverHostname(serverToEdit.server))
                         .textSelection(.enabled)
                 }
                 useServerSection(true)

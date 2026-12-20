@@ -2500,13 +2500,7 @@ func receiveFiles(user: any UserLike, fileIds: [Int64], userApprovedRelays: Bool
         // If there are not approved files, alert is shown the same way both in case of singular and plural files reception
         if !fileIdsToApprove.isEmpty {
             let srvs = srvsToApprove
-                .map { s in
-                    if let srv = parseServerAddress(s), !srv.hostnames.isEmpty {
-                        srv.hostnames[0]
-                    } else {
-                        serverHost(s)
-                    }
-                }
+                .map(serverHostname)
                 .sorted()
                 .joined(separator: ", ")
             let fIds = fileIdsToApprove

@@ -184,7 +184,7 @@ private func proxyDestinationErrorAlert(_ proxyErr: ProxyError, _ proxyServer: S
 }
 
 public func serverHostname(_ srv: String) -> String {
-    parseServerAddress(srv)?.hostnames.first ?? srv
+    RelayDisplay.serverName(srv)
 }
 
 public func mtrErrorDescription(_ err: MTRError) -> LocalizedStringKey {

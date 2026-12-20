@@ -273,7 +273,7 @@ struct ProtocolServerViewLink: View {
                 .frame(width: 16, alignment: .center)
                 .padding(.trailing, 4)
 
-                let v = Text(address?.hostnames.first ?? server.server).lineLimit(1)
+                let v = Text(verbatim: serverHostname(server.server)).lineLimit(1).truncationMode(.middle)
                 if server.enabled {
                     v
                 } else {

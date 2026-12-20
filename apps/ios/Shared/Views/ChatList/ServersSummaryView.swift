@@ -254,7 +254,7 @@ struct ServersSummaryView: View {
     ) -> some View {
         let sortedServers = servers.sorted {
             $0.hasSubs == $1.hasSubs
-            ? serverAddress($0.smpServer) < serverAddress($1.smpServer)
+            ? RelayDisplay.routeLabel($0.smpServer) < RelayDisplay.routeLabel($1.smpServer)
             : $0.hasSubs && !$1.hasSubs
         }
         return Section {
@@ -283,8 +283,9 @@ struct ServersSummaryView: View {
             .modifier(ThemedBackground(grouped: true))
         } label: {
             HStack {
-                Text(serverAddress(srvSumm.smpServer))
+                Text(verbatim: RelayDisplay.routeLabel(srvSumm.smpServer))
                     .lineLimit(1)
+                    .truncationMode(.middle)
                 if let subs = srvSumm.subs {
                     Spacer()
                     if showSubscriptionPercentage {
@@ -299,10 +300,6 @@ struct ServersSummaryView: View {
                 }
             }
         }
-    }
-
-    private func serverAddress(_ server: String) -> String {
-        parseServerAddress(server)?.hostnames.first ?? server
     }
 
     private func sessIconColor(_ sess: ServerSessions) -> Color {
@@ -324,7 +321,7 @@ struct ServersSummaryView: View {
         _ header: LocalizedStringKey? = nil,
         _ footer: LocalizedStringKey? = nil
     ) -> some View {
-        let sortedServers = servers.sorted { serverAddress($0.xftpServer) < serverAddress($1.xftpServer) }
+        let sortedServers = servers.sorted { RelayDisplay.routeLabel($0.xftpServer) < RelayDisplay.routeLabel($1.xftpServer) }
         return Section {
             ForEach(sortedServers) { server in
                 xftpServerView(server, statsStartedAt)
@@ -351,8 +348,9 @@ struct ServersSummaryView: View {
             .modifier(ThemedBackground(grouped: true))
         } label: {
             HStack {
-                Text(serverAddress(srvSumm.xftpServer))
+                Text(verbatim: RelayDisplay.routeLabel(srvSumm.xftpServer))
                     .lineLimit(1)
+                    .truncationMode(.middle)
                 if let inProgressIcon = inProgressIcon(srvSumm) {
                     Spacer()
                     Image(systemName: inProgressIcon)
@@ -485,7 +483,7 @@ struct SMPServerSummaryView: View {
     var body: some View {
         List {
             Section("Server address") {
-                Text(summary.smpServer)
+                Text(verbatim: RelayDisplay.routeLabel(summary.smpServer))
                     .textSelection(.enabled)
             }
 
@@ -665,7 +663,7 @@ struct XFTPServerSummaryView: View {
     var body: some View {
         List {
             Section("Server address") {
-                Text(summary.xftpServer)
+                Text(verbatim: RelayDisplay.routeLabel(summary.xftpServer))
                     .textSelection(.enabled)
             }
 
