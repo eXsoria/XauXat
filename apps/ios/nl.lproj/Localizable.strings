@@ -5354,6 +5354,7 @@ server test failure */
 
 /* No comment provided by engineer. */
 "Unlock" = "Ontgrendelen";
+"Unlock chat" = "Ontgrendelen";
 
 /* authentication reason */
 "Unlock app" = "Ontgrendel app";
@@ -7045,3 +7046,9 @@ server test failure */
 "Confirm hidden groups PIN" = "Bevestig de pincode voor verborgen groepen";
 "Enter your hidden groups PIN in chat search and tap Search. Notifications stay off while the group is hidden." = "Voer de pincode voor verborgen groepen in het zoekveld voor chats in en tik op Zoek. Meldingen blijven uit zolang de groep verborgen is.";
 "Create one PIN for all hidden groups in this profile. Three wrong attempts lock access for one hour." = "Maak één pincode voor alle verborgen groepen van dit profiel. Na drie foute pogingen wordt de toegang één uur geblokkeerd.";
+"Hide chat" = "Verbergen";
+"Hidden groups PIN" = "Pincode voor verborgen groepen";
+"To open groups with the app PIN, tap the archive button in chat search." = "Tik in de chatzoekbalk op het archief om groepen met de pincode van de app te openen.";
+"Set app PIN" = "Pincode voor de app instellen";
+"Changing this PIN updates everything that uses the app PIN. Separate PINs stay the same." = "De wijziging geldt overal waar je de pincode van de app gebruikt. Aparte pincodes blijven gelijk.";
+"Set a separate PIN for hidden groups before changing the lock mode." = "Stel een aparte pincode in voor verborgen groepen voordat je de vergrendelingsmodus wijzigt.";

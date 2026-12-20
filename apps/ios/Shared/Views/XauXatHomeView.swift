@@ -41,6 +41,8 @@ private enum XauXatTab: String, CaseIterable, Identifiable {
 }
 
 private struct XauXatPalette {
+    let selectedTab = Color(0xFF917140)
+    let unselectedTabIcon = Color(0xFFDDD4C5)
     let background: Color
     let surface: Color
     let raised: Color
@@ -1003,7 +1005,6 @@ private struct XauXatChatsView: View {
     @State private var searchRevealed = false
     @State private var hiddenAccess: HiddenGroupAccess?
     @State private var searchTask: Task<Void, Never>?
-    @State private var pullDistance: CGFloat = 0
     @State private var chatSwipeActive = false
 
     private var chats: [Chat] {
@@ -1059,9 +1060,13 @@ private struct XauXatChatsView: View {
     }
 
     private func hiddenResults(_ access: HiddenGroupAccess) -> some View {
-        VStack(spacing: 0) {
+        let archived = chatModel.chats.filter { chat in
+            guard case .group(_, nil) = chat.chatInfo else { return false }
+            return access.contains(chat.id) && !chat.chatInfo.chatDeleted
+        }
+        return VStack(spacing: 0) {
             HStack {
-                Label("Hidden groups", systemImage: "eye.slash")
+                Label("Hidden groups", systemImage: "archivebox")
                     .font(.headline)
                 Spacer()
                 Button("Close") { closeHiddenSearch() }
@@ -1071,10 +1076,12 @@ private struct XauXatChatsView: View {
             .padding(.bottom, 12)
             ScrollView {
                 LazyVStack(spacing: 0) {
-                    ForEach(chatModel.chats.filter { chat in
-                        guard case .group(_, nil) = chat.chatInfo else { return false }
-                        return access.contains(chat.id) && !chat.chatInfo.chatDeleted
-                    }, id: \.viewId) { chat in
+                    if archived.isEmpty {
+                        Text("No groups yet.")
+                            .foregroundStyle(palette.muted)
+                            .padding(.top, 30)
+                    }
+                    ForEach(archived, id: \.viewId) { chat in
                         Button {
                             closeHiddenSearch()
                             ItemsModel.shared.openHiddenGroup(chat, access: access)
@@ -1107,6 +1114,23 @@ private struct XauXatChatsView: View {
                 .submitLabel(.search)
                 .onSubmit { submitSearch() }
                 .onChange(of: searchText) { _ in searchTask?.cancel() }
+
+            if HiddenGroupAccess.usesAppPIN {
+                Button {
+                    closeHiddenSearch()
+                    HiddenGroupAccess.openLinkedArchive { archive in
+                        searchText = ""
+                        hiddenAccess = archive
+                    }
+                } label: {
+                    Image(systemName: "archivebox")
+                        .frame(width: 40, height: 40)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Hidden groups")
+                .accessibilityIdentifier("xauxat.search.archive")
+            }
 
             if !searchText.isEmpty {
                 Button {
@@ -1184,7 +1208,7 @@ private struct XauXatChatsView: View {
                     action: { showNewChatSheet = true }
                 )
                 .contentShape(Rectangle())
-                .gesture(pullGesture)
+                .modifier(searchPull)
             } else {
                 ScrollView {
                     LazyVStack(spacing: 0) {
@@ -1217,7 +1241,7 @@ private struct XauXatChatsView: View {
                     }
                     .padding(.horizontal, 22)
                 }
-                .simultaneousGesture(pullGesture)
+                .modifier(searchPull)
                 .refreshable {
                     do {
                         try await reconnectAllServers()
@@ -1230,43 +1254,15 @@ private struct XauXatChatsView: View {
         }
     }
 
-    private var pullGesture: some Gesture {
-        DragGesture(minimumDistance: 8)
-            .onChanged { value in
-                guard !chatSwipeActive else {
-                    pullDistance = 0
-                    return
-                }
-
-                let vertical = value.translation.height
-
-                if !searchRevealed {
-                    pullDistance = max(0, vertical)
-
-                    if pullDistance >= 38 {
-                        withAnimation(.easeOut(duration: 0.20)) {
-                            searchRevealed = true
-                        }
-                        pullDistance = 0
-                    }
-
-                    return
-                }
-
-                guard searchText.isEmpty else {
-                    return
-                }
-
-                if vertical <= -28 {
-                    withAnimation(.easeOut(duration: 0.20)) {
-                        searchRevealed = false
-                    }
-                    pullDistance = 0
-                }
+    private var searchPull: XauXatListPan {
+        XauXatListPan(horizontal: false) { distance in
+            guard !chatSwipeActive && searchText.isEmpty else { return }
+            if !searchRevealed && distance >= 38 {
+                withAnimation(.easeOut(duration: 0.20)) { searchRevealed = true }
+            } else if searchRevealed && distance <= -28 {
+                withAnimation(.easeOut(duration: 0.20)) { searchRevealed = false }
             }
-            .onEnded { _ in
-                pullDistance = 0
-            }
+        } ended: { _ in }
     }
 }
 
@@ -1624,7 +1620,6 @@ private struct XauXatContactsView: View {
 
     @State private var searchText = ""
     @State private var searchRevealed = false
-    @State private var pullDistance: CGFloat = 0
 
     private var contacts: [Chat] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines).localizedLowercase
@@ -1704,7 +1699,7 @@ private struct XauXatContactsView: View {
                 )
                 .offset(y: -5)
                 .contentShape(Rectangle())
-                .gesture(pullGesture)
+                .modifier(searchPull)
             } else {
                 ScrollView {
                     LazyVStack(spacing: 0) {
@@ -1737,43 +1732,20 @@ private struct XauXatContactsView: View {
                     }
                     .padding(.horizontal, 22)
                 }
-                .simultaneousGesture(pullGesture)
+                .modifier(searchPull)
             }
         }
     }
 
-    private var pullGesture: some Gesture {
-        DragGesture(minimumDistance: 8)
-            .onChanged { value in
-                let vertical = value.translation.height
-
-                if !searchRevealed {
-                    pullDistance = max(0, vertical)
-
-                    if pullDistance >= 38 {
-                        withAnimation(.easeOut(duration: 0.20)) {
-                            searchRevealed = true
-                        }
-                        pullDistance = 0
-                    }
-
-                    return
-                }
-
-                guard searchText.isEmpty else {
-                    return
-                }
-
-                if vertical <= -28 {
-                    withAnimation(.easeOut(duration: 0.20)) {
-                        searchRevealed = false
-                    }
-                    pullDistance = 0
-                }
+    private var searchPull: XauXatListPan {
+        XauXatListPan(horizontal: false) { distance in
+            guard searchText.isEmpty else { return }
+            if !searchRevealed && distance >= 38 {
+                withAnimation(.easeOut(duration: 0.20)) { searchRevealed = true }
+            } else if searchRevealed && distance <= -28 {
+                withAnimation(.easeOut(duration: 0.20)) { searchRevealed = false }
             }
-            .onEnded { _ in
-                pullDistance = 0
-            }
+        } ended: { _ in }
     }
 }
 
@@ -1986,6 +1958,79 @@ private struct XauXatSelectableRow<Content: View>: View {
     }
 }
 
+// Reject the other axis before recognition. Filtering in DragGesture.onChanged
+// alone can leave a row holding a vertical pan that belongs to the scroll view.
+private struct XauXatListPan: ViewModifier {
+    let horizontal: Bool
+    let changed: (CGFloat) -> Void
+    let ended: (CGFloat) -> Void
+
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            content.gesture(DirectionalPan(horizontal: horizontal, changed: changed, ended: ended))
+        } else {
+            content.simultaneousGesture(
+                DragGesture(minimumDistance: horizontal ? 24 : 8)
+                    .onChanged { value in
+                        let delta = value.translation
+                        guard horizontal == (abs(delta.width) > abs(delta.height) * 1.15) else { return }
+                        changed(horizontal ? delta.width : delta.height)
+                    }
+                    .onEnded { value in ended(horizontal ? value.predictedEndTranslation.width : 0) }
+            )
+        }
+    }
+
+    @available(iOS 18.0, *)
+    private struct DirectionalPan: UIGestureRecognizerRepresentable {
+        let horizontal: Bool
+        let changed: (CGFloat) -> Void
+        let ended: (CGFloat) -> Void
+
+        func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator {
+            Coordinator(horizontal: horizontal)
+        }
+
+        func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+            let pan = UIPanGestureRecognizer()
+            pan.maximumNumberOfTouches = 1
+            pan.delegate = context.coordinator
+            return pan
+        }
+
+        func handleUIGestureRecognizerAction(_ pan: UIPanGestureRecognizer, context: Context) {
+            let delta = pan.translation(in: nil)
+            switch pan.state {
+            case .began, .changed:
+                changed(horizontal ? delta.x : delta.y)
+            case .ended:
+                ended(horizontal ? delta.x + pan.velocity(in: nil).x * 0.2 : 0)
+            case .cancelled, .failed:
+                ended(0)
+            default: break
+            }
+        }
+
+        final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+            let horizontal: Bool
+            init(horizontal: Bool) { self.horizontal = horizontal }
+
+            func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+                guard let pan = gestureRecognizer as? UIPanGestureRecognizer else { return false }
+                let delta = pan.translation(in: nil)
+                let direction = delta == .zero ? pan.velocity(in: nil) : delta
+                return horizontal == (abs(direction.x) > abs(direction.y) * 1.15)
+            }
+
+            func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+                                   shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+                // Search observes vertical movement without consuming scrolling or refresh.
+                !horizontal && other is UIPanGestureRecognizer
+            }
+        }
+    }
+}
+
 private struct XauXatChatDestination: View {
     @ObservedObject var deletion: XauXatDeletion
     @EnvironmentObject private var chatModel: ChatModel
@@ -1999,18 +2044,26 @@ private struct XauXatChatDestination: View {
     @State private var swipeOffset: CGFloat = 0
     @State private var swipeStartOffset: CGFloat = 0
     @State private var isSwiping = false
-    @State private var horizontalGestureLocked = false
     @State private var suppressNextOpen = false
     @State private var showMoreActions = false
     @State private var showDeleteConfirmation = false
     @State private var deleteTarget: XauXatDeleteTarget?
     @State private var showDeleteContactConfirmation = false
     @State private var showPlus = false
-    @State private var lockAfterDismiss = false
+    private enum PendingAction { case lock, archive }
+    @State private var afterDismiss: PendingAction?
     private var locked: Bool { xauXatIsChatLocked(chat.id) }
 
-    private let actionWidth: CGFloat = 78
-    private var actionCount: CGFloat { chat.chatInfo.chatType == .local ? 2 : 3 }
+    private var canArchive: Bool {
+        switch chat.chatInfo {
+        case .direct, .group(_, nil): return true
+        default: return false
+        }
+    }
+
+    // Four actions must fit a 320 pt screen with 22 pt margins.
+    private var actionWidth: CGFloat { canArchive ? 68 : 78 }
+    private var actionCount: CGFloat { canArchive ? 4 : (chat.chatInfo.chatType == .local ? 2 : 3) }
 
     private var actionsWidth: CGFloat {
         actionWidth * actionCount
@@ -2069,9 +2122,12 @@ private struct XauXatChatDestination: View {
                     Text("This contact and its conversation will be permanently deleted.")
                 }
                 .sheet(isPresented: $showMoreActions, onDismiss: {
-                    if lockAfterDismiss {
-                        lockAfterDismiss = false
-                        toggleConversationLock()
+                    let action = afterDismiss
+                    afterDismiss = nil
+                    switch action {
+                    case .lock: toggleConversationLock()
+                    case .archive: archiveChat()
+                    case nil: break
                     }
                 }) {
                     XauXatChatMoreSheet(
@@ -2086,8 +2142,12 @@ private struct XauXatChatDestination: View {
                                 )
                             }
                         },
+                        onArchive: canArchive ? {
+                            afterDismiss = .archive
+                            showMoreActions = false
+                        } : nil,
                         onLock: {
-                            lockAfterDismiss = true
+                            afterDismiss = .lock
                             showMoreActions = false
                         },
                         onDeleteChat: {
@@ -2129,9 +2189,7 @@ private struct XauXatChatDestination: View {
             .background(palette.background)
             .offset(x: swipeOffset)
             .contentShape(Rectangle())
-            // Direction checks run after recognition. A high-priority drag
-            // therefore steals vertical pans before they can scroll the list.
-            .simultaneousGesture(horizontalSwipeGesture)
+            .modifier(XauXatListPan(horizontal: true, changed: trackSwipe, ended: finishSwipe))
             .accessibilityAction(named: Text("More")) { showMoreActions = true }
             .overlay(alignment: .trailing) {
                 if swipeOffset < -1 {
@@ -2196,9 +2254,22 @@ private struct XauXatChatDestination: View {
             }
             .accessibilityIdentifier("xauxat.chatAction.more.\(chat.id)")
 
+            if canArchive {
+                swipeAction(
+                    title: "Hide chat",
+                    systemImage: "archivebox.fill",
+                    foreground: palette.ink,
+                    background: palette.surface
+                ) {
+                    closeSwipe()
+                    archiveChat()
+                }
+                .accessibilityIdentifier("xauxat.chatAction.archive.\(chat.id)")
+            }
+
             if chat.chatInfo.chatType != .local {
                 swipeAction(
-                    title: locked ? "Unlock" : "Lock",
+                    title: locked ? "Unlock chat" : "Lock",
                     systemImage: locked ? "lock.open.fill" : "lock.fill",
                     foreground: palette.ivoryInk,
                     background: palette.ivory
@@ -2250,71 +2321,45 @@ private struct XauXatChatDestination: View {
         .background(background)
     }
 
-    private var horizontalSwipeGesture: some Gesture {
-        // Let the scroll view recognize a vertical pan before the row starts tracking.
-        DragGesture(minimumDistance: 24)
-            .onChanged { value in
-                let horizontal = value.translation.width
-                let vertical = value.translation.height
+    private func trackSwipe(_ horizontal: CGFloat) {
+        if !isSwiping {
+            isSwiping = true
+            chatSwipeActive = true
+        }
+        swipeOffset = min(0, max(-actionsWidth, swipeStartOffset + horizontal))
+    }
 
-                if !horizontalGestureLocked {
-                    guard abs(horizontal) > 8,
-                          abs(horizontal) > abs(vertical) * 1.15 else {
-                        return
-                    }
+    private func finishSwipe(_ projected: CGFloat) {
+        guard isSwiping else { return }
+        let predicted = swipeStartOffset + projected
+        let shouldOpen: Bool
+        if swipeStartOffset < 0 {
+            shouldOpen = predicted < -(actionsWidth * 0.65)
+        } else {
+            shouldOpen =
+                swipeOffset < -(actionsWidth * 0.30) ||
+                predicted < -(actionsWidth * 0.45)
+        }
 
-                    horizontalGestureLocked = true
-                    isSwiping = true
-                    chatSwipeActive = true
-                }
+        let target: CGFloat = shouldOpen ? -actionsWidth : 0
 
-                guard horizontalGestureLocked else {
-                    return
-                }
+        swipeStartOffset = target
+        suppressNextOpen = isSwiping
 
-                let proposed = swipeStartOffset + horizontal
-                swipeOffset = min(0, max(-actionsWidth, proposed))
+        withAnimation(.easeOut(duration: 0.18)) {
+            swipeOffset = target
+        }
+
+        DispatchQueue.main.async {
+            isSwiping = false
+            chatSwipeActive = false
+        }
+
+        if suppressNextOpen {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.20) {
+                suppressNextOpen = false
             }
-            .onEnded { value in
-                let horizontal = value.translation.width
-                let vertical = value.translation.height
-
-                guard horizontalGestureLocked else {
-                    return
-                }
-
-                let predicted = swipeStartOffset + value.predictedEndTranslation.width
-
-                let shouldOpen: Bool
-                if swipeStartOffset < 0 {
-                    shouldOpen = predicted < -(actionsWidth * 0.65)
-                } else {
-                    shouldOpen =
-                        swipeOffset < -(actionsWidth * 0.30) ||
-                        predicted < -(actionsWidth * 0.45)
-                }
-
-                let target: CGFloat = shouldOpen ? -actionsWidth : 0
-
-                swipeStartOffset = target
-                suppressNextOpen = isSwiping
-
-                withAnimation(.easeOut(duration: 0.18)) {
-                    swipeOffset = target
-                }
-
-                DispatchQueue.main.async {
-                    isSwiping = false
-                    horizontalGestureLocked = false
-                    chatSwipeActive = false
-                }
-
-                if suppressNextOpen {
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.20) {
-                        suppressNextOpen = false
-                    }
-                }
-            }
+        }
     }
 
     private func closeSwipe() {
@@ -2323,6 +2368,15 @@ private struct XauXatChatDestination: View {
         withAnimation(.easeOut(duration: 0.16)) {
             swipeOffset = 0
         }
+    }
+
+    private func archiveChat() {
+        guard canArchive, chatModel.getChat(chat.id) === chat else { return }
+        guard plusEntitlements.isAuthorized(for: .hiddenChats) else {
+            showPlus = true
+            return
+        }
+        ConversationAccess.present(.hide, chatID: chat.id)
     }
 
     private func toggleConversationLock() {
@@ -2341,6 +2395,7 @@ private struct XauXatChatMoreSheet: View {
     let palette: XauXatPalette
     let locked: Bool
     let onToggleNotifications: () -> Void
+    let onArchive: (() -> Void)?
     let onLock: () -> Void
     let onDeleteChat: () -> Void
     let onDeleteContact: () -> Void
@@ -2386,6 +2441,21 @@ private struct XauXatChatMoreSheet: View {
                     )
                 }
                 .buttonStyle(.plain)
+
+                insetDivider
+            }
+
+            if let onArchive {
+                Button(action: onArchive) {
+                    moreRow(
+                        title: chat.chatInfo.chatType == .group
+                            ? String(localized: "Hide group")
+                            : String(localized: "Hide conversation"),
+                        systemImage: "archivebox"
+                    )
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("xauxat.more.archive.\(chat.id)")
 
                 insetDivider
             }
@@ -2947,7 +3017,7 @@ private struct XauXatPrivacyView: View {
                         } label: {
                             XauXatSettingsRow(
                                 palette: palette,
-                                symbol: "eye.slash",
+                                symbol: "archivebox",
                                 title: "Hidden conversations"
                             )
                         }
@@ -2967,8 +3037,35 @@ private struct XauXatPrivacyView: View {
                         } label: {
                             XauXatSettingsRow(
                                 palette: palette,
-                                symbol: "eye.slash",
+                                symbol: "archivebox",
                                 title: "Hidden conversations",
+                                value: "Plus"
+                            )
+                        }
+                    }
+                    if plusEntitlements.isAuthorized(for: .hiddenChats) || hasArchivePIN {
+                        Button {
+                            ConversationAccess.present(.configureArchivePIN) {
+                                showAlert(NSLocalizedString("Settings were changed.", comment: "Archive PIN saved"))
+                            }
+                        } label: {
+                            XauXatSettingsRow(
+                                palette: palette,
+                                symbol: "number",
+                                title: "Hidden groups PIN"
+                            )
+                        }
+                        .accessibilityIdentifier("xauxat.settings.archivePIN")
+                    } else {
+                        NavigationLink {
+                            XauXatPlusView()
+                                .navigationTitle("XauXat Plus")
+                                .navigationBarTitleDisplayMode(.inline)
+                        } label: {
+                            XauXatSettingsRow(
+                                palette: palette,
+                                symbol: "number",
+                                title: "Hidden groups PIN",
                                 value: "Plus"
                             )
                         }
@@ -3027,6 +3124,11 @@ private struct XauXatPrivacyView: View {
 
     private var canManageHiddenConversations: Bool {
         plusEntitlements.isAuthorized(for: .hiddenChats) || !xauXatSettingsHiddenChatIDs().isEmpty
+    }
+
+    private var hasArchivePIN: Bool {
+        guard let userID = chatModel.currentUser?.userId else { return false }
+        return (try? xauXatHiddenGroups(userID: userID)) != nil
     }
 
     private var canManageProtectedProfiles: Bool {
@@ -3927,17 +4029,29 @@ private struct XauXatBottomNavigation<Content: View>: View {
                         content(tab)
                             .tint(palette.ink)
                     } label: {
-                        Label(tab.title, systemImage: tab.symbol)
+                        Label {
+                            Text(tab.title)
+                        } icon: {
+                            tabIcon(tab)
+                        }
                     }
                     .badge(tab == .chats ? unreadCount : 0)
                     .accessibilityIdentifier("xauxat.tab.\(tab.rawValue)")
                 }
             }
-            .tint(Color(uiColor: .systemBlue))
+            .tint(palette.selectedTab)
         } else {
             content(selection)
                 .safeAreaInset(edge: .bottom, spacing: 0) { floatingBar }
         }
+    }
+
+    private func tabIcon(_ tab: XauXatTab) -> Image {
+        // Preserve the symbol's color when the native tab bar applies its own tint.
+        let color = selection == tab ? palette.selectedTab : palette.unselectedTabIcon
+        guard let symbol = UIImage(systemName: tab.symbol) else { return Image(systemName: tab.symbol) }
+        return Image(uiImage: symbol.withTintColor(UIColor(color), renderingMode: .alwaysOriginal))
+            .renderingMode(.original)
     }
 
     private var floatingBar: some View {
@@ -3950,6 +4064,7 @@ private struct XauXatBottomNavigation<Content: View>: View {
                 } label: {
                     VStack(spacing: 3) {
                         Image(systemName: tab.symbol)
+                            .foregroundStyle(selected ? palette.selectedTab : palette.unselectedTabIcon)
                             .font(.system(size: 22))
                             .frame(height: 25)
                             .overlay(alignment: .topTrailing) {
@@ -3968,8 +4083,8 @@ private struct XauXatBottomNavigation<Content: View>: View {
                             .lineLimit(1)
                             .minimumScaleFactor(0.75)
                             .font(.system(size: 10, weight: selected ? .semibold : .medium))
+                            .foregroundStyle(selected ? palette.selectedTab : Color.primary)
                     }
-                    .foregroundStyle(selected ? Color(uiColor: .systemBlue) : Color.primary)
                     .frame(maxWidth: .infinity, minHeight: 54)
                     .background {
                         if selected {

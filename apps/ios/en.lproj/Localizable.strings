@@ -68,3 +68,10 @@
 "Connecting for %lld seconds" = "Connecting for %lld seconds";
 "The call has been answered. Connecting both devices." = "The call has been answered. Connecting both devices.";
 "Still connecting. You can wait or end the call." = "Still connecting. You can wait or end the call.";
+"Unlock chat" = "Unlock";
+"Hide chat" = "Hide";
+"Hidden groups PIN" = "Hidden groups PIN";
+"To open groups with the app PIN, tap the archive button in chat search." = "To open groups with the app PIN, tap the archive button in chat search.";
+"Set app PIN" = "Set app PIN";
+"Changing this PIN updates everything that uses the app PIN. Separate PINs stay the same." = "Changing this PIN updates everything that uses the app PIN. Separate PINs stay the same.";
+"Set a separate PIN for hidden groups before changing the lock mode." = "Set a separate PIN for hidden groups before changing the lock mode.";

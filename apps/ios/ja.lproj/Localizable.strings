@@ -3303,6 +3303,7 @@ server test failure */
 
 /* No comment provided by engineer. */
 "Unlock" = "ロック解除";
+"Unlock chat" = "ロック解除";
 
 /* authentication reason */
 "Unlock app" = "アプリのロック解除";
@@ -5512,3 +5513,9 @@ server test failure */
 "Confirm hidden groups PIN" = "非表示グループのPINを確認";
 "Enter your hidden groups PIN in chat search and tap Search. Notifications stay off while the group is hidden." = "チャットの検索欄に非表示グループのPINを入力し、「検索」をタップします。グループを非表示にしている間は通知がオフになります。";
 "Create one PIN for all hidden groups in this profile. Three wrong attempts lock access for one hour." = "このプロフィールのすべての非表示グループに共通のPINを設定します。3回間違えると1時間アクセスできなくなります。";
+"Hide chat" = "非表示";
+"Hidden groups PIN" = "非表示グループのPIN";
+"To open groups with the app PIN, tap the archive button in chat search." = "アプリのPINでグループを開くには、チャット検索でアーカイブボタンをタップします。";
+"Set app PIN" = "アプリのPINを設定";
+"Changing this PIN updates everything that uses the app PIN. Separate PINs stay the same." = "変更はアプリのPINを使用するすべての項目に適用されます。個別のPINは変更されません。";
+"Set a separate PIN for hidden groups before changing the lock mode." = "ロックモードを変更する前に、非表示グループ専用のPINを設定してください。";

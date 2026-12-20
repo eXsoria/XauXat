@@ -36,7 +36,10 @@ parts.append(keychain[keychain.index("private let DATABASE_PASSWORD_ITEM"):
 parts.append(declaration(keychain, "public struct KeyChainItem"))
 parts.append(declaration(keychain, "private enum VaultStorageError"))
 parts.append(declaration(keychain, "public struct XauXatVaultStorage"))
-parts.append(declaration((root / "apps/ios/Shared/Views/LocalAuth/VaultPINView.swift").read_text(), "enum VaultAppPIN"))
+vault = (root / "apps/ios/Shared/Views/LocalAuth/VaultPINView.swift").read_text()
+parts.append(declaration(vault, "enum VaultAppPIN"))
+parts.append(declaration(vault, "func vaultAppPIN(").replace(
+    "UserDefaults.standard.bool(forKey: DEFAULT_PERFORM_LA)", "fixtureAppLockEnabled"))
 parts.append((root / "apps/ios/Shared/Model/XauXatPINAttemptPolicy.swift").read_text())
 parts.append(declaration(keychain, "private func expressionLibraryKeyName"))
 for marker in [

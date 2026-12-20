@@ -6143,6 +6143,7 @@ server test failure */
 
 /* No comment provided by engineer. */
 "Unlock" = "Déverrouiller";
+"Unlock chat" = "Déverrouiller";
 
 /* authentication reason */
 "Unlock app" = "Déverrouiller l'app";
@@ -7685,3 +7686,9 @@ server test failure */
 "Confirm hidden groups PIN" = "Confirme le code PIN des groupes masqués";
 "Enter your hidden groups PIN in chat search and tap Search. Notifications stay off while the group is hidden." = "Saisis le code PIN des groupes masqués dans la recherche des discussions et touche Rechercher. Les notifications restent désactivées tant que le groupe est masqué.";
 "Create one PIN for all hidden groups in this profile. Three wrong attempts lock access for one hour." = "Crée un seul code PIN pour tous les groupes masqués de ce profil. Trois erreurs bloquent l’accès pendant une heure.";
+"Hide chat" = "Masquer";
+"Hidden groups PIN" = "Code PIN des groupes masqués";
+"To open groups with the app PIN, tap the archive button in chat search." = "Pour ouvrir les groupes avec le code PIN de l’appli, touchez le bouton des archives dans la recherche de discussions.";
+"Set app PIN" = "Définir le code PIN de l’appli";
+"Changing this PIN updates everything that uses the app PIN. Separate PINs stay the same." = "Ce changement s’applique partout où le code PIN de l’appli est utilisé. Les codes PIN distincts restent inchangés.";
+"Set a separate PIN for hidden groups before changing the lock mode." = "Définissez un code PIN distinct pour les groupes masqués avant de changer de mode de verrouillage.";

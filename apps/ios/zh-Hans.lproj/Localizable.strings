@@ -6449,6 +6449,7 @@ alert subtitle */
 
 /* No comment provided by engineer. */
 "Unlock" = "解锁";
+"Unlock chat" = "解锁";
 
 /* authentication reason */
 "Unlock app" = "解锁应用程序";
@@ -8032,3 +8033,9 @@ alert title */
 "Confirm hidden groups PIN" = "确认隐藏群组的 PIN 码";
 "Enter your hidden groups PIN in chat search and tap Search. Notifications stay off while the group is hidden." = "在聊天搜索框中输入隐藏群组的 PIN 码并轻点“搜索”。群组隐藏期间，通知将保持关闭。";
 "Create one PIN for all hidden groups in this profile. Three wrong attempts lock access for one hour." = "为此个人资料中的所有隐藏群组设置一个共用 PIN 码。连续输错三次后将锁定一小时。";
+"Hide chat" = "隐藏";
+"Hidden groups PIN" = "隐藏群组 PIN 码";
+"To open groups with the app PIN, tap the archive button in chat search." = "要使用应用 PIN 码打开群组，请轻点聊天搜索栏中的归档按钮。";
+"Set app PIN" = "设置应用 PIN 码";
+"Changing this PIN updates everything that uses the app PIN. Separate PINs stay the same." = "更改将应用到所有使用应用 PIN 码的地方。单独设置的 PIN 码保持不变。";
+"Set a separate PIN for hidden groups before changing the lock mode." = "更改锁定模式前，请为隐藏群组设置单独的 PIN 码。";

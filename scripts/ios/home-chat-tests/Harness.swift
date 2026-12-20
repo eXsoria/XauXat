@@ -131,8 +131,12 @@ extension XauXatDeleteOwner {
     }
 }
 struct HiddenGroupAccess {
+    static var usesAppPIN: Bool { ProcessInfo.processInfo.arguments.contains("linked-archive") }
+    static func openLinkedArchive(_ authorized: @escaping (Self) -> Void) {
+        if usesAppPIN { authorized(Self()) }
+    }
     var current: Bool { true }
-    static func search(_ query: String) async -> Self? { query == "012345" ? Self() : nil }
+    static func search(_ query: String) async -> Self? { !usesAppPIN && query == "012345" ? Self() : nil }
     func contains(_ id: String) -> Bool { id == "#8" }
 }
 final class ItemsModel {
@@ -141,7 +145,7 @@ final class ItemsModel {
     func loadOpenChat(_ id: String) { ChatModel.shared.opens += 1 }
 }
 final class XauXatPlusEntitlements: ObservableObject {
-    enum Feature { case conversationLock }
+    enum Feature { case conversationLock, hiddenChats }
     func isAuthorized(for feature: Feature) -> Bool { true }
 }
 struct XauXatPlusView: View { var body: some View { Text("Plus") } }
@@ -184,8 +188,10 @@ func xauXatReadHiddenChats() throws -> Set<String> { ["#8"] }
 func xauXatIsChatHidden(_ id: String) -> Bool { id == "#8" }
 func reconnectAllServers() async throws {}
 enum ConversationAccess {
-    enum Action { case setup, remove }
-    static func present(_ action: Action, chatID: String) {}
+    enum Action { case setup, remove, hide }
+    static func present(_ action: Action, chatID: String) {
+        if action == .hide { ChatModel.shared.result = "Archive requested for " + chatID }
+    }
 }
 func toggleNotifications(_ chat: Chat, enableNtfs: NtfMode) {}
 func authenticate(title: String, reason: String, completion: (Result<Void, Error>) -> Void) {

@@ -2879,6 +2879,7 @@ server test failure */
 
 /* No comment provided by engineer. */
 "Unlock" = "ปลดล็อค";
+"Unlock chat" = "ปลดล็อค";
 
 /* authentication reason */
 "Unlock app" = "ปลดล็อคแอป";
@@ -4884,3 +4885,9 @@ server test failure */
 "Confirm hidden groups PIN" = "ยืนยัน PIN ของกลุ่มที่ซ่อนอยู่";
 "Enter your hidden groups PIN in chat search and tap Search. Notifications stay off while the group is hidden." = "ป้อน PIN ของกลุ่มที่ซ่อนอยู่ในช่องค้นหาแชต แล้วแตะค้นหา การแจ้งเตือนจะปิดอยู่ขณะที่ซ่อนกลุ่ม";
 "Create one PIN for all hidden groups in this profile. Three wrong attempts lock access for one hour." = "สร้าง PIN เดียวสำหรับทุกกลุ่มที่ซ่อนอยู่ในโปรไฟล์นี้ หากป้อนผิดสามครั้ง ระบบจะล็อกการเข้าถึงเป็นเวลาหนึ่งชั่วโมง";
+"Hide chat" = "ซ่อน";
+"Hidden groups PIN" = "PIN ของกลุ่มที่ซ่อน";
+"To open groups with the app PIN, tap the archive button in chat search." = "หากต้องการเปิดกลุ่มด้วย PIN ของแอป ให้แตะปุ่มเก็บถาวรในช่องค้นหาแชต";
+"Set app PIN" = "ตั้ง PIN ของแอป";
+"Changing this PIN updates everything that uses the app PIN. Separate PINs stay the same." = "การเปลี่ยนแปลงนี้มีผลกับทุกอย่างที่ใช้ PIN ของแอป ส่วน PIN ที่ตั้งแยกไว้จะไม่เปลี่ยน";
+"Set a separate PIN for hidden groups before changing the lock mode." = "ตั้ง PIN แยกสำหรับกลุ่มที่ซ่อนก่อนเปลี่ยนโหมดล็อก";

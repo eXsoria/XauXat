@@ -6582,6 +6582,7 @@ alert subtitle */
 
 /* No comment provided by engineer. */
 "Unlock" = "Разблокировать";
+"Unlock chat" = "Разблокировать";
 
 /* authentication reason */
 "Unlock app" = "Разблокировать";
@@ -8138,3 +8139,9 @@ alert title */
 "Confirm hidden groups PIN" = "Подтвердите ПИН-код скрытых групп";
 "Enter your hidden groups PIN in chat search and tap Search. Notifications stay off while the group is hidden." = "Введите ПИН-код скрытых групп в поиске чатов и нажмите «Найти». Пока группа скрыта, уведомления отключены.";
 "Create one PIN for all hidden groups in this profile. Three wrong attempts lock access for one hour." = "Создайте общий ПИН-код для всех скрытых групп этого профиля. Три неверные попытки блокируют доступ на час.";
+"Hide chat" = "Скрыть";
+"Hidden groups PIN" = "ПИН-код скрытых групп";
+"To open groups with the app PIN, tap the archive button in chat search." = "Чтобы открыть группы с помощью ПИН-кода приложения, нажмите кнопку архива в поиске чатов.";
+"Set app PIN" = "Задать ПИН-код приложения";
+"Changing this PIN updates everything that uses the app PIN. Separate PINs stay the same." = "Изменение действует везде, где используется ПИН-код приложения. Отдельные ПИН-коды не меняются.";
+"Set a separate PIN for hidden groups before changing the lock mode." = "Перед сменой режима блокировки задайте отдельный ПИН-код для скрытых групп.";

@@ -24,6 +24,28 @@ class LocalizationAudit(unittest.TestCase):
                "Avoid sequences, repeated patterns and your device PIN.")
         self.assertIn("端末のPINは使用しないでください", strings[key])
 
+    def test_portuguese_conversation_actions(self):
+        strings = audit["catalog"](ios / "pt.lproj/Localizable.strings")
+        for key, label in {
+            "Hide chat": "Arquivar",
+            "Hide group": "Arquivar grupo",
+            "Show group": "Desarquivar grupo",
+            "Hidden groups PIN": "PIN dos grupos arquivados",
+            "Set app PIN": "Definir PIN do XauXat",
+            "Change passcode": "Alterar PIN do XauXat",
+            "Use app PIN": "Usar o mesmo PIN de desbloqueio do XauXat",
+            "Hide conversation": "Arquivar conversa",
+            "Show conversation": "Desarquivar conversa",
+            "Lock conversation": "Trancar conversa",
+            "Remove conversation lock": "Destrancar conversa",
+            "Lock": "Trancar",
+            "Unlock chat": "Destrancar",
+            "Unlock": "Desbloquear",
+            "Block": "Bloquear",
+        }.items():
+            with self.subTest(key=key):
+                self.assertEqual(strings[key], label)
+
     def test_portuguese_deletion_windows(self):
         strings = audit["catalog"](ios / "pt.lproj/Localizable.strings")
         for key in ("Allow your contacts to irreversibly delete sent messages. (24 hours)",
