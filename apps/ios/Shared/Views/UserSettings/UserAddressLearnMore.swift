@@ -15,7 +15,7 @@ struct UserAddressLearnMore: View {
 
     var body: some View {
         VStack {
-            List {
+            XauXatSettingsList {
                 VStack(alignment: .leading, spacing: 12) {
                     (Text(Image(systemName: "envelope")).foregroundColor(.secondary) + textSpace + Text("Share address publicly").bold().font(.title2))
                     Text("Share your XauXat address on social media.")
@@ -67,7 +67,7 @@ struct UserAddressLearnMore: View {
             NavigationLink(isActive: $createAddressLinkActive) {
                 UserAddressView(autoCreate: true)
                     .navigationTitle("XauXat address")
-                    .navigationBarTitleDisplayMode(.large)
+                    .navigationBarTitleDisplayMode(.inline)
             } label: {
                 EmptyView()
             }
@@ -88,7 +88,7 @@ struct UserAddressLearnMore: View {
             NavigationLink(isActive: $createOneTimeLinkActive) {
                 NewChatView(selection: .invite)
                     .navigationTitle("New chat")
-                    .navigationBarTitleDisplayMode(.large)
+                    .navigationBarTitleDisplayMode(.inline)
                     .modifier(ThemedBackground(grouped: true))
             } label: {
                 EmptyView()

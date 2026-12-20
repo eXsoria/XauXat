@@ -51,7 +51,7 @@ struct PrivacySettings: View {
 
     var body: some View {
         VStack {
-            List {
+            XauXatSettingsList {
                 Section(header: Text("Device").foregroundColor(theme.colors.secondary)) {
                     NavigationLink {
                         SimplexLockView(prefPerformLA: $prefPerformLA, currentLAMode: $currentLAMode)
@@ -160,7 +160,7 @@ struct PrivacySettings: View {
 
     @ViewBuilder
     private func morePrivacyView() -> some View {
-        List {
+        XauXatSettingsList {
             Section {
                 settingsRow("message", color: theme.colors.secondary) {
                     Toggle("Show last messages", isOn: $showChatPreviews)
@@ -506,181 +506,203 @@ struct SimplexLockView: View {
     }
 
     var body: some View {
-        VStack {
-            List {
-                Section("") {
-                    Toggle("Enable lock", isOn: $performLA)
-                        .disabled(requiresPINMode)
+        XauXatSettingsPage {
+            XauXatSettingsSection {
+                Toggle("Enable lock", isOn: $performLA)
+                    .disabled(requiresPINMode)
+                    .xauXatSettingsField()
+                XauXatSettingsDivider()
+                HStack {
+                    Text("Lock mode")
+                    Spacer()
                     Picker("Lock mode", selection: $laMode) {
                         ForEach(LAMode.allCases) { mode in
                             Text(mode.text)
                         }
                     }
-                    .frame(height: 36)
-                    .disabled(requiresPINMode)
-                    if performLA {
+                    .pickerStyle(.menu)
+                    .labelsHidden()
+                }
+                .xauXatSettingsField()
+                .disabled(requiresPINMode)
+                if performLA {
+                    XauXatSettingsDivider()
+                    HStack {
+                        Text("Lock after")
+                        Spacer()
                         Picker("Lock after", selection: $laLockDelay) {
                             let delays = laDelays.contains(laLockDelay) ? laDelays : [laLockDelay] + laDelays
                             ForEach(delays, id: \.self) { t in
                                 Text(laDelayText(t))
                             }
                         }
-                        .frame(height: 36)
+                        .pickerStyle(.menu)
+                        .labelsHidden()
                     }
-                    if performLA && showChangePassword && laMode == .passcode {
-                        Button("Change passcode") { changeLAPassword() }
-                            .accessibilityIdentifier("xauxat.settings.changeAppPIN")
-                    } else if !performLA || laMode == .system {
-                        Button("Set app PIN") {
-                            if performLA {
-                                // The existing mode change authenticates the device owner first.
-                                laMode = .passcode
-                            } else {
-                                showPasswordAction = .enableAuth
-                            }
+                    .xauXatSettingsField()
+                }
+                if performLA && showChangePassword && laMode == .passcode {
+                    XauXatSettingsDivider()
+                    Button("Change passcode") { changeLAPassword() }
+                        .accessibilityIdentifier("xauxat.settings.changeAppPIN")
+                        .buttonStyle(XauXatSettingsActionStyle())
+                } else if !performLA || laMode == .system {
+                    XauXatSettingsDivider()
+                    Button("Set app PIN") {
+                        if performLA {
+                            // The existing mode change authenticates the device owner first.
+                            laMode = .passcode
+                        } else {
+                            showPasswordAction = .enableAuth
                         }
-                        .disabled(requiresPINMode)
-                        .accessibilityIdentifier("xauxat.settings.setAppPIN")
                     }
-                    Text("Changing this PIN updates everything that uses the app PIN. Separate PINs stay the same.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                    if archiveNeedsAppPIN {
-                        Text("Set a separate PIN for hidden groups before changing the lock mode.")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
+                    .disabled(requiresPINMode)
+                    .accessibilityIdentifier("xauxat.settings.setAppPIN")
+                    .buttonStyle(XauXatSettingsActionStyle())
+                }
+            } footer: {
+                Text("Changing this PIN updates everything that uses the app PIN. Separate PINs stay the same.")
+                if archiveNeedsAppPIN {
+                    Text("Set a separate PIN for hidden groups before changing the lock mode.")
+                }
+                if conversationNeedsAppPIN {
+                    Text("Remove conversation locks that use the app PIN before changing the lock mode.")
+                }
+            }
+
+            VaultLockSection(needsAppPIN: vaultNeedsAppPIN)
+
+            if performLA && laMode == .passcode {
+                XauXatSettingsSection {
+                    if plusEntitlements.isAuthorized(for: .duressPIN) {
+                        Toggle("Erase all XauXat data on this device", isOn: destroyAfterFailedAttemptsBinding)
+                            .xauXatSettingsField()
+                    } else {
+                        NavigationLink {
+                            XauXatPlusView()
+                                .navigationTitle("XauXat Plus")
+                                .navigationBarTitleDisplayMode(.inline)
+                        } label: {
+                            XauXatPlusLockedLabel(title: "Erase all XauXat data on this device", systemImage: "exclamationmark.shield")
+                                .xauXatSettingsField()
+                        }
                     }
-                    if conversationNeedsAppPIN {
-                        Text("Remove conversation locks that use the app PIN before changing the lock mode.")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
+                } header: {
+                    Text("After 3 incorrect app PINs")
+                } footer: {
+                    if XauXatPINFailurePolicy.appUnlock(
+                        eraseRequested: destroyAfterFailedAttempts,
+                        eraseAllowed: plusEntitlements.isAuthorized(for: .duressPIN)
+                    ) == .destroy {
+                        Text("Erasing is on. The third incorrect PIN permanently destroys all local encryption keys, including those for the decoy profile. This cannot be undone.")
+                    } else {
+                        Text("By default, XauXat blocks PIN entry for 1 hour and keeps your data.")
                     }
                 }
+            }
 
-                VaultLockSection(needsAppPIN: vaultNeedsAppPIN)
+            if performLA {
+                XauXatSettingsSection {
+                    Toggle("Allow sharing with App Lock enabled", isOn: $allowShareExtension)
+                        .xauXatSettingsField()
+                } header: {
+                    Text("Share from other apps")
+                } footer: {
+                    Text("Turning this off blocks sharing even when XauXat is unlocked.")
+                    Text("When enabled, anyone using this iPhone can choose a conversation and send text, links, photos or files from the iOS share sheet without unlocking XauXat. Hidden and locked chats stay out of the list.")
+                }
+            }
 
-                if performLA && laMode == .passcode {
-                    Section {
-                        if plusEntitlements.isAuthorized(for: .duressPIN) {
-                            Toggle("Erase all XauXat data on this device", isOn: destroyAfterFailedAttemptsBinding)
-                        } else {
+            if performLA && laMode == .passcode {
+                if xauXatStorageScope() == .primary {
+                    if plusEntitlements.isAuthorized(for: .decoyPIN) {
+                        XauXatSettingsSection {
+                            TextField("Decoy profile display name", text: $decoyDisplayName)
+                                .disabled(hasDecoyDatabase())
+                                .xauXatSettingsField()
+                            if decoyEnabled {
+                                XauXatSettingsDivider()
+                                Button("Change decoy PIN") {
+                                    changeDecoyPassword()
+                                }
+                                .buttonStyle(XauXatSettingsActionStyle())
+                                XauXatSettingsDivider()
+                                Button("Remove decoy environment", role: .destructive) {
+                                    laAlert = .removeDecoyConfirmation
+                                }
+                                .buttonStyle(XauXatSettingsActionStyle())
+                            } else {
+                                XauXatSettingsDivider()
+                                Button("Set up decoy PIN") {
+                                    showPasswordAction = .enableDecoy
+                                }
+                                .buttonStyle(XauXatSettingsActionStyle())
+                            }
+                        } header: {
+                            Text("Decoy environment")
+                        } footer: {
+                            Text("Entering this PIN at app unlock opens a separate local profile. While it is configured, app unlock always uses PIN entry so biometrics cannot select the real environment.")
+                        }
+                    } else {
+                        XauXatSettingsSection {
                             NavigationLink {
                                 XauXatPlusView()
                                     .navigationTitle("XauXat Plus")
                                     .navigationBarTitleDisplayMode(.inline)
                             } label: {
-                                XauXatPlusLockedLabel(title: "Erase all XauXat data on this device", systemImage: "exclamationmark.shield")
+                                XauXatPlusLockedLabel(title: "Set up decoy PIN", systemImage: "person.crop.circle.badge.questionmark")
+                                    .xauXatSettingsField()
                             }
-                        }
-                    } header: {
-                        Text("After 3 incorrect app PINs")
-                            .foregroundColor(theme.colors.secondary)
-                    } footer: {
-                        if XauXatPINFailurePolicy.appUnlock(
-                            eraseRequested: destroyAfterFailedAttempts,
-                            eraseAllowed: plusEntitlements.isAuthorized(for: .duressPIN)
-                        ) == .destroy {
-                            Text("Erasing is on. The third incorrect PIN permanently destroys all local encryption keys, including those for the decoy profile. This cannot be undone.")
-                        } else {
-                            Text("By default, XauXat blocks PIN entry for 1 hour and keeps your data.")
+                        } header: {
+                            Text("Decoy environment")
+                        } footer: {
+                            Text("Open XauXat Plus to use an alternate PIN that opens a separate local profile.")
                         }
                     }
                 }
 
-                if performLA {
-                    Section {
-                        Toggle("Allow sharing with App Lock enabled", isOn: $allowShareExtension)
-                    } header: {
-                        Text("Share from other apps")
-                    } footer: {
-                        Text("Turning this off blocks sharing even when XauXat is unlocked.")
-                        Text("When enabled, anyone using this iPhone can choose a conversation and send text, links, photos or files from the iOS share sheet without unlocking XauXat. Hidden and locked chats stay out of the list.")
-                    }
-                }
-
-                if performLA && laMode == .passcode {
-                    if xauXatStorageScope() == .primary {
-                        if plusEntitlements.isAuthorized(for: .decoyPIN) {
-                            Section {
-                                TextField("Decoy profile display name", text: $decoyDisplayName)
-                                    .disabled(hasDecoyDatabase())
-                                if decoyEnabled {
-                                    Button("Change decoy PIN") {
-                                        changeDecoyPassword()
-                                    }
-                                    Button("Remove decoy environment", role: .destructive) {
-                                        laAlert = .removeDecoyConfirmation
-                                    }
-                                } else {
-                                    Button("Set up decoy PIN") {
-                                        showPasswordAction = .enableDecoy
-                                    }
+                if xauXatStorageScope() == .primary {
+                    if plusEntitlements.isAuthorized(for: .duressPIN) {
+                        XauXatSettingsSection {
+                            Toggle(isOn: $selfDestruct) {
+                                HStack(spacing: 6) {
+                                    Text("Enable Duress PIN")
+                                    Image(systemName: "info.circle")
+                                        .foregroundColor(theme.colors.primary)
+                                        .font(.system(size: 14))
                                 }
-                            } header: {
-                                Text("Decoy environment")
-                                    .foregroundColor(theme.colors.secondary)
-                            } footer: {
-                                Text("Entering this PIN at app unlock opens a separate local profile. While it is configured, app unlock always uses PIN entry so biometrics cannot select the real environment.")
-                            }
-                        } else {
-                            Section {
-                                NavigationLink {
-                                    XauXatPlusView()
-                                        .navigationTitle("XauXat Plus")
-                                        .navigationBarTitleDisplayMode(.inline)
-                                } label: {
-                                    XauXatPlusLockedLabel(title: "Set up decoy PIN", systemImage: "person.crop.circle.badge.questionmark")
+                                .onTapGesture {
+                                    showPasswordAction = .selfDestructInfo
                                 }
-                            } header: {
-                                Text("Decoy environment")
-                                    .foregroundColor(theme.colors.secondary)
-                            } footer: {
-                                Text("Open XauXat Plus to use an alternate PIN that opens a separate local profile.")
                             }
+                            .disabled(!decoyEnabled && !selfDestruct)
+                            .xauXatSettingsField()
+                            if selfDestruct {
+                                XauXatSettingsDivider()
+                                Button("Change Duress PIN") {
+                                    changeSelfDestructPassword()
+                                }
+                                .buttonStyle(XauXatSettingsActionStyle())
+                            }
+                        } header: {
+                            Text("Duress PIN")
+                        } footer: {
+                            Text("Entering this PIN deletes the main environment, makes the current decoy your main environment and creates an empty decoy. The Duress PIN then switches off. Set up a decoy PIN first.")
                         }
-                    }
-
-                    if xauXatStorageScope() == .primary {
-                        if plusEntitlements.isAuthorized(for: .duressPIN) {
-                            Section {
-                                Toggle(isOn: $selfDestruct) {
-                                    HStack(spacing: 6) {
-                                        Text("Enable Duress PIN")
-                                        Image(systemName: "info.circle")
-                                            .foregroundColor(theme.colors.primary)
-                                            .font(.system(size: 14))
-                                    }
-                                    .onTapGesture {
-                                        showPasswordAction = .selfDestructInfo
-                                    }
-                                }
-                                .disabled(!decoyEnabled && !selfDestruct)
-                                if selfDestruct {
-                                    Button("Change Duress PIN") {
-                                        changeSelfDestructPassword()
-                                    }
-                                }
-                            } header: {
-                                Text("Duress PIN")
-                                    .foregroundColor(theme.colors.secondary)
-                            } footer: {
-                                Text("Entering this PIN deletes the main environment, makes the current decoy your main environment and creates an empty decoy. The Duress PIN then switches off. Set up a decoy PIN first.")
+                    } else {
+                        XauXatSettingsSection {
+                            NavigationLink {
+                                XauXatPlusView()
+                                    .navigationTitle("XauXat Plus")
+                                    .navigationBarTitleDisplayMode(.inline)
+                            } label: {
+                                XauXatPlusLockedLabel(title: "Enable Duress PIN", systemImage: "exclamationmark.shield")
+                                    .xauXatSettingsField()
                             }
-                        } else {
-                            Section {
-                                NavigationLink {
-                                    XauXatPlusView()
-                                        .navigationTitle("XauXat Plus")
-                                        .navigationBarTitleDisplayMode(.inline)
-                                } label: {
-                                    XauXatPlusLockedLabel(title: "Enable Duress PIN", systemImage: "exclamationmark.shield")
-                                }
-                            } header: {
-                                Text("Duress PIN")
-                                    .foregroundColor(theme.colors.secondary)
-                            } footer: {
-                                Text("Open XauXat Plus to configure a PIN that destroys the selected encryption keys under coercion.")
-                            }
+                        } header: {
+                            Text("Duress PIN")
+                        } footer: {
+                            Text("Open XauXat Plus to configure a PIN that destroys the selected encryption keys under coercion.")
                         }
                     }
                 }

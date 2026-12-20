@@ -72,7 +72,7 @@ struct UserProfilesView: View {
     }
 
     var body: some View {
-        List {
+        XauXatSettingsList {
             if profileHidden {
                 Button {
                     withAnimation { profileHidden = false }
@@ -122,8 +122,8 @@ struct UserProfilesView: View {
                         Text("Your existing identities remain available. Creating another identity requires XauXat Plus.")
                     }
                 }
-                .foregroundColor(theme.colors.secondary)
-                .font(.body)
+                .foregroundColor(palette.muted)
+                .font(.system(size: 11))
                 .padding(.top, 8)
 
             }
@@ -134,8 +134,6 @@ struct UserProfilesView: View {
             }
         }
         .navigationTitle(title)
-        .modifier(XauXatListBackgroundCompat(background: xauXatBackground))
-        .tint(xauXatAccent)
         .searchable(text: $searchTextOrPassword, placement: .navigationBarDrawer(displayMode: .always))
         .autocorrectionDisabled(true)
         .textInputAutocapitalization(.never)
@@ -199,17 +197,7 @@ struct UserProfilesView: View {
         }
     }
 
-    private var xauXatBackground: Color {
-        colorScheme == .dark
-            ? Color.black
-            : Color(red: 244 / 255, green: 240 / 255, blue: 232 / 255)
-    }
-
-    private var xauXatAccent: Color {
-        colorScheme == .dark
-            ? Color(red: 222 / 255, green: 206 / 255, blue: 175 / 255)
-            : Color(red: 23 / 255, green: 19 / 255, blue: 14 / 255)
-    }
+    private var palette: XauXatPalette { XauXatPalette(colorScheme) }
 
     private func filteredUsers() -> [UserInfo] {
         let s = trimmedSearchTextOrPassword
@@ -259,55 +247,64 @@ struct UserProfilesView: View {
         let passwordValid = actionPassword == actionPassword.trimmingCharacters(in: .whitespaces)
         let passwordField = PassphraseField(key: $actionPassword, placeholder: "Profile password", valid: passwordValid)
         let actionEnabled: (User) -> Bool = { user in actionPassword != "" && passwordValid && correctPassword(user, actionPassword) }
-        return List {
-            switch action {
-            case let .deleteUser(user, delSMPQueues):
-                actionHeader("Delete profile", user)
-                Section {
-                    passwordField
-                    settingsRow("trash", color: theme.colors.secondary) {
-                        Button("Delete chat profile", role: .destructive) {
-                            withAuth {
-                                profileAction = nil
-                                Task { await removeUser(user, delSMPQueues, viewPwd: actionPassword) }
+        let title: LocalizedStringKey = switch action {
+        case .deleteUser: "Delete profile"
+        case .unhideUser: "Unhide profile"
+        }
+        return NavigationView {
+            XauXatSettingsPage {
+                switch action {
+                case let .deleteUser(user, delSMPQueues):
+                    actionHeader(user)
+                    XauXatSettingsSection {
+                        passwordField.xauXatSettingsField()
+                        XauXatSettingsDivider()
+                        settingsRow("trash", color: palette.muted) {
+                            Button("Delete chat profile", role: .destructive) {
+                                withAuth {
+                                    profileAction = nil
+                                    Task { await removeUser(user, delSMPQueues, viewPwd: actionPassword) }
+                                }
                             }
+                            .buttonStyle(XauXatSettingsActionStyle())
+                            .disabled(!actionEnabled(user))
                         }
-                        .disabled(!actionEnabled(user))
+                    } footer: {
+                        if actionEnabled(user) {
+                            Text("All chats and messages will be deleted - this cannot be undone!")
+                        }
                     }
-                } footer: {
-                    if actionEnabled(user) {
-                        Text("All chats and messages will be deleted - this cannot be undone!")
-                            .foregroundColor(theme.colors.secondary)
-                            .font(.callout)
-                    }
-                }
-            case let .unhideUser(user):
-                actionHeader("Unhide profile", user)
-                Section {
-                    passwordField
-                    settingsRow("lock.open", color: theme.colors.secondary) {
-                        Button("Unhide chat profile") {
-                            withAuth{
-                                profileAction = nil
-                                setUserPrivacy(user) { try await apiUnhideUser(user.userId, viewPwd: actionPassword) }
+                case let .unhideUser(user):
+                    actionHeader(user)
+                    XauXatSettingsSection {
+                        passwordField.xauXatSettingsField()
+                        XauXatSettingsDivider()
+                        settingsRow("lock.open", color: palette.muted) {
+                            Button("Unhide chat profile") {
+                                withAuth{
+                                    profileAction = nil
+                                    setUserPrivacy(user) { try await apiUnhideUser(user.userId, viewPwd: actionPassword) }
+                                }
                             }
+                            .buttonStyle(XauXatSettingsActionStyle())
+                            .disabled(!actionEnabled(user))
                         }
-                        .disabled(!actionEnabled(user))
                     }
                 }
             }
+            .navigationTitle(title)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarLeading) {
+                    XauXatSettingsBackButton { profileAction = nil }
+                }
+            }
         }
-        .modifier(ThemedBackground())
+        .navigationViewStyle(.stack)
     }
 
-    @ViewBuilder func actionHeader(_ title: LocalizedStringKey, _ user: User) -> some View {
-        Text(title)
-            .font(.title)
-            .bold()
-            .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
-            .listRowBackground(Color.clear)
-        Section() {
-            ProfilePreview(profileOf: user).padding(.leading, -8)
+    private func actionHeader(_ user: User) -> some View {
+        XauXatSettingsSection {
+            ProfilePreview(profileOf: user).xauXatSettingsField()
         }
     }
 
@@ -383,16 +380,16 @@ struct UserProfilesView: View {
                 Text(user.chatViewName)
                 Spacer()
                 if user.activeUser {
-                    Image(systemName: "checkmark").foregroundColor(theme.colors.onBackground)
+                    Image(systemName: "checkmark").foregroundColor(palette.ink)
                 } else {
                     if userInfo.unreadCount > 0 {
                         userUnreadBadge(userInfo, theme: theme)
                     }
                     if user.hidden {
-                        Image(systemName: "lock").foregroundColor(theme.colors.secondary)
+                        Image(systemName: "lock").foregroundColor(palette.muted)
                     } else if userInfo.unreadCount == 0 {
                         if !user.showNtfs {
-                            Image(systemName: "speaker.slash").foregroundColor(theme.colors.secondary)
+                            Image(systemName: "speaker.slash").foregroundColor(palette.muted)
                         } else {
                             Image(systemName: "checkmark").foregroundColor(.clear)
                         }
@@ -400,7 +397,7 @@ struct UserProfilesView: View {
                 }
             }
         }
-        .foregroundColor(theme.colors.onBackground)
+        .foregroundColor(palette.ink)
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
             if user.hidden {
                 Button("Unhide") {
@@ -482,25 +479,6 @@ struct UserProfilesView: View {
     }
 }
 
-
-struct XauXatListBackgroundCompat: ViewModifier {
-    let background: Color
-
-    @ViewBuilder
-    func body(content: Content) -> some View {
-        if #available(iOS 16.0, *) {
-            content
-                .scrollContentBackground(.hidden)
-                .background(background.ignoresSafeArea())
-        } else {
-            content
-                .background(background.ignoresSafeArea())
-                .onAppear {
-                    UITableView.appearance().backgroundColor = .clear
-                }
-        }
-    }
-}
 
 public func chatPasswordHash(_ pwd: String, _ salt: String) -> String {
     var cPwd = pwd.cString(using: .utf8)!

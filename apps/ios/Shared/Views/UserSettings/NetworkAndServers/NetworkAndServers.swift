@@ -42,7 +42,7 @@ struct NetworkAndServers: View {
 
     var body: some View {
         VStack {
-            List {
+            XauXatSettingsList {
                 let conditionsAction = m.conditions.conditionsAction
                 let anyOperatorEnabled = ss.servers.userServers.contains(where: { $0.operator?.enabled ?? false })
                 Section {
@@ -184,7 +184,7 @@ struct NetworkAndServers: View {
             )
             .navigationBarTitle("\(serverOperator.tradeName) servers")
             .modifier(ThemedBackground(grouped: true))
-            .navigationBarTitleDisplayMode(.large)
+            .navigationBarTitleDisplayMode(.inline)
         } label: {
             HStack {
                 Image(serverOperator.logo(colorScheme))

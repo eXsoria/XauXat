@@ -901,7 +901,7 @@ private struct InviteView: View {
     @AppStorage(GROUP_DEFAULT_INCOGNITO, store: groupDefaults) private var incognitoDefault = false
 
     var body: some View {
-        List {
+        XauXatSettingsList {
             if let policy = observedPolicy {
                 Section {
                     infoRow("Invite status", inviteStatus)
@@ -1127,7 +1127,7 @@ private struct ActiveProfilePicker: View {
             .navigationTitle("Select chat profile")
             .searchable(text: $searchTextOrPassword, placement: .navigationBarDrawer(displayMode: .always))
             .autocorrectionDisabled(true)
-            .navigationBarTitleDisplayMode(.large)
+            .navigationBarTitleDisplayMode(.inline)
             .onAppear {
                 profiles = chatModel.users
                     .map { $0.user }
@@ -1306,7 +1306,7 @@ private struct ActiveProfilePicker: View {
             }
         }
 
-        List {
+        XauXatSettingsList {
             let filteredProfiles = filteredProfiles()
             let activeProfile = filteredProfiles.first { u in u.activeUser }
 
@@ -1377,7 +1377,7 @@ private struct ConnectView: View {
             if xauXatStyle {
                 xauXatConnectView
             } else {
-                List {
+                XauXatSettingsList {
                     Section(
                         header: Text("Scan a QR code or choose an image")
                             .foregroundColor(theme.colors.secondary)

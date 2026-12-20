@@ -20,7 +20,7 @@ struct DeveloperView: View {
 
     var body: some View {
         VStack {
-            List {
+            XauXatSettingsList {
                 Section {
                     ExternalLink(destination: URL(string: "https://github.com/simplex-chat/simplex-chat")!) {
                         ZStack(alignment: .leading) {
@@ -60,7 +60,7 @@ struct DeveloperView: View {
                         NavigationLink {
                             StorageView()
                                 .navigationTitle("Storage")
-                                .navigationBarTitleDisplayMode(.large)
+                                .navigationBarTitleDisplayMode(.inline)
                         } label: {
                             settingsRow("internaldrive", color: theme.colors.secondary) { Text("Storage") }
                         }

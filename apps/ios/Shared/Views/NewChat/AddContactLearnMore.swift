@@ -15,7 +15,7 @@ struct AddContactLearnMore: View {
     var showCloseButton: Bool = false
 
     var body: some View {
-        List {
+        XauXatSettingsList {
             if showTitle {
                 Text("Invitation QR code")
                     .font(.largeTitle)

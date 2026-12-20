@@ -22,7 +22,7 @@ struct ChannelRelaysView: View {
     }
 
     var body: some View {
-        List {
+        XauXatSettingsList {
             relaysList()
             if groupInfo.isOwner {
                 Section {

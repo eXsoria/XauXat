@@ -14,7 +14,7 @@ struct VersionView: View {
     @State var versionInfo: CoreVersionInfo?
 
     var body: some View {
-        List {
+        XauXatSettingsList {
             Section {
                 Text("App version: v\(appVersion ?? "?")")
                 Text("App build: \(appBuild ?? "?")")

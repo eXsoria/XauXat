@@ -44,7 +44,7 @@ struct NewServerView: View {
         VStack {
             let serverAddress = parseServerAddress(serverToEdit.server)
             let valid = serverAddress?.valid == true
-            List {
+            XauXatSettingsList {
                 Section {
                     TextEditor(text: $serverToEdit.server)
                         .multilineTextAlignment(.leading)

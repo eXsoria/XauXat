@@ -57,7 +57,7 @@ struct AppearanceSettings: View {
 
     var body: some View {
         VStack{
-            List {
+            XauXatSettingsList {
                 Section(String("Language")) {
                     HStack {
                         Text(currentLanguage)
@@ -505,7 +505,7 @@ struct CustomizeThemeView: View {
     @State private var showFileImporter = false
 
     var body: some View {
-        List {
+        XauXatSettingsList {
             let wallpaperImage = theme.wallpaper.type.image
             let wallpaperType = theme.wallpaper.type
             let baseTheme = theme.base

@@ -29,7 +29,7 @@ struct GroupPreferencesView: View {
     var body: some View {
         let saveText: LocalizedStringKey = creatingGroup ? "Save" : groupInfo.useRelays ? "Save and notify subscribers" : "Save and notify group members"
         VStack {
-            List {
+            XauXatSettingsList {
                 if !groupInfo.useRelays {
                     if groupInfo.businessChat == nil {
                         GroupInvitePermissionsSection(groupInfo: $groupInfo)
@@ -291,7 +291,7 @@ struct MemberAdmissionButton: View {
             )
             .navigationBarTitle("Member admission")
             .modifier(ThemedBackground(grouped: true))
-            .navigationBarTitleDisplayMode(.large)
+            .navigationBarTitleDisplayMode(.inline)
             .onDisappear {
                 let saveText = NSLocalizedString(
                     creatingGroup ? "Save" : "Save and notify group members",

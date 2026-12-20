@@ -44,7 +44,7 @@ struct OperatorView: View {
         let duplicateHosts = findDuplicateHosts(serverErrors)
         let duplicateRelayAddresses = findDuplicateRelayAddresses(serverErrors)
         return VStack {
-            List {
+            XauXatSettingsList {
                 Section {
                     infoViewLink()
                     useOperatorToggle()
@@ -299,7 +299,7 @@ struct OperatorView: View {
             OperatorInfoView(serverOperator: userServers[operatorIndex].operator_)
                 .navigationBarTitle("Network operator")
                 .modifier(ThemedBackground(grouped: true))
-                .navigationBarTitleDisplayMode(.large)
+                .navigationBarTitleDisplayMode(.inline)
         } label: {
             Image(userServers[operatorIndex].operator_.largeLogo(colorScheme))
                 .resizable()
@@ -356,7 +356,7 @@ struct OperatorInfoView: View {
 
     var body: some View {
         VStack {
-            List {
+            XauXatSettingsList {
                 Section {
                     VStack(alignment: .leading) {
                         Image(serverOperator.largeLogo(colorScheme))
@@ -592,7 +592,7 @@ struct SingleOperatorUsageConditionsView: View {
             ConditionsTextView()
                 .padding()
                 .navigationTitle("Conditions of use")
-                .navigationBarTitleDisplayMode(.large)
+                .navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .navigationBarTrailing, content: conditionsLinkButton) }
                 .modifier(ThemedBackground(grouped: true))
         }

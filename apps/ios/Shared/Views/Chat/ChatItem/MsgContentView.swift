@@ -302,7 +302,7 @@ struct XauXatCodeUnlockView: View {
 
     var body: some View {
         NavigationView {
-            Form {
+            XauXatSettingsList(isForm: true) {
                 Section {
                     SecureField("Code", text: $code)
                         .textContentType(.password)
@@ -532,7 +532,7 @@ private struct FullProfileDescriptionView: View {
     @State private var showSecrets: Set<Int> = []
 
     var body: some View {
-        List {
+        XauXatSettingsList {
             Text("Description")
                 .font(.title)
                 .bold()

@@ -44,7 +44,7 @@ struct AddChannelView: View {
     // MARK: - Step 1: Profile
 
     private func profileStepView() -> some View {
-        List {
+        XauXatSettingsList {
             Group {
                 HStack(spacing: 0) {
                     Spacer(minLength: 0)
@@ -283,7 +283,7 @@ struct AddChannelView: View {
         let failedCount = groupRelays.filter { relayMemberConnFailed($0) != nil }.count
         let activeCount = groupRelays.filter { $0.relayStatus == .active && relayMemberConnFailed($0) == nil }.count
         let total = groupRelays.count
-        return List {
+        return XauXatSettingsList {
             Group {
                 ProfileImage(imageStr: gInfo.groupProfile.image, iconName: "antenna.radiowaves.left.and.right.circle.fill", size: 128)
                     .frame(maxWidth: .infinity, alignment: .center)

@@ -10,6 +10,8 @@
 import SwiftUI
 
 struct PasscodeView: View {
+    @Environment(\.colorScheme) private var colorScheme
+    private var palette: XauXatPalette { XauXatPalette(colorScheme) }
     @Binding var passcode: String
     var title: LocalizedStringKey
     var reason: String? = nil
@@ -31,7 +33,7 @@ struct PasscodeView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(UIColor.systemBackground).ignoresSafeArea())
+        .background(palette.background.ignoresSafeArea())
     }
 
     private func portraitLayout(_ geometry: GeometryProxy) -> some View {
@@ -90,12 +92,13 @@ struct PasscodeView: View {
     private var heading: some View {
         VStack(spacing: 8) {
             Text(title)
+                .foregroundStyle(palette.ink)
                 .font(.system(.title2, design: .rounded).weight(.semibold))
                 .multilineTextAlignment(.center)
             if let reason, !reason.isEmpty {
                 Text(reason)
                     .font(.subheadline)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(palette.muted)
                     .multilineTextAlignment(.center)
             }
         }
@@ -119,7 +122,7 @@ struct PasscodeView: View {
         }
         .font(.body)
         .buttonStyle(.plain)
-        .foregroundColor(.primary)
+        .foregroundColor(palette.ink)
         .frame(minHeight: 44)
     }
 
@@ -127,7 +130,7 @@ struct PasscodeView: View {
         Button(submitLabel, action: submit)
             .font(.body.weight(.semibold))
             .buttonStyle(.plain)
-            .foregroundColor(.primary)
+            .foregroundColor(palette.ink)
             .frame(minHeight: 44)
             .disabled(submitEnabled?(passcode) == false || passcode.count < 4 || !buttonsEnabled)
     }

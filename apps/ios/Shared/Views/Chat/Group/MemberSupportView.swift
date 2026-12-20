@@ -48,7 +48,7 @@ struct MemberSupportView: View {
             Text(groupInfo.fullGroupPreferences.support.on ? "No chats with members" : "Chats with members are disabled")
                 .foregroundColor(.secondary)
         } else {
-            List {
+            XauXatSettingsList {
                 searchFieldView(text: $searchText, focussed: $searchFocussed, theme.colors.onBackground, theme.colors.secondary)
                     .padding(.leading, 8)
                 ForEach(filteredMembersWithChats) { memberWithChat in

@@ -18,7 +18,7 @@ struct CallSettings: View {
 
     var body: some View {
         VStack {
-            List {
+            XauXatSettingsList {
                 Section {
                     NavigationLink {
                         RTCServers()

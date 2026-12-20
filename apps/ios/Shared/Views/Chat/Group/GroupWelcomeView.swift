@@ -43,7 +43,7 @@ struct GroupWelcomeView: View {
                         Button("Exit without saving") { dismiss() }
                     }
             } else {
-                List {
+                XauXatSettingsList {
                     Section {
                         textPreview()
                         copyButton()
@@ -66,7 +66,7 @@ struct GroupWelcomeView: View {
     }
 
     private func editorView() -> some View {
-        List {
+        XauXatSettingsList {
             Section {
                 if editMode {
                     ZStack {

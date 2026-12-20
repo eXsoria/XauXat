@@ -16,6 +16,10 @@ assert code.count(call) == 1
 harness.write_text(code.replace(call, call[:-1] + ', groupsOnly: ProcessInfo.processInfo.arguments.contains("groups-only"))'), encoding="utf-8")
 source = (root / "apps/ios/Shared/Views/XauXatHomeView.swift").read_text(encoding="utf-8")
 palette = source[source.index("private enum XauXatTab:"):source.index("private enum XauXatOnboardingField:")]
+style = (root / "apps/ios/Shared/Views/XauXatSettingsStyle.swift").read_text(encoding="utf-8")
+palette += style[style.index("struct XauXatPalette"):]
+access = (root / "apps/ios/Shared/Views/LocalAuth/ConversationAccess.swift").read_text(encoding="utf-8")
+palette += access[access.index("struct XauXatArchivePINOptions:"):access.index("private struct ConversationAccessView:")]
 palette = palette.replace("private enum XauXatTab:", "enum XauXatTab:")
 palette += source[source.index("private struct XauXatNavigationSurface:"):source.index("private struct XauXatHeader:")]
 palette += source[source.index("private struct XauXatBottomNavigation<"):source.index("private struct XauXatNewChatSheet:")]

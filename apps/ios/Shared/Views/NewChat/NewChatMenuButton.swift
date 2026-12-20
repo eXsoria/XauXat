@@ -58,7 +58,7 @@ struct NewChatSheet: View {
         let v = NavigationView {
             viewBody(showArchive)
                 .navigationTitle("New chat")
-                .navigationBarTitleDisplayMode(.large)
+                .navigationBarTitleDisplayMode(.inline)
                 .navigationBarHidden(searchMode)
                 .modifier(ThemedBackground(grouped: true))
                 .alert(item: $alert) { a in
@@ -82,7 +82,7 @@ struct NewChatSheet: View {
     }
 
     private func viewBody(_ showArchive: Bool) -> some View {
-        List {
+        XauXatSettingsList {
             VStack(spacing: 12) {
                 ContactsListSearchBar(
                     searchMode: $searchMode,
@@ -131,7 +131,7 @@ struct NewChatSheet: View {
                         AddGroupView()
                             .navigationTitle("Create group")
                             .modifier(ThemedBackground(grouped: true))
-                            .navigationBarTitleDisplayMode(.large)
+                            .navigationBarTitleDisplayMode(.inline)
                     } label: {
                         Label("Create group", systemImage: "person.2.circle.fill")
                     }
@@ -139,7 +139,7 @@ struct NewChatSheet: View {
                         AddChannelView()
                             .navigationTitle("Create public channel")
                             .modifier(ThemedBackground(grouped: true))
-                            .navigationBarTitleDisplayMode(.large)
+                            .navigationBarTitleDisplayMode(.inline)
                     } label: {
                         Label("Create public channel", systemImage: "antenna.radiowaves.left.and.right")
                     }
@@ -477,7 +477,7 @@ struct DeletedChats: View {
     @State private var connectNameCandidate: String? = nil
 
     var body: some View {
-        List {
+        XauXatSettingsList {
             ContactsListSearchBar(
                 searchMode: $searchMode,
                 searchFocussed: $searchFocussed,
@@ -502,7 +502,7 @@ struct DeletedChats: View {
             )
         }
         .navigationTitle("Archived contacts")
-        .navigationBarTitleDisplayMode(.large)
+        .navigationBarTitleDisplayMode(.inline)
         .navigationBarHidden(searchMode)
         .modifier(ThemedBackground(grouped: true))
 

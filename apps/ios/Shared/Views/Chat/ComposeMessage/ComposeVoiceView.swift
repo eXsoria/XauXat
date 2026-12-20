@@ -370,7 +370,7 @@ private struct XauXatVoiceMaskPickerView: View {
 
     var body: some View {
         NavigationView {
-            Form {
+            XauXatSettingsList(isForm: true) {
                 Section {
                     Button {
                         preview.toggle(recordingURL, effect: .original)
