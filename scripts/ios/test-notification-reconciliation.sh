@@ -10,11 +10,19 @@ from pathlib import Path
 import sys
 
 source = Path(sys.argv[1]).read_text()
-start = source.index("func reconcileXauXatNotificationRegistration(")
+start = source.index("@MainActor\nfunc refreshNotificationSettings(")
 end = source.index("@MainActor\nprivate func scheduleXauXatNotificationRegistrationRetry", start)
+assert "apiGetNtfToken()" not in source[start:end]
 Path(sys.argv[2]).write_text("import Foundation\n" + source[start:end])
+reader = source[source.index("private func readNotificationToken("):start]
+Path(sys.argv[2]).with_name("Reader.swift").write_text("import Foundation\n" + reader.replace("private func", "func", 1))
 PY
 
+swiftc "$temp/Reader.swift" "$root/scripts/ios/notification-reader-tests.swift" -o "$temp/reader"
+"$temp/reader"
+python3 "$root/scripts/ios/extract-nse-delivery-tests.py" "$root" "$temp/Delivery.swift"
+swiftc "$temp/Delivery.swift" "$root/scripts/ios/nse-delivery-tests.swift" -o "$temp/delivery"
+"$temp/delivery"
 swiftc "$temp/Registration.swift" "$root/scripts/ios/notification-reconciliation-tests.swift" -o "$temp/check"
 status=0
 "$temp/check" || status=$?

@@ -86,9 +86,7 @@ struct NotificationsView: View {
             }
         }
         .disabled(legacyDatabase)
-        .onAppear {
-            (m.savedToken, m.tokenStatus, m.notificationMode, m.notificationServer) = apiGetNtfToken()
-        }
+        .task { await refreshNotificationSettings() }
     }
 
     private func notificationAlert(_ alert: NotificationAlert) -> Alert {
