@@ -178,15 +178,22 @@ auto-started; deferred cold initialization retains its existing path. Integratio
 tests execute the real authentication success callback, coordinator, activation
 and storage functions across pre-/post-await invalidations.
 
-Equal NWPathMonitor snapshots leave recovery alone. On an online Wi-Fi path
-with a running core, a distinct snapshot with the same IPv4/IPv6 support,
-in-use interface indices, other-interface usage and gateway set increments
-`wifi_path_updates`. It requests a subscription check if one is needed, keeping
-the current Tor verification, session cooldown and pending repairs. Matching
-hints cannot identify a Wi-Fi network. Two access points may share the same
-gateway, and the gateway set can be empty. Normal native recovery, selective
-relay repair and the stalled-command deadline still apply. No addresses or
-interface identifiers are logged.
+Equal NWPathMonitor snapshots leave recovery alone. On an online Wi-Fi or
+cellular path with a running core, a distinct snapshot with the same IPv4/IPv6
+support, in-use interface indices, other-interface usage and gateway set
+increments `wifi_path_updates` or `cellular_path_updates`. It requests a
+subscription check if needed, keeping the current Tor verification, session
+cooldown and pending repairs. Matching hints cannot uniquely identify a
+network. Two access points may share the same gateway, and cellular paths can
+have empty gateway sets. Normal native recovery, selective relay repair and
+the stalled-command deadline still apply. No addresses or interface identifiers
+are logged.
+
+The observer regression test replays the six path updates preceding automatic
+global restarts in a build 366 cellular trace, with a pending send and unchanged
+route hints. The trace records the network type only, so matching hints are
+a test assumption. The test also checks that a healthy native summary clears
+the scan and that interface, IP family and availability changes still recover.
 
 Changed route hints, offline transitions and network type changes still
 invalidate freshness. Availability changes are forwarded to the core. Global
