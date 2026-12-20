@@ -78,6 +78,7 @@ struct CIMetaView: View {
             showViaProxy: showSentViaProxy,
             showTimesamp: showTimestamp,
             deliveryStatusOverride: separateStatus ? nil : deliveryStatusOverride,
+            voiceUpload: chatItem.xauXatVoiceDeliveryOverride,
             separateStatus: separateStatus,
             signedFileVerified: chatItem.file?.loaded,
             showSignature: showSignature,
@@ -147,6 +148,37 @@ private enum DeliveryDotTiming {
     }
 }
 
+// A relay can acknowledge the message while its recording is still uploading.
+// CIFile.loaded is already true for a stored or transferring outgoing file.
+enum VoiceUploadState {
+    case ready, sending, retrying, failed, cancelled, unavailable
+
+    var statusText: String? {
+        switch self {
+        case .ready: nil
+        case .sending: NSLocalizedString("Sending…", comment: "Voice message upload")
+        case .retrying: NSLocalizedString("Retrying delivery", comment: "Voice message upload")
+        case .failed: NSLocalizedString("Delivery failed", comment: "Voice message upload")
+        case .cancelled: NSLocalizedString("Sender cancelled file transfer.", comment: "Voice message upload")
+        case .unavailable: NSLocalizedString("Unavailable", comment: "Voice message upload")
+        }
+    }
+}
+
+extension CIFile {
+    var xauXatVoiceUploadState: VoiceUploadState {
+        switch fileStatus {
+        case .sndStored where fileProtocol == .local, .sndComplete:
+            fileSource == nil ? .unavailable : .ready
+        case .sndStored, .sndTransfer: .sending
+        case .sndWarning: .retrying
+        case .sndError: .failed
+        case .sndCancelled: .cancelled
+        default: .unavailable
+        }
+    }
+}
+
 extension ChatItem {
     var xauXatOutboundStatus: CIStatus? {
         guard chatDir.sent, !localNote, content.msgContent != nil, meta.itemDeleted == nil,
@@ -154,15 +186,38 @@ extension ChatItem {
         return meta.itemStatus
     }
 
+    var xauXatVoiceDeliveryOverride: VoiceUploadState? {
+        guard content.msgContent?.isVoice == true, let status = xauXatOutboundStatus else { return nil }
+        switch status {
+        case .sndNew, .sndWarning, .sndSent, .sndRcvd(.ok, _): break
+        default: return nil // Keep message errors and receipt mismatches visible.
+        }
+        let upload = file?.xauXatVoiceUploadState ?? .unavailable
+        switch upload {
+        case .ready: return nil
+        case .sending:
+            // Keep the existing connection and retry details until a relay acknowledges.
+            switch status {
+            case .sndSent, .sndRcvd: return .sending
+            default: return nil
+            }
+        default: return upload
+        }
+    }
+
     var xauXatIsSending: Bool {
-        switch xauXatOutboundStatus {
+        if let upload = xauXatVoiceDeliveryOverride {
+            return upload == .sending || upload == .retrying
+        }
+        return switch xauXatOutboundStatus {
         case .sndNew, .sndWarning, .sndSent(.partial), .sndRcvd(.ok, .partial): true
         default: false
         }
     }
 
     var xauXatWasSent: Bool {
-        switch xauXatOutboundStatus {
+        guard xauXatVoiceDeliveryOverride == nil else { return false }
+        return switch xauXatOutboundStatus {
         case .sndSent(.complete), .sndRcvd(.ok, .complete): true
         default: false
         }
@@ -237,6 +292,7 @@ func ciMetaText(
     showViaProxy: Bool,
     showTimesamp: Bool,
     deliveryStatusOverride: String? = nil,
+    voiceUpload: VoiceUploadState? = nil,
     separateStatus: Bool = false,
     signedFileVerified: Bool? = nil,
     showSignature: Bool = true,
@@ -251,7 +307,8 @@ func ciMetaText(
         }
     }
     let resolved = colorMode.resolve(color)
-    if showStatus, !separateStatus, let deliveryStatusText = deliveryStatusOverride ?? xauXatDeliveryStatusText(meta.itemStatus) {
+    if showStatus, !separateStatus,
+       let deliveryStatusText = voiceUpload?.statusText ?? deliveryStatusOverride ?? xauXatDeliveryStatusText(meta.itemStatus) {
         let statusColor = onlyOverrides ? Color.clear : resolved
         r = r + colored(Text(deliveryStatusText), statusColor)
         space = textSpace
@@ -273,7 +330,7 @@ func ciMetaText(
         r = r + statusIconText("arrow.forward", resolved?.opacity(0.67)).font(.caption2)
     }
     // The dots take the place of the empty checkmark slot, never a real status icon.
-    if showStatus, !separateStatus || meta.itemStatus != .sndNew {
+    if showStatus, voiceUpload == nil, !separateStatus || meta.itemStatus != .sndNew {
         appendSpace()
         if let (image, statusColor) = meta.itemStatus.statusIcon(color, paleColor ?? color, primaryColor) {
             let metaColor = if onlyOverrides && statusColor == color {

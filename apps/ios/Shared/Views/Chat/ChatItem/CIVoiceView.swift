@@ -515,14 +515,12 @@ struct VoiceMessagePlayer: View {
                 Image(systemName: "1.circle").accessibilityLabel("Listen once")
             } else if let recordingFile = recordingFile {
                 switch recordingFile.fileStatus {
-                case .sndStored:
-                    if recordingFile.fileProtocol == .local {
-                        playbackButton()
-                    } else {
-                        loadingIcon()
+                case .sndStored, .sndTransfer, .sndComplete:
+                    switch recordingFile.xauXatVoiceUploadState {
+                    case .ready: playbackButton()
+                    case .sending: loadingIcon()
+                    default: playPauseIcon("play.fill", Color(uiColor: .tertiaryLabel))
                     }
-                case .sndTransfer: loadingIcon()
-                case .sndComplete: playbackButton()
                 case .sndCancelled: playbackButton()
                 case let .sndError(sndFileError):
                     fileStatusIcon("multiply", 14)
