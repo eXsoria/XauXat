@@ -1,14 +1,12 @@
-XauXat 0.0.1 (365)
+XauXat 0.0.1 (366)
 
-- Notification registration now uses the XauXat onion service, including existing registrations. A failed registration can be retried in Settings.
-- Group members can send messages by default. Group owners can restrict posting to admins without changing private messaging.
-- Set local auto-delete to 15 minutes, 30 minutes, 1 hour or 5 hours, in addition to the longer options.
-- Lock a conversation with your app PIN, a separate six-digit PIN or Face ID. Face ID-only locks have no PIN fallback. Changing Face ID enrollment may permanently prevent access.
-- Hide groups with one separate PIN per profile. Hidden groups are muted. Enter the PIN in chat search and tap Search to find them. Three incorrect attempts lock access for one hour.
-- The five tabs use the system glass bar on iOS 26. The Chats badge excludes locked and hidden conversations.
+- Swipe a chat or group to archive it, or open More. In Portuguese, look for Arquivar and Trancar.
+- In Settings, choose a separate PIN for archived groups or use the XauXat unlock PIN. Changing the app PIN updates linked locks. Separate PINs stay the same.
+- Create a shared vault from the Vault tab and invite contacts. Everyone needs XauXat Plus, included in this beta. Use this build on both devices.
+- Files you download stay on your device. Deleting a file removes only your copy. Deleting your account, uninstalling XauXat or using the kill switch leaves other participants' copies intact.
+- The tab icons now use bronze and beige. The Portuguese waiting status now reads “À procura de um relay”.
 
 What to test
-- Enable instant notifications, background the app and send a message from another iPhone. Check that a hidden group stays silent.
-- In a test group, switch Send messages off and on, then verify posting from a member account. Check that short timers apply only to the local conversation.
-- Use disposable conversations for lock tests. After hiding a group, search for it by name, then by PIN. Open it, switch apps and check that it is hidden again. Use Show group to restore it.
-- Switch between all five tabs in light and dark mode and scroll to the last row of a long list.
+- Archive a test group from the list. Open it with the archive button in chat search if it uses the app PIN, or enter its separate PIN and tap Search. Change the app PIN and verify both options.
+- Use two test accounts and a disposable file. Accept a vault invitation, share a file and download it on the second device. Delete it on the first device. Reopen the vault on the second device and verify that the downloaded file still opens.
+- Check the tab icons in light and dark mode. Report any hard-to-read labels and include the iPhone model and iOS version.
