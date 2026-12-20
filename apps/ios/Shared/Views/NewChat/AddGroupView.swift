@@ -114,10 +114,6 @@ struct AddGroupView: View {
                     Text(sharedVaultNotice).font(.callout)
                     Toggle("I understand", isOn: $acknowledged)
                 }
-                Button(action: createGroup) {
-                    settingsRow("checkmark", color: theme.colors.primary) { Text(sharedVault ? LocalizedStringKey("Create shared vault") : "Create group") }
-                }
-                .disabled(!canCreateProfile())
                 if !sharedVault { IncognitoToggle(incognitoEnabled: $incognitoDefault) }
             } footer: {
                 VStack(alignment: .leading, spacing: 4) {
@@ -132,12 +128,22 @@ struct AddGroupView: View {
             }
             .compactSectionSpacing()
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            XauXatPrimaryButton(
+                label: sharedVault ? "Create shared vault" : "Create group",
+                enabled: canCreateProfile(),
+                action: createGroup
+            )
+            .padding(.horizontal, 22)
+            .padding(.vertical, 12)
+            .background(.regularMaterial)
+        }
         .onAppear() {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
                 focusDisplayName = true
             }
         }
-        .confirmationDialog("Group image", isPresented: $showChooseSource, titleVisibility: .visible) {
+        .confirmationDialog(sharedVault ? LocalizedStringKey("Profile image") : "Group image", isPresented: $showChooseSource, titleVisibility: .visible) {
             Button("Take picture") {
                 showTakePhoto = true
             }
@@ -225,7 +231,7 @@ struct AddGroupView: View {
             dismissAllSheets(animated: true) {
                 AlertManager.shared.showAlert(
                     Alert(
-                        title: Text("Error creating group"),
+                        title: Text(sharedVault ? LocalizedStringKey("Could not create vault.") : "Error creating group"),
                         message: Text(responseError(error))
                     )
                 )

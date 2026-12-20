@@ -7596,7 +7596,7 @@ server test failure */
 "Free includes 5 files. Remove files or use XauXat Plus to save more. You can still add text notes." = "Gratuit comprend 5 fichiers. Supprimer les fichiers ou utiliser XauXat Plus pour économiser plus. Vous pouvez toujours ajouter des notes de texte.";
 "Free includes one local vault with 5 files and unlimited text notes. Files stay on this iPhone." = "La version gratuite comprend un coffre-fort local avec 5 fichiers et des notes texte illimitées. Les fichiers restent sur cet iPhone.";
 "Green" = "Vert";
-"Group history is cleared only for you. Active contacts are kept. Inactive contacts are removed with their messages." = "L'historique du groupe est effacé uniquement pour vous. Les contacts actifs sont conservés. Les contacts inactifs sont supprimés avec leurs messages.";
+"Chat history is cleared only for you. Active contacts are kept. Inactive contacts are removed with their messages." = "L’historique des discussions est effacé uniquement pour vous. Les contacts actifs sont conservés. Les contacts inactifs sont supprimés avec leurs messages.";
 "Icon color" = "Couleur de l'icône";
 "Invite code" = "Code d'invitation";
 "New group or invitation" = "Nouveau groupe ou invitation";
@@ -7684,11 +7684,11 @@ server test failure */
 "Enter hidden groups PIN" = "Saisis le code PIN des groupes masqués";
 "New hidden groups PIN" = "Nouveau code PIN des groupes masqués";
 "Confirm hidden groups PIN" = "Confirme le code PIN des groupes masqués";
-"Enter your hidden groups PIN in chat search and tap Search. Notifications stay off while the group is hidden." = "Saisis le code PIN des groupes masqués dans la recherche des discussions et touche Rechercher. Les notifications restent désactivées tant que le groupe est masqué.";
+"Enter your hidden groups PIN in group search and tap Search. Notifications stay off while the group is hidden." = "Saisis le code PIN des groupes masqués dans la recherche des groupes et touche Rechercher. Les notifications restent désactivées tant que le groupe est masqué.";
 "Create one PIN for all hidden groups in this profile. Three wrong attempts lock access for one hour." = "Crée un seul code PIN pour tous les groupes masqués de ce profil. Trois erreurs bloquent l’accès pendant une heure.";
 "Hide chat" = "Masquer";
 "Hidden groups PIN" = "Code PIN des groupes masqués";
-"To open groups with the app PIN, tap the archive button in chat search." = "Pour ouvrir les groupes avec le code PIN de l’appli, touchez le bouton des archives dans la recherche de discussions.";
+"To open groups with the app PIN, tap the archive button in group search." = "Pour ouvrir les groupes avec le code PIN de l’appli, touchez le bouton des archives dans la recherche de groupes.";
 "Set app PIN" = "Définir le code PIN de l’appli";
 "Changing this PIN updates everything that uses the app PIN. Separate PINs stay the same." = "Ce changement s’applique partout où le code PIN de l’appli est utilisé. Les codes PIN distincts restent inchangés.";
 "Set a separate PIN for hidden groups before changing the lock mode." = "Définissez un code PIN distinct pour les groupes masqués avant de changer de mode de verrouillage.";
@@ -7699,3 +7699,10 @@ server test failure */
 "I understand" = "Je comprends";
 "Delete only for me" = "Supprimer pour moi uniquement";
 "Everyone needs XauXat Plus. Files you download stay on this device. Deleting a file only removes your copy. Deleting your account, uninstalling XauXat or activating the kill switch won’t delete anyone else’s copies." = "Chaque participant doit avoir XauXat Plus. Les fichiers téléchargés restent sur cet appareil. Si vous supprimez un fichier, seule votre copie est effacée. Supprimer votre compte, désinstaller XauXat ou activer le kill switch n’efface pas les copies des autres participants.";
+"Invite to shared vault" = "Inviter dans le coffre partagé";
+"Leave shared vault" = "Quitter le coffre partagé";
+"invitation to shared vault %@" = "invitation au coffre partagé %@";
+"This shared vault has reached its member limit." = "Ce coffre partagé a atteint sa limite de membres.";
+"You can't invite an incognito contact using your main profile." = "Tu ne peux pas inviter un contact incognito avec ton profil principal.";
+"%lld of %lld member spots used" = "%lld places occupées sur %lld";
+"This shared vault is no longer available." = "Ce coffre partagé n’est plus disponible.";

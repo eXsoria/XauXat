@@ -8047,7 +8047,7 @@ alert title */
 "Free includes 5 files. Remove files or use XauXat Plus to save more. You can still add text notes." = "Kostenlos beinhaltet 5 Dateien. Dateien entfernen oder XauXat Plus verwenden, um mehr zu sparen. Sie können weiterhin Textnotizen hinzufügen.";
 "Free includes one local vault with 5 files and unlimited text notes. Files stay on this iPhone." = "Kostenlos beinhaltet einen lokalen Tresor mit 5 Dateien und unbegrenzte Textnotizen. Dateien bleiben auf diesem iPhone.";
 "Green" = "Grün";
-"Group history is cleared only for you. Active contacts are kept. Inactive contacts are removed with their messages." = "Der Gruppenverlauf wird nur für Sie gelöscht. Aktive Kontakte bleiben erhalten. Inaktive Kontakte werden mit ihren Nachrichten entfernt.";
+"Chat history is cleared only for you. Active contacts are kept. Inactive contacts are removed with their messages." = "Der Chatverlauf wird nur für Sie gelöscht. Aktive Kontakte bleiben erhalten. Inaktive Kontakte werden mit ihren Nachrichten entfernt.";
 "Icon color" = "Iconfarbe";
 "Invite code" = "Einladungscode";
 "New group or invitation" = "Neue Gruppe oder Einladung";
@@ -8135,11 +8135,11 @@ alert title */
 "Enter hidden groups PIN" = "PIN für ausgeblendete Gruppen eingeben";
 "New hidden groups PIN" = "Neue PIN für ausgeblendete Gruppen";
 "Confirm hidden groups PIN" = "PIN für ausgeblendete Gruppen bestätigen";
-"Enter your hidden groups PIN in chat search and tap Search. Notifications stay off while the group is hidden." = "Gib die PIN für ausgeblendete Gruppen in der Chatsuche ein und tippe auf Suchen. Solange die Gruppe ausgeblendet ist, bleiben Benachrichtigungen aus.";
+"Enter your hidden groups PIN in group search and tap Search. Notifications stay off while the group is hidden." = "Gib die PIN für ausgeblendete Gruppen in der Gruppensuche ein und tippe auf Suchen. Solange die Gruppe ausgeblendet ist, bleiben Benachrichtigungen aus.";
 "Create one PIN for all hidden groups in this profile. Three wrong attempts lock access for one hour." = "Erstelle eine gemeinsame PIN für alle ausgeblendeten Gruppen dieses Profils. Drei Fehlversuche sperren den Zugriff für eine Stunde.";
 "Hide chat" = "Verbergen";
 "Hidden groups PIN" = "PIN für ausgeblendete Gruppen";
-"To open groups with the app PIN, tap the archive button in chat search." = "Tippe in der Chatsuche auf das Archiv, um Gruppen mit der App-PIN zu öffnen.";
+"To open groups with the app PIN, tap the archive button in group search." = "Tippe in der Gruppensuche auf das Archiv, um Gruppen mit der App-PIN zu öffnen.";
 "Set app PIN" = "App-PIN festlegen";
 "Changing this PIN updates everything that uses the app PIN. Separate PINs stay the same." = "Die Änderung gilt überall, wo die App-PIN verwendet wird. Separate PINs bleiben unverändert.";
 "Set a separate PIN for hidden groups before changing the lock mode." = "Lege vor dem Wechsel des Sperrmodus eine separate PIN für ausgeblendete Gruppen fest.";
@@ -8150,3 +8150,10 @@ alert title */
 "I understand" = "Verstanden";
 "Delete only for me" = "Nur für mich löschen";
 "Everyone needs XauXat Plus. Files you download stay on this device. Deleting a file only removes your copy. Deleting your account, uninstalling XauXat or activating the kill switch won’t delete anyone else’s copies." = "Alle Teilnehmenden benötigen XauXat Plus. Heruntergeladene Dateien bleiben auf diesem Gerät. Wenn du eine Datei löschst, entfernst du nur deine Kopie. Auch wenn du dein Konto löschst, XauXat deinstallierst oder den Kill Switch aktivierst, bleiben die Kopien der anderen erhalten.";
+"Invite to shared vault" = "Zum geteilten Tresor einladen";
+"Leave shared vault" = "Geteilten Tresor verlassen";
+"invitation to shared vault %@" = "Einladung zum geteilten Tresor %@";
+"This shared vault has reached its member limit." = "Die maximale Mitgliederzahl für diesen geteilten Tresor ist erreicht.";
+"You can't invite an incognito contact using your main profile." = "Du kannst mit deinem Hauptprofil keinen Inkognito-Kontakt einladen.";
+"%lld of %lld member spots used" = "%lld von %lld Plätzen belegt";
+"This shared vault is no longer available." = "Dieser geteilte Tresor ist nicht mehr verfügbar.";

@@ -2668,7 +2668,7 @@
 "Delete" = "Apagar";
 "Delete (%lld)" = "Apagar (%lld)";
 "Delete selected items?" = "Apagar os elementos selecionados?";
-"Group history is cleared only for you. Active contacts are kept. Inactive contacts are removed with their messages." = "O histórico dos grupos é apagado só para ti. Os contactos ativos são mantidos. Os inativos são removidos com as respetivas mensagens.";
+"Chat history is cleared only for you. Active contacts are kept. Inactive contacts are removed with their messages." = "O histórico das conversas é apagado só para ti. Os contactos ativos são mantidos. Os inativos são removidos com as respetivas mensagens.";
 "The selected contacts and their conversations will be permanently deleted." = "Os contactos selecionados e as respetivas conversas serão apagados de forma permanente.";
 "All messages and files in the selected vaults will be permanently deleted. The vaults and their locks will remain." = "Todas as mensagens e ficheiros dos cofres selecionados serão apagados de forma permanente. Os cofres e os respetivos bloqueios serão mantidos.";
 "Open the vault to set its PIN first." = "Abre primeiro o cofre para definires o PIN.";
@@ -2897,11 +2897,11 @@
 "Enter hidden groups PIN" = "Introduz o PIN dos grupos arquivados";
 "New hidden groups PIN" = "Define o PIN dos grupos arquivados";
 "Confirm hidden groups PIN" = "Confirma o PIN dos grupos arquivados";
-"Enter your hidden groups PIN in chat search and tap Search. Notifications stay off while the group is hidden." = "Introduz o PIN próprio na pesquisa de conversas e toca em Pesquisar. As notificações ficam desligadas enquanto o grupo estiver arquivado.";
+"Enter your hidden groups PIN in group search and tap Search. Notifications stay off while the group is hidden." = "Introduz o PIN próprio na pesquisa de grupos e toca em Pesquisar. As notificações ficam desligadas enquanto o grupo estiver arquivado.";
 "Create one PIN for all hidden groups in this profile. Three wrong attempts lock access for one hour." = "Define um PIN próprio para todos os grupos arquivados deste perfil. Após três tentativas erradas, o acesso fica bloqueado durante uma hora.";
 "Hide chat" = "Arquivar";
 "Hidden groups PIN" = "PIN dos grupos arquivados";
-"To open groups with the app PIN, tap the archive button in chat search." = "Para abrir os grupos com o PIN do XauXat, toca no botão de arquivo na pesquisa de conversas.";
+"To open groups with the app PIN, tap the archive button in group search." = "Para abrir os grupos com o PIN do XauXat, toca no botão de arquivo na pesquisa de grupos.";
 "Set app PIN" = "Definir PIN do XauXat";
 "Changing this PIN updates everything that uses the app PIN. Separate PINs stay the same." = "Ao mudares este PIN, alteras o acesso a tudo o que usa o PIN de desbloqueio do XauXat. Os PINs próprios mantêm-se.";
 "Set a separate PIN for hidden groups before changing the lock mode." = "Antes de mudares o modo de bloqueio, define um PIN próprio para os grupos arquivados em cada perfil que usa o PIN do XauXat.";
@@ -2912,3 +2912,10 @@
 "I understand" = "Compreendo";
 "Delete only for me" = "Apagar só para mim";
 "Everyone needs XauXat Plus. Files you download stay on this device. Deleting a file only removes your copy. Deleting your account, uninstalling XauXat or activating the kill switch won’t delete anyone else’s copies." = "Todos os participantes precisam do XauXat Plus. Os ficheiros que descarregares ficam guardados neste dispositivo. Se apagares um ficheiro, só apagas a tua cópia. Apagar a conta, desinstalar o XauXat ou ativar o kill switch não elimina as cópias dos outros participantes.";
+"Invite to shared vault" = "Convidar para o cofre partilhado";
+"Leave shared vault" = "Sair do cofre partilhado";
+"invitation to shared vault %@" = "convite para o cofre partilhado %@";
+"This shared vault has reached its member limit." = "O cofre partilhado atingiu o limite de membros.";
+"You can't invite an incognito contact using your main profile." = "Não podes usar o teu perfil principal para convidar um contacto com quem usas um perfil anónimo.";
+"%lld of %lld member spots used" = "%lld de %lld lugares ocupados";
+"This shared vault is no longer available." = "Este cofre partilhado já não está disponível.";

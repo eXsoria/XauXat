@@ -5423,7 +5423,7 @@ server test failure */
 "Free includes 5 files. Remove files or use XauXat Plus to save more. You can still add text notes." = "無料は5ファイルを含む。 ファイルを削除するか、より多くの保存を行うために XauXat Plus を使用してください。 テキストメモを追加できます。";
 "Free includes one local vault with 5 files and unlimited text notes. Files stay on this iPhone." = "無料版は5ファイルのローカルボックスと無制限のテキストノートを含む。 ファイルはiPhoneに残る";
 "Green" = "緑";
-"Group history is cleared only for you. Active contacts are kept. Inactive contacts are removed with their messages." = "グループの履歴はあなただけのために消去されます。 活動的な接触を維持している。 非アクティブな連絡先はメッセージと共に削除されます。";
+"Chat history is cleared only for you. Active contacts are kept. Inactive contacts are removed with their messages." = "チャット履歴は自分の端末からのみ削除されます。 活動的な接触を維持している。 非アクティブな連絡先はメッセージと共に削除されます。";
 "Icon color" = "アイコンの色";
 "Invite code" = "招待コード";
 "New group or invitation" = "新しいグループまたは招待";
@@ -5511,11 +5511,11 @@ server test failure */
 "Enter hidden groups PIN" = "非表示グループのPINを入力";
 "New hidden groups PIN" = "非表示グループの新しいPIN";
 "Confirm hidden groups PIN" = "非表示グループのPINを確認";
-"Enter your hidden groups PIN in chat search and tap Search. Notifications stay off while the group is hidden." = "チャットの検索欄に非表示グループのPINを入力し、「検索」をタップします。グループを非表示にしている間は通知がオフになります。";
+"Enter your hidden groups PIN in group search and tap Search. Notifications stay off while the group is hidden." = "グループの検索欄に非表示グループのPINを入力し、「検索」をタップします。グループを非表示にしている間は通知がオフになります。";
 "Create one PIN for all hidden groups in this profile. Three wrong attempts lock access for one hour." = "このプロフィールのすべての非表示グループに共通のPINを設定します。3回間違えると1時間アクセスできなくなります。";
 "Hide chat" = "非表示";
 "Hidden groups PIN" = "非表示グループのPIN";
-"To open groups with the app PIN, tap the archive button in chat search." = "アプリのPINでグループを開くには、チャット検索でアーカイブボタンをタップします。";
+"To open groups with the app PIN, tap the archive button in group search." = "アプリのPINでグループを開くには、グループ検索でアーカイブボタンをタップします。";
 "Set app PIN" = "アプリのPINを設定";
 "Changing this PIN updates everything that uses the app PIN. Separate PINs stay the same." = "変更はアプリのPINを使用するすべての項目に適用されます。個別のPINは変更されません。";
 "Set a separate PIN for hidden groups before changing the lock mode." = "ロックモードを変更する前に、非表示グループ専用のPINを設定してください。";
@@ -5526,3 +5526,10 @@ server test failure */
 "I understand" = "理解しました";
 "Delete only for me" = "自分の分だけ削除";
 "Everyone needs XauXat Plus. Files you download stay on this device. Deleting a file only removes your copy. Deleting your account, uninstalling XauXat or activating the kill switch won’t delete anyone else’s copies." = "参加者全員にXauXat Plusが必要です。ダウンロードしたファイルはこの端末に保存されます。ファイルを削除しても、自分のコピーだけが削除されます。アカウントを削除したり、XauXatをアンインストールしたり、キルスイッチを有効にしたりしても、他の参加者のコピーは削除されません。";
+"Invite to shared vault" = "共有保管庫に招待";
+"Leave shared vault" = "共有保管庫から退出";
+"invitation to shared vault %@" = "共有保管庫「%@」への招待";
+"This shared vault has reached its member limit." = "共有保管庫のメンバー数が上限に達しました。";
+"You can't invite an incognito contact using your main profile." = "メインプロフィールで匿名の連絡先を招待することはできません。";
+"%lld of %lld member spots used" = "メンバー数：%lld / %lld";
+"This shared vault is no longer available." = "この共有保管庫は利用できなくなりました。";

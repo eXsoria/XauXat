@@ -329,7 +329,7 @@ private struct ConversationAccessView: View {
                     } label: { Label("Use app PIN", systemImage: "lock") }
                     .disabled(vaultAppPIN(request.scope) == nil || request.archiveUsesAppPIN)
                 } footer: {
-                    Text("To open groups with the app PIN, tap the archive button in chat search.")
+                    Text("To open groups with the app PIN, tap the archive button in group search.")
                 }
                 Section {
                     Button {
@@ -339,7 +339,7 @@ private struct ConversationAccessView: View {
                 } footer: {
                     VStack(alignment: .leading, spacing: 10) {
                         Text("Create one PIN for all hidden groups in this profile. Three wrong attempts lock access for one hour.")
-                        Text("Enter your hidden groups PIN in chat search and tap Search. Notifications stay off while the group is hidden.")
+                        Text("Enter your hidden groups PIN in group search and tap Search. Notifications stay off while the group is hidden.")
                     }
                 }
             }

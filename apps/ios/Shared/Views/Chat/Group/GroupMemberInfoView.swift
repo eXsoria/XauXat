@@ -172,7 +172,8 @@ struct GroupMemberInfoView: View {
                     }
 
                     Section {
-                        let label: LocalizedStringKey = groupInfo.useRelays ? "Channel" : groupInfo.businessChat == nil ? "Group" : "Chat"
+                        let label: LocalizedStringKey = groupInfo.isSharedVault ? "Shared vault"
+                            : groupInfo.useRelays ? "Channel" : groupInfo.businessChat == nil ? "Group" : "Chat"
                         infoRow(label, groupInfo.displayName)
 
                         if let roles = member.canChangeRoleTo(groupInfo: groupInfo) {
@@ -731,7 +732,7 @@ struct GroupMemberInfoView: View {
                 ? (
                     groupInfo.isChannel
                     ? Text("Role will be changed to \"\(newRole.text(isChannel: groupInfo.isChannel))\". All subscribers will be notified.")
-                    : groupInfo.businessChat == nil
+                    : groupInfo.businessChat == nil && !groupInfo.isSharedVault
                     ? Text("Role will be changed to \"\(newRole.text(isChannel: groupInfo.isChannel))\". All group members will be notified.")
                     : Text("Role will be changed to \"\(newRole.text(isChannel: groupInfo.isChannel))\". All chat members will be notified.")
                 )

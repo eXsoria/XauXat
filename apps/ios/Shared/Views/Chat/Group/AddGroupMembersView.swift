@@ -67,18 +67,16 @@ struct AddGroupMembersViewCommon: View {
 
     private func addGroupMembersView() -> some View {
         let membersToAdd = filterMembersToAdd(chatModel.groupMembers)
+        let remaining = groupCapacity?.remaining ?? 0
         return VStack {
-            let remaining = groupCapacity?.remaining ?? 0
             List {
                 ChatInfoToolbar(chat: chat, imageSize: 48)
                 .frame(maxWidth: .infinity, alignment: .center)
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
 
-                if groupInfo.isSharedVault {
-                    Text(sharedVaultNotice).font(.callout)
-                }
-                if (membersToAdd.isEmpty) {
+                if membersToAdd.isEmpty {
+                    if groupInfo.isSharedVault { Text(sharedVaultNotice).font(.callout) }
                     Text("No contacts to add")
                         .foregroundColor(theme.colors.secondary)
                         .padding()
@@ -95,17 +93,22 @@ struct AddGroupMembersViewCommon: View {
                                 creatingGroup: true
                             )
                         }
-                        if !groupInfo.isSharedVault { rolePicker() }
-                        inviteMembersButton()
-                            .disabled(count < 1 || loadingGroupCapacity || count > remaining)
+                        if groupInfo.isSharedVault {
+                            Text(sharedVaultNotice).font(.callout)
+                        } else {
+                            rolePicker()
+                        }
                     } footer: {
                         VStack(alignment: .leading, spacing: 5) {
                             if loadingGroupCapacity {
-                                Text("Checking the XauXat group limit…")
+                                if groupInfo.isSharedVault { ProgressView() }
+                                else { Text("Checking the XauXat group limit…") }
                             } else if let groupCapacity {
                                 Text("\(groupCapacity.occupied) of \(groupCapacity.limit) member spots used")
                                 if groupCapacity.isFull {
-                                    Text("This group is full on the current plan. Existing members are not affected.")
+                                    Text(groupInfo.isSharedVault
+                                         ? LocalizedStringKey("This shared vault has reached its member limit.")
+                                         : "This group is full on the current plan. Existing members are not affected.")
                                 }
                             }
                             if showFooterCounter {
@@ -139,6 +142,18 @@ struct AddGroupMembersViewCommon: View {
             }
         }
         .frame(maxHeight: .infinity, alignment: .top)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if !membersToAdd.isEmpty {
+                XauXatPrimaryButton(
+                    label: inviteLabel,
+                    enabled: !selectedContacts.isEmpty && !loadingGroupCapacity && selectedContacts.count <= remaining,
+                    action: inviteMembers
+                )
+                .padding(.horizontal, 22)
+                .padding(.vertical, 12)
+                .background(.regularMaterial)
+            }
+        }
         .onChange(of: membersToAdd.map(\.apiId)) { ids in
             selectedContacts.formIntersection(ids)
         }
@@ -147,9 +162,14 @@ struct AddGroupMembersViewCommon: View {
             case .prohibitedToInviteIncognito:
                 return Alert(
                     title: Text("Can't invite contact!"),
-                    message: Text("You're trying to invite contact with whom you've shared an incognito profile to the group in which you're using your main profile")
+                    message: Text(groupInfo.isSharedVault
+                        ? LocalizedStringKey("You can't invite an incognito contact using your main profile.")
+                        : "You're trying to invite contact with whom you've shared an incognito profile to the group in which you're using your main profile")
                 )
             case .freeLimit:
+                if groupInfo.isSharedVault {
+                    return Alert(title: Text("This shared vault has reached its member limit."))
+                }
                 return Alert(
                     title: Text("Group limit reached"),
                     message: Text("This group has reached the \(currentGroupMemberLimit)-member limit for the current plan. Existing members remain in the group.")
@@ -175,17 +195,9 @@ struct AddGroupMembersViewCommon: View {
         return dummy
     }()
 
-    private func inviteMembersButton() -> some View {
-        let label: LocalizedStringKey = groupInfo.businessChat == nil ? "Invite to group" : "Invite to chat"
-        return Button {
-            inviteMembers()
-        } label: {
-            HStack {
-                Text(label)
-                Image(systemName: "checkmark")
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .trailing)
+    private var inviteLabel: LocalizedStringKey {
+        if groupInfo.isSharedVault { return "Invite to shared vault" }
+        return groupInfo.businessChat == nil ? "Invite to group" : "Invite to chat"
     }
 
     private func inviteMembers() {
@@ -301,7 +313,7 @@ struct AddGroupMembersViewCommon: View {
             await MainActor.run {
                 loadingGroupCapacity = false
                 alert = .error(
-                    title: "Couldn't check group capacity",
+                    title: groupInfo.isSharedVault ? "Error adding member(s)" : "Couldn't check group capacity",
                     error: LocalizedStringKey(responseError(error))
                 )
             }

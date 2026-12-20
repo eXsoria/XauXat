@@ -5808,7 +5808,10 @@ public struct CIGroupInvitation: Decodable, Hashable {
     public var status: CIGroupInvitationStatus
 
     var text: String {
-        String.localizedStringWithFormat(NSLocalizedString("invitation to group %@", comment: "group name"), groupProfile.displayName)
+        let format = groupProfile.groupPreferences?.sharedVault == true
+            ? NSLocalizedString("invitation to shared vault %@", comment: "vault name")
+            : NSLocalizedString("invitation to group %@", comment: "group name")
+        return String.localizedStringWithFormat(format, groupProfile.displayName)
     }
 
     public static func getSample(groupId: Int64 = 1, groupMemberId: Int64 = 1, localDisplayName: GroupName = "team", groupProfile: GroupProfile = GroupProfile.sampleData, status: CIGroupInvitationStatus = .pending) -> CIGroupInvitation {

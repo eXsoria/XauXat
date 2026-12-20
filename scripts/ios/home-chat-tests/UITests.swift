@@ -93,14 +93,15 @@ final class HomeChatTests: XCTestCase {
     }
 
     func testOneAuthorizationForTheConfirmedSetOnly() {
-        app.launchArguments += ["manual-pin", "group-and-contact", "active"]
+        app.launchArguments += ["manual-pin", "group-and-contact", "second-contact", "active"]
         app.launch()
         selectEverything()
         XCTAssertEqual(app.staticTexts["pin.count"].label, "Prompts 1, deletions 0, clears 0")
         app.buttons["Accept PIN"].tap()
-        waitUntil { self.app.staticTexts["pin.count"].label == "Prompts 1, deletions 1, clears 1" }
+        waitUntil { self.app.staticTexts["pin.count"].label == "Prompts 1, deletions 2, clears 0" }
         assertResult("Messages deleted; contact retained")
-        XCTAssertTrue(app.buttons["xauxat.chat.#7"].exists)
+        XCTAssertTrue(app.buttons["xauxat.chat.@8"].exists)
+        XCTAssertFalse(app.buttons["xauxat.chat.#7"].exists)
         XCTAssertTrue(row.exists)
     }
 
@@ -146,7 +147,7 @@ final class HomeChatTests: XCTestCase {
     }
 
     func testOwnerChangeInvalidatesAuthorization() {
-        app.launchArguments += ["manual-pin", "group-and-contact"]
+        app.launchArguments += ["manual-pin", "group-and-contact", "second-contact"]
         app.launch()
         selectEverything()
         app.buttons["Change owner"].tap()
@@ -189,27 +190,27 @@ final class HomeChatTests: XCTestCase {
     }
 
     func testArchiveFromSwipeAndMoreUsesTheSelectedChat() {
-        app.launchArguments.append("group-and-contact")
-        app.launch()
-        for id in ["@7", "#7"] {
+        for (id, fixture) in [("@7", "group-and-contact"), ("#7", "groups-only")] {
+            app.launchArguments.append(fixture)
+            app.launch()
             revealActions(for: id)
             swipeAction("archive", on: id).tap()
-            assertResult("Archive requested for " + id)
-        }
-        for id in ["@7", "#7"] {
+            assertResult("Archive request 1 for " + id)
             revealActions(for: id)
             swipeAction("more", on: id).tap()
             let archive = app.buttons["xauxat.more.archive." + id]
             XCTAssertTrue(archive.waitForExistence(timeout: 3))
             XCTAssertEqual(archive.label, id == "#7" ? "Hide group" : "Hide conversation")
             archive.tap()
-            assertResult("Archive requested for " + id)
+            assertResult("Archive request 2 for " + id)
+            XCTAssertEqual(app.staticTexts["open.result"].label, "Opened 0")
+            app.terminate()
+            app.launchArguments.removeLast()
         }
-        XCTAssertEqual(app.staticTexts["open.result"].label, "Opened 0")
     }
 
     func testGroupCanClearItsHistoryWithoutDeletingContactWithSameNumericID() {
-        app.launchArguments.append("group-and-contact")
+        app.launchArguments += ["group-and-contact", "groups-only"]
         app.launch()
         let group = app.buttons["xauxat.chat.#7"]
         revealActions(for: "#7")
@@ -223,7 +224,8 @@ final class HomeChatTests: XCTestCase {
         app.alerts["Clear conversation?"].buttons["Clear"].tap()
         assertResult("Cleared #7 1 time(s)")
         XCTAssertTrue(group.exists)
-        XCTAssertTrue(row.exists)
+        XCTAssertFalse(row.exists)
+        XCTAssertEqual(app.staticTexts["contact.state"].label, "Contact retained")
     }
 
     func testContactOnlyDeletionRejectsGroupWithSameNumericID() {
@@ -231,7 +233,7 @@ final class HomeChatTests: XCTestCase {
         app.launch()
         app.buttons["Check contact-only API"].tap()
         assertResult("Rejected group before 0 contact requests")
-        XCTAssertTrue(app.buttons["xauxat.chat.#7"].exists)
+        XCTAssertFalse(app.buttons["xauxat.chat.#7"].exists)
         XCTAssertTrue(row.exists)
     }
 
@@ -423,6 +425,25 @@ final class HomeChatTests: XCTestCase {
         app.buttons["Close"].tap()
         XCTAssertTrue(group.waitForExistence(timeout: 5))
         XCTAssertFalse(hidden.exists)
+    }
+
+    func testChatsExcludeGroupsAndVaultsBeforeAndDuringSearch() {
+        app.launchArguments += ["mixed-chats", "linked-archive"]
+        app.launch()
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["xauxat.chat.#9"].exists)
+        for id in ["*7", "#7", "#8", "#10", "#11"] {
+            XCTAssertFalse(app.buttons["xauxat.chat.\(id)"].exists)
+        }
+        let start = row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 90)),
+                    withVelocity: .slow, thenHoldForDuration: 0.1)
+        let search = app.textFields["Search conversations"]
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["xauxat.search.archive"].exists)
+        search.tap()
+        search.typeText("GROUP")
+        XCTAssertTrue(app.staticTexts["No conversations match your search."].waitForExistence(timeout: 5))
     }
 
     func testGroupsExcludeHiddenChatsChannelsAndSecondaryScopesDuringSearch() {

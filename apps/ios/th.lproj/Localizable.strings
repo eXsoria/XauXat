@@ -4795,7 +4795,7 @@ server test failure */
 "Free includes 5 files. Remove files or use XauXat Plus to save more. You can still add text notes." = "ฟรี มีแฟ้ม5แฟ้ม ลบแฟ้มหรือใช้ XauXat Plus เพื่อประหยัดมากขึ้น คุณยังสามารถเพิ่มข้อความได้";
 "Free includes one local vault with 5 files and unlimited text notes. Files stay on this iPhone." = "ฟรีรวมถึง 1 เซฟโฟลเดอร์ในท้องถิ่น ที่มีแฟ้ม5และข้อความไม่จำกัด แฟ้มจะอยู่บนไอโฟน";
 "Green" = "สีเขียว";
-"Group history is cleared only for you. Active contacts are kept. Inactive contacts are removed with their messages." = "ประวัติการติดต่อกลุ่มจะถูกลบออกสำหรับคุณเท่านั้น ติดต่อที่ทำงานอยู่ยังคงอยู่ จะถูกลบผู้ติดต่อที่ไม่ทำงานพร้อมกับข้อความของพวกเขา";
+"Chat history is cleared only for you. Active contacts are kept. Inactive contacts are removed with their messages." = "ประวัติแชตจะถูกลบสำหรับคุณเท่านั้น ติดต่อที่ทำงานอยู่ยังคงอยู่ จะถูกลบผู้ติดต่อที่ไม่ทำงานพร้อมกับข้อความของพวกเขา";
 "Icon color" = "สีไอคอน";
 "Invite code" = "รหัสเชิญ";
 "New group or invitation" = "กลุ่มหรือการเชิญใหม่";
@@ -4883,11 +4883,11 @@ server test failure */
 "Enter hidden groups PIN" = "ป้อน PIN ของกลุ่มที่ซ่อนอยู่";
 "New hidden groups PIN" = "PIN ใหม่ของกลุ่มที่ซ่อนอยู่";
 "Confirm hidden groups PIN" = "ยืนยัน PIN ของกลุ่มที่ซ่อนอยู่";
-"Enter your hidden groups PIN in chat search and tap Search. Notifications stay off while the group is hidden." = "ป้อน PIN ของกลุ่มที่ซ่อนอยู่ในช่องค้นหาแชต แล้วแตะค้นหา การแจ้งเตือนจะปิดอยู่ขณะที่ซ่อนกลุ่ม";
+"Enter your hidden groups PIN in group search and tap Search. Notifications stay off while the group is hidden." = "ป้อน PIN ของกลุ่มที่ซ่อนอยู่ในช่องค้นหากลุ่ม แล้วแตะค้นหา การแจ้งเตือนจะปิดอยู่ขณะที่ซ่อนกลุ่ม";
 "Create one PIN for all hidden groups in this profile. Three wrong attempts lock access for one hour." = "สร้าง PIN เดียวสำหรับทุกกลุ่มที่ซ่อนอยู่ในโปรไฟล์นี้ หากป้อนผิดสามครั้ง ระบบจะล็อกการเข้าถึงเป็นเวลาหนึ่งชั่วโมง";
 "Hide chat" = "ซ่อน";
 "Hidden groups PIN" = "PIN ของกลุ่มที่ซ่อน";
-"To open groups with the app PIN, tap the archive button in chat search." = "หากต้องการเปิดกลุ่มด้วย PIN ของแอป ให้แตะปุ่มเก็บถาวรในช่องค้นหาแชต";
+"To open groups with the app PIN, tap the archive button in group search." = "หากต้องการเปิดกลุ่มด้วย PIN ของแอป ให้แตะปุ่มเก็บถาวรในช่องค้นหากลุ่ม";
 "Set app PIN" = "ตั้ง PIN ของแอป";
 "Changing this PIN updates everything that uses the app PIN. Separate PINs stay the same." = "การเปลี่ยนแปลงนี้มีผลกับทุกอย่างที่ใช้ PIN ของแอป ส่วน PIN ที่ตั้งแยกไว้จะไม่เปลี่ยน";
 "Set a separate PIN for hidden groups before changing the lock mode." = "ตั้ง PIN แยกสำหรับกลุ่มที่ซ่อนก่อนเปลี่ยนโหมดล็อก";
@@ -4898,3 +4898,10 @@ server test failure */
 "I understand" = "เข้าใจแล้ว";
 "Delete only for me" = "ลบเฉพาะของฉัน";
 "Everyone needs XauXat Plus. Files you download stay on this device. Deleting a file only removes your copy. Deleting your account, uninstalling XauXat or activating the kill switch won’t delete anyone else’s copies." = "ผู้เข้าร่วมทุกคนต้องมี XauXat Plus ไฟล์ที่ดาวน์โหลดจะเก็บไว้ในอุปกรณ์นี้ การลบไฟล์จะลบเฉพาะสำเนาของคุณ การลบบัญชี ถอนการติดตั้ง XauXat หรือเปิดใช้ kill switch จะไม่ลบสำเนาของผู้เข้าร่วมคนอื่น";
+"Invite to shared vault" = "เชิญเข้าคลังที่แชร์";
+"Leave shared vault" = "ออกจากคลังที่แชร์";
+"invitation to shared vault %@" = "คำเชิญเข้าคลังที่แชร์ %@";
+"This shared vault has reached its member limit." = "จำนวนสมาชิกของคลังที่แชร์นี้ถึงขีดจำกัดแล้ว";
+"You can't invite an incognito contact using your main profile." = "คุณไม่สามารถใช้โปรไฟล์หลักเพื่อเชิญผู้ติดต่อที่ไม่ระบุตัวตนได้";
+"%lld of %lld member spots used" = "ใช้ไปแล้ว %lld จาก %lld ที่";
+"This shared vault is no longer available." = "คลังที่แชร์นี้ไม่พร้อมใช้งานอีกต่อไป";

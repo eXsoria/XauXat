@@ -8047,7 +8047,7 @@ alert title */
 "Free includes 5 files. Remove files or use XauXat Plus to save more. You can still add text notes." = "Ingyenes tartalmaz 5 fájlokat. Távolítsa el a fájlokat, vagy használja XauXat Plus, hogy mentse többet. Továbbra is hozzáadhat szöveges jegyzeteket.";
 "Free includes one local vault with 5 files and unlimited text notes. Files stay on this iPhone." = "Ingyenes tartalmaz egy helyi tároló 5 fájl és korlátlan szöveges jegyzetek. A fájlok ezen az iPhone-on maradnak.";
 "Green" = "Zöld";
-"Group history is cleared only for you. Active contacts are kept. Inactive contacts are removed with their messages." = "A csoport előzményei csak az Ön számára törlődnek. Az aktív kapcsolatok megmaradnak. Az inaktív partnerek az üzeneteikkel együtt törlődnek.";
+"Chat history is cleared only for you. Active contacts are kept. Inactive contacts are removed with their messages." = "A csevegési előzmények csak az Ön számára törlődnek. Az aktív kapcsolatok megmaradnak. Az inaktív partnerek az üzeneteikkel együtt törlődnek.";
 "Icon color" = "Az ikon színe";
 "Invite code" = "Meghívó kód megadása";
 "New group or invitation" = "Új csoport vagy meghívó";
@@ -8135,11 +8135,11 @@ alert title */
 "Enter hidden groups PIN" = "Add meg a rejtett csoportok PIN-kódját";
 "New hidden groups PIN" = "Új PIN-kód a rejtett csoportokhoz";
 "Confirm hidden groups PIN" = "Erősítsd meg a rejtett csoportok PIN-kódját";
-"Enter your hidden groups PIN in chat search and tap Search. Notifications stay off while the group is hidden." = "Írd be a rejtett csoportok PIN-kódját a csevegések keresőjébe, és koppints a Keresés gombra. Az értesítések ki vannak kapcsolva, amíg a csoport rejtett.";
+"Enter your hidden groups PIN in group search and tap Search. Notifications stay off while the group is hidden." = "Írd be a rejtett csoportok PIN-kódját a csoportok keresőjébe, és koppints a Keresés gombra. Az értesítések ki vannak kapcsolva, amíg a csoport rejtett.";
 "Create one PIN for all hidden groups in this profile. Three wrong attempts lock access for one hour." = "Hozz létre egy közös PIN-kódot a profil összes rejtett csoportjához. Három hibás próbálkozás egy órára letiltja a hozzáférést.";
 "Hide chat" = "Elrejtés";
 "Hidden groups PIN" = "Rejtett csoportok PIN-kódja";
-"To open groups with the app PIN, tap the archive button in chat search." = "A csoportok megnyitásához az alkalmazás PIN-kódjával koppints az archívum gombjára a csevegések keresőjében.";
+"To open groups with the app PIN, tap the archive button in group search." = "A csoportok megnyitásához az alkalmazás PIN-kódjával koppints az archívum gombjára a csoportok keresőjében.";
 "Set app PIN" = "Alkalmazás PIN-kódjának beállítása";
 "Changing this PIN updates everything that uses the app PIN. Separate PINs stay the same." = "A módosítás mindenhol érvényes, ahol az alkalmazás PIN-kódját használod. A külön PIN-kódok nem változnak.";
 "Set a separate PIN for hidden groups before changing the lock mode." = "A zárolási mód módosítása előtt állíts be külön PIN-kódot a rejtett csoportokhoz.";
@@ -8150,3 +8150,10 @@ alert title */
 "I understand" = "Értem";
 "Delete only for me" = "Törlés csak nálam";
 "Everyone needs XauXat Plus. Files you download stay on this device. Deleting a file only removes your copy. Deleting your account, uninstalling XauXat or activating the kill switch won’t delete anyone else’s copies." = "Minden résztvevőnek XauXat Plus szükséges. A letöltött fájlok ezen az eszközön maradnak. Ha törölsz egy fájlt, csak a saját példányod törlődik. A fiók törlése, a XauXat eltávolítása vagy a kill switch bekapcsolása nem törli a többiek példányait.";
+"Invite to shared vault" = "Meghívás a megosztott széfbe";
+"Leave shared vault" = "Kilépés a megosztott széfből";
+"invitation to shared vault %@" = "meghívó a megosztott széfbe: %@";
+"This shared vault has reached its member limit." = "A megosztott széf elérte a taglétszámkorlátot.";
+"You can't invite an incognito contact using your main profile." = "A fő profiloddal nem hívhatsz meg inkognitókapcsolatot.";
+"%lld of %lld member spots used" = "Foglalt helyek: %lld/%lld";
+"This shared vault is no longer available." = "Ez a megosztott széf már nem érhető el.";

@@ -32,7 +32,10 @@ enum ChatInfo {
         if case let .direct(contact) = self { return contact }
         return nil
     }
-    var chatViewName: String { contact == nil ? "Test group" : "Test contact" }
+    var chatViewName: String {
+        if case let .group(info, _) = self { return info.isChannel ? "Test channel" : "Test group" }
+        return "Test contact"
+    }
     var chatDeleted: Bool { contact?.chatDeleted ?? false }
     var contactCard: Bool { false }
     var shortDescr: String? { nil }
@@ -107,6 +110,7 @@ final class ChatModel: ObservableObject {
     @Published var pendingPIN: (() -> Void)?
     @Published var prompts = 0
     var failOnce = false
+    var archiveRequests = 0
     var clearCalls = 0
     var deleteCalls = 0
     func getChat(_ id: String) -> Chat? { chats.first { $0.id == id } }
@@ -195,7 +199,10 @@ func reconnectAllServers() async throws {}
 enum ConversationAccess {
     enum Action { case setup, remove, hide }
     static func present(_ action: Action, chatID: String) {
-        if action == .hide { ChatModel.shared.result = "Archive requested for " + chatID }
+        if action == .hide {
+            ChatModel.shared.archiveRequests += 1
+            ChatModel.shared.result = "Archive request \(ChatModel.shared.archiveRequests) for " + chatID
+        }
     }
 }
 func toggleNotifications(_ chat: Chat, enableNtfs: NtfMode) {}
@@ -267,7 +274,7 @@ func clearChat(_ chat: Chat) async {
             ChatModel.shared.chats = (1...40).map {
                 Chat(chatInfo: .direct(contact: Contact(contactStatus: .active, contactId: Int64($0))))
             }
-        } else if args.contains("groups-only") {
+        } else if args.contains("groups-only") || args.contains("mixed-chats") {
             ChatModel.shared.chats = [
                 contact, Chat(chatInfo: .local),
                 Chat(chatInfo: .group(TestGroup(id: "#7"), nil)),
@@ -278,6 +285,9 @@ func clearChat(_ chat: Chat) async {
             ]
         } else if args.contains("group-and-contact") {
             ChatModel.shared.chats = [Chat(chatInfo: .group(TestGroup(id: "#7"), nil)), contact]
+            if args.contains("second-contact") {
+                ChatModel.shared.chats.append(Chat(chatInfo: .direct(contact: Contact(contactStatus: status, contactId: 8))))
+            }
         } else {
             ChatModel.shared.chats = UserDefaults.standard.bool(forKey: "fixture.deleted") ? [] : [contact]
         }
@@ -341,6 +351,8 @@ func clearChat(_ chat: Chat) async {
                 }
             }
             if ProcessInfo.processInfo.arguments.contains("group-and-contact") {
+                Text(model.getChat("@7") == nil ? "Contact removed" : "Contact retained")
+                    .accessibilityIdentifier("contact.state")
                 Button("Check contact-only API") {
                     guard let group = model.chats.first(where: { $0.chatInfo.contact == nil }) else { return }
                     Task {
@@ -364,7 +376,7 @@ private struct NavigationFixture: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        XauXatBottomNavigation(palette: XauXatPalette(scheme), selection: $selection, unreadCount: 5) { tab in
+        XauXatBottomNavigation(palette: XauXatPalette(scheme), selection: $selection, unreadCounts: (chats: 5, groups: 2)) { tab in
             ScrollView {
                 Text(tab.title).accessibilityIdentifier("page.\(tab.rawValue)")
                 ForEach(0..<30) { i in

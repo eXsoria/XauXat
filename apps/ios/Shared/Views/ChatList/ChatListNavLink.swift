@@ -768,10 +768,17 @@ func joinGroup(_ groupId: Int64, sharedVault: Bool = false, _ onComplete: @escap
                 case let .joined(groupInfo):
                     await MainActor.run { ChatModel.shared.updateGroup(groupInfo) }
                 case .invitationRemoved:
-                    AlertManager.shared.showAlertMsg(title: "Invitation expired!", message: "Group invitation is no longer valid, it was removed by sender.")
+                    AlertManager.shared.showAlertMsg(
+                        title: "Invitation expired!",
+                        message: sharedVault ? nil : "Group invitation is no longer valid, it was removed by sender."
+                    )
                     await deleteGroup()
                 case .groupNotFound:
-                    AlertManager.shared.showAlertMsg(title: "No group!", message: "This group no longer exists.")
+                    if sharedVault {
+                        AlertManager.shared.showAlertMsg(title: "This shared vault is no longer available.")
+                    } else {
+                        AlertManager.shared.showAlertMsg(title: "No group!", message: "This group no longer exists.")
+                    }
                     await deleteGroup()
                 }
             }
@@ -779,7 +786,10 @@ func joinGroup(_ groupId: Int64, sharedVault: Bool = false, _ onComplete: @escap
         } catch let error {
             await onComplete()
             await MainActor.run {
-                showErrorAlert(error, NSLocalizedString("Error joining group", comment: ""))
+                let title = sharedVault
+                    ? NSLocalizedString("Join shared vault", comment: "vault join error")
+                    : NSLocalizedString("Error joining group", comment: "")
+                showErrorAlert(error, title)
             }
         }
 

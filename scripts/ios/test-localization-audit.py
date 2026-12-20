@@ -46,6 +46,25 @@ class LocalizationAudit(unittest.TestCase):
             with self.subTest(key=key):
                 self.assertEqual(strings[key], label)
 
+    def test_shared_vault_actions_and_group_search(self):
+        labels = {
+            "Invite to shared vault": "Convidar para o cofre partilhado",
+            "Leave shared vault": "Sair do cofre partilhado",
+            "invitation to shared vault %@": "convite para o cofre partilhado %@",
+            "Shared vault": "Cofre partilhado",
+        }
+        for path in ios.glob("*.lproj/Localizable.strings"):
+            strings = audit["catalog"](path)
+            with self.subTest(locale=path.parent.stem):
+                self.assertFalse(labels.keys() - strings.keys())
+                self.assertIn("To open groups with the app PIN, tap the archive button in group search.", strings)
+                if path.parent.stem == "pt":
+                    for key, label in labels.items():
+                        self.assertEqual(strings[key], label)
+                    instructions = [v for k, v in strings.items() if "in group search" in k]
+                    self.assertEqual(len(instructions), 2)
+                    self.assertTrue(all("pesquisa de grupos" in s for s in instructions))
+
     def test_shared_vault_notice(self):
         strings = audit["catalog"](ios / "pt.lproj/Localizable.strings")
         self.assertEqual(strings["Delete only for me"], "Apagar só para mim")
