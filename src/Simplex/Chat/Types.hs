@@ -636,6 +636,16 @@ featureAllowed feature forWhom Contact {mergedPreferences} =
   let ContactUserPreference {enabled} = getContactUserPreference feature mergedPreferences
    in forWhom enabled
 
+isSharedVault :: GroupInfo -> Bool
+isSharedVault g@GroupInfo {businessChat, groupProfile = GroupProfile {publicGroup}, fullGroupPreferences = FullGroupPreferences {sharedVault}} =
+  not (useRelays' g) && isNothing businessChat && isNothing publicGroup && sharedVault == Just True
+
+-- Neither a profile update nor a preferences-only event may convert a group
+-- into a vault, downgrade a vault or turn on destructive group features.
+validVaultUpdate :: GroupInfo -> GroupInfo -> Bool
+validVaultUpdate g@GroupInfo {fullGroupPreferences = before} g'@GroupInfo {fullGroupPreferences = after} =
+  isSharedVault g == isSharedVault g' && (not (isSharedVault g) || before == after)
+
 -- Older profiles omit this setting. Observers remain read-only in either mode.
 groupSendRole :: GroupInfo -> GroupMemberRole
 groupSendRole g@GroupInfo {businessChat, fullGroupPreferences = FullGroupPreferences {membersCanSend}}

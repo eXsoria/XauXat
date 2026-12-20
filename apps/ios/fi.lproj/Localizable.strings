@@ -4990,3 +4990,10 @@ server test failure */
 "Set app PIN" = "Aseta sovelluksen PIN";
 "Changing this PIN updates everything that uses the app PIN. Separate PINs stay the same." = "Muutos koskee kaikkia sovelluksen PIN-koodia käyttäviä kohteita. Erilliset PIN-koodit eivät muutu.";
 "Set a separate PIN for hidden groups before changing the lock mode." = "Aseta piilotetuille ryhmille erillinen PIN-koodi ennen lukitustilan vaihtamista.";
+"Shared vaults" = "Jaetut holvit";
+"Shared vault" = "Jaettu holvi";
+"Create shared vault" = "Luo jaettu holvi";
+"Join shared vault" = "Liity jaettuun holviin";
+"I understand" = "Ymmärrän";
+"Delete only for me" = "Poista vain minulta";
+"Everyone needs XauXat Plus. Files you download stay on this device. Deleting a file only removes your copy. Deleting your account, uninstalling XauXat or activating the kill switch won’t delete anyone else’s copies." = "Kaikki osallistujat tarvitsevat XauXat Plus -tilauksen. Ladatut tiedostot jäävät tälle laitteelle. Tiedoston poistaminen poistaa vain oman kopiosi. Tilin tai XauXatin poistaminen tai kill switch -toiminnon käyttö ei poista muiden kopioita.";

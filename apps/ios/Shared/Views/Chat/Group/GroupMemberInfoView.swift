@@ -634,7 +634,7 @@ struct GroupMemberInfoView: View {
                 if canRemove {
                     if mem.memberStatus != .memRemoved && (mem.memberStatus != .memLeft || mem.memberRole == .relay) {
                         removeMemberButton(mem)
-                    } else if mem.memberRole != .relay {
+                    } else if !groupInfo.isSharedVault && mem.memberRole != .relay {
                         deleteMemberMessagesButton(mem)
                     }
                 }

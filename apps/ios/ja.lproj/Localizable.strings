@@ -5519,3 +5519,10 @@ server test failure */
 "Set app PIN" = "アプリのPINを設定";
 "Changing this PIN updates everything that uses the app PIN. Separate PINs stay the same." = "変更はアプリのPINを使用するすべての項目に適用されます。個別のPINは変更されません。";
 "Set a separate PIN for hidden groups before changing the lock mode." = "ロックモードを変更する前に、非表示グループ専用のPINを設定してください。";
+"Shared vaults" = "共有保管庫一覧";
+"Shared vault" = "共有保管庫";
+"Create shared vault" = "共有保管庫を作成";
+"Join shared vault" = "共有保管庫に参加";
+"I understand" = "理解しました";
+"Delete only for me" = "自分の分だけ削除";
+"Everyone needs XauXat Plus. Files you download stay on this device. Deleting a file only removes your copy. Deleting your account, uninstalling XauXat or activating the kill switch won’t delete anyone else’s copies." = "参加者全員にXauXat Plusが必要です。ダウンロードしたファイルはこの端末に保存されます。ファイルを削除しても、自分のコピーだけが削除されます。アカウントを削除したり、XauXatをアンインストールしたり、キルスイッチを有効にしたりしても、他の参加者のコピーは削除されません。";

@@ -8039,3 +8039,10 @@ alert title */
 "Set app PIN" = "设置应用 PIN 码";
 "Changing this PIN updates everything that uses the app PIN. Separate PINs stay the same." = "更改将应用到所有使用应用 PIN 码的地方。单独设置的 PIN 码保持不变。";
 "Set a separate PIN for hidden groups before changing the lock mode." = "更改锁定模式前，请为隐藏群组设置单独的 PIN 码。";
+"Shared vaults" = "共享保险库列表";
+"Shared vault" = "共享保险库";
+"Create shared vault" = "创建共享保险库";
+"Join shared vault" = "加入共享保险库";
+"I understand" = "我已了解";
+"Delete only for me" = "仅删除我的副本";
+"Everyone needs XauXat Plus. Files you download stay on this device. Deleting a file only removes your copy. Deleting your account, uninstalling XauXat or activating the kill switch won’t delete anyone else’s copies." = "所有参与者都需要 XauXat Plus。下载的文件会保存在此设备上。删除文件只会移除你的副本。删除账户、卸载 XauXat 或启用紧急清除开关都不会删除其他参与者的副本。";

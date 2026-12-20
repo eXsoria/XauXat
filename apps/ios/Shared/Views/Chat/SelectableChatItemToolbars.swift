@@ -115,7 +115,7 @@ struct SelectedItemsBottomToolbar: View {
         let count = selectedItems?.count ?? 0
         deleteCountProhibited = count == 0 || count > 200
         forwardCountProhibited = count == 0 || count > 20
-        canModerate = possibleToModerate(chatInfo)
+        canModerate = !chatInfo.isSharedVault && possibleToModerate(chatInfo)
         let groupInfo: GroupInfo? = if case let ChatInfo.group(groupInfo: info, _) = chatInfo {
             info
         } else {
@@ -139,7 +139,7 @@ struct SelectedItemsBottomToolbar: View {
                     return r
                 }
             }
-            moderateEnabled = me && !onlyOwnGroupItems
+            moderateEnabled = canModerate && me && !onlyOwnGroupItems
         }
     }
 

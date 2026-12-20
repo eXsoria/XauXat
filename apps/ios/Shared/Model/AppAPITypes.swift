@@ -77,7 +77,7 @@ enum ChatCommand: ChatCmdProtocol {
     case apiGetGroupRelays(groupId: Int64)
     case apiAddGroupRelays(groupId: Int64, relayIds: [Int64])
     case apiAddMember(groupId: Int64, contactId: Int64, memberRole: GroupMemberRole)
-    case apiJoinGroup(groupId: Int64)
+    case apiJoinGroup(groupId: Int64, sharedVault: Bool)
     case apiAcceptMember(groupId: Int64, groupMemberId: Int64, memberRole: GroupMemberRole)
     case apiDeleteMemberSupportChat(groupId: Int64, groupMemberId: Int64)
     case apiMembersRole(groupId: Int64, memberIds: [Int64], memberRole: GroupMemberRole)
@@ -284,7 +284,7 @@ enum ChatCommand: ChatCmdProtocol {
             case let .apiGetGroupRelays(groupId): return "/_get relays #\(groupId)"
             case let .apiAddGroupRelays(groupId, relayIds): return "/_add relays #\(groupId) \(relayIds.map(String.init).joined(separator: ","))"
             case let .apiAddMember(groupId, contactId, memberRole): return "/_add #\(groupId) \(contactId) \(memberRole)"
-            case let .apiJoinGroup(groupId): return "/_join #\(groupId)"
+            case let .apiJoinGroup(groupId, sharedVault): return sharedVault ? "/_join_vault #\(groupId)" : "/_join #\(groupId)"
             case let .apiAcceptMember(groupId, groupMemberId, memberRole): return "/_accept member #\(groupId) \(groupMemberId) \(memberRole.rawValue)"
             case let .apiDeleteMemberSupportChat(groupId, groupMemberId): return "/_delete member chat #\(groupId) \(groupMemberId)"
             case let .apiMembersRole(groupId, memberIds, memberRole): return "/_member role #\(groupId) \(memberIds.map({ "\($0)" }).joined(separator: ",")) \(memberRole.rawValue)"

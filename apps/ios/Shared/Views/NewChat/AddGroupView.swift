@@ -9,7 +9,12 @@
 import SwiftUI
 import SimpleXChat
 
+let sharedVaultNotice = LocalizedStringKey("Everyone needs XauXat Plus. Files you download stay on this device. Deleting a file only removes your copy. Deleting your account, uninstalling XauXat or activating the kill switch won’t delete anyone else’s copies.")
+
 struct AddGroupView: View {
+    var sharedVault = false
+    @EnvironmentObject private var plus: XauXatPlusEntitlements
+    @State private var acknowledged = false
     @Environment(\.colorScheme) var colorScheme
     @EnvironmentObject var m: ChatModel
     @EnvironmentObject var theme: AppTheme
@@ -105,14 +110,18 @@ struct AddGroupView: View {
 
             Section {
                 groupNameTextField()
+                if sharedVault {
+                    Text(sharedVaultNotice).font(.callout)
+                    Toggle("I understand", isOn: $acknowledged)
+                }
                 Button(action: createGroup) {
-                    settingsRow("checkmark", color: theme.colors.primary) { Text("Create group") }
+                    settingsRow("checkmark", color: theme.colors.primary) { Text(sharedVault ? LocalizedStringKey("Create shared vault") : "Create group") }
                 }
                 .disabled(!canCreateProfile())
-                IncognitoToggle(incognitoEnabled: $incognitoDefault)
+                if !sharedVault { IncognitoToggle(incognitoEnabled: $incognitoDefault) }
             } footer: {
                 VStack(alignment: .leading, spacing: 4) {
-                    sharedGroupProfileInfo(incognitoDefault)
+                    sharedGroupProfileInfo(!sharedVault && incognitoDefault)
                     Text("Fully decentralized – visible only to members.")
                 }
                 .foregroundColor(theme.colors.secondary)
@@ -177,7 +186,7 @@ struct AddGroupView: View {
             } else {
                 Image(systemName: "pencil").foregroundColor(theme.colors.secondary)
             }
-            TextField("Enter group name…", text: $profile.displayName)
+            TextField(sharedVault ? LocalizedStringKey("Vault name") : "Enter group name…", text: $profile.displayName)
                 .padding(.leading, 36)
                 .focused($focusDisplayName)
                 .submitLabel(.continue)
@@ -197,11 +206,12 @@ struct AddGroupView: View {
     }
 
     func createGroup() {
+        guard canCreateProfile() else { return }
         focusDisplayName = false
         do {
             profile.displayName = profile.displayName.trimmingCharacters(in: .whitespaces)
-            profile.groupPreferences = GroupPreferences(history: GroupPreference(enable: .on))
-            let gInfo = try apiNewGroup(incognito: incognitoDefault, groupProfile: profile)
+            profile.groupPreferences = sharedVault ? .sharedVaultDefaults : GroupPreferences(history: GroupPreference(enable: .on))
+            let gInfo = try apiNewGroup(incognito: !sharedVault && incognitoDefault, groupProfile: profile)
             Task {
                 await m.loadGroupMembers(gInfo)
             }
@@ -225,6 +235,7 @@ struct AddGroupView: View {
 
     func canCreateProfile() -> Bool {
         let name = profile.displayName.trimmingCharacters(in: .whitespaces)
+        guard !sharedVault || (acknowledged && plus.isAuthorized(for: .sharedVaults)) else { return false }
         return name != "" && validDisplayName(name)
     }
 }

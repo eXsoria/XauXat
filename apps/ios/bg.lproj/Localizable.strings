@@ -6125,3 +6125,10 @@ server test failure */
 "Set app PIN" = "Задаване на ПИН за приложението";
 "Changing this PIN updates everything that uses the app PIN. Separate PINs stay the same." = "Промяната важи навсякъде, където се използва ПИН на приложението. Отделните ПИН кодове не се променят.";
 "Set a separate PIN for hidden groups before changing the lock mode." = "Задайте отделен ПИН за скритите групи, преди да промените режима на заключване.";
+"Shared vaults" = "Споделени сейфове";
+"Shared vault" = "Споделен сейф";
+"Create shared vault" = "Създаване на споделен сейф";
+"Join shared vault" = "Присъединяване към споделен сейф";
+"I understand" = "Разбирам";
+"Delete only for me" = "Изтриване само при мен";
+"Everyone needs XauXat Plus. Files you download stay on this device. Deleting a file only removes your copy. Deleting your account, uninstalling XauXat or activating the kill switch won’t delete anyone else’s copies." = "Всеки участник се нуждае от XauXat Plus. Изтеглените файлове остават на това устройство. При изтриване на файл премахвате само своето копие. Изтриването на профила, деинсталирането на XauXat или активирането на kill switch не премахва копията на другите участници.";

@@ -71,6 +71,7 @@ enum SecondaryItemsModelFilter {
 
 private func requiresChatAuthentication(_ id: ChatId) -> Bool {
     id.hasPrefix(ChatType.local.rawValue) || xauXatIsChatLocked(id) || xauXatIsChatHidden(id)
+        || ChatModel.shared.getChat(id)?.chatInfo.isSharedVault == true
 }
 
 // analogue for ChatsContext in Kotlin
@@ -203,7 +204,7 @@ class ItemsModel: ObservableObject {
         let id = chat.id
         guard access.current, access.contains(id), model.getChat(id) === chat,
               !model.deletedChats.contains(id), chat.chatInfo.chatType == .group else { return }
-        if xauXatIsChatLocked(id) {
+        if xauXatIsChatLocked(id) || chat.chatInfo.isSharedVault {
             ConversationAccess.present(.open, chatID: id) { [weak self] in
                 guard access.current else { return }
                 self?.loadOpenChatAuthorized(id)
@@ -1235,7 +1236,7 @@ final class ChatModel: ObservableObject {
         let excluded = excludingLocked ? xauXatPickerExclusions() : (try? xauXatReadHiddenChats())
         guard let excluded else { return 0 }
         return chats.reduce(into: 0) { unread, chat in
-            guard !excluded.contains(chat.id) else { return }
+            guard !chat.chatInfo.isSharedVault, !excluded.contains(chat.id) else { return }
             switch chat.chatInfo.chatSettings?.enableNtfs {
             case .all: unread += chat.chatStats.unreadCount
             case .mentions: unread += chat.chatStats.unreadMentions

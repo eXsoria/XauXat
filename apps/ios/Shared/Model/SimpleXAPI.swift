@@ -1085,6 +1085,13 @@ func apiReorderChatTags(tagIds: [Int64]) async throws {
 }
 
 func apiSendMessages(type: ChatType, id: Int64, scope: GroupChatScope?, sendAsGroup: Bool = false, live: Bool = false, ttl: Int? = nil, sign: Bool = false, composedMessages: [ComposedMessage]) async -> [ChatItem]? {
+    if type == .group {
+        let allowed = await MainActor.run {
+            guard let chat = ChatModel.shared.getGroupChat(id), chat.chatInfo.isSharedVault else { return true }
+            return ChatModel.shared.chatId == chat.id && XauXatPlusEntitlements.shared.isAuthorized(for: .sharedVaults)
+        }
+        guard allowed else { return nil }
+    }
     if type == .direct {
         let contact = await MainActor.run { () -> Contact? in
             guard let chat = ChatModel.shared.getContactChat(id),
@@ -2780,7 +2787,11 @@ private func sendCommandOkRespSync(_ cmd: ChatCommand) throws {
     throw r.unexpected
 }
 
+@MainActor
 func apiNewGroup(incognito: Bool, groupProfile: GroupProfile) throws -> GroupInfo {
+    if groupProfile.groupPreferences?.sharedVault == true {
+        guard XauXatPlusEntitlements.shared.isAuthorized(for: .sharedVaults) else { throw RuntimeError("XauXat Plus") }
+    }
     let userId = try currentUserId("apiNewGroup")
     let r: ChatResponse2 = try chatSendCmdSync(.apiNewGroup(userId: userId, incognito: incognito, groupProfile: xauxatPrivateGroupProfile(groupProfile)))
     if case let .groupCreated(_, groupInfo) = r { return groupInfo }
@@ -2915,8 +2926,15 @@ enum JoinGroupResult {
     case groupNotFound
 }
 
-func apiJoinGroup(_ groupId: Int64) async throws -> JoinGroupResult? {
-    let r: APIResult<ChatResponse2>? = await chatApiSendCmdWithRetry(.apiJoinGroup(groupId: groupId))
+func apiJoinGroup(_ groupId: Int64, sharedVault: Bool) async throws -> JoinGroupResult? {
+    if sharedVault {
+        let allowed = await MainActor.run {
+            XauXatPlusEntitlements.shared.isAuthorized(for: .sharedVaults)
+                && ChatModel.shared.getGroupChat(groupId)?.chatInfo.isSharedVault == true
+        }
+        guard allowed else { throw RuntimeError("XauXat Plus") }
+    }
+    let r: APIResult<ChatResponse2>? = await chatApiSendCmdWithRetry(.apiJoinGroup(groupId: groupId, sharedVault: sharedVault))
     switch r {
     case let .result(.userAcceptedGroupSent(_, groupInfo, _)): return .joined(groupInfo: groupInfo)
     case .error(.errorAgent(.SMP(_, .AUTH))): return .invitationRemoved
@@ -3541,7 +3559,7 @@ func processReceivedMsg(_ res: ChatEvent) async {
                     m.increaseUnreadCounter(user: user)
                 }
             }
-            if let file = cItem.autoReceiveFile() {
+            if !cInfo.isSharedVault, let file = cItem.autoReceiveFile() {
                 #if DEBUG
                 if file.fileProtocol == .xftp {
                     logger.notice("XFTP invitation received file=\(file.fileId, privacy: .private(mask: .hash))")

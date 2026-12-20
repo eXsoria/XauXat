@@ -862,6 +862,7 @@ processChatCommand cxt nm = \case
         CIDMInternalMark -> do
           markGroupCIsDeleted user gInfo chatScopeInfo items Nothing =<< liftIO getCurrentTime
         CIDMBroadcast -> do
+          when (isSharedVault gInfo) $ throwChatError CEInvalidChatItemDelete
           recipients <- getGroupRecipients cxt user gInfo chatScopeInfo groupKnockingVersion
           assertDeletable items
           assertUserGroupRole gInfo GRObserver -- can still delete messages sent earlier
@@ -2790,39 +2791,8 @@ processChatCommand cxt nm = \case
                 pure $ CRSentGroupInvitation user gInfo contact member {memberRole = memRole}
               Nothing -> throwChatError $ CEGroupCantResendInvitation gInfo cName
         | otherwise -> throwChatError $ CEGroupDuplicateMember cName
-  APIJoinGroup groupId enableNtfs -> withUser $ \user@User {userId} -> do
-    withGroupLock "joinGroup" groupId $ do
-      (invitation, ct) <- withFastStore $ \db -> do
-        inv@ReceivedGroupInvitation {fromMember} <- getGroupInvitation db cxt user groupId
-        (inv,) <$> getContactViaMember db cxt user fromMember
-      let ReceivedGroupInvitation {fromMember, connRequest, groupInfo = g@GroupInfo {membership, chatSettings}} = invitation
-          GroupMember {memberId = membershipMemId} = membership
-          Contact {activeConn} = ct
-      case activeConn of
-        Just Connection {peerChatVRange} -> do
-          subMode <- chatReadVar subscriptionMode
-          dm <- encodeConnInfo $ XGrpAcpt membershipMemId
-          agentConnId <- case memberConn fromMember of
-            Nothing -> do
-              agentConnId <- withAgent $ \a -> prepareConnectionToJoin a (aUserId user) True connRequest PQSupportOff
-              let chatV = vr cxt `peerConnChatVersion` peerChatVRange
-              void $ withFastStore' $ \db -> createMemberConnection db userId fromMember agentConnId chatV peerChatVRange subMode
-              pure agentConnId
-            Just conn -> pure $ aConnId conn
-          withFastStore' $ \db -> do
-            updateGroupMemberStatus db userId fromMember GSMemAccepted
-            updateGroupMemberStatus db userId membership GSMemAccepted
-            -- MFAll is default for new groups
-            unless (enableNtfs == MFAll) $ updateGroupSettings db user groupId chatSettings {enableNtfs}
-          void (withAgent $ \a -> joinConnection a nm (aUserId user) agentConnId (enableNtfs /= MFNone) connRequest dm PQSupportOff subMode)
-            `catchAllErrors` \e -> do
-              withFastStore' $ \db -> do
-                updateGroupMemberStatus db userId fromMember GSMemInvited
-                updateGroupMemberStatus db userId membership GSMemInvited
-              throwError e
-          updateCIGroupInvitationStatus user g CIGISAccepted `catchAllErrors` eToView
-          pure $ CRUserAcceptedGroupSent user g {membership = membership {memberStatus = GSMemAccepted}} Nothing
-        Nothing -> throwChatError $ CEContactNotActive ct
+  APIJoinGroup groupId enableNtfs -> joinInvitedGroup groupId enableNtfs False
+  APIJoinSharedVault groupId -> joinInvitedGroup groupId MFAll True
   APIAcceptMember groupId gmId role -> withUser $ \user@User {userId} -> do
     (gInfo, m) <- withFastStore $ \db -> (,) <$> getGroupInfo db cxt user groupId <*> getGroupMemberById db cxt user gmId
     assertUserGroupRole gInfo $ max GRModerator role
@@ -3034,6 +3004,7 @@ processChatCommand cxt nm = \case
     withGroupLock "removeMembers" groupId $ do
       -- TODO [relays] possible optimization is to read only required members + relays
       Group gInfo members <- withFastStore $ \db -> getGroup db cxt user groupId
+      when (withMessages && isSharedVault gInfo) $ throwChatError CEInvalidChatItemDelete
       let (count, invitedMems, pendingApprvMems, pendingRvwMems, currentMems, maxRole, anyAdmin, anyPrivilegedRemoved, anyRosterRemoved) = selectMembers gmIds members
           gmIds = S.fromList $ L.toList groupMemberIds
           memCount = length groupMemberIds
@@ -3266,6 +3237,7 @@ processChatCommand cxt nm = \case
       Nothing -> throwChatError $ CECommandError "not a public group"
   APICreateGroupLink groupId mRole -> withUser $ \user -> withGroupLock "createGroupLink" groupId $ do
     gInfo@GroupInfo {groupProfile} <- withFastStore $ \db -> getGroupInfo db cxt user groupId
+    when (isSharedVault gInfo) $ throwChatError $ CECommandError "shared vaults require direct invitations"
     assertUserGroupRole gInfo $ groupInviteRole groupProfile
     when (mRole > GRMember) $ throwChatError $ CEGroupMemberInitialRole gInfo mRole
     groupLinkId <- GroupLinkId <$> drgRandomBytes 16
@@ -4048,6 +4020,42 @@ processChatCommand cxt nm = \case
               void (sendDirectContactMessage user ct' $ XInfo p) `catchAllErrors` eToView
               lift . when (directOrUsed ct') $ createSndFeatureItems user ct ct'
           pure $ CRContactPrefsUpdated user ct ct'
+    joinInvitedGroup :: GroupId -> MsgFilter -> Bool -> CM ChatResponse
+    joinInvitedGroup groupId enableNtfs vault = withUser $ \user@User {userId} -> do
+      withGroupLock "joinGroup" groupId $ do
+        (invitation, ct) <- withFastStore $ \db -> do
+          inv@ReceivedGroupInvitation {fromMember} <- getGroupInvitation db cxt user groupId
+          (inv,) <$> getContactViaMember db cxt user fromMember
+        let ReceivedGroupInvitation {fromMember, connRequest, groupInfo = g@GroupInfo {membership, chatSettings}} = invitation
+            GroupMember {memberId = membershipMemId} = membership
+            Contact {activeConn} = ct
+        when (vault /= isSharedVault g) $ throwChatError $ CECommandError "wrong invitation type"
+        case activeConn of
+          Just Connection {peerChatVRange} -> do
+            subMode <- chatReadVar subscriptionMode
+            dm <- encodeConnInfo $ XGrpAcpt membershipMemId (if vault then Just True else Nothing)
+            agentConnId <- case memberConn fromMember of
+              Nothing -> do
+                agentConnId <- withAgent $ \a -> prepareConnectionToJoin a (aUserId user) True connRequest PQSupportOff
+                let chatV = vr cxt `peerConnChatVersion` peerChatVRange
+                void $ withFastStore' $ \db -> createMemberConnection db userId fromMember agentConnId chatV peerChatVRange subMode
+                pure agentConnId
+              Just conn -> pure $ aConnId conn
+            withFastStore' $ \db -> do
+              updateGroupMemberStatus db userId fromMember GSMemAccepted
+              updateGroupMemberStatus db userId membership GSMemAccepted
+              -- MFAll is default for new groups
+              unless (enableNtfs == MFAll) $ updateGroupSettings db user groupId chatSettings {enableNtfs}
+            void (withAgent $ \a -> joinConnection a nm (aUserId user) agentConnId (enableNtfs /= MFNone) connRequest dm PQSupportOff subMode)
+              `catchAllErrors` \e -> do
+                withFastStore' $ \db -> do
+                  updateGroupMemberStatus db userId fromMember GSMemInvited
+                  updateGroupMemberStatus db userId membership GSMemInvited
+                throwError e
+            updateCIGroupInvitationStatus user g CIGISAccepted `catchAllErrors` eToView
+            pure $ CRUserAcceptedGroupSent user g {membership = membership {memberStatus = GSMemAccepted}} Nothing
+          Nothing -> throwChatError $ CEContactNotActive ct
+
     runUpdateGroupProfile :: User -> GroupInfo -> GroupProfile -> Bool -> CM ChatResponse
     runUpdateGroupProfile = runUpdateGroupProfileAs GROwner
     runUpdateGroupProfileAs :: GroupMemberRole -> User -> GroupInfo -> GroupProfile -> Bool -> CM ChatResponse
@@ -4103,6 +4111,7 @@ processChatCommand cxt nm = \case
       unless (memberActive membership) $ throwChatError CEGroupMemberNotActive
     delGroupChatItemsForMembers :: User -> GroupInfo -> Maybe GroupChatScopeInfo -> [GroupMember] -> [CChatItem 'CTGroup] -> CM [ChatItemDeletion]
     delGroupChatItemsForMembers user gInfo chatScopeInfo ms items = do
+      when (isSharedVault gInfo) $ throwChatError CEInvalidChatItemDelete
       assertDeletable gInfo items
       assertUserGroupRole gInfo GRModerator
       let msgMemIds = itemsMsgMemIds gInfo items
@@ -5403,6 +5412,7 @@ expireGroupChatItems :: User -> StoreCxt -> Int64 -> GroupId -> CM ()
 expireGroupChatItems user cxt globalTTL groupId =
   tryAllErrors (withStore $ \db -> getGroupInfo db cxt user groupId) >>= mapM_ process
   where
+    process gInfo | isSharedVault gInfo = pure ()
     process gInfo@GroupInfo {chatItemTTL} =
       withExpirationDate globalTTL chatItemTTL $ \now expirationDate -> do
         -- Give late arrivals up to 12 hours from local insertion, capped
@@ -5562,6 +5572,7 @@ chatCommandP =
       "/_ntf conns " *> (APIGetNtfConns <$> strP <* A.space <*> strP),
       "/_ntf conn messages " *> (APIGetConnNtfMessages <$> connMsgsP),
       "/_add #" *> (APIAddMember <$> A.decimal <* A.space <*> A.decimal <*> memberRole),
+      "/_join_vault #" *> (APIJoinSharedVault <$> A.decimal),
       "/_join #" *> (APIJoinGroup <$> A.decimal <*> pure MFAll), -- needs to be changed to support in UI
       "/_accept member #" *> (APIAcceptMember <$> A.decimal <* A.space <*> A.decimal <*> memberRole),
       "/_delete member chat #" *> (APIDeleteMemberSupportChat <$> A.decimal <* A.space <*> A.decimal),

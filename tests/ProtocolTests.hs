@@ -32,6 +32,20 @@ protocolTests = do
       let legacy = J.decode "{}" :: Maybe GroupPreferences
       legacy `shouldBe` Just emptyGroupPrefs
       mergeGroupPreferences legacy `shouldBe` defaultGroupPrefs
+    it "preserves shared vaults across invitations, storage and preference edits" $ do
+      let vault = emptyGroupPrefs {sharedVault = Just True} :: GroupPreferences
+          changed = setGroupPreference SGFReactions FEOff (Just vault)
+          full = mergeGroupPreferences (J.decode (J.encode changed))
+      case toGroupPreferences full of
+        GroupPreferences {sharedVault = flag} -> flag `shouldBe` Just True
+    it "never enables shared vault history, expiry or remote deletion from an invitation" $ do
+      let prefs = J.decode "{\"sharedVault\":true,\"timedMessages\":{\"enable\":\"on\",\"ttl\":60},\"history\":{\"enable\":\"on\"},\"fullDelete\":{\"enable\":\"on\"}}"
+      case mergeGroupPreferences prefs of
+        FullGroupPreferences {sharedVault = flag, timedMessages = timed, history = hist, fullDelete = deletion} -> do
+          flag `shouldBe` Just True
+          timed `shouldBe` TimedMessagesGroupPreference FEOff Nothing
+          hist `shouldBe` HistoryGroupPreference FEOff
+          deletion `shouldBe` FullDeleteGroupPreference FEOff Nothing
     it "preserves admin-only posting across storage and other preference changes" $ do
       let locked = emptyGroupPrefs {membersCanSend = Just False} :: GroupPreferences
           changed = setGroupPreference SGFReactions FEOff (Just locked)
@@ -118,7 +132,7 @@ testChatPreferences :: Maybe Preferences
 testChatPreferences = Just Preferences {voice = Just VoicePreference {allow = FAYes}, files = Nothing, fullDelete = Nothing, timedMessages = Nothing, calls = Nothing, reactions = Just ReactionsPreference {allow = FAYes}, sessions = Nothing, commands = Nothing}
 
 testGroupPreferences :: Maybe GroupPreferences
-testGroupPreferences = Just GroupPreferences {membersCanSend = Nothing, timedMessages = Nothing, directMessages = Nothing, reactions = Just ReactionsGroupPreference {enable = FEOn}, voice = Just VoiceGroupPreference {enable = FEOn, role = Nothing}, files = Nothing, fullDelete = Nothing, simplexLinks = Nothing, history = Nothing, reports = Nothing, support = Nothing, sessions = Nothing, comments = Nothing, signMessages = Nothing, commands = Nothing}
+testGroupPreferences = Just GroupPreferences {membersCanSend = Nothing, sharedVault = Nothing, timedMessages = Nothing, directMessages = Nothing, reactions = Just ReactionsGroupPreference {enable = FEOn}, voice = Just VoiceGroupPreference {enable = FEOn, role = Nothing}, files = Nothing, fullDelete = Nothing, simplexLinks = Nothing, history = Nothing, reports = Nothing, support = Nothing, sessions = Nothing, comments = Nothing, signMessages = Nothing, commands = Nothing}
 
 testProfile :: Profile
 testProfile = Profile {displayName = "alice", fullName = "Alice", shortDescr = Nothing, description = Nothing, image = Just (ImageData "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAIAQMAAAD+wSzIAAAABlBMVEX///+/v7+jQ3Y5AAAADklEQVQI12P4AIX8EAgALgAD/aNpbtEAAAAASUVORK5CYII="), peerType = Nothing, contactLink = Nothing, preferences = testChatPreferences, badge = Nothing, contactDomain = Nothing}
@@ -275,7 +289,10 @@ decodeChatMessageTest = describe "Chat message encoding/decoding" $ do
       #==# XGrpInv GroupInvitation {fromMember = MemberIdRole (MemberId "\1\2\3\4") GRAdmin, invitedMember = MemberIdRole (MemberId "\5\6\7\8") GRMember, connRequest = testConnReq, groupProfile = testGroupProfile, business = Nothing, groupLinkId = Just $ GroupLinkId "\1\2\3\4", groupSize = Nothing}
   it "x.grp.acpt without incognito profile" $
     "{\"v\":\"1\",\"event\":\"x.grp.acpt\",\"params\":{\"memberId\":\"AQIDBA==\"}}"
-      #==# XGrpAcpt (MemberId "\1\2\3\4")
+      #==# XGrpAcpt (MemberId "\1\2\3\4") Nothing
+  it "x.grp.acpt requires explicit shared vault support" $
+    "{\"v\":\"1\",\"event\":\"x.grp.acpt\",\"params\":{\"memberId\":\"AQIDBA==\",\"sharedVault\":true}}"
+      #==# XGrpAcpt (MemberId "\1\2\3\4") (Just True)
   it "x.grp.mem.new" $
     "{\"v\":\"1\",\"event\":\"x.grp.mem.new\",\"params\":{\"memberInfo\":{\"memberRole\":\"admin\",\"memberId\":\"AQIDBA==\",\"profile\":{\"fullName\":\"Alice\",\"displayName\":\"alice\",\"image\":\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAIAQMAAAD+wSzIAAAABlBMVEX///+/v7+jQ3Y5AAAADklEQVQI12P4AIX8EAgALgAD/aNpbtEAAAAASUVORK5CYII=\",\"preferences\":{\"reactions\":{\"allow\":\"yes\"},\"voice\":{\"allow\":\"yes\"}}}}}}"
       #==# XGrpMemNew MemberInfo {memberId = MemberId "\1\2\3\4", memberRole = GRAdmin, v = Nothing, profile = testProfile, memberKey = Nothing} Nothing

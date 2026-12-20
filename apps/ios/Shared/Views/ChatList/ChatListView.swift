@@ -571,7 +571,7 @@ struct ChatListView: View {
     
     // Spec: spec/client/chat-list.md#filteredChats
     private func filteredChats() -> [Chat] {
-        let visibleChats = chatModel.chats.filter { !xauXatIsChatHidden($0.id) }
+        let visibleChats = chatModel.chats.filter { !$0.chatInfo.isSharedVault && !xauXatIsChatHidden($0.id) }
         if !searchChatFilteredBySimplexLink.isEmpty {
             return visibleChats.filter { searchChatFilteredBySimplexLink.contains($0.id) }
         } else {

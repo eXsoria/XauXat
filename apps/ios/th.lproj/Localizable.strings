@@ -4891,3 +4891,10 @@ server test failure */
 "Set app PIN" = "ตั้ง PIN ของแอป";
 "Changing this PIN updates everything that uses the app PIN. Separate PINs stay the same." = "การเปลี่ยนแปลงนี้มีผลกับทุกอย่างที่ใช้ PIN ของแอป ส่วน PIN ที่ตั้งแยกไว้จะไม่เปลี่ยน";
 "Set a separate PIN for hidden groups before changing the lock mode." = "ตั้ง PIN แยกสำหรับกลุ่มที่ซ่อนก่อนเปลี่ยนโหมดล็อก";
+"Shared vaults" = "คลังที่แชร์ทั้งหมด";
+"Shared vault" = "คลังที่แชร์";
+"Create shared vault" = "สร้างคลังที่แชร์";
+"Join shared vault" = "เข้าร่วมคลังที่แชร์";
+"I understand" = "เข้าใจแล้ว";
+"Delete only for me" = "ลบเฉพาะของฉัน";
+"Everyone needs XauXat Plus. Files you download stay on this device. Deleting a file only removes your copy. Deleting your account, uninstalling XauXat or activating the kill switch won’t delete anyone else’s copies." = "ผู้เข้าร่วมทุกคนต้องมี XauXat Plus ไฟล์ที่ดาวน์โหลดจะเก็บไว้ในอุปกรณ์นี้ การลบไฟล์จะลบเฉพาะสำเนาของคุณ การลบบัญชี ถอนการติดตั้ง XauXat หรือเปิดใช้ kill switch จะไม่ลบสำเนาของผู้เข้าร่วมคนอื่น";

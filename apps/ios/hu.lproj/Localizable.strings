@@ -8143,3 +8143,10 @@ alert title */
 "Set app PIN" = "Alkalmazás PIN-kódjának beállítása";
 "Changing this PIN updates everything that uses the app PIN. Separate PINs stay the same." = "A módosítás mindenhol érvényes, ahol az alkalmazás PIN-kódját használod. A külön PIN-kódok nem változnak.";
 "Set a separate PIN for hidden groups before changing the lock mode." = "A zárolási mód módosítása előtt állíts be külön PIN-kódot a rejtett csoportokhoz.";
+"Shared vaults" = "Megosztott széfek";
+"Shared vault" = "Megosztott széf";
+"Create shared vault" = "Megosztott széf létrehozása";
+"Join shared vault" = "Csatlakozás a megosztott széfhez";
+"I understand" = "Értem";
+"Delete only for me" = "Törlés csak nálam";
+"Everyone needs XauXat Plus. Files you download stay on this device. Deleting a file only removes your copy. Deleting your account, uninstalling XauXat or activating the kill switch won’t delete anyone else’s copies." = "Minden résztvevőnek XauXat Plus szükséges. A letöltött fájlok ezen az eszközön maradnak. Ha törölsz egy fájlt, csak a saját példányod törlődik. A fiók törlése, a XauXat eltávolítása vagy a kill switch bekapcsolása nem törli a többiek példányait.";

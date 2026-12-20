@@ -7341,3 +7341,10 @@ alert title */
 "Set app PIN" = "Задати PIN-код застосунку";
 "Changing this PIN updates everything that uses the app PIN. Separate PINs stay the same." = "Зміна діє всюди, де використовується PIN-код застосунку. Окремі PIN-коди не змінюються.";
 "Set a separate PIN for hidden groups before changing the lock mode." = "Перш ніж змінити режим блокування, задайте окремий PIN-код для прихованих груп.";
+"Shared vaults" = "Спільні сейфи";
+"Shared vault" = "Спільний сейф";
+"Create shared vault" = "Створити спільний сейф";
+"Join shared vault" = "Приєднатися до спільного сейфа";
+"I understand" = "Зрозуміло";
+"Delete only for me" = "Видалити лише в мене";
+"Everyone needs XauXat Plus. Files you download stay on this device. Deleting a file only removes your copy. Deleting your account, uninstalling XauXat or activating the kill switch won’t delete anyone else’s copies." = "Усім учасникам потрібен XauXat Plus. Завантажені файли зберігаються на цьому пристрої. Видалення файлу стирає лише вашу копію. Видалення облікового запису чи застосунку XauXat або активація kill switch не видаляє копії інших учасників.";

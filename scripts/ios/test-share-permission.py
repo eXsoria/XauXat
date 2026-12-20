@@ -42,6 +42,13 @@ class SharePermission(unittest.TestCase):
         self.assertIn("removeFile(file.filePath)", check)
         self.assertLess(send.index("await waitForOtherProcessesToSuspend()"), send.index("try verifiedMessage("))
 
+    def test_shared_vault_requires_opening_the_vault(self):
+        picker = (IOS / "SimpleXChat/ChatUtils.swift").read_text(encoding="utf-8")
+        self.assertIn("!c.chatInfo.isSharedVault && canForwardToChat", picker)
+        self.assertIn("!selected.chatInfo.isSharedVault", MODEL)
+        for file in ("Shared/Model/SimpleXAPI.swift", "SimpleX NSE/NotificationService.swift"):
+            self.assertIn("if !cInfo.isSharedVault, let file = cItem.autoReceiveFile()", (IOS / file).read_text(encoding="utf-8"))
+
     def test_extension_copy(self):
         # Older catalogs can retain obsolete keys. Verify what the extension actually displays.
         for source in SHARE.rglob("*.swift"):

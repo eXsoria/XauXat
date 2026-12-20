@@ -5533,3 +5533,10 @@ server test failure */
 "Set app PIN" = "Nastavit PIN aplikace";
 "Changing this PIN updates everything that uses the app PIN. Separate PINs stay the same." = "Změna platí všude, kde se používá PIN aplikace. Samostatné PINy se nezmění.";
 "Set a separate PIN for hidden groups before changing the lock mode." = "Před změnou režimu zámku nastavte pro skryté skupiny samostatný PIN.";
+"Shared vaults" = "Sdílené trezory";
+"Shared vault" = "Sdílený trezor";
+"Create shared vault" = "Vytvořit sdílený trezor";
+"Join shared vault" = "Připojit se ke sdílenému trezoru";
+"I understand" = "Rozumím";
+"Delete only for me" = "Smazat jen u mě";
+"Everyone needs XauXat Plus. Files you download stay on this device. Deleting a file only removes your copy. Deleting your account, uninstalling XauXat or activating the kill switch won’t delete anyone else’s copies." = "Všichni účastníci potřebují XauXat Plus. Stažené soubory zůstanou v tomto zařízení. Smazáním souboru odstraníte pouze svou kopii. Smazání účtu, odinstalování aplikace XauXat ani aktivace funkce kill switch neodstraní kopie ostatních.";

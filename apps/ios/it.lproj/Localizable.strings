@@ -8143,3 +8143,10 @@ alert title */
 "Set app PIN" = "Imposta PIN dell’app";
 "Changing this PIN updates everything that uses the app PIN. Separate PINs stay the same." = "La modifica si applica ovunque si usi il PIN dell’app. I PIN separati restano invariati.";
 "Set a separate PIN for hidden groups before changing the lock mode." = "Imposta un PIN separato per i gruppi nascosti prima di cambiare la modalità di blocco.";
+"Shared vaults" = "Casseforti condivise";
+"Shared vault" = "Cassaforte condivisa";
+"Create shared vault" = "Crea cassaforte condivisa";
+"Join shared vault" = "Entra nella cassaforte condivisa";
+"I understand" = "Ho capito";
+"Delete only for me" = "Elimina solo per me";
+"Everyone needs XauXat Plus. Files you download stay on this device. Deleting a file only removes your copy. Deleting your account, uninstalling XauXat or activating the kill switch won’t delete anyone else’s copies." = "Tutti i partecipanti devono avere XauXat Plus. I file scaricati restano su questo dispositivo. Se elimini un file, rimuovi solo la tua copia. Eliminare l’account, disinstallare XauXat o attivare il kill switch non cancella le copie degli altri partecipanti.";

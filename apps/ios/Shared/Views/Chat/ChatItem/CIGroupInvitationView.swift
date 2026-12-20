@@ -23,6 +23,22 @@ struct CIGroupInvitationView: View {
     @State private var frameWidth: CGFloat = 0
     @State private var inProgress = false
     @State private var progressByTimeout = false
+    @State private var confirmVault = false
+    @State private var showPlus = false
+
+    private var sharedVault: Bool { groupInvitation.groupProfile.groupPreferences?.sharedVault == true }
+
+    private func accept() {
+        guard !inProgress else { return }
+        guard !sharedVault || XauXatPlusEntitlements.shared.isAuthorized(for: .sharedVaults) else {
+            showPlus = true
+            return
+        }
+        inProgress = true
+        joinGroup(groupInvitation.groupId, sharedVault: sharedVault) {
+            await MainActor.run { inProgress = false }
+        }
+    }
 
     @AppStorage(DEFAULT_SHOW_SENT_VIA_RPOXY) private var showSentViaProxy = false
 
@@ -87,12 +103,14 @@ struct CIGroupInvitationView: View {
 
         if action {
             v.simultaneousGesture(TapGesture().onEnded {
-                inProgress = true
-                joinGroup(groupInvitation.groupId) {
-                    await MainActor.run { inProgress = false }
-                }
+                if sharedVault { confirmVault = true } else { accept() }
             })
             .disabled(inProgress)
+            .alert("Join shared vault", isPresented: $confirmVault) {
+                Button("Join shared vault", action: accept)
+                Button("Cancel", role: .cancel) {}
+            } message: { Text(sharedVaultNotice) }
+            .sheet(isPresented: $showPlus) { NavigationView { XauXatPlusView() } }
         } else {
             v
         }
@@ -130,6 +148,9 @@ struct CIGroupInvitationView: View {
     }
 
     private func groupInvitationStr() -> LocalizedStringKey {
+        if sharedVault {
+            return !chatItem.chatDir.sent && groupInvitation.status == .pending ? "Join shared vault" : "Shared vault"
+        }
         if chatItem.chatDir.sent {
             return "You sent group invitation"
         } else {

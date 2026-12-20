@@ -75,3 +75,10 @@
 "Set app PIN" = "Set app PIN";
 "Changing this PIN updates everything that uses the app PIN. Separate PINs stay the same." = "Changing this PIN updates everything that uses the app PIN. Separate PINs stay the same.";
 "Set a separate PIN for hidden groups before changing the lock mode." = "Set a separate PIN for hidden groups before changing the lock mode.";
+"Shared vaults" = "Shared vaults";
+"Shared vault" = "Shared vault";
+"Create shared vault" = "Create shared vault";
+"Join shared vault" = "Join shared vault";
+"I understand" = "I understand";
+"Delete only for me" = "Delete only for me";
+"Everyone needs XauXat Plus. Files you download stay on this device. Deleting a file only removes your copy. Deleting your account, uninstalling XauXat or activating the kill switch won’t delete anyone else’s copies." = "Everyone needs XauXat Plus. Files you download stay on this device. Deleting a file only removes your copy. Deleting your account, uninstalling XauXat or activating the kill switch won’t delete anyone else’s copies.";

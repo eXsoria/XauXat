@@ -383,6 +383,7 @@ enum XauXatPlusFeature: String, CaseIterable {
     case advancedContactInvites
     case multipleIdentities
     case multipleVaults
+    case sharedVaults
     case largeGroups
     case secureGroupAccess
     case oneTimeGroupInvites
@@ -590,6 +591,9 @@ final class XauXatPlusEntitlements: ObservableObject, XauXatPlusAuthorizing {
 
     private func updateStatus(_ nextStatus: XauXatPlusStatus) {
         status = nextStatus
+        if !hasAccess, let id = ChatModel.shared.chatId, ChatModel.shared.getChat(id)?.chatInfo.isSharedVault == true {
+            ChatModel.shared.lockProtectedChats()
+        }
 #if !DEBUG
         enforceFreeDefaultsTask?.cancel()
         enforceFreeDefaultsTask = nil

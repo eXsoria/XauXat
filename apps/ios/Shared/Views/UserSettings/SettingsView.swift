@@ -680,6 +680,11 @@ struct XauXatPlusView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                     .padding(.horizontal, 22)
 
+                    Label("Shared vaults", systemImage: "person.2.fill")
+                        .foregroundStyle(ink)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 28)
+
                     // MARK: Information
 
                     Group {
