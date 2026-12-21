@@ -7879,3 +7879,5 @@ alert title */
 "%lld of %lld member spots used" = "%lld von %lld Plätzen belegt";
 "This shared vault is no longer available." = "Dieser geteilte Tresor ist nicht mehr verfügbar.";
 "Photo send pending" = "Fotoversand ausstehend";
+"Group moderators, admins and owners will see your group profile, the selected message, the reason and your comment." = "Moderatoren, Administratoren und Inhaber der Gruppe sehen dein Gruppenprofil, die ausgewählte Nachricht, den Grund und deinen Kommentar.";
+"The author may see reports sent to group moderators. You can contact XauXat support separately." = "Wer die Nachricht verfasst hat, kann Meldungen an die Gruppenmoderation möglicherweise sehen. Du kannst den XauXat-Support separat kontaktieren.";

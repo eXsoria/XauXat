@@ -7487,3 +7487,5 @@ server test failure */
 "%lld of %lld member spots used" = "%lld places occupées sur %lld";
 "This shared vault is no longer available." = "Ce coffre partagé n’est plus disponible.";
 "Photo send pending" = "Envoi de la photo en attente";
+"Group moderators, admins and owners will see your group profile, the selected message, the reason and your comment." = "Les modérateurs, les administrateurs et les propriétaires du groupe verront ton profil dans le groupe, le message sélectionné, le motif et ton commentaire.";
+"The author may see reports sent to group moderators. You can contact XauXat support separately." = "L’auteur peut voir les signalements envoyés aux modérateurs du groupe. Tu peux contacter séparément l’assistance XauXat.";

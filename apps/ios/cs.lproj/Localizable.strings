@@ -5415,3 +5415,5 @@ server test failure */
 "%lld of %lld member spots used" = "Obsazená místa: %lld z %lld";
 "This shared vault is no longer available." = "Tento sdílený trezor již není dostupný.";
 "Photo send pending" = "Fotka čeká na odeslání";
+"Group moderators, admins and owners will see your group profile, the selected message, the reason and your comment." = "Moderátoři, správci a vlastníci skupiny uvidí váš profil ve skupině, vybranou zprávu, důvod a váš komentář.";
+"The author may see reports sent to group moderators. You can contact XauXat support separately." = "Autor může vidět hlášení zaslaná moderátorům skupiny. Podporu XauXat můžete kontaktovat samostatně.";

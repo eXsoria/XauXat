@@ -7194,3 +7194,5 @@ alert title */
 "%lld of %lld member spots used" = "Dolu yer sayısı: %lld/%lld";
 "This shared vault is no longer available." = "Bu paylaşılan kasa artık kullanılamıyor.";
 "Photo send pending" = "Fotoğraf gönderilmeyi bekliyor";
+"Group moderators, admins and owners will see your group profile, the selected message, the reason and your comment." = "Grubun moderatörleri, yöneticileri ve sahipleri grup profilinizi, seçtiğiniz mesajı, nedeni ve yorumunuzu görecek.";
+"The author may see reports sent to group moderators. You can contact XauXat support separately." = "Mesajı yazan kişi grup moderatörlerine gönderilen bildirimleri görebilir. XauXat desteğiyle ayrıca iletişime geçebilirsiniz.";

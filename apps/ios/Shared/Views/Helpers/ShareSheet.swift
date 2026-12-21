@@ -9,18 +9,18 @@
 import SwiftUI
 import XauXatCore
 
-struct XauXatSafetyReport: Identifiable {
-    let id = UUID()
-    let title: LocalizedStringKey
-    let reason: String
-}
+// Support receives only what the user later writes in the support chat.
+enum XauXatSafetyReport: Identifiable {
+    case contact, message, moderator
 
-func xauXatContactSafetyReport(reason: ReportReason) -> XauXatSafetyReport {
-    XauXatSafetyReport(title: "Report contact", reason: reason.text)
-}
+    var id: Self { self }
 
-func xauXatMessageSafetyReport(reason: ReportReason) -> XauXatSafetyReport {
-    XauXatSafetyReport(title: "Report selected content", reason: reason.text)
+    var title: LocalizedStringKey {
+        switch self {
+        case .contact: "Report contact"
+        case .message, .moderator: "Report message"
+        }
+    }
 }
 
 func getTopViewController() -> UIViewController? {

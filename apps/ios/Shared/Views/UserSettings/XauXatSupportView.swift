@@ -20,7 +20,9 @@ struct XauXatSupportComposeView: View {
             if let report {
                 XauXatSettingsSection {
                     VStack(alignment: .leading, spacing: 12) {
-                        Text(report.reason)
+                        if report == .moderator {
+                            Text("The author may see reports sent to group moderators. You can contact XauXat support separately.")
+                        }
                         Text("No report has been sent. Open the support conversation, describe what happened and choose what to share.")
                     }
                     .xauXatSettingsField()
@@ -46,12 +48,12 @@ struct XauXatSupportComposeView: View {
                 }
                 .xauXatSettingsField()
             } header: { Text("What you share") }
-            XauXatSettingsSection {
-                VStack(alignment: .leading, spacing: 12) {
+            if report == nil {
+                XauXatSettingsSection {
                     Text("Reports made inside a group go to that group's moderators through the native reporting feature. They are not automatically sent to the XauXat team.")
-                }
-                .xauXatSettingsField()
-            } header: { Text("Group reports") }
+                        .xauXatSettingsField()
+                } header: { Text("Group reports") }
+            }
             XauXatSettingsSection {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("The support team can read what you send to support. Messages on the support profile are automatically deleted after 30 days; your own copy is managed by your app. Encrypted backups may retain messages for up to 7 additional days. Contact records remain until the conversation is deleted. Ask in the conversation to request deletion.")

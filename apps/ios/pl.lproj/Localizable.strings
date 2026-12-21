@@ -7164,3 +7164,5 @@ alert title */
 "%lld of %lld member spots used" = "Zajęte miejsca: %lld z %lld";
 "This shared vault is no longer available." = "Ten wspólny sejf nie jest już dostępny.";
 "Photo send pending" = "Zdjęcie czeka na wysłanie";
+"Group moderators, admins and owners will see your group profile, the selected message, the reason and your comment." = "Moderatorzy, administratorzy i właściciele grupy zobaczą Twój profil w grupie, wybraną wiadomość, powód i Twój komentarz.";
+"The author may see reports sent to group moderators. You can contact XauXat support separately." = "Autor może zobaczyć zgłoszenia wysłane do moderatorów grupy. Możesz osobno skontaktować się z pomocą techniczną XauXat.";

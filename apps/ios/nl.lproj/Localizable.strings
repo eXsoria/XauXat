@@ -6874,3 +6874,5 @@ server test failure */
 "%lld of %lld member spots used" = "%lld van %lld plaatsen bezet";
 "This shared vault is no longer available." = "Deze gedeelde kluis is niet meer beschikbaar.";
 "Photo send pending" = "Foto wacht op verzending";
+"Group moderators, admins and owners will see your group profile, the selected message, the reason and your comment." = "Moderators, beheerders en eigenaren van de groep zien je groepsprofiel, het geselecteerde bericht, de reden en je opmerking.";
+"The author may see reports sent to group moderators. You can contact XauXat support separately." = "De afzender kan meldingen aan de groepsmoderators mogelijk zien. Je kunt apart contact opnemen met XauXat-support.";

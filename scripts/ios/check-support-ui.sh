@@ -3,10 +3,10 @@ set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 temp=$(mktemp -d)
 trap 'rm -rf "$temp"' EXIT
+python3 "$root/scripts/ios/test-support-reports.py"
 sdk=$(xcrun --sdk iphonesimulator --show-sdk-path)
 cat > "$temp/XauXatCore.swift" <<'SWIFT'
 import Combine
-public struct ReportReason { public var text: String { "Reason" } }
 public final class ChatModel: ObservableObject {
     public static let shared = ChatModel()
     @Published public var chatRunning: Bool? = true
@@ -29,7 +29,7 @@ import sys
 root, temp = map(Path, sys.argv[1:])
 text = (root / 'apps/ios/Shared/Views/Helpers/ShareSheet.swift').read_text()
 with (temp / 'AppAdapters.swift').open('a') as output:
-    output.write(text[text.index('struct XauXatSafetyReport:'):text.index('func getTopViewController()')])
+    output.write(text[text.index('enum XauXatSafetyReport:'):text.index('func getTopViewController()')])
 PY
 files="$root/apps/ios/Shared/Views/UserSettings"
 xcrun swiftc -swift-version 5 -typecheck -sdk "$sdk" -target arm64-apple-ios15.0-simulator -I "$temp" \

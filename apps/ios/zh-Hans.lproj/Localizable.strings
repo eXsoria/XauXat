@@ -7807,3 +7807,5 @@ alert title */
 "%lld of %lld member spots used" = "已用成员名额：%lld/%lld";
 "This shared vault is no longer available." = "此共享保险库已不可用。";
 "Photo send pending" = "照片待发送";
+"Group moderators, admins and owners will see your group profile, the selected message, the reason and your comment." = "群组版主、管理员和群主将看到你在群内的个人资料、所选消息、举报原因和你的评论。";
+"The author may see reports sent to group moderators. You can contact XauXat support separately." = "消息作者可能会看到发送给群组版主的举报。你可以单独联系 XauXat 支持团队。";

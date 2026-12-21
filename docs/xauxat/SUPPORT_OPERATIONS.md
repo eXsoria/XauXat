@@ -14,8 +14,9 @@ On 2026-10-15 the CLI profile and its business address were created on the exist
 
 ## What reporting means
 
-- **Group reports:** use the existing native report-message flow. The selected message/reason is shared with that group's moderators and owners under the native group-report permissions. It does not automatically reach XauXat support.
-- **Direct contact or message reports:** selecting a reason opens an explanation, then the official support contact. No report has been sent at that stage. The user connects using the normal profile/incognito choice, writes their report in the encrypted support conversation, and explicitly sends it. Another contact's identity, selected message, media, full history, keys, and device tokens are not automatically attached or copied.
+- **Group reports** use the native moderator conversation. Active members and observers of ordinary groups with reports enabled review the selected message, reason and a separate comment before sending. Moderators, admins and owners can see the reporting profile. Cancelling leaves the chat draft untouched. The report never goes to XauXat support automatically.
+- **Messages from moderators, admins or owners** open a warning and the manual support option. The iOS app rechecks the local member list before sending a native report. If the author was promoted, the comment stays out of both conversations. If the lookup fails, nothing is sent.
+- **Direct contact or message reports** open the support explanation without asking for a reason that would not be transferred. The user chooses whether to connect, writes the report in the encrypted support chat and explicitly sends it. The app does not attach another contact's identity, selected messages, media, history, keys or device tokens.
 - **Block:** remains available separately and takes effect locally without requiring a report.
 - **Replies and tracking:** appear in the same native conversation in Chats. There is no separate ticket secret to lose. Existing support conversations are opened using the native connection planner.
 
@@ -109,7 +110,8 @@ Before marking support complete:
 - A TestFlight build containing the final native support contact.
 - Two iPhones: open support through Settings and Help; connect using the chosen profile; send a request; receive a human reply; close/reopen and return to the same conversation.
 - A direct-contact/content Report action opens the explanation without automatically sending anything; Block still works independently.
-- A group report reaches moderators and does not reach support automatically.
+- A member and an observer can report a regular member. Verify the group draft survives cancellation and successful submission, including a draft with an attachment. Only the report comment appears alongside the selected quote and reason.
+- Reporting a moderator offers manual support. Promote a member while a report is open and verify that submitting it sends nothing. Confirm that the support chat contains no prefilled report or copied content.
 - Offline/Tor unavailable, recovery, existing-chat navigation, hidden/incognito profile choice and app restart behave like ordinary native chats.
 - An owner demonstrates operator access/response, and off-host recovery materials are handed over privately.
 
