@@ -2819,7 +2819,7 @@ private struct XauXatSettingsHome: View {
                 XauXatSectionTitle("APP", palette: palette)
                     .padding(.top, 26)
                 XauXatSettingsCard(palette: palette) {
-                    if canCreateIdentities || chatModel.users.count > 1 {
+                    if canCreateIdentities || visibleIdentityCount > 1 {
                         NavigationLink {
                             UserProfilesView(
                                 allowsProfileCreation: canCreateIdentities,
@@ -2928,8 +2928,12 @@ private struct XauXatSettingsHome: View {
         plusEntitlements.isAuthorized(for: .multipleIdentities)
     }
 
+    private var visibleIdentityCount: Int {
+        chatModel.users.filter { !$0.user.hidden }.count
+    }
+
     private var identitiesStatusLabel: String {
-        canCreateIdentities ? "\(chatModel.users.count)" : String(localized: "Existing")
+        canCreateIdentities ? "\(visibleIdentityCount)" : String(localized: "Existing")
     }
 }
 
@@ -3060,39 +3064,24 @@ private struct XauXatPrivacyView: View {
                         value: appLock ? (localAuthMode == .system ? String(localized: "System") : String(localized: "Passcode")) : String(localized: "Off")
                     )
                 }
-                if canManageHiddenConversations {
-                    Button {
-                        ConversationAccess.present(.manageHidden) {
-                            showHiddenConversations = true
-                        }
-                    } label: {
-                        XauXatSettingsRow(
-                            palette: palette,
-                            symbol: "archivebox",
-                            title: "Hidden conversations"
-                        )
+                Button {
+                    ConversationAccess.present(.manageHidden) {
+                        showHiddenConversations = true
                     }
-                    .background {
-                        NavigationLink(
-                            destination: XauXatHiddenChatsView(),
-                            isActive: $showHiddenConversations,
-                            label: { EmptyView() }
-                        )
-                        .hidden()
-                    }
-                } else {
-                    NavigationLink {
-                        XauXatPlusView()
-                            .navigationTitle("XauXat Plus")
-                            .navigationBarTitleDisplayMode(.inline)
-                    } label: {
-                        XauXatSettingsRow(
-                            palette: palette,
-                            symbol: "archivebox",
-                            title: "Hidden conversations",
-                            value: "Plus"
-                        )
-                    }
+                } label: {
+                    XauXatSettingsRow(
+                        palette: palette,
+                        symbol: "archivebox",
+                        title: "Hidden conversations"
+                    )
+                }
+                .background {
+                    NavigationLink(
+                        destination: XauXatHiddenChatsView(),
+                        isActive: $showHiddenConversations,
+                        label: { EmptyView() }
+                    )
+                    .hidden()
                 }
                 if plusEntitlements.isAuthorized(for: .hiddenChats) || hasArchivePIN {
                     Button {
@@ -3121,34 +3110,18 @@ private struct XauXatPrivacyView: View {
                         )
                     }
                 }
-                if canManageProtectedProfiles {
-                    NavigationLink {
-                        UserProfilesView(
-                            allowsProfileCreation: false,
-                            title: "Protected profiles"
-                        )
-                    } label: {
-                        XauXatSettingsRow(
-                            palette: palette,
-                            symbol: "person.crop.circle.badge.checkmark",
-                            title: "Protected profiles",
-                            showSeparator: false
-                        )
-                    }
-                } else {
-                    NavigationLink {
-                        XauXatPlusView()
-                            .navigationTitle("XauXat Plus")
-                            .navigationBarTitleDisplayMode(.inline)
-                    } label: {
-                        XauXatSettingsRow(
-                            palette: palette,
-                            symbol: "person.crop.circle.badge.checkmark",
-                            title: "Protected profiles",
-                            value: "Plus",
-                            showSeparator: false
-                        )
-                    }
+                NavigationLink {
+                    UserProfilesView(
+                        allowsProfileCreation: false,
+                        title: "Protected profiles"
+                    )
+                } label: {
+                    XauXatSettingsRow(
+                        palette: palette,
+                        symbol: "person.crop.circle.badge.checkmark",
+                        title: "Protected profiles",
+                        showSeparator: false
+                    )
                 }
             }
 
@@ -3169,17 +3142,9 @@ private struct XauXatPrivacyView: View {
         }
     }
 
-    private var canManageHiddenConversations: Bool {
-        plusEntitlements.isAuthorized(for: .hiddenChats) || !xauXatSettingsHiddenChatIDs().isEmpty
-    }
-
     private var hasArchivePIN: Bool {
         guard let userID = chatModel.currentUser?.userId else { return false }
         return (try? xauXatHiddenGroups(userID: userID)) != nil
-    }
-
-    private var canManageProtectedProfiles: Bool {
-        plusEntitlements.isAuthorized(for: .protectedProfiles)
     }
 }
 

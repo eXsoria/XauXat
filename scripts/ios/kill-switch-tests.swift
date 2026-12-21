@@ -296,6 +296,12 @@ final class ChatModel {
     var chatRunning: Bool? = true
     var currentUser: User? = User(name: "Main")
     var chatId: String? = "old-chat"
+    struct Chat {
+        var chatInfo: Self { self }
+        let isSharedVault: Bool
+    }
+    func getChat(_ id: String) -> Chat? { Chat(isSharedVault: id == "vault") }
+    func lockProtectedChats() { chatId = nil }
     var users: [User] = []
     var secondaryIM: ItemsModel?
     var chatDbStatus = DBStatus.ok
@@ -566,21 +572,60 @@ func testVaultPINs() throws {
     } catch {}
 }
 
-func testAppLockPreferenceDuringPlusRefresh() {
-    let active = XauXatPlusStatus.active(expiresAt: nil, willAutoRenew: true)
-    for pending in [XauXatPlusStatus.checking, .unavailable, .unverified] {
-        var eraseRequested = true
-        for status in [active, pending, active] {
-            if status.shouldEnforceFreeDefaults(includedInBuild: false) {
-                eraseRequested = false
-            }
-            let policy = XauXatPINFailurePolicy.appUnlock(eraseRequested: eraseRequested, eraseAllowed: status.hasAccess)
-            expect(policy == (status == active ? .destroy : .lock), "refresh preserves opt-in without granting access")
-        }
+enum XauXatPlusConfiguration {
+    static var includedInBuild = false
+}
+
+@MainActor
+func testPlusPrivacyTransitions() throws {
+    try newFixture()
+    let model = ChatModel.shared
+    let originalChat = model.chatId
+    defer {
+        model.chatId = originalChat
+        XauXatPlusConfiguration.includedInBuild = false
+        setXauXatStorageScope(.primary)
     }
-    for status in [XauXatPlusStatus.notPurchased, .expired(expiresAt: nil), .revoked(at: nil)] {
-        expect(status.shouldEnforceFreeDefaults(includedInBuild: false), "confirmed Free plan clears opt-in")
-        expect(!status.shouldEnforceFreeDefaults(includedInBuild: true), "included Plus preserves opt-in")
+    let archive = XauXatHiddenGroups(ids: ["#7"], pin: Data([1, 2]))
+    for scope in [XauXatStorageScope.primary, .decoy] {
+        setXauXatStorageScope(scope)
+        let suffix = scope == .primary ? "" : ".localProfile"
+        secrets["conversationLocks" + suffix] = #"["@1"]"#
+        secrets["hiddenChats" + suffix] = #"["@3"]"#
+        secrets["protectedProfiles" + suffix] = "[7]"
+        try xauXatReplaceHiddenGroups(userID: 7, scope: scope, previous: nil, with: archive)
+    }
+    let savedSecrets = secrets
+    let active = XauXatPlusStatus.active(expiresAt: nil, willAutoRenew: true)
+    for included in [false, true] {
+        XauXatPlusConfiguration.includedInBuild = included
+        for scope in [XauXatStorageScope.primary, .decoy] {
+            setXauXatStorageScope(scope)
+            let plan = PlusHarness()
+            for next in [active, .checking, .unavailable, .unverified, .expired(expiresAt: nil),
+                         .expired(expiresAt: nil), active, .revoked(at: nil), .notPurchased, active] {
+                let allowed = included || next == active
+                model.chatId = "vault"
+                plan.updateStatus(next)
+                expect(plan.status == next && plan.hasAccess == allowed, "access follows StoreKit and bundled Plus")
+                expect(model.chatId == (allowed ? "vault" : nil), "relock shared vault without deleting it")
+                model.chatId = "ordinary"
+                plan.updateStatus(next)
+                expect(model.chatId == "ordinary", "ordinary chat stays open")
+                expect(XauXatPINFailurePolicy.appUnlock(eraseRequested: true, eraseAllowed: plan.hasAccess)
+                       == (allowed ? .destroy : .lock), "inactive Plus never authorizes failed-attempt erasure")
+                expect(xauXatStorageScope() == scope && secrets == savedSecrets, "preserve storage, keys, PINs and policies")
+                expect(xauXatIsChatLocked("@1") && xauXatIsChatHidden("@3"), "existing chat protections still apply")
+                let savedArchive = try xauXatHiddenGroups(userID: 7)
+                expect(savedArchive == archive && xauXatIsChatHidden("#7"), "archive and PIN still apply")
+                expect(xauXatSettingsHiddenChatIDs() == ["@3"], "archive stays out of legacy settings")
+                expect(xauXatPickerExclusions() == ["@1", "@3", "#7"], "pickers still exclude protected chats")
+                expect(xauXatIsProfileProtected(7), "profile remains protected")
+                expect(read(database(.primary)) == "user:Main" && read(database(.decoy)) == "user:Decoy", "preserve both databases")
+                let name = scope == .primary ? "Main" : "Decoy"
+                expect(read(getAppFilesDirectory().appendingPathComponent("photo")) == "media:" + name, "preserve media")
+            }
+        }
     }
 }
 
@@ -591,7 +636,7 @@ func testAppLockPreferenceDuringPlusRefresh() {
         try testLinkedArchivePIN()
         try testGroupRotation()
         try testVaultPINs()
-        testAppLockPreferenceDuringPlusRefresh()
+        try testPlusPrivacyTransitions()
         for documents in [false, true] {
             try newFixture(documents: documents)
             let oldMain = database(.primary), oldDecoy = database(.decoy)

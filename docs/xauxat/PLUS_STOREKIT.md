@@ -24,7 +24,9 @@ The app reads the product ID from the `XAUXAT_PLUS_PRODUCT_ID` Xcode build setti
 
 ## Free-plan presentation
 
-Implemented Plus controls remain visible to Free users. They use a subdued `Plus` and lock treatment and open the XauXat Plus purchase screen instead of silently disappearing. When the entitlement becomes inactive, XauXat immediately restores Free defaults: conversation locks and hidden-chat state are cleared, protected profiles are made visible, Decoy storage is removed, and Decoy/Duress PIN configuration is cleared.
+Plus is required to create new paid protections. Users can still authenticate to manage existing locks, hidden conversations, protected profiles and configured Decoy or Duress PINs. The settings rows for hidden conversations and protected profiles remain available even when empty. Identity counts exclude hidden profiles.
+
+Expiry, revocation, missing purchases and verification failures leave both storage environments, PINs, local preferences, protected profiles and invite policies intact. When access is unavailable, an open shared vault locks and the optional failed-attempt erase policy falls back to locking. Restoring Plus requires no data migration. Explicit deletion, Duress PIN actions and independent invitation expiry still follow their own rules.
 
 ## Local purchase testing
 

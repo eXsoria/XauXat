@@ -480,8 +480,9 @@ struct GroupLinkView: View {
 
     @ViewBuilder
     private func oneTimeGroupInviteRows() -> some View {
-        if canUseOneTimeGroupInvites {
-            if !oneTimeInvites.contains(where: { $0.state == .active || $0.state == .processing }) {
+        // An existing access must remain revocable even after Plus ends.
+        if canUseOneTimeGroupInvites || !oneTimeInvites.isEmpty {
+            if canUseOneTimeGroupInvites && !oneTimeInvites.contains(where: { $0.state == .active || $0.state == .processing }) {
                 groupAccessExpiryPicker(lifetime: $oneTimeAccessLifetime, customExpiry: $customOneTimeAccessExpiry)
                 Toggle("Generate individual accesses", isOn: $createIndividualGroupAccesses)
                     .disabled((groupCapacity?.remaining ?? 0) < 2)
@@ -561,7 +562,7 @@ struct GroupLinkView: View {
                         Label("Retry group invitation", systemImage: "arrow.clockwise")
                     }
                 }
-            } else if !oneTimeInvites.contains(where: { $0.state == .processing }) {
+            } else if canUseOneTimeGroupInvites && !oneTimeInvites.contains(where: { $0.state == .processing }) {
                 Button {
                     createOneTimeGroupInvite()
                 } label: {
