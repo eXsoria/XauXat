@@ -404,17 +404,6 @@ enum XauXatPlusStatus: Equatable {
     case unverified
     case unavailable
 
-    // Lack of authorization during a refresh is not proof of a downgrade.
-    func shouldEnforceFreeDefaults(includedInBuild: Bool) -> Bool {
-        guard !includedInBuild else { return false }
-        switch self {
-        case .notPurchased, .expired, .revoked:
-            return true
-        case .checking, .unverified, .unavailable, .active:
-            return false
-        }
-    }
-
     var hasAccess: Bool {
         if case .active = self { true } else { false }
     }
@@ -431,7 +420,6 @@ final class XauXatPlusEntitlements: ObservableObject, XauXatPlusAuthorizing {
     @Published var presentedError: String?
 
     private var updatesTask: Task<Void, Never>?
-    private var enforceFreeDefaultsTask: Task<Void, Never>?
     private var started = false
 
     var productID: String { XauXatPlusConfiguration.productID }
@@ -590,88 +578,12 @@ final class XauXatPlusEntitlements: ObservableObject, XauXatPlusAuthorizing {
         return nil
     }
 
+    // StoreKit controls access to new Plus operations. A plan transition is
+    // never consent to delete data, remove a PIN or change profile visibility.
     private func updateStatus(_ nextStatus: XauXatPlusStatus) {
         status = nextStatus
         if !hasAccess, let id = ChatModel.shared.chatId, ChatModel.shared.getChat(id)?.chatInfo.isSharedVault == true {
             ChatModel.shared.lockProtectedChats()
         }
-#if !DEBUG
-        enforceFreeDefaultsTask?.cancel()
-        enforceFreeDefaultsTask = nil
-        guard nextStatus.shouldEnforceFreeDefaults(includedInBuild: hasIncludedAccess) else { return }
-        enforceFreeDefaultsTask = Task { [weak self] in
-            await self?.enforceFreeDefaults()
-        }
-#endif
-    }
-
-    private func enforceFreeDefaults() async {
-        guard !Task.isCancelled, status.shouldEnforceFreeDefaults(includedInBuild: hasIncludedAccess) else { return }
-
-        _ = xauXatRemoveConversationLocks(.primary)
-        _ = xauXatRemoveConversationLocks(.decoy)
-        _ = xauXatRemoveHiddenChats(.primary)
-        _ = xauXatRemoveHiddenChats(.decoy)
-        _ = kcSelfDestructPassword.remove()
-        UserDefaults.standard.removeObject(forKey: DEFAULT_LA_SELF_DESTRUCT)
-        UserDefaults.standard.removeObject(forKey: DEFAULT_LA_SELF_DESTRUCT_DISPLAY_NAME)
-        UserDefaults.standard.removeObject(forKey: DEFAULT_LA_DURESS_SCOPE)
-        UserDefaults.standard.removeObject(forKey: DEFAULT_LA_DESTROY_AFTER_FAILED_ATTEMPTS)
-
-        if xauXatStorageScope() == .primary {
-            deleteDecoyStorage()
-        }
-        _ = kcDecoyPassword.remove()
-        UserDefaults.standard.removeObject(forKey: DEFAULT_LA_DECOY_DISPLAY_NAME)
-
-        let chatModel = ChatModel.shared
-        chatModel.objectWillChange.send()
-        await NtfManager.shared.removeAllNotifications()
-
-        for _ in 0..<120 {
-            if chatModel.chatRunning == true { break }
-            guard !Task.isCancelled, !hasAccess else { return }
-            try? await Task.sleep(nanoseconds: 250_000_000)
-        }
-        guard chatModel.chatRunning == true, !Task.isCancelled, !hasAccess else { return }
-
-        // Protected group invites must not survive a Plus downgrade. Deleting
-        // the underlying SimpleX link invalidates every encrypted copy without
-        // removing the group or any existing member.
-        let policyScope = xauXatStorageScope()
-        for policy in xauXatGroupAccessPolicies() where policy.pendingOwner == nil {
-            guard !Task.isCancelled, !hasAccess else { return }
-            do {
-                guard xauXatStorageScope() == policyScope else { return }
-                try await apiDeleteGroupLink(policy.groupId)
-                _ = xauXatReplaceGroupAccessPolicy(policy, with: nil, scope: policyScope)
-            } catch {
-                logger.warning("Unable to revoke protected group invite for Free downgrade: \(error.localizedDescription)")
-            }
-        }
-        // Keep pending rotations and unconfirmed revocations hidden until recovery.
-
-        for invite in xauXatOneTimeGroupInvites() where invite.state == .active || invite.state == .failed {
-            guard !Task.isCancelled, !hasAccess else { return }
-            try? await apiDeleteChat(type: .contactConnection, id: invite.connectionId)
-            await MainActor.run { chatModel.removeChat(":\(invite.connectionId)") }
-        }
-        _ = xauXatRemoveOneTimeGroupInvites(.primary)
-        _ = xauXatRemoveOneTimeGroupInvites(.decoy)
-
-        for userInfo in chatModel.users where userInfo.user.hidden {
-            guard let password = xauXatProtectedProfilePassword(userInfo.user.userId) else { continue }
-            do {
-                let user = try await apiUnhideUser(userInfo.user.userId, viewPwd: password)
-                chatModel.updateUser(user)
-                _ = xauXatSetProtectedProfilePassword(user.userId, password: nil)
-            } catch {
-                logger.error("Unable to restore Free profile visibility: \(error.localizedDescription)")
-            }
-        }
-        _ = xauXatRemoveProtectedProfiles(.primary)
-        _ = xauXatRemoveProtectedProfiles(.decoy)
-        _ = xauXatRemoveProtectedProfilePasswords(.decoy)
-        NtfManager.shared.setNtfBadgeCount(chatModel.totalUnreadCountForAllUsers())
     }
 }

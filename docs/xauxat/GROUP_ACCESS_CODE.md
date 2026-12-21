@@ -16,7 +16,7 @@ Protected group access keeps the SimpleX group link encrypted inside a XauXat in
 - Protected private-group links keep XauXat reviewed admission enabled. Correctly unlocking the invite only creates the normal pending request; an admin still approves membership.
 - `Revoke link and code` deletes the underlying SimpleX group link. Previously shared encrypted envelopes may still be copied, but decrypt to a link that the SimpleX servers no longer accept.
 - Existing members remain connected after revocation.
-- When Plus access ends, XauXat revokes protected group links and removes their local access-code policies. It does not delete groups or members.
+- Plus expiry preserves existing links and access-code policies. The owner can still revoke existing invitations. Their own usage limits and expiry dates continue to apply.
 
 ## Compatibility
 

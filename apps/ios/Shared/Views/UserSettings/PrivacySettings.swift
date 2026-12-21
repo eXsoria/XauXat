@@ -615,7 +615,7 @@ struct SimplexLockView: View {
 
             if performLA && laMode == .passcode {
                 if xauXatStorageScope() == .primary {
-                    if plusEntitlements.isAuthorized(for: .decoyPIN) {
+                    if decoyEnabled || plusEntitlements.isAuthorized(for: .decoyPIN) {
                         XauXatSettingsSection {
                             TextField("Decoy profile display name", text: $decoyDisplayName)
                                 .disabled(hasDecoyDatabase())
@@ -662,7 +662,7 @@ struct SimplexLockView: View {
                 }
 
                 if xauXatStorageScope() == .primary {
-                    if plusEntitlements.isAuthorized(for: .duressPIN) {
+                    if currentSelfDestruct || plusEntitlements.isAuthorized(for: .duressPIN) {
                         XauXatSettingsSection {
                             Toggle(isOn: $selfDestruct) {
                                 HStack(spacing: 6) {
@@ -742,17 +742,6 @@ struct SimplexLockView: View {
             } else if prefPerformLA {
                 toggleSelfDestruct()
             }
-        }
-        .onChange(of: plusEntitlements.status) { status in
-            guard status.shouldEnforceFreeDefaults(includedInBuild: plusEntitlements.hasIncludedAccess) else { return }
-            decoyEnabled = false
-            decoyDisplayName = "Alex"
-            currentSelfDestruct = false
-            if selfDestruct {
-                performLASelfDestructReset = true
-                selfDestruct = false
-            }
-            destroyAfterFailedAttempts = false
         }
         .alert(item: $laAlert) { alertItem in
             switch alertItem {

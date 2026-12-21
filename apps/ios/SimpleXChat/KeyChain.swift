@@ -458,14 +458,12 @@ private func xauXatProtectedProfilePasswords() -> [String: String] {
     return passwords
 }
 
-public func xauXatProtectedProfilePassword(_ userID: Int64) -> String? {
-    xauXatProtectedProfilePasswords()[String(userID)]
-}
-
+// Only older builds cached a password to undo hiding on downgrade.
+// Clean up that legacy entry when the user explicitly unhides or deletes the profile.
 @discardableResult
-public func xauXatSetProtectedProfilePassword(_ userID: Int64, password: String?) -> Bool {
+public func xauXatRemoveProtectedProfilePassword(_ userID: Int64) -> Bool {
     var passwords = xauXatProtectedProfilePasswords()
-    passwords[String(userID)] = password
+    guard passwords.removeValue(forKey: String(userID)) != nil else { return true }
     guard !passwords.isEmpty else { return kcProtectedProfilePasswords.remove() }
     guard let data = try? JSONEncoder().encode(passwords),
           let value = String(data: data, encoding: .utf8) else { return false }

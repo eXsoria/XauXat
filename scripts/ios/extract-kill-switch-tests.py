@@ -25,6 +25,13 @@ def declaration(source, marker):
 parts = ["import Foundation\n"]
 app = (root / "apps/ios/Shared/SimpleXApp.swift").read_text()
 parts.append(declaration(app, "enum XauXatPlusStatus:"))
+entitlements = declaration(app, "final class XauXatPlusEntitlements:")
+parts.append("@MainActor final class PlusHarness {\n"
+             "var status: XauXatPlusStatus = .checking\n"
+             + declaration(entitlements, "var hasAccess: Bool") + "\n"
+             + declaration(entitlements, "private func updateStatus(").replace("private func", "func", 1) + "\n}")
+privacy = (root / "apps/ios/Shared/Views/UserSettings/PrivacySettings.swift").read_text()
+assert ".onChange(of: plusEntitlements.status)" not in privacy, "App Lock settings must not reset on billing changes"
 parts.append("@MainActor\n" + declaration(auth_utils, "func xauXatPrepareLocalStorageChange("))
 parts.append(declaration(auth_utils, "func xauXatClearDuressSettings("))
 parts.append("var chatControllerDatabasePath: String?\n"
@@ -33,6 +40,8 @@ parts.append(declaration(api, "public func chatReopenStore("))
 parts.append("final class NSEHarness {\n" + declaration(nse, "func startChat(_ thread:") + "\n}")
 parts.append(keychain[keychain.index("private let DATABASE_PASSWORD_ITEM"):
                       keychain.index("@discardableResult\npublic func xauXatRemoveHiddenChats(")])
+parts.append(keychain[keychain.index("private var kcProtectedProfiles:"):
+                      keychain.index("@discardableResult\npublic func xauXatSyncProtectedProfileIDs(")])
 parts.append(declaration(keychain, "public struct KeyChainItem"))
 parts.append(declaration(keychain, "private enum VaultStorageError"))
 parts.append(declaration(keychain, "public struct XauXatVaultStorage"))

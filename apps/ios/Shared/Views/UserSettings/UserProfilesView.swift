@@ -138,7 +138,7 @@ struct UserProfilesView: View {
         .autocorrectionDisabled(true)
         .textInputAutocapitalization(.never)
         .onAppear {
-            if showHiddenProfilesNotice && m.users.count > 1 {
+            if showHiddenProfilesNotice && visibleUsersCount > 1 {
                 alert = .hiddenProfilesNotice
             }
         }
@@ -356,7 +356,7 @@ struct UserProfilesView: View {
 
         func deleteUser() async throws {
             try await apiDeleteUser(user.userId, delSMPQueues, viewPwd: viewPwd)
-            _ = xauXatSetProtectedProfilePassword(user.userId, password: nil)
+            _ = xauXatRemoveProtectedProfilePassword(user.userId)
             removeWallpaperFilesFromTheme(user.uiThemes)
             await MainActor.run { withAnimation { m.removeUser(user) } }
         }
@@ -462,7 +462,7 @@ struct UserProfilesView: View {
             do {
                 let u = try await api()
                 if !u.hidden {
-                    _ = xauXatSetProtectedProfilePassword(u.userId, password: nil)
+                    _ = xauXatRemoveProtectedProfilePassword(u.userId)
                 }
                 await MainActor.run {
                     withAnimation { m.updateUser(u) }
