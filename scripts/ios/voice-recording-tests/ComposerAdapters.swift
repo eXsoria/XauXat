@@ -13,12 +13,12 @@ struct NativeTextEditor: View {
     @Binding var height: CGFloat
     @Binding var focused: Bool
     @Binding var lastUnfocusedDate: Date
-    @Binding var placeholder: String
+    @Binding var placeholder: String?
     @Binding var selectedRange: NSRange
     let onImagesAdded: ([UploadContent]) -> Void
     var blocksInput = false
     var body: some View {
-        Text(placeholder)
+        Text(placeholder ?? "")
             .foregroundColor(.secondary)
             .padding(.horizontal, 10)
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
