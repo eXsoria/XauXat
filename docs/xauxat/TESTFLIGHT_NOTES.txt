@@ -1,10 +1,9 @@
-XauXat 0.0.1 (368)
+XauXat 0.0.1 (369)
 
-- Keep typing while a direct photo send is pending. Reopening the conversation shows the pending status until the app receives a result.
-- If the connection stalls, the app checks the route over Tor without sending the photo a second time.
-- The Portuguese interface now uses "relay" and "relays" consistently.
+- Opening or returning to XauXat now waits for a verified Tor route and an active chat session. If the private connection fails, you can retry from the loading screen.
+- A direct text stays editable while the chat reconnects. If the wait expires, tap send again. Editing the message or leaving the conversation cancels the pending send.
 
 What to test
-- On cellular, send a Press-to-View photo with a caption. Leave the chat and reopen it while the send is pending. Start typing another message. Check that the new text survives and the recipient gets the photo once, with the selected viewing mode.
-- Repeat with a regular photo and a group of photos in a direct chat. Check that the caption and reply appear on the last photo.
-- If a send fails with the composer empty, check that the photo and caption return for manual retry. Check the conversation before resending.
+- Leave the app in the background for several minutes. Reopen it on Wi-Fi or mobile data and send a text as soon as chats appear. Confirm the recipient receives it once.
+- Reopen the app offline, then restore the connection. Check that chats open automatically or after tapping Retry.
+- If a text is waiting for a connection, leave the conversation and return. With draft saving enabled, confirm the text is still editable and was not sent in the background.
