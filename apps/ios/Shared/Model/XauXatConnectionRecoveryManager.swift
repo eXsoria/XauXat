@@ -119,6 +119,7 @@ final class XauXatConnectionRecoveryManager: ObservableObject {
         var relayTotals: (() -> RelayTotals?)? = nil
         var reconnect: (Scope) async throws -> Void
         var sessionState: () -> SessionState = { .running }
+        var routeIsCurrent: () -> Bool = { true }
         var resumeChat: (_ isCurrent: @escaping () -> Bool) async throws -> Void = { _ in }
         var refreshChatList: () -> Void = {}
         var now: () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
@@ -138,6 +139,9 @@ final class XauXatConnectionRecoveryManager: ObservableObject {
         }
     }
 
+    // Only gate entry. Routine network changes and probes must not obscure
+    // an open conversation, interrupt typing or dismiss settings.
+    @Published private(set) var openedChatSession = false
     @Published private(set) var state: State = .idle
     @Published private(set) var relayStatus: RelayStatus = .stable
     private let dependencies: Dependencies
@@ -220,6 +224,7 @@ final class XauXatConnectionRecoveryManager: ObservableObject {
             if reason != .manual, dependencies.sessionState() == .running,
                let restarted = recentGlobalRestart(context, epoch) {
                 if scope == .automatic { nextRelayCheck = restarted + cooldown }
+                if scope == .all { confirmChatSession() }
                 record(reason, "coalesced_recent_global")
                 // The sessions are kept, not trusted: a start behind the
                 // unlock screen could not schedule its own check.
@@ -501,6 +506,7 @@ final class XauXatConnectionRecoveryManager: ObservableObject {
                 }
             }
             state = .monitoring
+            confirmChatSession()
             record(reason, "command_accepted")
         } catch {
             if epoch == operationEpoch, dependencies.context() == context {
@@ -533,6 +539,7 @@ final class XauXatConnectionRecoveryManager: ObservableObject {
         let context = dependencies.context()
         guard let userId = context.userId else { return }
         sessionsStart = (epoch, userId, context.alternateStore, dependencies.now())
+        confirmChatSession()
         record(.foreground, "sessions_started")
         requestSubscriptionScan(reconnectStartedAt: sessionsStart?.time)
     }
@@ -860,6 +867,7 @@ final class XauXatConnectionRecoveryManager: ObservableObject {
     }
 
     func pause() {
+        openedChatSession = false
         record(.foreground, "paused")
         epoch += 1
         subscriptionScan = nil
@@ -878,7 +886,18 @@ final class XauXatConnectionRecoveryManager: ObservableObject {
         state = .idle
     }
 
-    func resume() { updateLoop() }
+    private func confirmChatSession() {
+        guard !openedChatSession else { return }
+        let context = dependencies.context()
+        guard context.active, context.online, context.userId != nil, !context.torRequiresRelaunch,
+              dependencies.routeIsCurrent(), dependencies.sessionState() == .running else { return }
+        openedChatSession = true
+    }
+
+    func resume() {
+        confirmChatSession()
+        updateLoop()
+    }
 
     /// Foreground must apply a changed endpoint before activating the core.
     /// Account for that native global reconnect when activation completes.

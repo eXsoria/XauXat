@@ -708,6 +708,7 @@ struct ComposeView: View {
     @AppStorage(GROUP_DEFAULT_PRIVACY_SANITIZE_LINKS, store: groupDefaults) private var privacySanitizeLinks = false
     @AppStorage(GROUP_DEFAULT_PRIVACY_LINK_PREVIEWS, store: groupDefaults) private var useLinkPreviews = true
     @AppStorage(GROUP_DEFAULT_PRIVACY_LINK_PREVIEWS_SHOW_ALERT, store: groupDefaults) private var linkPreviewsShowAlert = true
+    @State private var pendingTextSend: UUID?
     @State private var updatingCompose = false
     @State private var relayListExpanded = false
     @StateObject private var channelRelaysModel = ChannelRelaysModel.shared
@@ -722,10 +723,10 @@ struct ComposeView: View {
         VStack(spacing: 0) {
             Divider()
 
-            if let destination = photoDestination, chatModel.pendingPhotos.values.contains(destination) {
+            if pendingTextSend != nil || photoDestination.map({ chatModel.pendingPhotos.values.contains($0) }) == true {
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
-                    Text("Photo send pending").font(.caption)
+                    (pendingTextSend != nil ? Text("Connecting to Tor") : Text("Photo send pending")).font(.caption)
                     Spacer()
                 }
                 .foregroundColor(theme.colors.secondary)
@@ -910,6 +911,7 @@ struct ComposeView: View {
             composeState = draft
         }
         .onChange(of: composeState.message) { msg in
+            pendingTextSend = nil
             if updatingCompose {
                 updatingCompose = false
                 return
@@ -964,6 +966,7 @@ struct ComposeView: View {
             }
         }
         .onChange(of: composeState.contextItem) { contextItem in
+            pendingTextSend = nil
             if composeState.attachmentDisabled { closeExpressions() }
             if contextItem != .noContextItem {
                 codeLockCode = nil
@@ -1018,6 +1021,7 @@ struct ComposeView: View {
             }
         }
         .onChange(of: chatModel.currentUser?.userId) { _ in
+            pendingTextSend = nil
             closeExpressions()
         }
         .onChange(of: keyboardVisible) { visible in
@@ -1090,6 +1094,7 @@ struct ComposeView: View {
             }
         }
         .onDisappear {
+            pendingTextSend = nil
             voiceRecordingViewVisible = false
             if voiceInteraction.active && !voiceInteraction.ready && voiceInteraction.phase != .finishing {
                 cancelCurrentVoiceRecording()
@@ -1142,7 +1147,9 @@ struct ComposeView: View {
                 if composeState.voicePreview { clearState() }
             }
         }
+        .onChange(of: chatModel.chatId) { _ in pendingTextSend = nil }
         .onChange(of: scenePhase) { phase in
+            if phase != .active { pendingTextSend = nil }
             if phase == .background {
                 if voiceInteraction.active && !voiceInteraction.ready && voiceInteraction.phase != .finishing {
                     cancelCurrentVoiceRecording()
@@ -1509,7 +1516,7 @@ struct ComposeView: View {
                 sendToConnect: sendToConnect,
                 hideSendButton: chat.chatInfo.nextConnect && chat.chatInfo.contact?.nextSendGrpInv != true && composeState.whitespaceOnly,
                 voiceMessageAllowed: codeLockCode == nil && chat.chatInfo.featureEnabled(.voice),
-                disableSendButton: disableSendButton,
+                disableSendButton: disableSendButton || pendingTextSend != nil,
                 showEnableVoiceMessagesAlert: chat.chatInfo.showEnableVoiceMessagesAlert,
                 voiceInteraction: voiceInteraction,
                 voiceRecordingTime: voiceMessageRecordingTime ?? 0,
@@ -2267,7 +2274,62 @@ struct ComposeView: View {
         performSendMessage(ttl: ttl, sign: sign)
     }
 
+    // Keep an ordinary text draft editable until the foreground recovery has
+    // reopened the store. Only this tap, in this visible chat, may submit it.
+    @MainActor
+    private func waitForTextSession(ttl: Int?, sign: Bool) {
+        guard let destination = photoDestination, chatModel.chatId == chat.id,
+              !composeState.inProgress, !composeState.empty else { return }
+        let token = UUID()
+        let message = composeState.message
+        let context = composeState.contextItem
+        let budget: TimeInterval = 8
+        let deadline = ProcessInfo.processInfo.systemUptime + budget
+        pendingTextSend = token
+        Task { @MainActor in
+            @MainActor func stillCurrent() -> Bool {
+                pendingTextSend == token && chatModel.chatId == destination.chatId && photoDestination == destination
+                    && scenePhase == .active && xauXatAppIsForeground() && chat.chatInfo.sendMsgEnabled && codeLockCode == nil
+                    && composeState.message == message && composeState.contextItem == context
+                    && composeState.noPreview && composeState.retryableMessageDraft && !composeState.inProgress
+            }
+            // Stop waiting independently of the shared recovery. A delayed
+            // success must never submit after timeout, editing or navigation.
+            let timeout = Task { @MainActor in
+                do { try await Task.sleep(nanoseconds: UInt64(budget * 1_000_000_000)) } catch { return }
+                guard pendingTextSend == token else { return }
+                if stillCurrent() { showSendSessionError() }
+                pendingTextSend = nil
+            }
+            defer {
+                timeout.cancel()
+                if pendingTextSend == token { pendingTextSend = nil }
+            }
+            guard stillCurrent() else { return }
+            if xauXatRecoverySessionState() == .suspended {
+                do { try await XauXatConnectionRecoveryManager.shared.reconnect(.all, reason: .foreground) }
+                catch {
+                    if stillCurrent() { showSendSessionError(error) }
+                    return
+                }
+            }
+            guard stillCurrent() else { return }
+            guard ProcessInfo.processInfo.systemUptime < deadline, xauXatRecoverySessionState() == .running else {
+                showSendSessionError()
+                return
+            }
+            pendingTextSend = nil
+            _ = await sendMessageAsync(nil, live: false, ttl: ttl, sign: sign)
+        }
+    }
+
     private func performSendMessage(ttl: Int?, sign: Bool = false) {
+        guard pendingTextSend == nil else { return }
+        if chat.chatInfo.chatType == .direct, codeLockCode == nil, composeState.noPreview,
+           composeState.retryableMessageDraft, xauXatRecoverySessionState() != .running {
+            waitForTextSession(ttl: ttl, sign: sign)
+            return
+        }
         // Hand off the snapshot synchronously. A late result must never clear
         // whatever the user is composing now, even after reopening the chat.
         if codeLockCode == nil, chat.chatInfo.chatType == .direct, let media = composeState.newPhotos {

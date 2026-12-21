@@ -208,6 +208,7 @@ extension XauXatConnectionRecoveryManager {
             }
         },
         sessionState: { xauXatRecoverySessionState() },
+        routeIsCurrent: { EmbeddedTorManager.shared.hasCurrentRoute },
         resumeChat: { isCurrent in
             await withCheckedContinuation { continuation in
                 startChatAndActivate(ifAllowed: {
@@ -1133,15 +1134,39 @@ func apiSendMessages(type: ChatType, id: Int64, scope: GroupChatScope?, sendAsGr
     return items
 }
 
+@MainActor
+func showSendSessionError(_ error: Error? = nil) {
+    if let error, let message = EmbeddedTorManager.shared.torFailureMessage(for: error)
+        ?? (error as? XauXatConnectionRecoveryManager.RecoveryError)?.errorDescription {
+        AlertManager.shared.showAlert(Alert(title: Text("Error sending message"), message: Text(verbatim: message)))
+    } else {
+        AlertManager.shared.showAlertMsg(title: "Error sending message", message: "Chat is still opening. Retry when initialization finishes.")
+    }
+}
+
+// The session can suspend after a tap or during media preparation. Check
+// again before registering delivery or calling the native send command.
+@MainActor
+private func beginDirectSend() -> UUID? {
+    guard xauXatRecoverySessionState() == .running else {
+        showSendSessionError()
+        return nil
+    }
+    let token = OutboundDeliveryManager.shared.beginSend()
+    let network = ChatModel.shared.networkInfo.networkType
+    let multiplier: TimeInterval = network == .cellular || network == .none ? 1.5 : 1
+    let timeout = TimeInterval(getNetCfg().tcpTimeout.interactiveTimeout) / 1_000_000 * multiplier
+    XauXatConnectionRecoveryManager.shared.directSendStarted(token, timeout: timeout)
+    return token
+}
+
 private func processSendMessageCmd(toChatType: ChatType, cmd: ChatCommand, watchDirectSend: Bool = false) async -> [ChatItem]? {
-    let deliveryToken = OutboundDeliveryManager.shared.beginSend()
+    let deliveryToken: UUID
     if watchDirectSend {
-        await MainActor.run {
-            let network = ChatModel.shared.networkInfo.networkType
-            let multiplier: TimeInterval = network == .cellular || network == .none ? 1.5 : 1
-            let timeout = TimeInterval(getNetCfg().tcpTimeout.interactiveTimeout) / 1_000_000 * multiplier
-            XauXatConnectionRecoveryManager.shared.directSendStarted(deliveryToken, timeout: timeout)
-        }
+        guard let token = await beginDirectSend() else { return nil }
+        deliveryToken = token
+    } else {
+        deliveryToken = OutboundDeliveryManager.shared.beginSend()
     }
     let r: APIResult<ChatResponse1> = await chatApiSendCmd(cmd, bgTask: false)
     if case let .result(.newChatItems(_, aChatItems)) = r {

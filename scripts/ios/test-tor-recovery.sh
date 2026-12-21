@@ -25,6 +25,7 @@ swiftc -swift-version 5 -parse-as-library \
   "$temp/SubscriptionEvents.swift" "$tests/RecoveryTests.swift" -o "$temp/coordinated-recovery-tests"
 "$temp/coordinated-recovery-tests"
 python3 "$root/scripts/ios/test-compose-photo-send.py"
+python3 "$root/scripts/ios/test-compose-text-resume.py"
 
 # Exercise the actual path adapter with a controlled Network module, including
 # duplicate snapshots while its shared Tor verification is still in flight.

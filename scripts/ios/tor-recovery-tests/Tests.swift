@@ -100,6 +100,7 @@ import Tor
         try await missingStatusReplyDiscardsTheChannel()
         try await rejectedStatusReplyIsNotATimeout()
         try await refusedControlConnectionsDoNotPoisonRetry()
+        try await refusedControlAfterResumeFailsPromptly()
         try await refreshRebuildsNetworkingAndKeepsStartupWaiters()
         try await concurrentRefreshesShareOneRepair()
         try await refreshCannotRestartAnUncontrollableRuntime()
@@ -782,6 +783,27 @@ import Tor
         _ = try await manager.ensureReady()
         require(TorTestState.threadStarts == 1 && publishedTorPort == 19050,
                 "Temporary local connection refusal must not poison the next retry or spawn C-Tor again")
+    }
+
+    static func refusedControlAfterResumeFailsPromptly() async throws {
+        reset()
+        let probe = ScriptedProbe(), manager = controlManager(probe)
+        _ = try await manager.ensureReady()
+        require(manager.hasCurrentRoute, "Successful initial verification can admit the foreground session")
+        manager.invalidateReadiness()
+        require(!manager.hasCurrentRoute && manager.hasVerifiedStartupRoute,
+                "Suspension invalidates entry even with a published SOCKS port and a previous verification")
+        TorTestState.lastController?.isConnected = false
+        TorTestState.refuseConnections = true
+        do { _ = try await manager.ensureReady(); fatalError("Refused warm socket must fail") } catch { }
+        require(TorTestState.controllers == 21 && TorTestState.closedControllers == 21,
+                "The old channel and all 20 warm attempts must be closed without a full startup wait")
+        require(manager.diagnosticText.contains("last_failure=control_socket_refused") && publishedTorPort == nil && probe.calls == 1,
+                "A refused control socket must not reuse or probe a stale SOCKS port")
+        TorTestState.refuseConnections = false
+        _ = try await manager.ensureReady()
+        require(manager.hasCurrentRoute && TorTestState.threadStarts == 1 && probe.calls == 2 && publishedTorPort == 19050,
+                "Retry must authenticate and verify the original runtime again")
     }
 
     static func completedBootstrapStartsRelayCheck() async throws {

@@ -25,6 +25,7 @@ struct ContentView: View {
     @EnvironmentObject var chatModel: ChatModel
     @ObservedObject var alertManager = AlertManager.shared
     @ObservedObject var callController = CallController.shared
+    @ObservedObject private var recovery = XauXatConnectionRecoveryManager.shared
     // Spec: spec/client/navigation.md#AppSheetState
     @ObservedObject var appSheetState = AppSheetState.shared
     @ObservedObject private var tor = EmbeddedTorManager.shared
@@ -60,6 +61,11 @@ struct ContentView: View {
         chatModel.contentViewAccessAuthenticated || contentAccessAuthenticationExtended
     }
 
+    private var waitingForChatSession: Bool {
+        chatModel.onboardingStage == .onboardingComplete && chatModel.currentUser != nil
+            && !recovery.openedChatSession
+    }
+
     private var showsInitializationView: Bool {
         guard AppChatState.shared.value != .stopped, waitingForOrPassedAuth else { return false }
         if chatModel.chatDbStatus == nil { return true }
@@ -78,7 +84,7 @@ struct ContentView: View {
             // This local setup screen can be shown while finishOnboarding waits for verified Tor.
             return false
         }
-        return !tor.hasVerifiedStartupRoute
+        return !tor.hasVerifiedStartupRoute || waitingForChatSession
     }
 
     private var contentAuthenticationReady: Bool {
@@ -140,6 +146,9 @@ struct ContentView: View {
                 .onAppear { hasPresentedBaseScreen = true }
             }
 
+            // Cover the mounted conversation, leaving calls and unlock above it.
+            if isInitializing { initializationView() }
+
             if showCallArea, let call = chatModel.activeCall {
                 VStack {
                     activeCallInteractiveArea(call)
@@ -174,8 +183,6 @@ struct ContentView: View {
                     showSetPasscode = false
                     alertManager.showAlert(laPasscodeNotSetAlert())
                 }
-            } else if isInitializing {
-                initializationView()
             }
         }
         .background {
@@ -314,7 +321,7 @@ struct ContentView: View {
     }
 
     private func initializationView() -> some View {
-        XauXatOpeningView(refreshConnection: refreshConnection)
+        XauXatOpeningView(waitingForChatSession: waitingForChatSession, refreshConnection: refreshConnection)
     }
 
     private func mainView() -> some View {
@@ -482,7 +489,6 @@ struct ContentView: View {
                 case .success:
                     waitingForOrPassedAuth = true
                     chatModel.contentViewAccessAuthenticated = true
-                    recoverXauXatSessionAfterAuthentication()
                     canConnectViewCall = true
                     lastSuccessfulUnlock = ProcessInfo.processInfo.systemUptime
                     if xauXatRequiresUnlockBeforeInitialization() && !chatModel.chatInitialized {
@@ -491,6 +497,8 @@ struct ContentView: View {
                         // primary-store startup after successful verification.
                         initChatAndMigrate()
                     }
+                    // Deferred startup may only now have a profile to resume.
+                    recoverXauXatSessionAfterAuthentication()
                 case .failed:
                     // System Face ID has no LocalAuthView.onDisappear event.
                     // Restore the retry button on cancellation/failure too.
@@ -664,6 +672,7 @@ struct XauXatOpeningView: View {
     @ObservedObject private var tor = EmbeddedTorManager.shared
     @ObservedObject private var chatModel = ChatModel.shared
     var showsProgress = true
+    var waitingForChatSession = false
     var refreshConnection: (@MainActor () async throws -> Void)? = nil
 
     @State private var offersConnectionRefresh = false
@@ -674,7 +683,16 @@ struct XauXatOpeningView: View {
 
     private var canRefreshConnection: Bool {
         showsProgress && refreshConnection != nil && scenePhase == .active
-            && chatModel.networkInfo.online && !isXauXatTorReady()
+            && chatModel.networkInfo.online && (!isXauXatTorReady() || waitingForChatSession)
+    }
+
+    private var refreshTitle: LocalizedStringKey {
+        waitingForChatSession && isXauXatTorReady() ? "Retry" : "Refresh Tor connection"
+    }
+
+    private var connectionFailed: Bool {
+        if case .failed = tor.state { return true }
+        return false
     }
 
     private var connectionStatus: LocalizedStringKey {
@@ -789,7 +807,7 @@ struct XauXatOpeningView: View {
                         .scaleEffect(0.72)
                         .frame(width: 20, height: 20)
 
-                    Text(loadingMessageIndex == 0 || !chatModel.networkInfo.online ? connectionStatus : loadingMessages[loadingMessageIndex])
+                    Text(loadingMessageIndex == 0 || !chatModel.networkInfo.online || connectionFailed ? connectionStatus : loadingMessages[loadingMessageIndex])
                         .font(.system(size: 11.5, weight: .regular))
                         .foregroundStyle(loadingGray)
                         .multilineTextAlignment(.center)
@@ -808,13 +826,15 @@ struct XauXatOpeningView: View {
                 .accessibilityHidden(!showsProgress)
             }
 
-            if offersConnectionRefresh && canRefreshConnection {
+            if (offersConnectionRefresh || connectionFailed) && canRefreshConnection {
                 VStack(spacing: 8) {
-                    Text("Taking too long?")
-                        .font(.footnote)
-                        .foregroundStyle(loadingGray)
+                    if !connectionFailed {
+                        Text("Taking too long?")
+                            .font(.footnote)
+                            .foregroundStyle(loadingGray)
+                    }
                     Button(action: refreshTorConnection) {
-                        Text(refreshInProgress ? "Refreshing…" : "Refresh Tor connection")
+                        Text(refreshInProgress ? "Refreshing…" : refreshTitle)
                             .font(.footnote.weight(.medium))
                             .padding(.horizontal, 16)
                             .padding(.vertical, 12)

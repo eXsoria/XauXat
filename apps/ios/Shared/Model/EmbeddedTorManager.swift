@@ -177,6 +177,13 @@ final class EmbeddedTorManager: ObservableObject {
     }
     private var listenerGeneration = UUID()
     private var lastVerifiedListener: VerifiedListener?
+    // A previous launch check survives suspension for bootstrap bookkeeping.
+    // Entering chats needs a successful probe since the last invalidation.
+    var hasCurrentRoute: Bool {
+        guard case .ready = state, verifiedAt != nil, thread?.isFinished == false else { return false }
+        return isXauXatManagedTorConfig(getNetCfg())
+    }
+
     private var verifiedAt: TimeInterval?
     private var routeRevision = 0
     private var attemptRevision = 0
@@ -696,6 +703,10 @@ final class EmbeddedTorManager: ObservableObject {
             // so wait for a complete loopback endpoint and authentication cookie.
             var waitingFor: EmbeddedTorError = .controlTimeout
             var waitStage: DiagnosticStage?
+            // After a successful authentication the listener already existed.
+            // Give a transient refusal a short grace period, then let foreground
+            // recovery back off instead of polling a dead socket for 20s.
+            var warmRefusals = 0
             for _ in 0..<200 {
                 guard attempt == id else { return }
                 guard !thread.isFinished else { throw EmbeddedTorError.processStopped }
@@ -716,6 +727,10 @@ final class EmbeddedTorManager: ObservableObject {
                         default: waitingFor = .controlSocketTimeout
                         }
                         control.xauxatCloseControlSocket()
+                        if hasAuthenticatedRuntime && waitingFor == .controlSocketRefused {
+                            warmRefusals += 1
+                            if warmRefusals >= 20 { throw waitingFor }
+                        }
                     } else {
                         waitingFor = .controlCookieTimeout
                         if waitStage != .controlCookieWait { record(.controlCookieWait); waitStage = .controlCookieWait }
