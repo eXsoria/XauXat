@@ -2,8 +2,11 @@ XauXat 0.0.1 (369)
 
 - Opening or returning to XauXat now waits for a verified Tor route and an active chat session. If the private connection fails, you can retry from the loading screen.
 - A direct text stays editable while the chat reconnects. If the wait expires, tap send again. Editing the message or leaving the conversation cancels the pending send.
+- Group reports use a separate comment field. Reports about moderators go to a manual support option.
+- Losing Plus access preserves existing data, hidden profiles and chat protections.
 
 What to test
 - Leave the app in the background for several minutes. Reopen it on Wi-Fi or mobile data and send a text as soon as chats appear. Confirm the recipient receives it once.
 - Reopen the app offline, then restore the connection. Check that chats open automatically or after tapping Retry.
 - If a text is waiting for a connection, leave the conversation and return. With draft saving enabled, confirm the text is still editable and was not sent in the background.
+- Start a chat draft, open a report and cancel it. Confirm the original draft is unchanged.
