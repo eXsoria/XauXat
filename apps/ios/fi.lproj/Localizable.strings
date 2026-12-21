@@ -4882,3 +4882,5 @@ server test failure */
 "This shared vault is no longer available." = "Tämä jaettu holvi ei ole enää käytettävissä.";
 "Network operator" = "Verkko-operaattori";
 "Photo send pending" = "Kuva odottaa lähetystä";
+"Group moderators, admins and owners will see your group profile, the selected message, the reason and your comment." = "Ryhmän moderaattorit, ylläpitäjät ja omistajat näkevät ryhmäprofiilisi, valitun viestin, syyn ja kommenttisi.";
+"The author may see reports sent to group moderators. You can contact XauXat support separately." = "Viestin kirjoittaja saattaa nähdä ryhmän moderaattoreille lähetetyt ilmoitukset. Voit ottaa erikseen yhteyttä XauXatin tukeen.";

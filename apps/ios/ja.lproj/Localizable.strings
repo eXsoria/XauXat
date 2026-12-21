@@ -5398,3 +5398,5 @@ server test failure */
 "%lld of %lld member spots used" = "メンバー数：%lld / %lld";
 "This shared vault is no longer available." = "この共有保管庫は利用できなくなりました。";
 "Photo send pending" = "写真の送信待ち";
+"Group moderators, admins and owners will see your group profile, the selected message, the reason and your comment." = "グループのモデレーター、管理者、オーナーには、グループ内のあなたのプロフィール、選択したメッセージ、理由、コメントが表示されます。";
+"The author may see reports sent to group moderators. You can contact XauXat support separately." = "投稿者がグループのモデレーター宛ての通報を閲覧できる場合があります。XauXat サポートに個別に連絡できます。";

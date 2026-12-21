@@ -5974,3 +5974,5 @@ server test failure */
 "%lld of %lld member spots used" = "Заети места: %lld от %lld";
 "This shared vault is no longer available." = "Този споделен сейф вече не е наличен.";
 "Photo send pending" = "Снимката чака изпращане";
+"Group moderators, admins and owners will see your group profile, the selected message, the reason and your comment." = "Модераторите, администраторите и собствениците на групата ще видят профила ти в групата, избраното съобщение, причината и коментара ти.";
+"The author may see reports sent to group moderators. You can contact XauXat support separately." = "Авторът може да види сигналите, изпратени до модераторите на групата. Можеш да се свържеш отделно с поддръжката на XauXat.";

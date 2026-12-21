@@ -4786,3 +4786,5 @@ server test failure */
 "This shared vault is no longer available." = "คลังที่แชร์นี้ไม่พร้อมใช้งานอีกต่อไป";
 "Network operator" = "ผู้ให้บริการเครือข่าย";
 "Photo send pending" = "รูปภาพกำลังรอส่ง";
+"Group moderators, admins and owners will see your group profile, the selected message, the reason and your comment." = "ผู้ดูแล ผู้ดูแลระบบ และเจ้าของกลุ่มจะเห็นโปรไฟล์ของคุณในกลุ่ม ข้อความที่เลือก เหตุผล และความคิดเห็นของคุณ";
+"The author may see reports sent to group moderators. You can contact XauXat support separately." = "ผู้เขียนอาจเห็นรายงานที่ส่งถึงผู้ดูแลกลุ่ม คุณสามารถติดต่อฝ่ายสนับสนุนของ XauXat แยกต่างหากได้";

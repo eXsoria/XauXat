@@ -78,7 +78,7 @@ struct SendMessageView: View {
                         height: $teHeight,
                         focused: $keyboardVisible,
                         lastUnfocusedDate: $keyboardHiddenDate,
-                        placeholder: Binding(get: { placeholder ?? composeState.placeholder }, set: { _ in }),
+                        placeholder: .constant(placeholder),
                         selectedRange: $selectedRange,
                         onImagesAdded: onMediaAdded,
                         blocksInput: showingVoice || composeState.progressByTimeout
@@ -135,8 +135,6 @@ struct SendMessageView: View {
             EmptyView()
         } else if let connect = sendToConnect {
             sendToConnectButton(connect)
-        } else if case .reportedItem = composeState.contextItem {
-            sendMessageButton()
         } else if showVoiceMessageButton
             && composeState.message.isEmpty
             && !composeState.editing

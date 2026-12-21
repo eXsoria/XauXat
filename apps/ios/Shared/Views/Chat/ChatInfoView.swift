@@ -451,7 +451,7 @@ struct ChatInfoView: View {
             }
         }
         .actionSheet(item: $actionSheet) { $0.actionSheet }
-        .sheet(item: $safetyReport) { report in
+        .appSheet(item: $safetyReport) { report in
             NavigationView { XauXatSupportComposeView(report: report) }.navigationViewStyle(.stack)
         }
         .sheet(item: $sheet) {
@@ -661,20 +661,7 @@ struct ChatInfoView: View {
 
     private func reportContactButton() -> some View {
         Button(role: .destructive) {
-            var buttons = ReportReason.supportedReasons.map { reason in
-                ActionSheet.Button.default(Text(reason.text)) {
-                    safetyReport = xauXatContactSafetyReport(reason: reason)
-                }
-            }
-            buttons.append(.cancel())
-            actionSheet = SomeActionSheet(
-                actionSheet: ActionSheet(
-                    title: Text("Report contact"),
-                    message: Text("Choose a reason. Blocking is a separate action."),
-                    buttons: buttons
-                ),
-                id: "reportContact"
-            )
+            safetyReport = .contact
         } label: {
             Label("Report contact", systemImage: "flag")
                 .foregroundColor(.red)

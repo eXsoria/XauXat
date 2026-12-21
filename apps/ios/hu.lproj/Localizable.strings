@@ -7879,3 +7879,5 @@ alert title */
 "%lld of %lld member spots used" = "Foglalt helyek: %lld/%lld";
 "This shared vault is no longer available." = "Ez a megosztott széf már nem érhető el.";
 "Photo send pending" = "A fénykép küldésre vár";
+"Group moderators, admins and owners will see your group profile, the selected message, the reason and your comment." = "A csoport moderátorai, adminisztrátorai és tulajdonosai látni fogják a csoportprofilodat, a kiválasztott üzenetet, az indokot és a megjegyzésedet.";
+"The author may see reports sent to group moderators. You can contact XauXat support separately." = "A szerző láthatja a csoport moderátorainak küldött bejelentéseket. Külön is felveheted a kapcsolatot a XauXat ügyfélszolgálatával.";

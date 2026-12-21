@@ -7149,3 +7149,5 @@ alert title */
 "%lld of %lld member spots used" = "Зайнято місць: %lld із %lld";
 "This shared vault is no longer available." = "Цей спільний сейф більше недоступний.";
 "Photo send pending" = "Фото очікує на надсилання";
+"Group moderators, admins and owners will see your group profile, the selected message, the reason and your comment." = "Модератори, адміністратори й власники групи побачать ваш профіль у групі, вибране повідомлення, причину та ваш коментар.";
+"The author may see reports sent to group moderators. You can contact XauXat support separately." = "Автор може бачити скарги, надіслані модераторам групи. Ви можете окремо звернутися до служби підтримки XauXat.";

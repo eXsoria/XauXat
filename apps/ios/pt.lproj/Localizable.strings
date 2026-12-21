@@ -298,7 +298,7 @@
 "All messages will be deleted - this cannot be undone!" = "Todas as mensagens serão deletadas - isso não poderá ser desfeito!";
 "All new messages from %@ will be hidden!" = "Todas as novas mensagens de %@ serão ocultadas!";
 "All profiles" = "Todos os perfis";
-"All reports will be archived for you." = "Todas denúncias serão arquivadas para você.";
+"All reports will be archived for you." = "Vais arquivar todas as denúncias só para ti.";
 "All servers" = "Todos servidores";
 "All your contacts will remain connected." = "Todos os seus contactos permanecerão conectados.";
 "All your contacts will remain connected. Profile update will be sent to your contacts." = "Todos os seus contactos permanecerão conectados. A atualização do perfil será enviada aos seus contactos.";
@@ -330,7 +330,7 @@
 "Always use private routing." = "Sempre use uma rota privata.";
 "Always use relay" = "Utilizar sempre o servidor de relay";
 "An empty chat profile with the provided name is created, and the app opens as usual." = "Um perfil vazio é criado com o nome fornecido, e a aplicação abre como de costume.";
-"Another reason" = "Outra razão";
+"Another reason" = "Outro motivo";
 "Answer call" = "Atender chamada";
 "App build: %@" = "Compilação da aplicação: %@";
 "App data migration" = "Migração de dados da aplicação";
@@ -342,7 +342,7 @@
 "App version" = "Versão da aplicação";
 "Apply to" = "Aplicar para";
 "Archive" = "Arquivar";
-"Archive all reports?" = "Arquivar todas denúncias?";
+"Archive all reports?" = "Arquivar todas as denúncias?";
 "Archive and upload" = "Arquivar e enviar";
 "Archive contacts to chat later." = "Arquivar contactos para conversar depois.";
 "Archive report" = "Arquivar denúncia";
@@ -573,7 +573,7 @@
 "Delete pending connection?" = "Eliminar ligação pendente?";
 "Delete profile" = "Eliminar perfil";
 "Delete queue" = "Eliminar fila";
-"Delete report" = "Deletar denúncia";
+"Delete report" = "Apagar denúncia";
 "Delete up to 20 messages at once." = "Apague até 20 mensagens por vez.";
 "Delete user profile?" = "Apagar o perfil de utilizador?";
 "Delete without notification" = "Eliminar sem notificação";
@@ -680,7 +680,7 @@
 "Error creating member contact" = "Erro ao criar contacto de membro";
 "Error creating message" = "Erro ao criar mensagem";
 "Error creating profile!" = "Erro ao criar perfil!";
-"Error creating report" = "Erro ao criar denúncia";
+"Error creating report" = "Erro ao criar a denúncia";
 "Error deleting chat database" = "Erro ao eliminar a base de dados de conversa";
 "Error deleting chat!" = "Erro ao apagar chat!";
 "Error deleting connection" = "Erro excluindo ligação";
@@ -1120,7 +1120,7 @@
 "Report content: only group moderators will see it." = "Denunciar conteúdo: somente os moderadores do grupo poderão ver.";
 "Report member profile: only group moderators will see it." = "Denunciar perfil de membro: somente moderadores do grupo poderão ver.";
 "Report other: only group moderators will see it." = "Denunciar outro: somente os moderadores do grupo poderão ver.";
-"Report reason?" = "Qual é a razão da denúncia?";
+"Report reason?" = "Qual é o motivo da denúncia?";
 "Report spam: only group moderators will see it." = "Denunciar spam: somente os moderadores do grupo poderão ver.";
 "Report violation: only group moderators will see it." = "Denunciar violação: somente os moderadores do grupo poderão ver.";
 "Report: %@" = "Denúncia: %@";
@@ -2249,10 +2249,10 @@
 "Remove relay" = "Remover o relay";
 "Remove relay?" = "Remover o relay?";
 "Remove subscriber?" = "Remover assinante?";
-"Report contact" = "Relatório de contacto";
+"Report contact" = "Denunciar contacto";
 "Report message" = "Denunciar mensagem";
 "Report selected content" = "Denunciar conteúdo selecionado";
-"Report sent to moderators" = "Relatório enviado aos moderadores";
+"Report sent to moderators" = "Denúncia enviada aos moderadores";
 "Require access code · Plus" = "Exigir código de acesso · Mais";
 "Reset local pack" = "Redefinir pacote local";
 "Resolver error: %@" = "Erro de resolução: %@";
@@ -2293,8 +2293,8 @@
 "Send contact request?" = "Enviar pedido de contacto?";
 "Send notifications" = "Enviar notificações por email";
 "Send recording" = "Enviar a gravação";
-"Send report" = "Enviar o relatório";
-"Send report to moderators?" = "Enviar relatório para moderadores?";
+"Send report" = "Enviar denúncia";
+"Send report to moderators?" = "Enviar denúncia aos moderadores?";
 "Send the code separately from the invite link." = "Envie o código separadamente do link de convite.";
 "Send voice message without Voice Mask?" = "Enviar mensagem de voz sem máscara de voz?";
 "Send without Voice Mask" = "Enviar sem máscara de voz";
@@ -2348,7 +2348,7 @@
 "Stop XauXat" = "Parar o XauXat";
 "Stop playback" = "Parar a reprodução";
 "Storage" = "Armazenamento";
-"Subscriber reports" = "Relatórios do assinante";
+"Subscriber reports" = "Denúncias de subscritores";
 "Subscriber will be removed from channel - this cannot be undone!" = "Assinante será removido do canal - isso não pode ser desfeito!";
 "TCP_KEEPCNT" = "TCP_KEEPCNT";
 "TCP_KEEPIDLE" = "TCP_KEEPIDLE";
@@ -2545,7 +2545,7 @@
 "You can share a link or a QR code - anybody will be able to join the channel." = "Você pode compartilhar um link ou um código QR - qualquer pessoa poderá ingressar no canal.";
 "You can share the QR image privately or show it in a video call. To read a saved image, choose it from the photo library on the QR scanner screen." = "Você pode compartilhar a imagem QR de forma privada ou mostrá-la em uma chamada de vídeo. Para ler uma imagem salva, escolha-a da biblioteca de fotos na tela do scanner QR.";
 "You can view the invitation QR code again in connection details." = "Você pode visualizar o código QR do convite novamente nos detalhes da conexão.";
-"You can view your reports in Chat with admins." = "Você pode ver seus relatórios em Chat com administradores.";
+"You can view your reports in Chat with admins." = "Podes consultar as tuas denúncias em «Conversa com administradores».";
 "You commit to:\n- Only legal content in public groups\n- Respect other users - no spam" = "Você se compromete a:\n- Apenas conteúdo legal em grupos públicos\n- Respeite outros usuários - não spam";
 "You have already requested connection!\nRepeat connection request?" = "Você já solicitou a conexão!\nRepita a solicitação de conexão?";
 "You should receive notifications." = "Você deve receber notificações.";
@@ -2915,3 +2915,5 @@
 "%lld of %lld member spots used" = "%lld de %lld lugares ocupados";
 "This shared vault is no longer available." = "Este cofre partilhado já não está disponível.";
 "Photo send pending" = "Envio de foto pendente";
+"Group moderators, admins and owners will see your group profile, the selected message, the reason and your comment." = "Os moderadores, administradores e proprietários do grupo vão ver o teu perfil no grupo, a mensagem selecionada, o motivo e o teu comentário.";
+"The author may see reports sent to group moderators. You can contact XauXat support separately." = "Quem escreveu esta mensagem pode ver as denúncias enviadas à moderação do grupo. Podes contactar o apoio do XauXat em privado.";

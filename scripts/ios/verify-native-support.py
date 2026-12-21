@@ -22,8 +22,8 @@ for forbidden in ("URLSession", "URLRequest", "api/v1/tickets", "UIApplication.s
     assert forbidden not in client, f"Support must use native chat: {forbidden}"
 # No transcript or recipient identity from the reported chat crosses this boundary.
 share = (root / "apps/ios/Shared/Views/Helpers/ShareSheet.swift").read_text()
-boundary = share[share.index("struct XauXatSafetyReport:"):share.index("func getTopViewController()")]
-for forbidden in ("selectedText", "contactName", "ChatItem", "XauXatSupportRequest"):
+boundary = share[share.index("enum XauXatSafetyReport:"):share.index("func getTopViewController()")]
+for forbidden in ("selectedText", "contactName", "ChatItem", "XauXatSupportRequest", "ReportReason", "let reason"):
     assert forbidden not in boundary
 unit = (root / "services/support-chat/xauxat-support-chat.service").read_text()
 for required in ("User=xauxat-support", "MemoryMax=384M", "UMask=0077", "ProtectSystem=strict"):

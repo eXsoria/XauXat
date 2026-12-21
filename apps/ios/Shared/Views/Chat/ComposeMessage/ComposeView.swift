@@ -24,7 +24,6 @@ enum ComposeContextItem: Equatable {
     case quotedItem(chatItem: ChatItem)
     case editingItem(chatItem: ChatItem)
     case forwardingItems(chatItems: [ChatItem], fromChatInfo: ChatInfo)
-    case reportedItem(chatItem: ChatItem, reason: ReportReason)
 }
 
 // Spec: spec/client/compose.md#VoiceMessageRecordingState
@@ -186,31 +185,13 @@ struct ComposeState {
         }
     }
 
-    var reporting: Bool {
-        switch contextItem {
-        case .reportedItem: return true
-        default: return false
-        }
-    }
-
-    var submittingValidReport: Bool {
-        switch contextItem {
-        case let .reportedItem(_, reason):
-            switch reason {
-            case .other: return !message.isEmpty
-            default: return true
-            }
-        default: return false
-        }
-    }
-
     var sendEnabled: Bool {
         switch preview {
         case let .mediaPreviews(media): return !media.isEmpty
         case .voicePreview: return voiceMessageRecordingState == .finished && voiceMaskingState != .processing
         case .chatLinkPreview: return true
         case .filePreview: return true
-        default: return !whitespaceOnly || forwarding || liveMessage != nil || submittingValidReport
+        default: return !whitespaceOnly || forwarding || liveMessage != nil
         }
     }
 
@@ -257,7 +238,7 @@ struct ComposeState {
     }
 
     var retryableMessageDraft: Bool {
-        guard liveMessage == nil, !editing, !forwarding, !reporting else { return false }
+        guard liveMessage == nil, !editing, !forwarding else { return false }
         switch preview {
         case .noPreview, .linkPreview, .chatLinkPreview, .voicePreview: return true
         case .mediaPreviews, .filePreview: return false
@@ -272,7 +253,7 @@ struct ComposeState {
     }
 
     var attachmentDisabled: Bool {
-        if editing || forwarding || liveMessage != nil || inProgress || reporting { return true }
+        if editing || forwarding || liveMessage != nil || inProgress { return true }
         switch preview {
         case .noPreview: return false
         case .linkPreview: return false
@@ -288,15 +269,6 @@ struct ComposeState {
         case let .mediaPreviews(mediaPreviews): !mediaPreviews.isEmpty
         case .voicePreview: false
         case .filePreview: true
-        }
-    }
-
-    var placeholder: String? {
-        switch contextItem {
-        case let .reportedItem(_, reason):
-            return reason.text
-        default:
-            return nil
         }
     }
 
@@ -382,7 +354,7 @@ struct PhotoDestination: Equatable {
 
 extension ComposeState {
     var newPhotos: [(String, UploadContent?)]? {
-        guard !editing, !forwarding, !reporting, liveMessage == nil,
+        guard !editing, !forwarding, liveMessage == nil,
               case let .mediaPreviews(media) = preview, !media.isEmpty,
               media.allSatisfy({ _, content in
                   switch content {
@@ -738,8 +710,6 @@ struct ComposeView: View {
     @AppStorage(GROUP_DEFAULT_PRIVACY_LINK_PREVIEWS_SHOW_ALERT, store: groupDefaults) private var linkPreviewsShowAlert = true
     @State private var updatingCompose = false
     @State private var relayListExpanded = false
-    @State private var showReportSendConfirmation = false
-    @State private var pendingReportTTL: Int? = nil
     @StateObject private var channelRelaysModel = ChannelRelaysModel.shared
 
     private var photoDestination: PhotoDestination? {
@@ -820,10 +790,6 @@ struct ComposeView: View {
                     Divider()
                 }
 
-                if case let .reportedItem(_, reason) = composeState.contextItem {
-                    reportReasonView(reason)
-                    Divider()
-                }
                 // preference checks should match checks in forwarding list
                 let simplexLinkProhibited = im.secondaryIMFilter == nil && hasSimplexLink && !chat.groupFeatureEnabled(.simplexLinks)
                 let fileProhibited = im.secondaryIMFilter == nil && composeState.attachmentPreview && !chat.groupFeatureEnabled(.files)
@@ -1212,17 +1178,6 @@ struct ComposeView: View {
             }
         }
         .sheet(isPresented: $showVoiceSettings) { voiceNoteSettings }
-        .alert("Send report to moderators?", isPresented: $showReportSendConfirmation) {
-            Button("Send report", role: .destructive) {
-                performSendMessage(ttl: pendingReportTTL)
-                pendingReportTTL = nil
-            }
-            Button("Cancel", role: .cancel) {
-                pendingReportTTL = nil
-            }
-        } message: {
-            Text("Only the selected message, the chosen reason and the text you added will be sent to the group moderators. No other messages or chat history are included.")
-        }
     }
 
     private var ownerRelayState: (relays: [GroupRelay], activeCount: Int, failedCount: Int, removedCount: Int, noActiveRelays: Bool)? {
@@ -2243,22 +2198,6 @@ struct ComposeView: View {
         .background(ToolbarMaterial.material(toolbarMaterial))
     }
 
-    private func reportReasonView(_ reason: ReportReason) -> some View {
-        let reportText = String.localizedStringWithFormat(
-            NSLocalizedString("Reason: %@. Only the selected message and the text you add will be sent to group moderators. No chat history is included.", comment: "report reason"),
-            reason.text
-        )
-
-        return Text(reportText)
-            .italic()
-            .font(.caption)
-            .padding(12)
-            .frame(minHeight: 44)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.thinMaterial)
-    }
-
-
     @ViewBuilder private func contextItemView() -> some View {
         switch composeState.contextItem {
         case .noContextItem:
@@ -2287,25 +2226,11 @@ struct ComposeView: View {
                 cancelContextItem: { composeState = composeState.copy(contextItem: .noContextItem) }
             )
             Divider()
-        case let .reportedItem(chatItem: reportedItem, _):
-            ContextItemView(
-                chat: chat,
-                contextItems: [reportedItem],
-                contextIcon: "flag",
-                cancelContextItem: { composeState = composeState.copy(contextItem: .noContextItem) },
-                contextIconForeground: Color.red
-            )
-            Divider()
         }
     }
 
     // Spec: spec/client/compose.md#sendMessage
     private func sendMessage(ttl: Int?, sign: Bool = false) {
-        if case .reportedItem = composeState.contextItem {
-            pendingReportTTL = ttl
-            showReportSendConfirmation = true
-            return
-        }
         if composeState.voicePreview, !composeState.editing {
             switch composeState.voiceMaskingState {
             case .processing: return
@@ -2426,8 +2351,6 @@ struct ComposeView: View {
             sent = await updateMessage(ci, live: live)
         } else if let liveMessage = liveMessage, liveMessage.sentMsg != nil {
             sent = await updateMessage(liveMessage.chatItem, live: live)
-        } else if case let .reportedItem(chatItem, reason) = composeState.contextItem {
-            sent = await send(reason, chatItemId: chatItem.id)
         } else {
             var quoted: Int64? = nil
             if case let .quotedItem(chatItem: quotedItem) = composeState.contextItem {
@@ -2741,44 +2664,6 @@ struct ComposeView: View {
                 removeFile(toUrl)
                 return nil
             }
-        }
-
-        func send(_ reportReason: ReportReason, chatItemId: Int64) async -> ChatItem? {
-            if let chatItems = await apiReportMessage(
-                groupId: chat.chatInfo.apiId,
-                chatItemId: chatItemId,
-                reportReason: reportReason,
-                reportText: msgText
-            ) {
-                if showReportsInSupportChatAlertDefault.get() {
-                    await MainActor.run {
-                        showReportsInSupportChatAlert()
-                    }
-                }
-                return chatItems.first
-            }
-
-            return nil
-        }
-
-        func showReportsInSupportChatAlert() {
-            showAlert(
-                NSLocalizedString("Report sent to moderators", comment: "alert title"),
-                message: NSLocalizedString("You can view your reports in Chat with admins.", comment: "alert message"),
-                actions: {[
-                    UIAlertAction(
-                        title: NSLocalizedString("Don't show again", comment: "alert action"),
-                        style: .default,
-                        handler: { _ in
-                            showReportsInSupportChatAlertDefault.set(false)
-                        }
-                    ),
-                    UIAlertAction(
-                        title: NSLocalizedString("Ok", comment: "alert action"),
-                        style: .default
-                    )
-                ]}
-            )
         }
 
         func send(_ mc: MsgContent, quoted: Int64?, file: CryptoFile? = nil, live: Bool = false, ttl: Int?, mentions: [String: Int64], sign: Bool = false) async -> ChatItem? {

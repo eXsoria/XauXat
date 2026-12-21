@@ -65,6 +65,7 @@ struct ChatView: View {
     @State private var showChatInfoSheet: Bool = false
     @State private var showAddMembersSheet: Bool = false
     @State private var composeState = ComposeState()
+    @State private var groupReport: GroupReportDraft? = nil
     @State private var selectedRange = NSRange()
     @State private var keyboardVisible = false
     @State private var keyboardHiddenDate = Date.now
@@ -358,6 +359,10 @@ struct ChatView: View {
                 AddGroupMembersView(chat: chat, groupInfo: groupInfo)
             }
         }
+        .appSheet(item: $groupReport) { report in
+            GroupReportView(chat: chat, report: report)
+                .environmentObject(theme)
+        }
         .appSheet(item: $autoDeleteChat) { target in
             ChatAutoDeleteSheet(chat: target, retentionQuery: retentionQuery)
         }
@@ -443,6 +448,7 @@ struct ChatView: View {
         .onChange(of: chatModel.chatId) { cId in
             ConnectProgressManager.shared.cancelConnectProgress()
             showChatInfoSheet = false
+            groupReport = nil
             autoDeleteChat = nil
             selectedChatItems = nil
             revealedItems = Set()
@@ -481,9 +487,13 @@ struct ChatView: View {
         }
         .onChange(of: chatModel.currentUser?.userId) { _ in
             accessibleDirectChat = nil
+            groupReport = nil
         }
         .onChange(of: chatModel.users.first { $0.user.userId == chatModel.currentUser?.userId }?.user.hidden) { hidden in
-            if hidden == true { accessibleDirectChat = nil }
+            if hidden == true {
+                accessibleDirectChat = nil
+                groupReport = nil
+            }
         }
         .onChange(of: chatModel.chatSubStatus) { status in
             updateSubscriptionRecovery(status)
@@ -1082,6 +1092,7 @@ struct ChatView: View {
                             merged: mergedItem,
                             maxWidth: maxWidth,
                             composeState: $composeState,
+                            groupReport: $groupReport,
                             selectedMember: $selectedMember,
                             showChatInfoSheet: $showChatInfoSheet,
                             revealedItems: $revealedItems,
@@ -1846,6 +1857,7 @@ struct ChatView: View {
         let merged: MergedItem
         let maxWidth: CGFloat
         @Binding var composeState: ComposeState
+        @Binding var groupReport: GroupReportDraft?
         @Binding var selectedMember: GMember?
         @Binding var showChatInfoSheet: Bool
         @Binding var revealedItems: Set<Int64>
@@ -1961,7 +1973,7 @@ struct ChatView: View {
                 markedRead = false
             }
             .actionSheet(item: $actionSheet) { $0.actionSheet }
-            .sheet(item: $safetyReport) { report in
+            .appSheet(item: $safetyReport) { report in
                 NavigationView { XauXatSupportComposeView(report: report) }.navigationViewStyle(.stack)
             }
             // skip updating struct on touch if no need to show GoTo button
@@ -2508,16 +2520,20 @@ struct ChatView: View {
                 if !ci.chatDir.sent {
                     if !chat.chatInfo.isSharedVault, let (groupInfo, _) = ci.memberToModerate(chat.chatInfo) {
                         moderateButton(ci, groupInfo)
-                    } else if ci.meta.itemDeleted == nil && chat.groupFeatureEnabled(.reports),
-                              case let .group(gInfo, _) = chat.chatInfo,
-                              gInfo.membership.memberRole == .member
-                                && !live
-                                && composeState.voiceMessageRecordingState == .noRecording {
-                        reportButton(ci)
-                    } else if ci.meta.itemDeleted == nil,
-                              case let .direct(contact) = chat.chatInfo,
-                              !live {
-                        externalReportButton(ci, contact: contact)
+                    } else if ci.meta.itemDeleted == nil, !live {
+                        if case let .groupRcv(author) = ci.chatDir,
+                           let group = chat.chatInfo.groupInfo,
+                           GroupReportDraft.allowed(in: chat),
+                           let userId = m.currentUser?.userId,
+                           composeState.voiceMessageRecordingState == .noRecording {
+                            if author.memberRole >= .moderator || ci.meta.showGroupAsSender {
+                                supportReportButton(.moderator)
+                            } else {
+                                reportButton(ci, group: group, author: author, userId: userId)
+                            }
+                        } else if case .direct = chat.chatInfo {
+                            supportReportButton(.message)
+                        }
                     }
                 }
             } else if ci.meta.itemDeleted != nil {
@@ -2918,58 +2934,33 @@ struct ChatView: View {
             }
         }
 
-        private func reportButton(_ ci: ChatItem) -> Button<some View> {
+        private func reportButton(_ ci: ChatItem, group: GroupInfo, author: GroupMember, userId: Int64) -> Button<some View> {
             Button(role: .destructive) {
                 var buttons: [ActionSheet.Button] = ReportReason.supportedReasons.map { reason in
                     .default(Text(reason.text)) {
-                        withAnimation {
-                            if composeState.editing {
-                                composeState = ComposeState(preview: .noPreview, contextItem: .reportedItem(chatItem: chatItem, reason: reason))
-                            } else {
-                                composeState = composeState.copy(preview: .noPreview, contextItem: .reportedItem(chatItem: chatItem, reason: reason))
-                            }
-                        }
+                        groupReport = GroupReportDraft(
+                            userId: userId, groupId: group.groupId, item: ci,
+                            authorId: author.groupMemberId, reason: reason
+                        )
                     }
                 }
-
                 buttons.append(.cancel())
-
                 actionSheet = SomeActionSheet(
-                    actionSheet: ActionSheet(
-                        title: Text("Report reason?"),
-                        buttons: buttons
-                    ),
+                    actionSheet: ActionSheet(title: Text("Report reason?"), buttons: buttons),
                     id: "reportChatMessage"
-                )
-            } label: {
-                Label (
-                    NSLocalizedString("Report", comment: "chat item action"),
-                    systemImage: "flag"
-                )
-            }
-        }
-
-        private func externalReportButton(_ ci: ChatItem, contact: Contact) -> Button<some View> {
-            Button(role: .destructive) {
-                var buttons = ReportReason.supportedReasons.map { reason in
-                    ActionSheet.Button.default(Text(reason.text)) {
-                        safetyReport = xauXatMessageSafetyReport(reason: reason)
-                    }
-                }
-                buttons.append(.cancel())
-                actionSheet = SomeActionSheet(
-                    actionSheet: ActionSheet(
-                        title: Text("Report message"),
-                        message: Text("Choose a reason. Blocking is available separately from the contact profile."),
-                        buttons: buttons
-                    ),
-                    id: "reportDirectChatMessage"
                 )
             } label: {
                 Label("Report", systemImage: "flag")
             }
         }
 
+        private func supportReportButton(_ report: XauXatSafetyReport) -> Button<some View> {
+            Button(role: .destructive) {
+                safetyReport = report
+            } label: {
+                Label("Report", systemImage: "flag")
+            }
+        }
 
         var deleteMessagesTitle: LocalizedStringKey {
             let n = deletingItems.count
@@ -3189,6 +3180,144 @@ class FloatingButtonModel: ObservableObject {
         }
     }
 
+}
+
+// Reports have their own editor. Normal chat drafts must never enter a report,
+// and cancelling a report must never turn its comment into a group message.
+private struct GroupReportDraft: Identifiable {
+    let id = UUID()
+    let scope = xauXatStorageScope()
+    let userId: Int64
+    let groupId: Int64
+    let item: ChatItem
+    let authorId: Int64
+    let reason: ReportReason
+
+    static func allowed(in chat: Chat) -> Bool {
+        guard case let .group(group, nil) = chat.chatInfo,
+              !group.useRelays, !group.isSharedVault, group.businessChat == nil,
+              group.membership.memberActive, !group.membership.memberPending,
+              chat.groupFeatureEnabled(.reports) else { return false }
+        let role = group.membership.memberRole
+        return role == .member || role == .observer
+    }
+
+    func validComment(_ text: String) -> Bool {
+        reason != .other || text.contains { !$0.isWhitespace }
+    }
+
+    enum Outcome { case sent, support, failed, apiError }
+
+    @MainActor func submit(in chat: Chat, comment: String) async -> Outcome {
+        func current() -> Bool {
+            let model = ChatModel.shared
+            return model.currentUser?.userId == userId && scope == xauXatStorageScope()
+                && model.chatId == chat.id && chat.chatInfo.groupInfo?.groupId == groupId
+                && Self.allowed(in: chat)
+        }
+
+        guard current(), validComment(comment) else { return .failed }
+        // Check the local roster again in case the author was promoted after
+        // the message was received. Never redirect a comment to support.
+        let members = await apiListMembers(groupId)
+        guard current(), let author = members.first(where: { $0.groupMemberId == authorId }) else {
+            return .failed
+        }
+        guard author.memberRole < .moderator else { return .support }
+        guard let items = await apiReportMessage(
+            groupId: groupId, chatItemId: item.id, reportReason: reason, reportText: comment
+        ) else { return .apiError } // The API presents the error.
+        return items.isEmpty ? .failed : .sent
+    }
+}
+
+private struct GroupReportView: View {
+    @Environment(\.dismiss) private var dismiss
+    @ObservedObject var chat: Chat
+    let report: GroupReportDraft
+    @State private var comment = ""
+    @State private var sending = false
+    @State private var showSupport = false
+    @State private var failed = false
+    @State private var sent = false
+
+    var body: some View {
+        NavigationView {
+            if showSupport {
+                XauXatSupportComposeView(report: .moderator)
+            } else {
+                Form {
+                    Section {
+                        ContextItemView(chat: chat, contextItems: [report.item], contextIcon: "flag",
+                                        cancelContextItem: { dismiss() }, contextIconForeground: .red)
+                        Text(report.reason.text)
+                    } header: {
+                        Text("Your report")
+                    }
+                    Section {
+                        TextEditor(text: $comment)
+                            .frame(minHeight: 80)
+                            .accessibilityLabel("Description")
+                    } header: {
+                        HStack {
+                            Text("Description")
+                            if report.reason == .other { Text("Required") }
+                        }
+                    } footer: {
+                        Text("Group moderators, admins and owners will see your group profile, the selected message, the reason and your comment.")
+                    }
+                    Section {
+                        Button("Send report", role: .destructive) { submit() }
+                            .disabled(!report.validComment(comment))
+                        if sending { ProgressView() }
+                    } header: {
+                        Text("Send report to moderators?")
+                    }
+                }
+                .disabled(sending || sent)
+                .navigationTitle("Report message")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel") { dismiss() }.disabled(sending)
+                    }
+                }
+                .alert("Error creating report", isPresented: $failed) {
+                    Button("OK", role: .cancel) {}
+                }
+                .alert("Report sent to moderators", isPresented: $sent) {
+                    Button("Don't show again") {
+                        showReportsInSupportChatAlertDefault.set(false)
+                        dismiss()
+                    }
+                    Button("OK") { dismiss() }
+                } message: {
+                    Text("You can view your reports in Chat with admins.")
+                }
+            }
+        }
+        .navigationViewStyle(.stack)
+        .interactiveDismissDisabled(sending)
+    }
+
+    @MainActor private func submit() {
+        guard !sending, !sent, report.validComment(comment) else { return }
+        sending = true
+        Task { @MainActor [comment] in
+            defer { sending = false }
+            switch await report.submit(in: chat, comment: comment) {
+            case .support: showSupport = true
+            case .failed: failed = true
+            case .apiError: break
+            case .sent:
+                if showReportsInSupportChatAlertDefault.get() {
+                    sent = true
+                } else {
+                    dismiss()
+                }
+            }
+        }
+    }
 }
 
 private func publicGroupEditor(_ chat: Chat) -> Bool {
