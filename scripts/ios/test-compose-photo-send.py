@@ -141,9 +141,10 @@ final class ChatModel {
         precondition(draft.newPhotos?.count == 2 && !draft.canRestorePhoto)
         precondition(ComposeState().canRestorePhoto && !ComposeState(message: "new").canRestorePhoto)
         precondition(ComposeState(preview: .mediaPreviews([("", .video)])).newPhotos == nil)
+        defer { UserDefaults.standard.removeObject(forKey: DEFAULT_PRIVACY_SAVE_LAST_DRAFT) }
         for scenario in 0...5 {
             let model = ChatModel()
-            UserDefaults.standard.register(defaults: [DEFAULT_PRIVACY_SAVE_LAST_DRAFT: scenario != 4])
+            UserDefaults.standard.set(scenario != 4, forKey: DEFAULT_PRIVACY_SAVE_LAST_DRAFT)
             let previous = calls
             removed = []
             reply = nil

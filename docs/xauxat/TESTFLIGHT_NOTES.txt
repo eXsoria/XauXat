@@ -1,13 +1,10 @@
-XauXat 0.0.1 (367)
+XauXat 0.0.1 (368)
 
-- Groups now have their own list and search. Group and shared vault creation use a round action button.
-- Shared vault file alerts are off by default. Each member can turn them on separately.
-- Updated settings and PIN screens, relay addresses and diagnostics. The small mask in the top corner blinks sooner.
-- Outgoing text messages show three dots while waiting for delivery. A voice message waits for the upload and relay confirmation before showing Sent.
-- Updated cellular reconnection and notification handling when returning to the app.
+- Keep typing while a direct photo send is pending. Reopening the conversation shows the pending status until the app receives a result.
+- If the connection stalls, the app checks the route over Tor without sending the photo a second time.
+- The Portuguese interface now uses "relay" and "relays" consistently.
 
 What to test
-- On cellular, send a message, switch to another app and return several times. Check for reconnect loops, missed messages or unexpected exits.
-- Use two devices on this build. Add a test file to a shared vault with alerts off, then enable file alerts on the receiving device and add another file. Only the second upload should trigger an alert.
-- Send a voice message on a slow connection. Check that Sent never appears while the playback button is still loading.
-- Check the group list, archived group PIN options and profile text with Larger Text enabled. Check that Receiving via and Sending via show onion addresses when available.
+- On cellular, send a Press-to-View photo with a caption. Leave the chat and reopen it while the send is pending. Start typing another message. Check that the new text survives and the recipient gets the photo once, with the selected viewing mode.
+- Repeat with a regular photo and a group of photos in a direct chat. Check that the caption and reply appear on the last photo.
+- If a send fails with the composer empty, check that the photo and caption return for manual retry. Check the conversation before resending.
