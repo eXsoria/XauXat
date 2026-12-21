@@ -1086,6 +1086,19 @@ func apiReorderChatTags(tagIds: [Int64]) async throws {
     try await sendCommandOkResp(.apiReorderChatTags(tagIds: tagIds))
 }
 
+// A direct photo command can stall before there is an item in the outbox.
+// The upload and delivery events after acceptance have their own lifecycle.
+private func watchDirectCommand(type: ChatType, live: Bool, messages: [ComposedMessage]) -> Bool {
+    guard type == .direct, !live else { return false }
+    return messages.allSatisfy { message in
+        guard message.fileSource != nil else { return true }
+        switch message.msgContent {
+        case .image, .xauXatImage: return true
+        default: return false
+        }
+    }
+}
+
 func apiSendMessages(type: ChatType, id: Int64, scope: GroupChatScope?, sendAsGroup: Bool = false, live: Bool = false, ttl: Int? = nil, sign: Bool = false, composedMessages: [ComposedMessage]) async -> [ChatItem]? {
     if type == .group {
         let allowed = await MainActor.run {
@@ -1112,7 +1125,7 @@ func apiSendMessages(type: ChatType, id: Int64, scope: GroupChatScope?, sendAsGr
     let hasAttachment = composedMessages.contains { $0.fileSource != nil }
     let start = ProcessInfo.processInfo.systemUptime
     let items = await processSendMessageCmd(toChatType: type, cmd: cmd,
-                                            watchDirectSend: type == .direct && !live && !hasAttachment)
+                                            watchDirectSend: watchDirectCommand(type: type, live: live, messages: composedMessages))
     if hasAttachment {
         let elapsed = Int((ProcessInfo.processInfo.systemUptime - start) * 1000)
         logger.info("Attachment send command completed in \(elapsed, privacy: .public) ms")

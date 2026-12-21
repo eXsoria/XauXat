@@ -7193,3 +7193,4 @@ alert title */
 "You can't invite an incognito contact using your main profile." = "Ana profilinle gizli bir kişiyi davet edemezsin.";
 "%lld of %lld member spots used" = "Dolu yer sayısı: %lld/%lld";
 "This shared vault is no longer available." = "Bu paylaşılan kasa artık kullanılamıyor.";
+"Photo send pending" = "Fotoğraf gönderilmeyi bekliyor";

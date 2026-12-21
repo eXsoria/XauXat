@@ -5397,3 +5397,4 @@ server test failure */
 "You can't invite an incognito contact using your main profile." = "メインプロフィールで匿名の連絡先を招待することはできません。";
 "%lld of %lld member spots used" = "メンバー数：%lld / %lld";
 "This shared vault is no longer available." = "この共有保管庫は利用できなくなりました。";
+"Photo send pending" = "写真の送信待ち";

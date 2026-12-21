@@ -7486,3 +7486,4 @@ server test failure */
 "You can't invite an incognito contact using your main profile." = "Tu ne peux pas inviter un contact incognito avec ton profil principal.";
 "%lld of %lld member spots used" = "%lld places occupées sur %lld";
 "This shared vault is no longer available." = "Ce coffre partagé n’est plus disponible.";
+"Photo send pending" = "Envoi de la photo en attente";

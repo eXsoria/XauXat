@@ -4785,3 +4785,4 @@ server test failure */
 "%lld of %lld member spots used" = "ใช้ไปแล้ว %lld จาก %lld ที่";
 "This shared vault is no longer available." = "คลังที่แชร์นี้ไม่พร้อมใช้งานอีกต่อไป";
 "Network operator" = "ผู้ให้บริการเครือข่าย";
+"Photo send pending" = "รูปภาพกำลังรอส่ง";

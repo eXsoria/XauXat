@@ -7163,3 +7163,4 @@ alert title */
 "You can't invite an incognito contact using your main profile." = "Nie można zaprosić kontaktu incognito za pomocą głównego profilu.";
 "%lld of %lld member spots used" = "Zajęte miejsca: %lld z %lld";
 "This shared vault is no longer available." = "Ten wspólny sejf nie jest już dostępny.";
+"Photo send pending" = "Zdjęcie czeka na wysłanie";

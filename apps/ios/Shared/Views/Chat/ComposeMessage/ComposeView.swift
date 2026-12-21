@@ -60,6 +60,8 @@ struct ComposeState {
     var voiceMessageRecordingState: VoiceMessageRecordingState
     var voiceMaskingState: VoiceMaskingState
     var voiceListenOnce = false
+    var photoSendMode: XauXatPhotoSendMode = .oneTime
+    var allowOneTimePhotoSave = false
     var inProgress = false
     var progressByTimeout = false
     var useLinkPreviews = true
@@ -126,7 +128,7 @@ struct ComposeState {
         voiceMaskingState: VoiceMaskingState? = nil,
         mentions: MentionedMembers? = nil
     ) -> ComposeState {
-        ComposeState(
+        var result = ComposeState(
             message: message ?? self.message,
             parsedMessage: parsedMessage ?? self.parsedMessage,
             liveMessage: liveMessage ?? self.liveMessage,
@@ -137,6 +139,11 @@ struct ComposeState {
             voiceListenOnce: voiceListenOnce,
             mentions: mentions ?? self.mentions
         )
+        if case .mediaPreviews = result.preview {
+            result.photoSendMode = photoSendMode
+            result.allowOneTimePhotoSave = allowOneTimePhotoSave
+        }
+        return result
     }
 
     func mentionMemberName(_ name: String) -> String {
@@ -367,6 +374,137 @@ enum UploadContent: Equatable {
     }
 }
 
+struct PhotoDestination: Equatable {
+    let chatId: ChatId
+    let userId: Int64
+    let store: XauXatStorageScope
+}
+
+extension ComposeState {
+    var newPhotos: [(String, UploadContent?)]? {
+        guard !editing, !forwarding, !reporting, liveMessage == nil,
+              case let .mediaPreviews(media) = preview, !media.isEmpty,
+              media.allSatisfy({ _, content in
+                  switch content {
+                  case .simpleImage, .animatedImage: return true
+                  default: return false
+                  }
+              }) else { return nil }
+        return media
+    }
+
+    var canRestorePhoto: Bool {
+        message.isEmpty && noPreview && contextItem == .noContextItem && liveMessage == nil && !inProgress
+    }
+
+    func preparePhoto(_ entry: (String, UploadContent?), text: String) -> (CryptoFile, MsgContent)? {
+        let (preview, upload) = entry
+        let image: UIImage
+        let animated: Bool
+        switch upload {
+        case let .simpleImage(value):
+            image = value
+            animated = false
+        case let .animatedImage(value):
+            image = value
+            animated = true
+        default: return nil
+        }
+        if photoSendMode == .normal {
+            guard let file = animated ? saveAnimImage(image) : saveImage(image) else { return nil }
+            return (file, .image(text: text, image: preview))
+        }
+        let press = photoSendMode == .pressToView
+        let save = !press && allowOneTimePhotoSave
+        let prepared = animated
+            ? saveXauXatOneTimeAnimImage(image, allowSave: save, pressToView: press)
+            : saveXauXatOneTimeImage(image, allowSave: save, pressToView: press)
+        guard let prepared else { return nil }
+        return (prepared.file, .xauXatImage(text: text, image: preview, privacy: prepared.privacy))
+    }
+}
+
+// Filename selection checks for existing files. Serialize batches so two
+// quick submissions cannot both claim the same filename before writing it.
+private actor PhotoPreparation {
+    static let shared = PhotoPreparation()
+
+    // Work on an immutable snapshot, outside the main actor. Never submit the
+    // caption alone or silently skip a photo if preparation fails.
+    func prepare(_ draft: ComposeState, media: [(String, UploadContent?)], store: XauXatStorageScope) -> [ComposedMessage]? {
+        var messages: [ComposedMessage] = []
+        let quote: Int64? = if case let .quotedItem(item) = draft.contextItem { item.id } else { nil }
+        for (index, entry) in media.enumerated() {
+            let last = index == media.count - 1
+            guard xauXatStorageScope() == store else { return nil }
+            guard let (file, content) = draft.preparePhoto(entry, text: last ? draft.message : "") else {
+                for msg in messages {
+                    if let file = msg.fileSource { removeFile(file.filePath) }
+                }
+                return nil
+            }
+            messages.append(ComposedMessage(fileSource: file, quotedItemId: last ? quote : nil, msgContent: content))
+        }
+        return messages
+    }
+}
+
+extension ChatModel {
+    @MainActor
+    func submitPhotos(_ draft: ComposeState, media: [(String, UploadContent?)], to destination: PhotoDestination, ttl: Int?, sign: Bool) {
+        let token = UUID()
+        let revision = draftRevision
+        pendingPhotos[token] = destination
+        Task { @MainActor [self] in
+            defer { pendingPhotos[token] = nil }
+            func currentChat() -> Chat? {
+                guard pendingPhotos[token] == destination, currentUser?.userId == destination.userId,
+                      xauXatStorageScope() == destination.store else { return nil }
+                return getChat(destination.chatId)
+            }
+            func restore() {
+                if draftRevision == revision, draftChatId == nil,
+                   UserDefaults.standard.bool(forKey: DEFAULT_PRIVACY_SAVE_LAST_DRAFT) {
+                    self.draft = draft
+                    draftChatId = destination.chatId
+                }
+                rejectedPhoto.send((destination, draft))
+            }
+
+            guard currentChat() != nil else { return }
+            let start = ProcessInfo.processInfo.systemUptime
+            guard let messages = await PhotoPreparation.shared.prepare(draft, media: media, store: destination.store) else {
+                guard currentChat() != nil else { return }
+                restore()
+                AlertManager.shared.showAlertMsg(title: "Could not prepare media", message: "Nothing was sent. Please try again.")
+                return
+            }
+            let elapsed = Int((ProcessInfo.processInfo.systemUptime - start) * 1000)
+            logger.info("Attachment prepared in \(elapsed, privacy: .public) ms")
+            func discardPreparedFiles() {
+                guard destination.store == xauXatStorageScope() else { return }
+                for message in messages {
+                    if let file = message.fileSource { removeFile(file.filePath) }
+                }
+            }
+            guard let target = currentChat(), target.chatInfo.chatType == .direct, target.chatInfo.sendMsgEnabled else {
+                discardPreparedFiles()
+                if currentChat() != nil { restore() }
+                return
+            }
+            let items = await apiSendMessages(type: .direct, id: target.chatInfo.apiId, scope: nil,
+                                              ttl: ttl, sign: sign, composedMessages: messages)
+            guard let items, !items.isEmpty else {
+                discardPreparedFiles()
+                if currentChat() != nil { restore() }
+                return
+            }
+            guard let chat = currentChat() else { return }
+            for item in items { addChatItem(chat.chatInfo, item) }
+        }
+    }
+}
+
 private func saveXauXatCodeLockedPhoto(
     _ image: UIImage,
     animated: Bool,
@@ -572,8 +710,6 @@ struct ComposeView: View {
     @State private var showMediaPicker = false
     @State private var showTakePhoto = false
     @State var chosenMedia: [UploadContent] = []
-    @State private var photoSendMode: XauXatPhotoSendMode = .oneTime
-    @State private var allowOneTimePhotoSave = false
     @State private var showFileImporter = false
     @State private var showCodeLockSetup = false
     @State private var showCodeLockPaywall = false
@@ -606,10 +742,26 @@ struct ComposeView: View {
     @State private var pendingReportTTL: Int? = nil
     @StateObject private var channelRelaysModel = ChannelRelaysModel.shared
 
+    private var photoDestination: PhotoDestination? {
+        guard chat.chatInfo.chatType == .direct, let owner = chatModel.currentUser?.userId else { return nil }
+        return PhotoDestination(chatId: chat.id, userId: owner, store: xauXatStorageScope())
+    }
+
     // Spec: spec/client/compose.md#body
     var body: some View {
         VStack(spacing: 0) {
             Divider()
+
+            if let destination = photoDestination, chatModel.pendingPhotos.values.contains(destination) {
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text("Photo send pending").font(.caption)
+                    Spacer()
+                }
+                .foregroundColor(theme.colors.secondary)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+            }
 
             if chat.chatInfo.nextConnectPrepared,
                !composeState.inProgress,
@@ -784,6 +936,13 @@ struct ComposeView: View {
                 .overlay(ToolbarMaterial.material(toolbarMaterial))
                 .ignoresSafeArea(.all, edges: .bottom)
         }
+        .onReceive(chatModel.rejectedPhoto) { rejection in
+            let (destination, draft) = rejection
+            guard destination == photoDestination, chatModel.chatId == chat.id,
+                  composeState.canRestorePhoto, chosenMedia.isEmpty, codeLockCode == nil,
+                  !voiceInteraction.active, !expressionSending else { return }
+            composeState = draft
+        }
         .onChange(of: composeState.message) { msg in
             if updatingCompose {
                 updatingCompose = false
@@ -922,21 +1081,18 @@ struct ComposeView: View {
             }
         }
         .onChange(of: chosenMedia) { selected in
-            Task {
+            // Clear/cancel already updates the preview. A delayed empty selection
+            // must not erase a restored photo or the next draft.
+            guard !selected.isEmpty else { return }
+            Task { @MainActor in
                 var media: [(String, UploadContent)] = []
                 for content in selected {
                     if let img = await resizeImageToStrSize(content.uiImage, maxDataSize: 14000) {
                         media.append((img, content))
-                        await MainActor.run {
-                            composeState = composeState.copy(preview: .mediaPreviews(mediaPreviews: media))
-                        }
                     }
                 }
-                if media.count == 0 {
-                    await MainActor.run {
-                        composeState = composeState.copy(preview: .noPreview)
-                    }
-                }
+                guard chosenMedia == selected else { return }
+                composeState = composeState.copy(preview: media.isEmpty ? .noPreview : .mediaPreviews(mediaPreviews: media))
             }
         }
         .fileImporter(
@@ -2023,14 +2179,12 @@ struct ComposeView: View {
                     default: false
                     }
                 },
-                sendMode: $photoSendMode,
-                allowSave: $allowOneTimePhotoSave,
+                sendMode: $composeState.photoSendMode,
+                allowSave: $composeState.allowOneTimePhotoSave,
                 requestPlus: { showCodeLockPaywall = true },
                 cancelImage: {
                     composeState = composeState.copy(preview: .noPreview)
                     chosenMedia = []
-                    photoSendMode = .oneTime
-                    allowOneTimePhotoSave = false
                 },
                 cancelEnabled: !composeState.editing && !composeState.inProgress)
             Divider()
@@ -2189,6 +2343,17 @@ struct ComposeView: View {
     }
 
     private func performSendMessage(ttl: Int?, sign: Bool = false) {
+        // Hand off the snapshot synchronously. A late result must never clear
+        // whatever the user is composing now, even after reopening the chat.
+        if codeLockCode == nil, chat.chatInfo.chatType == .direct, let media = composeState.newPhotos {
+            guard !composeState.inProgress, chatModel.chatId == chat.id, let destination = photoDestination else { return }
+            let draft = composeState
+            clearCurrentDraft()
+            clearState()
+            chatModel.submitPhotos(draft, media: media, to: destination, ttl: ttl, sign: sign)
+            return
+        }
+        if composeState.empty && composeState.contextItem == .noContextItem && composeState.liveMessage == nil { return }
         logger.debug("ChatView sendMessage")
         Task {
             logger.debug("ChatView sendMessage: in Task")
@@ -2279,7 +2444,6 @@ struct ComposeView: View {
                 let text = msgText.isEmpty ? linkStr : msgText + "\n" + linkStr
                 sent = await send(.chat(text: text, chatLink: chatLink, ownerSig: ownerSig), quoted: quoted, live: live, ttl: ttl, mentions: mentions, sign: sign)
             case let .mediaPreviews(media):
-                // TODO: CHECK THIS
                 let last = media.count - 1
                 var msgs: [ComposedMessage] = []
                 if last >= 0 {
@@ -2296,7 +2460,7 @@ struct ComposeView: View {
                         msgs.append(ComposedMessage(fileSource: fileSource, quotedItemId: quoted, msgContent: msgContent))
                     }
                 }
-                if codeLockCode != nil && msgs.count != media.count {
+                if msgs.isEmpty || (codeLockCode != nil && msgs.count != media.count) {
                     for message in msgs {
                         if let fileName = message.fileSource?.filePath {
                             removeFile(fileName)
@@ -2305,14 +2469,11 @@ struct ComposeView: View {
                     await MainActor.run {
                         composeState.inProgress = false
                         AlertManager.shared.showAlertMsg(
-                            title: "Could not protect media",
+                            title: codeLockCode == nil ? "Could not prepare media" : "Could not protect media",
                             message: "Nothing was sent. Please try again."
                         )
                     }
                     return nil
-                }
-                if msgs.isEmpty {
-                    msgs = [ComposedMessage(quotedItemId: quoted, msgContent: .text(msgText))]
                 }
                 sent = await send(msgs, live: live, ttl: ttl, sign: sign).last
 
@@ -2445,7 +2606,7 @@ struct ComposeView: View {
                         maxAttempts: codeLockMaxAttempts,
                         destroyAfterMaxAttempts: codeLockDestroyOnExhaustion,
                         caption: text,
-                        allowSave: allowOneTimePhotoSave
+                        allowSave: composeState.allowOneTimePhotoSave
                     ), let protectedPreview = xauxatCodeLockedPhotoPreview() else { return nil }
                     return (
                         prepared.file,
@@ -2456,15 +2617,8 @@ struct ComposeView: View {
                         )
                     )
                 }
-                if photoSendMode != .normal {
-                    guard let prepared = saveXauXatOneTimeImage(
-                        image,
-                        allowSave: allowOneTimePhotoSave,
-                        pressToView: photoSendMode == .pressToView
-                    ) else { return nil }
-                    return (prepared.file, .xauXatImage(text: text, image: previewImage, privacy: prepared.privacy))
-                }
-                return (saveImage(image), .image(text: text, image: previewImage))
+                guard let (file, content) = composeState.preparePhoto(media, text: text) else { return nil }
+                return (file, content)
             case let .animatedImage(image):
                 if let code = codeLockCode {
                     guard let prepared = await saveXauXatCodeLockedPhoto(
@@ -2474,7 +2628,7 @@ struct ComposeView: View {
                         maxAttempts: codeLockMaxAttempts,
                         destroyAfterMaxAttempts: codeLockDestroyOnExhaustion,
                         caption: text,
-                        allowSave: allowOneTimePhotoSave
+                        allowSave: composeState.allowOneTimePhotoSave
                     ), let protectedPreview = xauxatCodeLockedPhotoPreview() else { return nil }
                     return (
                         prepared.file,
@@ -2485,15 +2639,8 @@ struct ComposeView: View {
                         )
                     )
                 }
-                if photoSendMode != .normal {
-                    guard let prepared = saveXauXatOneTimeAnimImage(
-                        image,
-                        allowSave: allowOneTimePhotoSave,
-                        pressToView: photoSendMode == .pressToView
-                    ) else { return nil }
-                    return (prepared.file, .xauXatImage(text: text, image: previewImage, privacy: prepared.privacy))
-                }
-                return (saveAnimImage(image), .image(text: text, image: previewImage))
+                guard let (file, content) = composeState.preparePhoto(media, text: text) else { return nil }
+                return (file, content)
             case let .video(_, url, duration):
                 if let code = codeLockCode {
                     guard let file = await saveXauXatCodeLockedVideo(
@@ -3022,8 +3169,6 @@ struct ComposeView: View {
             resetLinkPreview()
         }
         chosenMedia = []
-        photoSendMode = .oneTime
-        allowOneTimePhotoSave = false
         codeLockCode = nil
         codeLockMaxAttempts = nil
         codeLockDestroyOnExhaustion = false

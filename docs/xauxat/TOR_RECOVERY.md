@@ -304,7 +304,8 @@ Carrier filtering and coverage loss remain possible; bridges are not included.
 
 The composer shows **Sending…** after one second. This timer covers the whole
 operation and does not indicate which cryptographic or network stage is running.
-For a non-live direct send without files, recovery separately watches the
+For a non-live direct send with no files or only photos (including one-time and
+Press-to-View images), recovery separately watches the
 interval from native command submission to its result. If it exceeds the
 interactive command timeout (normally 20 seconds on Wi-Fi, 30 on cellular),
 a fresh summary showing connected sessions with no outstanding relay problems
@@ -314,6 +315,21 @@ The app checks that the original command is still pending after the probe.
 It never resubmits the message. An already accepted send waiting for relay
 confirmation does not qualify. The journal includes an aggregate direct command
 count, a stall marker and elapsed seconds for slow command results.
+
+The direct composer hands off a photo-only selection to the chat model before
+preparation. Code-locked batches, live messages, edits and mixed video selections
+keep their existing composer lifecycle. While a photo command is in flight,
+reopening the chat shows pending status and leaves the input available. This
+state is in memory only. Rejection can restore the selection, caption, quote
+and viewing mode in an empty composer. With draft saving enabled it can also
+occupy the last-draft slot if that slot is empty and unchanged. A new draft
+takes priority. No photo, caption or destination is added to the recovery log.
+
+Device check: send a Press-to-View photo over cellular, leave and reopen the
+conversation while the command is pending, then type a new message. Verify
+that the draft survives, the recipient gets only one photo, and the mode is
+unchanged. Repeat with a rejected command and an empty composer, then check
+that resending requires an explicit tap.
 
 On returning from suspension, including after unlocking or retrying activation,
 read chat previews from the open store without waiting for relay reconnection.

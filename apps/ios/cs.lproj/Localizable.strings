@@ -5414,3 +5414,4 @@ server test failure */
 "You can't invite an incognito contact using your main profile." = "Ze svého hlavního profilu nemůžete pozvat anonymní kontakt.";
 "%lld of %lld member spots used" = "Obsazená místa: %lld z %lld";
 "This shared vault is no longer available." = "Tento sdílený trezor již není dostupný.";
+"Photo send pending" = "Fotka čeká na odeslání";

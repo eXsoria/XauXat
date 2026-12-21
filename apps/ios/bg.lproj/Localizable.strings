@@ -5973,3 +5973,4 @@ server test failure */
 "You can't invite an incognito contact using your main profile." = "Не можете да каните инкогнито контакт чрез основния си профил.";
 "%lld of %lld member spots used" = "Заети места: %lld от %lld";
 "This shared vault is no longer available." = "Този споделен сейф вече не е наличен.";
+"Photo send pending" = "Снимката чака изпращане";

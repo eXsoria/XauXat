@@ -438,6 +438,13 @@ final class ChatModel: ObservableObject {
     @Published var v3DBMigration: V3DBMigrationState = v3DBMigrationDefault.get()
     @Published var currentUser: User? {
         didSet {
+            if currentUser?.userId != oldValue?.userId {
+                pendingPhotos.removeAll()
+                if draft?.newPhotos != nil {
+                    draft = nil
+                    draftChatId = nil
+                }
+            }
             ThemeManager.applyTheme(currentThemeDefault.get())
         }
     }
@@ -509,6 +516,10 @@ final class ChatModel: ObservableObject {
     @Published var migrationState: MigrationToState? = MigrationToDeviceState.makeMigrationState()
     // audio recording and playback
     @Published var stopPreviousRecPlay: URL? = nil // coordinates currently playing source
+    // Only routing metadata is published while the native command is pending.
+    @Published var pendingPhotos: [UUID: PhotoDestination] = [:]
+    let rejectedPhoto = PassthroughSubject<(PhotoDestination, ComposeState), Never>()
+
     private(set) var draftRevision: UInt64 = 0
     @Published var draft: ComposeState? {
         didSet { draftRevision &+= 1 }
@@ -1476,6 +1487,11 @@ final class ChatModel: ObservableObject {
 
     // Spec: spec/state.md#removeChat
     func removeChat(_ id: String) {
+        pendingPhotos = pendingPhotos.filter { $0.value.chatId != id }
+        if draftChatId == id, draft?.newPhotos != nil {
+            draft = nil
+            draftChatId = nil
+        }
         var groupId: Int64?
         withAnimation {
             if let i = getChatIndex(id) {
