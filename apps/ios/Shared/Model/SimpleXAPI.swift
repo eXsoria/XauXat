@@ -208,6 +208,7 @@ extension XauXatConnectionRecoveryManager {
             }
         },
         sessionState: { xauXatRecoverySessionState() },
+        routeIsCurrent: { EmbeddedTorManager.shared.hasCurrentRoute },
         resumeChat: { isCurrent in
             await withCheckedContinuation { continuation in
                 startChatAndActivate(ifAllowed: {

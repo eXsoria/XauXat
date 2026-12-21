@@ -29,6 +29,7 @@ final class ChatModel {
     var clock: TimeInterval = 100
     var route = Recovery.Route(port: 19050, replaced: false)
     var sessionState: Recovery.SessionState = .running
+    var routeIsCurrent = true
     var resumeCount = 0
     var resume: (() async throws -> Void)?
     var resumeSucceeds = true
@@ -72,6 +73,7 @@ final class ChatModel {
             if let relay = self.relayFailure, scope == .relays([relay]) { throw Failure.synthetic }
         },
         sessionState: { self.sessionState },
+        routeIsCurrent: { self.routeIsCurrent },
         resumeChat: { isCurrent in
             self.resumeCount += 1
             try await self.resume?()
@@ -189,6 +191,7 @@ final class ChatModel {
         try await stalledDirectSendRecovery()
         try await freshSubscriptionDoesNotWaitForOldOutboxBackoff()
         try await suspendedChatVerifiesTorBeforeResuming()
+        try await openingRequiresCurrentRouteAndActiveChat()
         try await suspendedChatCannotWidenStaleProfileTargets()
         try await blockedRequestsExplainWhy()
         try await routeOnlyDoesNotActivateAStoppedOrMissingProfile()
@@ -255,6 +258,45 @@ final class ChatModel {
         try await freshSessionsAreNotRestartedOnForeground()
         try await freshSessionsStillRecoverWhenTheyMust()
         print("Coordinated recovery regression checks passed: \(checks)")
+    }
+
+    static func openingRequiresCurrentRouteAndActiveChat() async throws {
+        let f = RecoveryFixture()
+        f.sleep = parked
+        let manager = f.manager
+        require(!manager.openedChatSession, "A new process starts covered")
+        f.routeIsCurrent = false
+        manager.resume()
+        require(!manager.openedChatSession, "A previous route cannot release the opening screen")
+        f.routeIsCurrent = true
+        for state in [Recovery.SessionState.suspended, .uninitialized, .unlockRequired] {
+            f.sessionState = state
+            manager.resume()
+            require(!manager.openedChatSession, "A verified route must not bypass activation or unlock")
+        }
+        f.sessionState = .running
+        f.context.online = false
+        manager.resume()
+        require(!manager.openedChatSession, "An offline visit waits for a new route")
+        f.context.online = true
+        manager.sessionsStarted()
+        require(manager.openedChatSession, "Freshly started sessions can enter without another restart")
+        manager.networkChanged(online: false)
+        require(manager.openedChatSession, "Do not interrupt an already open conversation")
+        manager.pause()
+        require(!manager.openedChatSession, "Backgrounding must close the entry gate")
+        f.sessionState = .suspended
+        f.ensure = { throw RecoveryFixture.Failure.synthetic }
+        do { try await manager.reconnect(.all, reason: .foreground); fatalError("Expected failed Tor probe") }
+        catch RecoveryFixture.Failure.synthetic {}
+        require(!manager.openedChatSession, "A refused control socket must keep the opening screen visible")
+        f.ensure = nil
+        f.resume = {
+            require(!manager.openedChatSession, "Do not admit chats before the store becomes active")
+        }
+        try await manager.reconnect(.all, reason: .foreground)
+        require(manager.openedChatSession, "A successful retry opens chats without a user send")
+        manager.pause()
     }
 
     static func suspendedChatVerifiesTorBeforeResuming() async throws {

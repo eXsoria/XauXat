@@ -789,7 +789,10 @@ import Tor
         reset()
         let probe = ScriptedProbe(), manager = controlManager(probe)
         _ = try await manager.ensureReady()
+        require(manager.hasCurrentRoute, "Successful initial verification can admit the foreground session")
         manager.invalidateReadiness()
+        require(!manager.hasCurrentRoute && manager.hasVerifiedStartupRoute,
+                "Suspension invalidates entry even with a published SOCKS port and a previous verification")
         TorTestState.lastController?.isConnected = false
         TorTestState.refuseConnections = true
         do { _ = try await manager.ensureReady(); fatalError("Refused warm socket must fail") } catch { }
@@ -799,7 +802,7 @@ import Tor
                 "A refused control socket must not reuse or probe a stale SOCKS port")
         TorTestState.refuseConnections = false
         _ = try await manager.ensureReady()
-        require(TorTestState.threadStarts == 1 && probe.calls == 2 && publishedTorPort == 19050,
+        require(manager.hasCurrentRoute && TorTestState.threadStarts == 1 && probe.calls == 2 && publishedTorPort == 19050,
                 "Retry must authenticate and verify the original runtime again")
     }
 

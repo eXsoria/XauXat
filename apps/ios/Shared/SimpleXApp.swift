@@ -70,7 +70,9 @@ struct XauXatApp: App {
             // so that it's computed by the time view renders, and not on event after rendering
             ContentView(contentAccessAuthenticationExtended: !authenticationExpired(), refreshConnection: {
                 guard xauXatAppIsForeground(), chatModel.networkInfo.online else { throw CancellationError() }
-                _ = try await EmbeddedTorManager.shared.refreshConnection()
+                if !EmbeddedTorManager.shared.hasCurrentRoute {
+                    _ = try await EmbeddedTorManager.shared.refreshConnection()
+                }
                 guard xauXatAppIsForeground() else { return }
                 resumeChatAfterTor()
             })
@@ -178,6 +180,11 @@ struct XauXatApp: App {
             guard xauXatAppIsForeground(), isXauXatTorReady(), !chatModel.chatInitialized, !chatModel.ctrlInitInProgress,
                   chatModel.migrationState == nil, !xauXatRequiresUnlockBeforeInitialization() else { return }
             initChatAndMigrate()
+            // The previous process can leave the shared app state suspended
+            // even though the newly initialized core has started.
+            if chatModel.chatInitialized, chatModel.chatRunning == true, chatModel.currentUser != nil {
+                resumeChatAfterTor()
+            }
         }
     }
 

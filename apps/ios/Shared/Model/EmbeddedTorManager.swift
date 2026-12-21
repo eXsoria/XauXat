@@ -177,6 +177,13 @@ final class EmbeddedTorManager: ObservableObject {
     }
     private var listenerGeneration = UUID()
     private var lastVerifiedListener: VerifiedListener?
+    // A previous launch check survives suspension for bootstrap bookkeeping.
+    // Entering chats needs a successful probe since the last invalidation.
+    var hasCurrentRoute: Bool {
+        guard case .ready = state, verifiedAt != nil, thread?.isFinished == false else { return false }
+        return isXauXatManagedTorConfig(getNetCfg())
+    }
+
     private var verifiedAt: TimeInterval?
     private var routeRevision = 0
     private var attemptRevision = 0

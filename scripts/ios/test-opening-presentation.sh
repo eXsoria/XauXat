@@ -27,7 +27,8 @@ def declaration(source, marker):
     return source[start:end]
 
 layers = declaration(content, 'func allViews()')
-assert 'let isInitializing = showsInitializationView' in layers and 'else if isInitializing {' in layers
+assert 'let isInitializing = showsInitializationView' in layers
+assert layers.index('contentView()') < layers.index('if isInitializing { initializationView() }') < layers.index('callView(call)') < layers.index('LocalAuthView(')
 base = declaration(layers, 'if !isInitializing || hasPresentedBaseScreen {')
 assert 'contentView()' in base and 'lockButton()' in base and '.onAppear { hasPresentedBaseScreen = true }' in base
 assert all(modifier in base for modifier in ['.disabled(isInitializing)', '.accessibilityHidden(isInitializing)',
@@ -56,7 +57,7 @@ final class AppSheetState {
     static let shared = AppSheetState()
     var scenePhaseActive = true
 }
-enum TorState { case starting, ready(UInt16) }
+enum TorState { case starting, ready(UInt16), failed(String) }
 final class Tor {
     var state: TorState = .starting
     var hasVerifiedStartupRoute = false
@@ -77,7 +78,7 @@ func expect(_ condition: Bool, _ name: String) {
 }
 enum DBStatus: Equatable { case ok, error }
 let DEFAULT_XAUXAT_EMPTY_SETUP = "synthetic-empty-opening-test"
-enum Onboarding: Equatable { case complete, createProfile, step1_SimpleXInfo }
+enum Onboarding: Equatable { case onboardingComplete, createProfile, step1_SimpleXInfo }
 enum AppState: Equatable { case active, suspended, stopped }
 final class AppChatState {
     static let shared = AppChatState()
@@ -96,14 +97,17 @@ final class Model {
     var chatId: String? = "test"
     var contentViewAccessAuthenticated = false
     var chatInitialized = false
+    var chatRunning: Bool?
     var currentUser: Int?
     var showCallView = false
     var activeCall: TestCall?
 }
 var activeModel: Model?
 var initializations = 0
+var recoveredAfterInitialization = false
 func recoverXauXatSessionAfterAuthentication() {
     precondition(activeModel?.contentViewAccessAuthenticated == true)
+    recoveredAfterInitialization = activeModel?.chatInitialized == true
 }
 func initChatAndMigrate() {
     precondition(activeModel?.contentViewAccessAuthenticated == true)
@@ -133,7 +137,11 @@ final class AlertManager {
 }
 func laFailedAlert() -> String { "failed" }
 func laUnavailableTurningOffAlert() -> String { "unavailable" }
+final class Recovery {
+    var openedChatSession = false
+}
 struct Harness {
+    let recovery = Recovery()
     let chatModel = Model()
     let tor = Tor()
     @State var scenePhase: Phase = .active
@@ -144,7 +152,7 @@ struct Harness {
     @State var canConnectViewCall = false
     @State var lastSuccessfulUnlock: TimeInterval? = nil
 '''
-predicate = declaration(content, 'private var showsInitializationView: Bool')
+predicate = declaration(content, 'private var waitingForChatSession: Bool') + '\n' + declaration(content, 'private var showsInitializationView: Bool')
 callback = declaration(content, 'private func authenticateContentViewAccess()')
 readiness = declaration(content, 'private var contentAuthenticationReady: Bool')
 automatic = declaration(content, 'private func authenticateContentWhenReady()')
@@ -194,7 +202,7 @@ checks_source = r'''
         check(true, "a locked installation waits for its normal startup boundary")
         UserDefaults.standard.removeObject(forKey: DEFAULT_XAUXAT_EMPTY_SETUP)
         chatModel.chatInitialized = false
-        chatModel.onboardingStage = .complete
+        chatModel.onboardingStage = .onboardingComplete
         check(true, "a prepared screen is covered until the first relay verification")
         expect(!contentAuthenticationReady, "prepared local data does not bypass first verification")
         tor.hasVerifiedStartupRoute = true
@@ -232,7 +240,22 @@ checks_source = r'''
         authenticateContentViewAccess()
         expect(chatModel.contentViewAccessAuthenticated && lastSuccessfulUnlock != nil, "successful unlock grants access")
         expect(initializations == 0, "prepared normal database is not initialized twice")
+        chatModel.currentUser = 1
+        check(true, "a prior Tor success cannot uncover a suspended conversation after unlock")
+        tor.state = .starting
+        socksReady = false
+        check(true, "refused local control after background keeps the conversation covered")
+        tor.state = .ready(12345)
+        socksReady = true
+        check(true, "a verified relay alone cannot open a closed store")
+        recovery.openedChatSession = true
         check(false, "ready chats replace opening")
+        tor.state = .starting
+        check(false, "a routine route probe does not cover an open conversation")
+        recovery.openedChatSession = false
+        check(true, "the next foreground visit waits for activation again")
+        chatModel.currentUser = nil
+        tor.state = .ready(12345)
         chatModel.onboardingStage = .createProfile
         check(false, "onboarding is accessible")
         chatModel.chatDbStatus = .error
@@ -274,11 +297,12 @@ checks_source = r'''
         result = .success
         authenticateContentViewAccess()
         expect(initializations == 1 && chatModel.chatInitialized, "system success releases deferred primary startup")
+        expect(recoveredAfterInitialization, "deferred unlock must resume after selecting the profile")
         kcAppPassword.value = nil
         expect(!xauXatRequiresUnlockBeforeInitialization(), "alternate PIN without app PIN does not defer startup")
         kcSelfDestructPassword.value = nil
         chatModel.chatDbStatus = .ok
-        chatModel.onboardingStage = .complete
+        chatModel.onboardingStage = .onboardingComplete
         chatModel.contentViewAccessAuthenticated = false
         automaticAuthenticationAttempted = false
         chatModel.ctrlInitInProgress = true
@@ -364,10 +388,17 @@ struct OpeningUsage: View {
 
 # Execute the actual visibility gate and post-refresh initialization, including
 # the alternate-PIN boundary. The action must also work after startup timed out.
+assert 'if (offersConnectionRefresh || connectionFailed) && canRefreshConnection' in content
 refresh_gate = declaration(content, 'private var canRefreshConnection: Bool').replace('private ', '', 1)
+refresh_gate += '\n' + declaration(content, 'private var connectionFailed: Bool')
+refresh_gate += '\n' + declaration(content, 'private var refreshTitle: LocalizedStringKey').replace('LocalizedStringKey', 'String')
 initializer = declaration(app, 'private func initializeAfterTor()').replace('private ', '', 1)
 (temp / 'Refresh.swift').write_text(adapters[:adapters.index('struct Harness {')] + selection + '\n' + declaration(suspend, 'func xauXatAppIsForeground()') + '''
 final class RefreshHarness {
+    let tor = Tor()
+    var waitingForChatSession = false
+    var resumes = 0
+    func resumeChatAfterTor() { resumes += 1 }
     var showsProgress = true
     var refreshConnection: (() -> Void)? = {}
     var scenePhase: Phase = .active
@@ -376,6 +407,11 @@ final class RefreshHarness {
     func run() {
         socksReady = false
         expect(canRefreshConnection, "a stalled online launch can offer refresh")
+        expect(!connectionFailed, "routine bootstrap waits for the normal refresh delay")
+        tor.state = .failed("control_socket_refused")
+        expect(connectionFailed && canRefreshConnection && refreshTitle == "Refresh Tor connection",
+               "a known failure offers immediate recovery while online")
+        tor.state = .starting
         showsProgress = false
         expect(!canRefreshConnection, "privacy and lock opening views never offer refresh")
         showsProgress = true
@@ -392,6 +428,9 @@ final class RefreshHarness {
         chatModel.networkInfo.online = true
         socksReady = true
         expect(!canRefreshConnection, "database loading after Tor readiness cannot offer Tor refresh")
+        waitingForChatSession = true
+        expect(canRefreshConnection && refreshTitle == "Retry", "an initialized profile that failed activation can retry with Tor ready")
+        waitingForChatSession = false
         activeModel = chatModel
         chatModel.contentViewAccessAuthenticated = true
         kcAppPassword.value = "test-only"
@@ -406,7 +445,7 @@ final class RefreshHarness {
         initializeAfterTor()
         initializeAfterTor()
         RunLoop.main.run(until: Date().addingTimeInterval(0.2))
-        expect(initializations == 1, "startup and refresh completions initialize exactly once")
+        expect(initializations == 1 && resumes == 0, "empty startup and refresh initialize once without resuming a missing profile")
         chatModel.chatInitialized = false
         initializeAfterTor()
         kcDecoyPassword.value = "test-only-decoy"
@@ -423,6 +462,12 @@ final class RefreshHarness {
         UIApplication.shared.applicationState = .background
         RunLoop.main.run(until: Date().addingTimeInterval(0.2))
         expect(initializations == 1, "backgrounding during refresh cannot open a store")
+        UIApplication.shared.applicationState = .active
+        chatModel.currentUser = 1
+        chatModel.chatRunning = true
+        initializeAfterTor()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        expect(initializations == 2 && resumes == 1, "cold startup with a profile must complete foreground activation")
     }
 }
 @main struct RefreshChecks {
