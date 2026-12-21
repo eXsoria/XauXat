@@ -1775,9 +1775,9 @@
 "Channel will be deleted for you - this cannot be undone!" = "O canal será excluído para você - isso não pode ser desfeito!";
 "Channel will start working with %d of %d relays. Continue?" = "O canal vai começar a funcionar com %d de %d relays. Continuar?";
 "Chat already exists" = "Chat já existe";
-"Chat could not resume after verifying Tor. Please retry." = "O conversa não pôde ser retomado após verificar o Tor. Por favor, tente novamente.";
+"Chat could not resume after verifying Tor. Please retry." = "Não foi possível retomar a conversa após verificar o Tor. Tenta novamente.";
 "Chat data" = "Dados do chat";
-"Chat is still opening. Retry when initialization finishes." = "Chat ainda está abrindo. Tente novamente quando a inicialização terminar.";
+"Chat is still opening. Retry when initialization finishes." = "A conversa ainda está a abrir. Tenta novamente daqui a pouco.";
 "Chat is stopped. Start it before reconnecting messages." = "O conversa está parado. Inicie-o antes de reconectar mensagens.";
 "Chat relay" = "Relay de chat";
 "Chat relays" = "Retransmissões de chat";
@@ -1824,7 +1824,7 @@
 "Connect with %@" = "Conecte-se com %@";
 "Connected desktop" = "Área de trabalho conectada";
 "Connected to desktop" = "Conectado ao desktop";
-"Connecting to Tor" = "Conectando-se ao Tor";
+"Connecting to Tor" = "A ligar ao Tor…";
 "Connecting to desktop" = "Conectando-se ao desktop";
 "Connecting to relay" = "Conectando-se ao relay";
 "Connection blocked: %@" = "Conexão bloqueada: %@";
