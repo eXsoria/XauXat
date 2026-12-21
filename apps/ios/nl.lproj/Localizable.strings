@@ -6873,3 +6873,4 @@ server test failure */
 "You can't invite an incognito contact using your main profile." = "Je kunt met je hoofdprofiel geen incognitocontact uitnodigen.";
 "%lld of %lld member spots used" = "%lld van %lld plaatsen bezet";
 "This shared vault is no longer available." = "Deze gedeelde kluis is niet meer beschikbaar.";
+"Photo send pending" = "Foto wacht op verzending";

@@ -7806,3 +7806,4 @@ alert title */
 "You can't invite an incognito contact using your main profile." = "你无法使用主个人资料邀请隐身联系人。";
 "%lld of %lld member spots used" = "已用成员名额：%lld/%lld";
 "This shared vault is no longer available." = "此共享保险库已不可用。";
+"Photo send pending" = "照片待发送";

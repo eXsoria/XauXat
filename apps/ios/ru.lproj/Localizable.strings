@@ -7880,3 +7880,4 @@ alert title */
 "You can't invite an incognito contact using your main profile." = "Нельзя приглашать контакт инкогнито из основного профиля.";
 "%lld of %lld member spots used" = "Занято мест: %lld из %lld";
 "This shared vault is no longer available." = "Этот общий сейф больше недоступен.";
+"Photo send pending" = "Фото ожидает отправки";

@@ -7878,3 +7878,4 @@ alert title */
 "You can't invite an incognito contact using your main profile." = "A fő profiloddal nem hívhatsz meg inkognitókapcsolatot.";
 "%lld of %lld member spots used" = "Foglalt helyek: %lld/%lld";
 "This shared vault is no longer available." = "Ez a megosztott széf már nem érhető el.";
+"Photo send pending" = "A fénykép küldésre vár";

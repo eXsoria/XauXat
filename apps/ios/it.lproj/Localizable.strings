@@ -7878,3 +7878,4 @@ alert title */
 "You can't invite an incognito contact using your main profile." = "Non puoi invitare un contatto in incognito con il tuo profilo principale.";
 "%lld of %lld member spots used" = "%lld posti occupati su %lld";
 "This shared vault is no longer available." = "Questa cassaforte condivisa non è più disponibile.";
+"Photo send pending" = "Foto in attesa di invio";
