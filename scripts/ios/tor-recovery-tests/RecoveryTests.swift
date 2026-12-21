@@ -145,6 +145,23 @@ final class ChatModel {
             g.manager.pause()
         }
 
+        let cellular = RecoveryFixture()
+        cellular.totals = .init(connected: 1, activeSubscriptions: 1)
+        let photo = UUID()
+        cellular.manager.directSendStarted(photo, timeout: 30)
+        cellular.clock += 29
+        try await cellular.manager.reconnect(.automatic, reason: .pendingWork)
+        require(cellular.forces.isEmpty, "A cellular photo keeps its full command budget")
+        cellular.clock += 1
+        try await cellular.manager.reconnect(.automatic, reason: .pendingWork)
+        require(cellular.forces == [true] && cellular.commands == [.all], "A stalled photo gets one verified reconnect")
+        cellular.manager.directSendFinished(photo, accepted: true)
+        cellular.manager.setOutboundPending(true)
+        cellular.clock += 90
+        try await cellular.manager.reconnect(.automatic, reason: .pendingWork)
+        require(cellular.forces.count == 1, "An accepted photo waiting for upload must not reset healthy sessions")
+        cellular.manager.pause()
+
         let h = RecoveryFixture()
         var waits: [TimeInterval] = []
         h.totals = .init(connected: 1, activeSubscriptions: 1)

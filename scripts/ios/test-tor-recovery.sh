@@ -24,6 +24,7 @@ swiftc -swift-version 5 -parse-as-library \
   "$root/apps/ios/Shared/Model/XauXatConnectionRecoveryManager.swift" \
   "$temp/SubscriptionEvents.swift" "$tests/RecoveryTests.swift" -o "$temp/coordinated-recovery-tests"
 "$temp/coordinated-recovery-tests"
+python3 "$root/scripts/ios/test-compose-photo-send.py"
 
 # Exercise the actual path adapter with a controlled Network module, including
 # duplicate snapshots while its shared Tor verification is still in flight.
