@@ -51,7 +51,7 @@ class Status(unittest.TestCase):
 
     def test_declaration_scope(self):
         declare = run(str(script.with_name("next-package.py")))["beta_declaration"]
-        os.environ["NEXT_SHA"] = "16f17612f8b615e86818e1aa0fc26c24c8e82df2"
+        os.environ["NEXT_SHA"] = "8ebfd13a980d34fc6b57226dcb65c230fc1bf61b"
         app = Path(os.environ["RUNNER_TEMP"])
         path = app / "Info.plist"
         payload = dict(CFBundleIdentifier="pt.exsoria.xauxat", CFBundleVersion="371",

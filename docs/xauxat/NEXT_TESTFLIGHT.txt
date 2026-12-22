@@ -1,7 +1,9 @@
-XauXat 2.0 · Protótipo interno
+XauXat 2.0 (371) · Teste interno
 
-Esta versão substitui a instalação anterior e não importa o histórico. Usa apenas dados de teste. Na abertura escolhe Conversa por convite. Explorar o XauXat abre uma demonstração local.
+Esta beta substitui a instalação anterior. Cria o teu perfil e PIN. O novo perfil não importa o histórico da 0.0.1 ou da 369. Usa apenas dados de teste.
 
-Nos dois iPhones, consulta as fontes e condições, aceita a ligação e aguarda pelo Tor. Cria o convite num iPhone e partilha o link em privado. No outro, cola o link e pede para entrar. Confirma a identidade antes de aceitar. Testa texto e recibos nos dois sentidos.
+Em Conversas, toca no leitor de QR e lê um convite privado normal da 0.0.1, de uma utilização, sem prazo, código ou restrições. Confirma a pessoa antes de a adicionar. Para ligar duas instalações da 2.0, cria o QR no botão + e aceita o pedido no iPhone que gerou o convite.
 
-Mantém a conversa aberta para receber. A ligação pode demorar. Se o resultado for incerto, reabre e verifica o histórico antes de repetir. Este protótipo suporta uma conversa de teste em primeiro plano, sem notificações. Não partilhes chaves, convites ou mensagens nos relatórios.
+Testa o envio e a receção de texto com acentos e emoji, incluindo após reabrir a app e mudar entre Wi-Fi e dados móveis. Confirma que as mensagens e os recibos aparecem uma só vez na conversa certa. Experimenta escrever durante um envio e pesquisar uma mensagem antiga.
+
+A app usa Tor e admite até oito conversas ou convites por perfil. Mantém a app aberta para receber. Ainda não há notificações em segundo plano. Não incluas PINs, convites nem mensagens nos relatórios.
