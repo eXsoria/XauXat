@@ -8,7 +8,7 @@ import re
 import sys
 import urllib.request
 
-SOURCE = "8ebfd13a980d34fc6b57226dcb65c230fc1bf61b"
+SOURCE = "9c383f94f70df913935ce50cde683107a5cce5a7"
 DIRECTORY = "dfa43d9f8819d15d14bba8d1dc1210fa8eb272349ac1cb9b2ec8a9e1ec0a5e8b"
 UPSTREAM = ("https://raw.githubusercontent.com/simplex-chat/simplex-chat/"
             "3d1abbbb916dc742f3fec82fe2901d813be73a40/src/Simplex/Chat/Operators/Presets.hs")
@@ -39,7 +39,7 @@ def directory():
 def beta_declaration(app, build):
     if os.environ.get("APPROVED_EXEMPTION") != "true":
         return
-    require(build == "371" and os.environ["NEXT_SHA"] == "8ebfd13a980d34fc6b57226dcb65c230fc1bf61b")
+    require(build == "372" and os.environ["NEXT_SHA"] == "9c383f94f70df913935ce50cde683107a5cce5a7")
     path = app / "Info.plist"
     info = plistlib.loads(path.read_bytes())
     require(info["CFBundleIdentifier"] == "pt.exsoria.xauxat" and info["CFBundleVersion"] == build

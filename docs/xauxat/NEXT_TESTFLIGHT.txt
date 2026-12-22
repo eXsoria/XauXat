@@ -1,9 +1,11 @@
-XauXat 2.0 (371) · Teste interno
+XauXat 2.0 (372) · Teste interno
 
-Esta beta substitui a instalação anterior. Cria o teu perfil e PIN. O novo perfil não importa o histórico da 0.0.1 ou da 369. Usa apenas dados de teste.
+Esta beta recupera a interface do XauXat e corrige falhas ao ler códigos QR e abrir a fototeca. As opções que ainda não estão disponíveis mostram «not implemented».
 
-Em Conversas, toca no leitor de QR e lê um convite privado normal da 0.0.1, de uma utilização, sem prazo, código ou restrições. Confirma a pessoa antes de a adicionar. Para ligar duas instalações da 2.0, cria o QR no botão + e aceita o pedido no iPhone que gerou o convite.
+Em Conversas, abre «Ler código QR». Lê com a câmara um convite privado da 0.0.1, de utilização única, sem prazo, código ou restrições. Abre também «Escolher imagem QR da fototeca», cancela e volta a abrir para escolher uma captura de ecrã com outro convite.
 
-Testa o envio e a receção de texto com acentos e emoji, incluindo após reabrir a app e mudar entre Wi-Fi e dados móveis. Confirma que as mensagens e os recibos aparecem uma só vez na conversa certa. Experimenta escrever durante um envio e pesquisar uma mensagem antiga.
+Nos dois casos, verifica que a app permanece aberta e pede confirmação antes de adicionar o contacto. Confirma com a pessoa, por outro canal, que te enviou o convite antes de tocares em «Adicionar contacto».
 
-A app usa Tor e admite até oito conversas ou convites por perfil. Mantém a app aberta para receber. Ainda não há notificações em segundo plano. Não incluas PINs, convites nem mensagens nos relatórios.
+Para ligar dois iPhones com a 2.0, cria um convite no botão + e aceita o pedido no iPhone que gerou o código. Escreve um rascunho com várias linhas, muda de conversa e volta. Testa o envio e a receção de texto com acentos e emoji nos dois sentidos. Confirma que as mensagens e os recibos aparecem uma só vez na conversa certa.
+
+Mantém a app aberta para receber mensagens. A app usa Tor e admite até oito conversas ou convites por perfil. Ainda não há notificações em segundo plano. Esta beta substitui a instalação anterior e não importa o histórico da 0.0.1 nem da 369. Usa apenas dados de teste. Não incluas PINs, convites nem mensagens nos relatórios.
