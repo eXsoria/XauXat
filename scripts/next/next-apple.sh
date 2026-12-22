@@ -9,10 +9,10 @@ trap 'rm -f "$APP_STORE_CONNECT_KEY_PATH" "$RUNNER_TEMP/next-transport.log"' EXI
 printf '%s' "$APP_STORE_CONNECT_KEY_P8" > "$APP_STORE_CONNECT_KEY_PATH"
 unset APP_STORE_CONNECT_KEY_P8
 if [[ "$1" == publish ]]; then
-    python3 -B scripts/ios/next-status.py publish
+    python3 -B scripts/next/next-status.py publish
     exit 0
 fi
-python3 -B scripts/ios/next-status.py preflight
+python3 -B scripts/next/next-status.py preflight
 transport() {
     if ! xcrun altool "$1" -f "$RUNNER_TEMP/next.ipa" -t ios \
         --apiKey "$APP_STORE_CONNECT_KEY_ID" --apiIssuer "$APP_STORE_CONNECT_ISSUER_ID" \
@@ -32,7 +32,7 @@ PY
 transport --validate-app
 echo "App Store Connect validation passed"
 if [[ "$1" == upload ]]; then
-    python3 -B scripts/ios/next-status.py preflight
+    python3 -B scripts/next/next-status.py preflight
     transport --upload-app
     echo "Apple accepted the upload for processing"
 fi

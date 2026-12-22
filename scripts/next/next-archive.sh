@@ -8,7 +8,7 @@ test "$(git rev-parse HEAD)" = "$NEXT_SHA"
 test "$(git rev-parse HEAD^{tree})" = 0372267ba34eb1befea015f71b9eb5e8570c1fac
 rustup toolchain install 1.100.1 --profile minimal --target aarch64-apple-ios
 cargo +1.100.1 fetch --locked
-python3 -B "$root/scripts/ios/next-package.py" prepare "$RUNNER_TEMP/operators.json"
+python3 -B "$root/scripts/next/next-package.py" prepare "$RUNNER_TEMP/operators.json"
 python3 -B ci/prepare_ios_access.py --commit "$NEXT_SHA" --operators "$RUNNER_TEMP/operators.json" \
     --confirm-reviewed --build "$XAUXAT_BUILD_NUMBER"
 cd ios
@@ -31,7 +31,7 @@ cmp -s "$app/XauXatLicense.txt" ../LICENSE
 plutil -lint "$app/PrivacyInfo.xcprivacy" "$app/Frameworks/TorRuntime.framework/Info.plist"
 xcrun lipo "$app/Frameworks/TorRuntime.framework/TorRuntime" -verify_arch arm64
 xcrun otool -L "$app/XauXatNext" | grep -F 'TorRuntime.framework/TorRuntime'
-python3 -B "$root/scripts/ios/next-package.py" strip "$app"
+python3 -B "$root/scripts/next/next-package.py" strip "$app"
 # Transfer only the unsigned app without access inputs or provisioning material.
 COPYFILE_DISABLE=1 tar -cf "$RUNNER_TEMP/unsigned.tar" -C "$archive/Products/Applications" XauXatNext.app
 echo "digest=$(shasum -a 256 "$RUNNER_TEMP/unsigned.tar" | cut -d ' ' -f1)" >> "$GITHUB_OUTPUT"

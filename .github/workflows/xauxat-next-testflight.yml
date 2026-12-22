@@ -1,18 +1,23 @@
 name: XauXat 2.0 internal TestFlight
-run-name: XauXat 2.0 (${{ inputs.build_number }}) · ${{ inputs.operation }}
+run-name: XauXat 2.0 · ${{ inputs.build_number }} · ${{ inputs.operation || 'checks' }}
 on:
+  pull_request:
+    paths:
+      - .github/workflows/xauxat-next-testflight.yml
+      - scripts/next/**
+      - docs/xauxat/NEXT_TESTFLIGHT.txt
   workflow_dispatch:
     inputs:
       build_number:
         type: string
         required: true
-        description: Unused build number, or existing number for publish
+        description: Unused TestFlight build number
       operation:
         type: choice
         required: true
-        options: [validate, upload, publish]
+        options: [validate, upload]
         default: validate
-        description: Validate only, upload once or finish an existing upload
+        description: Validate or validate and upload once
       approved_exemption:
         type: boolean
         default: false
@@ -21,18 +26,32 @@ permissions:
   contents: read
   actions: read
 concurrency:
-  group: xauxat-testflight
+  group: ${{ github.event_name == 'workflow_dispatch' && 'xauxat-testflight' || github.ref }}
   cancel-in-progress: false
 env:
   NEXT_SHA: 16f17612f8b615e86818e1aa0fc26c24c8e82df2
   XAUXAT_BUILD_NUMBER: ${{ inputs.build_number }}
 jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Test release guards with synthetic data
+        run: |
+          for f in scripts/next/*.sh; do bash -n "$f"; done
+          python3 -B scripts/ios/test-testflight-status.py
+          python3 -B scripts/next/test-next-status.py
+          python3 -m compileall -q scripts/next
   archive:
-    if: github.repository == 'eXsoria/XauXat' && github.ref == 'refs/heads/xauxat/main' && inputs.operation != 'publish'
+    needs: checks
+    if: github.event_name == 'workflow_dispatch' && github.repository == 'eXsoria/XauXat' && github.ref == 'refs/heads/xauxat/main' && (inputs.operation == 'validate' || inputs.operation == 'upload')
     runs-on: macos-26
     timeout-minutes: 45
     outputs:
       digest: ${{ steps.build.outputs.digest }}
+      bundle: ${{ steps.transfer.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -45,8 +64,9 @@ jobs:
           persist-credentials: false
       - name: Archive pinned Next tree and check Tor, sources and operator inputs
         id: build
-        run: bash scripts/ios/next-archive.sh
+        run: bash scripts/next/next-archive.sh
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        id: transfer
         with:
           name: unsigned-${{ github.run_attempt }}
           path: ${{ runner.temp }}/unsigned.tar
@@ -55,9 +75,8 @@ jobs:
   distribution:
     needs: archive
     if: >-
-      always() && !cancelled() && github.repository == 'eXsoria/XauXat' &&
-      github.ref == 'refs/heads/xauxat/main' &&
-      (needs.archive.result == 'success' || inputs.operation == 'publish')
+      github.repository == 'eXsoria/XauXat' && github.ref == 'refs/heads/xauxat/main' &&
+      needs.archive.result == 'success' && (inputs.operation == 'validate' || inputs.operation == 'upload')
     runs-on: macos-26
     timeout-minutes: 55
     steps:
@@ -65,12 +84,11 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/download-artifact@484a0b528fb4d7bd804637ccb632e47a0e638317
-        if: inputs.operation != 'publish'
         with:
-          name: unsigned-${{ github.run_attempt }}
+          artifact-ids: ${{ needs.archive.outputs.bundle }}
+          merge-multiple: true
           path: ${{ runner.temp }}/bundle
       - name: Verify the transfer and reconstruct reviewed public resources
-        if: inputs.operation != 'publish'
         env:
           EXPECTED: ${{ needs.archive.outputs.digest }}
         run: |
@@ -87,41 +105,38 @@ jobs:
                       raise ValueError("Unexpected archive entry")
               archive.extractall(sys.argv[2], filter='data')
           PY
-          python3 -B scripts/ios/next-package.py restore "$RUNNER_TEMP/next/Payload/XauXatNext.app"
+          python3 -B scripts/next/next-package.py restore "$RUNNER_TEMP/next/Payload/XauXatNext.app"
       - name: Load only app and Share distribution credentials
-        if: inputs.operation != 'publish'
         env:
           IOS_DISTRIBUTION_P12_BASE64: ${{ secrets.IOS_DISTRIBUTION_P12_BASE64 }}
           IOS_DISTRIBUTION_P12_PASSWORD: ${{ secrets.IOS_DISTRIBUTION_P12_PASSWORD }}
           IOS_APPSTORE_PROFILE_BASE64: ${{ secrets.IOS_APPSTORE_PROFILE_BASE64 }}
           IOS_SHARE_APPSTORE_PROFILE_BASE64: ${{ secrets.IOS_SHARE_APPSTORE_PROFILE_BASE64 }}
-        run: bash scripts/ios/next-import.sh
+        run: bash scripts/next/next-import.sh
       - name: Sign and verify IPA
-        if: inputs.operation != 'publish'
         env:
           XAUXAT_DEVELOPMENT_TEAM: ${{ vars.XAUXAT_DEVELOPMENT_TEAM }}
-        run: python3 -B scripts/ios/sign-next.py
+        run: python3 -B scripts/next/sign-next.py
       - name: Remove distribution credentials
-        if: always() && inputs.operation != 'publish'
+        if: always()
         run: |
           security delete-keychain "$RUNNER_TEMP/xauxat-signing.keychain-db" 2>/dev/null || true
           rm -f "$RUNNER_TEMP/xauxat-distribution.p12" "$RUNNER_TEMP"/XAUXAT_*_PROFILE.mobileprovision
       - name: Check App Store Connect and validate before any upload
-        if: inputs.operation != 'publish'
         env:
           OPERATION: ${{ inputs.operation }}
           APP_STORE_CONNECT_KEY_P8: ${{ secrets.APP_STORE_CONNECT_KEY_P8 }}
           APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
-        run: bash scripts/ios/next-apple.sh "$OPERATION"
+        run: bash scripts/next/next-apple.sh "$OPERATION"
       - name: Verify Apple processing and enable XauXat Internal
-        if: inputs.operation == 'upload' || inputs.operation == 'publish'
+        if: inputs.operation == 'upload'
         env:
           APPROVED_EXEMPTION: ${{ inputs.operation == 'upload' && inputs.approved_exemption }}
           APP_STORE_CONNECT_KEY_P8: ${{ secrets.APP_STORE_CONNECT_KEY_P8 }}
           APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
-        run: bash scripts/ios/next-apple.sh publish
+        run: bash scripts/next/next-apple.sh publish
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         if: always()
         with:

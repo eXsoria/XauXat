@@ -6,7 +6,7 @@ import re
 import runpy
 import sys
 
-tf = runpy.run_path(str(Path(__file__).with_name("testflight-status.py")))
+tf = runpy.run_path(str(Path(__file__).resolve().parents[1] / "ios/testflight-status.py"))
 app, group, api = tf["APP"], tf["INTERNAL"], tf["Apple"]()
 if not re.fullmatch("[1-9][0-9]{0,3}", os.environ["XAUXAT_BUILD_NUMBER"]):
     raise ValueError("Invalid build number")
