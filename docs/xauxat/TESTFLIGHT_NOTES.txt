@@ -1,4 +1,6 @@
-XauXat 0.0.1 (369)
+XauXat 0.0.1 (370)
+
+This is the update for the original chat app. XauXat 2.0 uses the same TestFlight installation. Switching builds replaces the installed app. Use test data and keep the two test histories separate.
 
 - Opening or returning to XauXat now waits for a verified Tor route and an active chat session. If the private connection fails, you can retry from the loading screen.
 - A direct text stays editable while the chat reconnects. If the wait expires, tap send again. Editing the message or leaving the conversation cancels the pending send.
