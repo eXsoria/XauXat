@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       native_core_run_id:
-        description: Successful iOS workflow run on the merged PR whose entire tested tree matches the release source
+        description: Successful iOS run on the PR or its exact main merge commit
         required: true
         type: string
       merged_pr_number:
@@ -62,8 +62,10 @@ jobs:
           assert pr['head']['repo']['full_name'] == repo, 'Only this repository can supply validated source'
           source = pr['merge_commit_sha']
           run = api('actions/runs/' + rid)
-          assert run['path'] == '.github/workflows/xauxat-ios.yml' and run['event'] == 'pull_request'
-          assert run['head_sha'] == pr['head']['sha'] and run['status'] == 'completed' and run['conclusion'] == 'success'
+          assert run['path'] == '.github/workflows/xauxat-ios.yml' and run['event'] in ('pull_request', 'push')
+          pushed = run['event'] == 'push'
+          assert run['head_sha'] == (source if pushed else pr['head']['sha'])
+          assert run['status'] == 'completed' and run['conclusion'] == 'success'
           artifacts = api('actions/runs/' + rid + '/artifacts')['artifacts']
           cores = [a for a in artifacts if a['name'].startswith('XauXat-iOS-Native-Core-') and not a['expired']]
           assert len(cores) == 1
@@ -73,24 +75,41 @@ jobs:
           tree = api('git/commits/' + source)['tree']['sha']
           assert api('git/commits/' + tested)['tree']['sha'] == tree, 'Every tested repository byte must match the merged source'
           changes = api('compare/' + source + '...' + os.environ['GITHUB_SHA'])
-          allowed = '.github/workflows/xauxat-testflight-validated-source.yml'
+          allowed = {'.github/workflows/xauxat-testflight-validated-source.yml'}
+          if pushed:
+              assert tested == source
+              # Only the independent Next release tooling may have moved on main.
+              allowed.update({'.github/workflows/xauxat-next-testflight.yml', 'docs/xauxat/NEXT_TESTFLIGHT.txt',
+                              'scripts/next/next-archive.sh', 'scripts/next/next-package.py',
+                              'scripts/next/next-status.py', 'scripts/next/test-next-status.py'})
           assert changes['status'] in ('identical', 'ahead')
-          assert all(f['filename'] == allowed for f in changes.get('files', [])), 'Application or test code changed after validation'
+          assert len(changes['files']) < 300, 'Cannot check a truncated comparison'
+          assert all(f['filename'] in allowed and 'previous_filename' not in f for f in changes['files']), 'Application or test code changed after validation'
           assert api('git/ref/heads/xauxat/main')['object']['sha'] == os.environ['GITHUB_SHA']
-          suite = api('actions/runs?head_sha=' + run['head_sha'] + '&event=pull_request&per_page=100')['workflow_runs']
-          wanted = {'XauXat iOS', 'XauXat Tor recovery', 'XauXat support'}
+          query = 'actions/runs?head_sha=' + run['head_sha'] + '&per_page=100'
+          suite = api(query if pushed else query + '&event=pull_request')
+          assert suite['total_count'] == len(suite['workflow_runs'])
+          wanted = {'XauXat iOS': 'xauxat-ios.yml', 'XauXat Tor recovery': 'xauxat-tor-recovery.yml', 'XauXat support': 'xauxat-support.yml'}
           latest = {}
-          for r in sorted(suite, key=lambda r:r['id']):
+          for r in sorted(suite['workflow_runs'], key=lambda r:r['id']):
               if r['name'] in wanted: latest[r['name']] = r
-          assert set(latest) == wanted and latest['XauXat iOS']['id'] == int(rid)
+          assert set(latest) == set(wanted) and latest['XauXat iOS']['id'] == int(rid)
           count = 0
           for r in latest.values():
               assert r['head_sha'] == run['head_sha'] and r['status'] == 'completed' and r['conclusion'] == 'success'
-              jobs = api('actions/runs/' + str(r['id']) + '/jobs?filter=all&per_page=100')['jobs']
-              jobs = list({j['name']:j for j in sorted(jobs,key=lambda j:j['id'])}.values())
+              assert r['path'] == '.github/workflows/' + wanted[r['name']]
+              if pushed:
+                  assert r['event'] in ('push', 'workflow_dispatch') and r['head_branch'] == 'xauxat/main'
+                  assert r['head_repository']['full_name'] == repo
+              # A long runner shortage can put the final attempts beyond page one of filter=all.
+              page = api('actions/runs/' + str(r['id']) + '/jobs?filter=latest&per_page=100')
+              jobs = page['jobs']
+              assert page['total_count'] == len(jobs)
               assert jobs and all(j['status'] == 'completed' and j['conclusion'] in ('success','skipped') for j in jobs)
+              if pushed and r['name'] == 'XauXat iOS':
+                  assert {'Latest iOS Release device (arm64)', 'Latest iOS Simulator (arm64 launch)', 'XauXat native core (arm64)'} <= {j['name'] for j in jobs if j['conclusion'] == 'success'}
               count += sum(j['conclusion'] == 'success' for j in jobs)
-          assert count >= 24
+          assert count >= (25 if pushed else 24)
           proof = dict(source_sha=source, tested_commit=tested, tested_tree=tree, native_core_run=int(rid),
                        validated_runs={k:v['id'] for k,v in latest.items()}, checks_passed=count,
                        workflow_sha=os.environ['GITHUB_SHA'], merged_pr=int(number), core_artifact=core['name'])
@@ -221,10 +240,11 @@ jobs:
           SOURCE_SHA: ${{ steps.source.outputs.source_sha }}
         run: |
           python3 - <<'PYPUBLISH'
-          import json, os, runpy
+          import json, os, re, runpy
           from pathlib import Path
           module = runpy.run_path('scripts/ios/testflight-status.py')
           notes = Path('docs/xauxat/TESTFLIGHT_NOTES.txt').read_text().strip()
+          notes = re.sub(r'^XauXat 0\.0\.1 \(\d+\)', 'XauXat 0.0.1 (' + os.environ['XAUXAT_BUILD_NUMBER'] + ')', notes)
           assert 0 < len(notes) <= 4000
           api = module['Apple']()
           result = module['publish_internal'](api, module['wait_ready'](api, int(os.environ['XAUXAT_BUILD_NUMBER']), timeout=2400), notes)
