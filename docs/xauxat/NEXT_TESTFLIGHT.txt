@@ -1,0 +1,7 @@
+XauXat 2.0 · Protótipo interno
+
+Esta versão substitui a instalação anterior e não importa o histórico. Usa apenas dados de teste. Na abertura escolhe Conversa por convite. Explorar o XauXat abre uma demonstração local.
+
+Nos dois iPhones, consulta as fontes e condições, aceita a ligação e aguarda pelo Tor. Cria o convite num iPhone e partilha o link em privado. No outro, cola o link e pede para entrar. Confirma a identidade antes de aceitar. Testa texto e recibos nos dois sentidos.
+
+Mantém a conversa aberta para receber. A ligação pode demorar. Se o resultado for incerto, reabre e verifica o histórico antes de repetir. Este protótipo suporta uma conversa de teste em primeiro plano, sem notificações. Não partilhes chaves, convites ou mensagens nos relatórios.
