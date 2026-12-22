@@ -27,6 +27,18 @@ class TestFlightTests(unittest.TestCase):
                 tf.preflight(api, number)
         self.assertEqual(tf.preflight(api, 25)["previous_build_number"], 24)
 
+    def test_preflight_reserves_numbers_across_testflight_versions(self):
+        def api(path):
+            if path.startswith("v1/apps?"):
+                return {"data": [{"id": tf.APP}]}
+            self.assertIn("filter[app]=" + tf.APP, path)
+            self.assertNotIn("filter[preReleaseVersion]", path)
+            return {"data": [{"attributes": {"version": version}} for version in ("368", "369")]}
+
+        with self.assertRaisesRegex(RuntimeError, "369"):
+            tf.preflight(api, 369)
+        self.assertEqual(tf.preflight(api, 370)["previous_build_number"], 369)
+
     def test_invalid_processing_never_publishes(self):
         def api(path):
             return {"data": [{"attributes": {"processingState": "INVALID"}}]}
