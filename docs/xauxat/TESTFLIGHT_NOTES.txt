@@ -1,14 +1,12 @@
-XauXat 0.0.1 (370)
+XauXat 0.0.1 (373)
 
-This is the update for the original chat app. XauXat 2.0 uses the same TestFlight installation. Switching builds replaces the installed app. Use test data and keep the two test histories separate.
-
-- Opening or returning to XauXat now waits for a verified Tor route and an active chat session. If the private connection fails, you can retry from the loading screen.
-- A direct text stays editable while the chat reconnects. If the wait expires, tap send again. Editing the message or leaving the conversation cancels the pending send.
-- Group reports use a separate comment field. Reports about moderators go to a manual support option.
-- Losing Plus access preserves existing data, hidden profiles and chat protections.
+This build updates the original chat app. XauXat 2.0 shares the same TestFlight installation. Switching builds replaces the installed app. Use test data and keep the two test histories separate.
 
 What to test
-- Leave the app in the background for several minutes. Reopen it on Wi-Fi or mobile data and send a text as soon as chats appear. Confirm the recipient receives it once.
-- Reopen the app offline, then restore the connection. Check that chats open automatically or after tapping Retry.
-- If a text is waiting for a connection, leave the conversation and return. With draft saving enabled, confirm the text is still editable and was not sent in the background.
-- Start a chat draft, open a report and cancel it. Confirm the original draft is unchanged.
+
+- With an existing profile, turn on airplane mode and reopen XauXat. Unlock the app, read saved chats and open a private vault. Check that downloaded files open and protected vaults still ask for their PIN.
+- Write a draft offline. Reconnect and tap Send when the private connection is ready. Check that the other phone receives the message once.
+- Leave XauXat in the background for several minutes. Return on Wi-Fi or mobile data. If the private connection stalls, tap Retry and check that local chats remain available.
+- Call a second iPhone with XauXat open, then repeat with that phone locked. Check when the invitation is sent, when delivery is confirmed and when the other phone rings. Hang up before the other person answers and check that no late banner appears. Call again and check audio in both directions.
+
+If a call arrives late, please include the time, the network on each phone and the last invitation status shown. Leave private conversation details out of the report.
