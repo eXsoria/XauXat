@@ -47,7 +47,7 @@ jobs:
   archive:
     needs: checks
     if: github.event_name == 'workflow_dispatch' && github.repository == 'eXsoria/XauXat' && github.ref == 'refs/heads/xauxat/main' && (inputs.operation == 'validate' || inputs.operation == 'upload')
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 45
     outputs:
       digest: ${{ steps.build.outputs.digest }}
@@ -77,7 +77,7 @@ jobs:
     if: >-
       github.repository == 'eXsoria/XauXat' && github.ref == 'refs/heads/xauxat/main' &&
       needs.archive.result == 'success' && (inputs.operation == 'validate' || inputs.operation == 'upload')
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 55
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
