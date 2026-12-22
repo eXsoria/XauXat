@@ -21,7 +21,7 @@ on:
       approved_exemption:
         type: boolean
         default: false
-        description: Confirm export exemption for this internal beta build only
+        description: Include the approved exemption for 2.0 (371) only
 permissions:
   contents: read
   actions: read
@@ -90,6 +90,7 @@ jobs:
           path: ${{ runner.temp }}/bundle
       - name: Verify the transfer and reconstruct reviewed public resources
         env:
+          APPROVED_EXEMPTION: ${{ inputs.operation == 'upload' && inputs.approved_exemption }}
           EXPECTED: ${{ needs.archive.outputs.digest }}
         run: |
           set -euo pipefail
@@ -132,7 +133,6 @@ jobs:
       - name: Verify Apple processing and enable XauXat Internal
         if: inputs.operation == 'upload'
         env:
-          APPROVED_EXEMPTION: ${{ inputs.operation == 'upload' && inputs.approved_exemption }}
           APP_STORE_CONNECT_KEY_P8: ${{ secrets.APP_STORE_CONNECT_KEY_P8 }}
           APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}

@@ -1,6 +1,7 @@
 """Offline release checks. No credentials or Apple traffic."""
 from pathlib import Path
 import os
+import plistlib
 import runpy
 import sys
 import tempfile
@@ -41,15 +42,30 @@ class Status(unittest.TestCase):
         with patch.object(runpy, "run_path", return_value=self.tf), patch.object(sys, "argv", ["test", mode]):
             run(str(script))
 
-    def test_explicit_and_scoped(self):
+    def test_no_remote_override(self):
         self.invoke("preflight")
+        os.environ["APPROVED_EXEMPTION"] = "true"
         with self.assertRaises(RuntimeError):
             self.invoke("publish")
         self.assertFalse(self.writes)
+
+    def test_declaration_scope(self):
+        declare = run(str(script.with_name("next-package.py")))["beta_declaration"]
+        os.environ["NEXT_SHA"] = "16f17612f8b615e86818e1aa0fc26c24c8e82df2"
+        app = Path(os.environ["RUNNER_TEMP"])
+        path = app / "Info.plist"
+        payload = dict(CFBundleIdentifier="pt.exsoria.xauxat", CFBundleVersion="371",
+                       CFBundleShortVersionString="2.0", existing=True)
+        path.write_bytes(plistlib.dumps(payload))
+        declare(app, "371")
+        self.assertEqual(plistlib.loads(path.read_bytes()), payload)
         os.environ["APPROVED_EXEMPTION"] = "true"
-        self.invoke("publish")
-        self.assertEqual(self.writes, [("v1/builds/beta", "PATCH", {"data": {
-            "id": "beta", "type": "builds", "attributes": {"usesNonExemptEncryption": False}}})])
+        with self.assertRaises(RuntimeError):
+            declare(app, "372")
+        declare(app, "371")
+        self.assertEqual(plistlib.loads(path.read_bytes()), dict(payload, ITSAppUsesNonExemptEncryption=False))
+        with self.assertRaises(RuntimeError):
+            declare(app, "371")
 
     def test_no_proof_or_wrong_version(self):
         os.environ["APPROVED_EXEMPTION"] = "true"

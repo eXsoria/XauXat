@@ -36,6 +36,19 @@ def directory():
     return content
 
 
+def beta_declaration(app, build):
+    if os.environ.get("APPROVED_EXEMPTION") != "true":
+        return
+    require(build == "371" and os.environ["NEXT_SHA"] == "16f17612f8b615e86818e1aa0fc26c24c8e82df2")
+    path = app / "Info.plist"
+    info = plistlib.loads(path.read_bytes())
+    require(info["CFBundleIdentifier"] == "pt.exsoria.xauxat" and info["CFBundleVersion"] == build
+            and info["CFBundleShortVersionString"] == "2.0" and "ITSAppUsesNonExemptEncryption" not in info)
+    info["ITSAppUsesNonExemptEncryption"] = False
+    path.write_bytes(plistlib.dumps(info, fmt=plistlib.FMT_BINARY))
+    require(plistlib.loads(path.read_bytes()) == info)
+
+
 def main():
     mode, location = sys.argv[1:]
     path = Path(location)
@@ -63,6 +76,8 @@ def main():
             require(not list(path.rglob(name)))
             with dest.open("xb") as f:
                 f.write(content)
+    if mode == "restore":
+        beta_declaration(path, build)
 
 
 if __name__ == "__main__":
