@@ -163,16 +163,24 @@ extension Call {
                 Task {
                     guard m.activeCall === call, call.webRTCClient === client else { return }
                     XauXatCallTiming.mark("invitation.sending")
+                    let monitor = XauXatConnectionRecoveryManager.shared.monitorCallInvitation { [weak call] in
+                        guard let call, m.activeCall === call else { return false }
+                        return call.callState == .waitCapabilities || call.callState == .invitationSent
+                    }
                     do {
                         try await apiSendCallInvitation(call.contact, callType)
                         XauXatCallTiming.mark("invitation.queued")
                     } catch {
+                        monitor.cancel()
                         XauXatCallTiming.mark("invitation.failed")
                         logger.error("apiSendCallInvitation \(responseError(error))")
                         showSignalingError(for: call)
                         return
                     }
-                    guard m.activeCall === call, call.webRTCClient === client else { return }
+                    guard m.activeCall === call, call.webRTCClient === client else {
+                        monitor.cancel()
+                        return
+                    }
                     if call.callState == .waitCapabilities { call.callState = .invitationSent }
                     call.localCapabilities = capabilities
                     if call.hasVideo && !AVAudioSession.sharedInstance().hasExternalAudioDevice() {
@@ -180,7 +188,9 @@ extension Call {
                     }
                     if call.callState == .invitationSent {
                         CallSoundsPlayer.shared.startConnectingCallSound()
-                        activeCallWaitDeliveryReceipt()
+                        activeCallWaitDeliveryReceipt(monitor)
+                    } else {
+                        monitor.cancel()
                     }
                 }
             case let .offer(offer, iceCandidates, capabilities):
@@ -305,19 +315,21 @@ extension Call {
         AlertManager.shared.showAlertMsg(title: "Call failed", message: "The call could not be established. Please try again.")
     }
 
-    private func activeCallWaitDeliveryReceipt() {
+    @MainActor
+    private func activeCallWaitDeliveryReceipt(_ monitor: Task<Void, Never>) {
         ChatReceiver.shared.messagesChannel = { [weak self] msg in
-            guard let call = self, ChatModel.shared.activeCall === call else { return }
-            guard call.callState == .invitationSent else {
+            guard let call = self, ChatModel.shared.activeCall === call, call.callState == .invitationSent else {
+                monitor.cancel()
                 ChatReceiver.shared.messagesChannel = nil
                 return
             }
-            if case let .result(.chatItemsStatusesUpdated(_, chatItems)) = msg,
+            if case let .result(.chatItemsStatusesUpdated(user, chatItems)) = msg, active(user),
                chatItems.contains(where: { ci in
                    ci.chatInfo.id == call.contact.id &&
                    ci.chatItem.content.isSndCall &&
                    ci.chatItem.meta.itemStatus.isSndRcvd
                }) {
+                monitor.cancel()
                 CallSoundsPlayer.shared.startInCallSound()
                 ChatReceiver.shared.messagesChannel = nil
             }

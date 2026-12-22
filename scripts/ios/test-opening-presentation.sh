@@ -27,6 +27,9 @@ def declaration(source, marker):
     return source[start:end]
 
 layers = declaration(content, 'func allViews()')
+assert layers.index('if isInitializing { initializationView() }') < layers.index('IncomingCallView()') < layers.index('callView(call)')
+assert 'IncomingCallView()' in declaration(layers, 'if (!prefPerformLA || accessAuthenticated)')
+assert content.count('IncomingCallView()') == 1
 assert 'let isInitializing = showsInitializationView' in layers
 assert layers.index('contentView()') < layers.index('if isInitializing { initializationView() }') < layers.index('callView(call)') < layers.index('LocalAuthView(')
 base = declaration(layers, 'if !isInitializing || hasPresentedBaseScreen {')

@@ -149,6 +149,15 @@ struct ContentView: View {
             // Cover the mounted conversation, leaving calls and unlock above it.
             if isInitializing { initializationView() }
 
+            // A received invitation must stay actionable above the loading
+            // cover. Keep the same authentication and profile boundaries.
+            if (!prefPerformLA || accessAuthenticated), chatModel.chatDbStatus == .ok,
+               chatModel.v3DBMigration.startChat, chatModel.onboardingStage == .onboardingComplete,
+               chatModel.currentUser != nil {
+                IncomingCallView()
+                    .frame(maxHeight: .infinity, alignment: .top)
+            }
+
             if showCallArea, let call = chatModel.activeCall {
                 VStack {
                     activeCallInteractiveArea(call)
@@ -403,7 +412,6 @@ struct ContentView: View {
             if chatModel.setDeliveryReceipts {
                 SetDeliveryReceiptsView()
             }
-            IncomingCallView()
         }
         .onContinueUserActivity("INStartCallIntent", perform: processUserActivity)
         .onContinueUserActivity("INStartAudioCallIntent", perform: processUserActivity)

@@ -4,7 +4,7 @@ let startLock = DispatchSemaphore(value: 1)
 let suspendLock = DispatchSemaphore(value: 1)
 let receiptGrace: TimeInterval = 0.05
 let fastNSESuspendSchedule: (delay: TimeInterval, timeout: Int) = (0.01, 1)
-let xauXatNotificationFilteringEnabled = true
+var xauXatNotificationFilteringEnabled = true
 func useCallKit() -> Bool { true }
 struct Logger {
     func debug(_ s: String) {}
@@ -131,6 +131,13 @@ final class NotificationService {
         call.notificationEntities["call"] = Entity(callInvitation: RcvCallInvitation())
         call.deliverBestAttemptNtf()
         precondition(events == closed, "CallKit must not wait for receipt grace")
+        reset()
+        xauXatNotificationFilteringEnabled = false
+        let fallback = NotificationService()
+        fallback.start()
+        fallback.notificationEntities["call"] = Entity(callInvitation: RcvCallInvitation())
+        fallback.deliverBestAttemptNtf()
+        precondition(events == closed, "A normal call notification must not wait for receipt grace either")
         reset()
         NSEChatState.shared.value = .suspending
         chatSuspended()

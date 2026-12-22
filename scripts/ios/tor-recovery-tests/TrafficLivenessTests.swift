@@ -44,6 +44,20 @@ extension Tests {
     static func repairs() -> Int { TorTestState.commands.filter { $0 == "SETCONF SocksPort=0" }.count }
     static func elapse(_ seconds: TimeInterval) async throws { try await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000)) }
 
+    static func slowTrafficQueryDoesNotBlockRelaySuccess() async throws {
+        reset()
+        let check = HeldWarmCheck()
+        try await check.ready()
+        TorTestState.dropCommandContaining = "traffic/read"
+        check.tor.invalidateReadiness()
+        let start = ProcessInfo.processInfo.systemUptime
+        let port = try await check.tor.ensureReady()
+        require(TorTestState.dropCommandContaining == nil && check.probe.calls == 2,
+                "The warm check must start both the traffic query and a real relay probe")
+        require(ProcessInfo.processInfo.systemUptime - start < 2 && port == check.initialPort && repairs() == 0,
+                "A successful probe must not wait for the five-second GETINFO timeout")
+    }
+
     static func silentWarmRouteIsRepairedBeforeTheLimit() async throws {
         reset()
         let check = HeldWarmCheck()

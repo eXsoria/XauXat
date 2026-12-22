@@ -507,7 +507,11 @@ final class ChatModel: ObservableObject {
     @Published var ntfContactRequest: NTFContactRequest?
     @Published var ntfCallInvitationAction: (ChatId, NtfCallAction)?
     // current WebRTC call
-    @Published var callInvitations: Dictionary<ChatId, RcvCallInvitation> = [:]
+    // A snapshot read can finish after a live invite, answer or hangup.
+    private(set) var callInvitationRevision: UInt64 = 0
+    @Published var callInvitations: Dictionary<ChatId, RcvCallInvitation> = [:] {
+        didSet { callInvitationRevision &+= 1 }
+    }
     @Published var activeCall: Call?
     @Published var showCallView = false
     @Published var activeCallViewIsCollapsed = false

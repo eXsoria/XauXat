@@ -294,6 +294,11 @@ struct XauXatApp: App {
                 NtfManager.shared.processNotificationResponse(ntfResponse)
             }
             if appState.inactive {
+                // The core already has invitations received by the extension.
+                // Reading them does not require the relay reconnect to finish.
+                if !chatModel.showCallView && !CallController.shared.hasActiveCalls() {
+                    Task { await updateCallInvitations() }
+                }
                 Task { await updateChats() }
                 Task {
                     do {
@@ -301,9 +306,6 @@ struct XauXatApp: App {
                         logger.notice("XauXat foreground recovery reconnected relay sessions")
                     } catch {
                         logger.error("XauXat foreground recovery failed: \(responseError(error), privacy: .public)")
-                    }
-                    if !chatModel.showCallView && !CallController.shared.hasActiveCalls() {
-                        await updateCallInvitations()
                     }
                     if let url = chatModel.appOpenUrlLater {
                         await MainActor.run {

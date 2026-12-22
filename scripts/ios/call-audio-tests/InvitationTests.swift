@@ -46,7 +46,10 @@ final class Active {
 }
 final class ChatModel {
     static let shared = ChatModel()
-    var callInvitations: [String: RcvCallInvitation] = [:]
+    private(set) var callInvitationRevision: UInt64 = 0
+    var callInvitations: [String: RcvCallInvitation] = [:] {
+        didSet { callInvitationRevision &+= 1 }
+    }
     var currentUser: User? = User.sampleData
     var chatInitialized = true
     var chatRunning: Bool? = true
@@ -55,7 +58,12 @@ final class ChatModel {
     var ntfCallInvitationAction: (String, Int)?
 }
 var serverInvitations: [RcvCallInvitation] = []
-func apiGetCallInvitations() async throws -> [RcvCallInvitation] { serverInvitations }
+var duringSnapshot: (@MainActor () -> Void)?
+func apiGetCallInvitations() async throws -> [RcvCallInvitation] {
+    let result = serverInvitations
+    await MainActor.run { duringSnapshot?() }
+    return result
+}
 
 struct CXErrorCodeIncomingCallError: Error {
     enum Code { case unknown, unentitled, callUUIDAlreadyExists, filteredByDoNotDisturb }
@@ -132,6 +140,15 @@ func verifyInvitations() async throws {
     var denied = native
     denied.contact.id = "blocked"; denied.contact.calls = false
     denied.callTs = native.callTs.addingTimeInterval(10)
+    serverInvitations = [native, denied]
+    duringSnapshot = { model.callInvitations.removeValue(forKey: "A") }
+    try await refreshCallInvitations()
+    precondition(model.callInvitations.isEmpty && controller.presentations == 2, "A late snapshot cannot ring after a hangup")
+    serverInvitations = []
+    duringSnapshot = { model.callInvitations["A"] = native }
+    try await refreshCallInvitations()
+    precondition(model.callInvitations["A"]?.callUUID == "native", "A late empty snapshot cannot erase a live invite")
+    duringSnapshot = nil
     serverInvitations = [native, denied]
     try await refreshCallInvitations()
     precondition(model.callInvitations["blocked"] == nil && controller.latest?.callUUID == "native" && controller.presentations == 3)

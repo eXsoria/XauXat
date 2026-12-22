@@ -93,6 +93,7 @@ enum NSEChatEvent: Decodable, ChatAPIResult {
     case sndFileComplete(user: UserRef, chatItem: AChatItem, sndFileTransfer: SndFileTransfer)
     case sndFileRcvCancelled(user: UserRef, chatItem_: AChatItem?, sndFileTransfer: SndFileTransfer)
     case callInvitation(callInvitation: RcvCallInvitation)
+    case callEnded(user: UserRef, contact: Contact)
     case ntfMessage(user: UserRef, connEntity: ConnectionEntity, ntfMessage: NtfMsgAckInfo)
     
     var responseType: String {
@@ -105,6 +106,7 @@ enum NSEChatEvent: Decodable, ChatAPIResult {
         case .sndFileComplete: "sndFileComplete"
         case .sndFileRcvCancelled: "sndFileRcvCancelled"
         case .callInvitation: "callInvitation"
+        case .callEnded: "callEnded"
         case .ntfMessage: "ntfMessage"
         }
     }
@@ -121,6 +123,7 @@ enum NSEChatEvent: Decodable, ChatAPIResult {
         case let .sndFileComplete(u, chatItem, _): return withUser(u, String(describing: chatItem))
         case let .sndFileRcvCancelled(u, chatItem, _): return withUser(u, String(describing: chatItem))
         case let .callInvitation(inv): return String(describing: inv)
+        case .callEnded: return noDetails
         case let .ntfMessage(u, connEntity, ntfMessage): return withUser(u, "connEntity: \(String(describing: connEntity))\nntfMessage: \(String(describing: ntfMessage))")
         }
     }    

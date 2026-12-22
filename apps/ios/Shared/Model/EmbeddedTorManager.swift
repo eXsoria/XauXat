@@ -1147,16 +1147,21 @@ final class EmbeddedTorManager: ObservableObject {
     /// ignore cancellation. The caller decides as soon as one outcome exists.
     private func warmRouteOutcome(port: UInt16, id: UUID, control: TorController) async -> WarmRouteOutcome {
         let started = ProcessInfo.processInfo.systemUptime
-        let baseline = await trafficRead(control)
         guard attempt == id, !Task.isCancelled else { return .abandoned }
         let gate = WarmRouteGate()
         let window = routeCheckWindow
+        // A slow GETINFO is not a prerequisite for the SOCKS probe. Start
+        // sampling first, but let a successful relay answer win immediately.
+        let monitor = Task {
+            guard self.attempt == id, !Task.isCancelled else { return }
+            let baseline = await self.trafficRead(control)
+            guard self.attempt == id, !Task.isCancelled, gate.outcome == nil else { return }
+            await self.watchWarmTraffic(baseline: baseline, started: started, id: id, control: control, gate: gate)
+        }
         let probe = Task { [routeProbe] in
+            guard !Task.isCancelled else { return }
             do { gate.resolve(.answered(try await routeProbe(port, window))) }
             catch { gate.resolve(.failed(error)) }
-        }
-        let monitor = Task {
-            await self.watchWarmTraffic(baseline: baseline, started: started, id: id, control: control, gate: gate)
         }
         let outcome = await withTaskCancellationHandler {
             await gate.wait()
@@ -1476,16 +1481,15 @@ enum TorSOCKSProbe {
             "jssqzccmrcws6bhmn77vgmhfjmhwlyr3u7puw4erkyoosywgl67slqqd.onion"
         ]
         // Flux preset relays (allPresetServers), a second operator and
-        // infrastructure. One operator's outage must not keep the fail-closed
-        // route shut while Tor itself works. They start later so a healthy
-        // first operator costs no extra onion circuits.
+        // infrastructure. Race one relay per operator immediately, keeping
+        // two initial circuits and two delayed alternatives on slow paths.
         let otherOperatorRelays = [
             "qb4yoanyl4p7o33yrknv4rs6qo7ugeb2tu2zo66sbebezs4cpyosarid.onion",
             "yiqtuh3q4x7hgovkomafsod52wvfjucdljqbbipg5sdssnklgongxbqd.onion"
         ]
         let relayPort: UInt16 = networkSMPWebPortServersDefault.get() == .off ? 5223 : 443
-        return try await firstReachable(relays, port: relayPort, through: port, timeout: timeoutInterval,
-                                        then: otherOperatorRelays, after: 3)
+        return try await firstReachable([relays[0], otherOperatorRelays[0]], port: relayPort, through: port,
+                                        timeout: timeoutInterval, then: [relays[1], otherOperatorRelays[1]], after: 3)
     }
 
     static func firstReachable(_ hosts: [String], port: UInt16, through socksPort: UInt16, timeout: TimeInterval,

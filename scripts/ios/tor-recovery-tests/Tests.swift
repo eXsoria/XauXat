@@ -66,6 +66,7 @@ import Tor
         try await warmRouteCheckHandsSilentStreamToRepair()
         try await addressFamiliesFollowThePath()
         try await silentWarmRouteIsRepairedBeforeTheLimit()
+        try await slowTrafficQueryDoesNotBlockRelaySuccess()
         try await warmRouteWithTrafficIsNotRepairedAtTheOldLimit()
         try await liveWarmRouteIsRepairedWhenTheWindowEnds()
         try await lessThanOneCellIsSilence()

@@ -180,6 +180,49 @@ final class ChatModel {
         h.manager.pause()
     }
 
+    static func dialingChecksOnlyFailedSessions() async {
+        let healthy = RecoveryFixture()
+        healthy.sleep = { healthy.clock += $0 }
+        await healthy.manager.monitorCallInvitation { true }.value
+        require(healthy.summaryTimes == [102, 108, 118, 133], "A queued call gets bounded relay checks without an outbox")
+        require(healthy.commands.isEmpty && healthy.forces.isEmpty, "A missing answer must not reset a healthy relay or Tor")
+
+        let failed = RecoveryFixture()
+        failed.failed = [failed.first]
+        failed.sleep = { failed.clock += $0 }
+        await failed.manager.monitorCallInvitation { failed.commands.isEmpty }.value
+        require(failed.commands == [.relays([failed.first])] && failed.summaryCount == 1,
+                "Only the failed relay is repaired, and checks stop after the call ends")
+
+        for change in 0..<5 {
+            let f = RecoveryFixture()
+            f.failed = [f.first]
+            f.sleep = { _ in
+                switch change {
+                case 0: f.context.userId = 2
+                case 1: f.context.alternateStore = true
+                case 2: f.manager.pause()
+                case 3: f.sessionState = .unlockRequired
+                default: f.context.online = false
+                }
+            }
+            await f.manager.monitorCallInvitation { true }.value
+            require(f.summaryCount == 0 && f.commands.isEmpty, "A stale call cannot reconnect another session")
+        }
+    }
+
+    static func invalidatedStartNeedsFreshVerification() async throws {
+        let f = RecoveryFixture()
+        f.routeIsCurrent = false
+        f.manager.sessionsStarted()
+        f.ensure = { f.routeIsCurrent = true }
+        try await f.manager.reconnect(.all, reason: .foreground)
+        require(f.manager.openedChatSession && f.forces == [false],
+                "A recent start cannot leave the opening screen stuck on an invalidated route")
+        require(f.commands.isEmpty, "Reverification must preserve the recently started sessions")
+        f.manager.pause()
+    }
+
     static func main() async throws {
         try await globalRecoveryChecksWithoutSending()
         try await preReconnectSnapshotCannotAcknowledgeForeground()
@@ -189,6 +232,8 @@ final class ChatModel {
             return
         }
         try await stalledDirectSendRecovery()
+        await dialingChecksOnlyFailedSessions()
+        try await invalidatedStartNeedsFreshVerification()
         try await freshSubscriptionDoesNotWaitForOldOutboxBackoff()
         try await suspendedChatVerifiesTorBeforeResuming()
         try await openingRequiresCurrentRouteAndActiveChat()

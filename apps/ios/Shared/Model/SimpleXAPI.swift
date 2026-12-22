@@ -3475,7 +3475,7 @@ class ChatReceiver {
     private var receiveMessages = false
     private var _lastMsgTime = Date.now
 
-    var messagesChannel: ((APIResult<ChatEvent>) -> Void)? = nil
+    @MainActor var messagesChannel: ((APIResult<ChatEvent>) -> Void)? = nil
 
     static let shared = ChatReceiver()
 
@@ -3503,8 +3503,10 @@ class ChatReceiver {
                 case let .error(err): logger.debug("chatRecvMsg error: \(responseError(err))")
                 case let .invalid(type, _): logger.debug("chatRecvMsg invalid event: \(type)")
                 }
-                if let messagesChannel {
-                    messagesChannel(msg)
+                // Receipt registration and delivery share the main actor so
+                // an old callback cannot clear the next call's observer.
+                if case .result(.chatItemsStatusesUpdated) = msg {
+                    await MainActor.run { self.messagesChannel?(msg) }
                 }
             }
             _ = try? await Task.sleep(nanoseconds: 7_500_000)
@@ -4267,8 +4269,10 @@ func groupChatItemsDeleted(_ user: UserRef, _ groupInfo: GroupInfo, _ chatItemID
 
 func refreshCallInvitations() async throws {
     let m = ChatModel.shared
+    let revision = await MainActor.run { m.callInvitationRevision }
     let callInvitations = try await apiGetCallInvitations()
     await MainActor.run {
+        guard m.callInvitationRevision == revision else { return }
         m.callInvitations = callsByChat(callInvitations)
         #if DEBUG
         XauXatDirectCallTest.shared.restoreIncomingInvitation()
@@ -4284,8 +4288,10 @@ func refreshCallInvitations() async throws {
 }
 
 func justRefreshCallInvitations() async throws {
+    let revision = await MainActor.run { ChatModel.shared.callInvitationRevision }
     let callInvitations = try apiGetCallInvitationsSync()
     await MainActor.run {
+        guard ChatModel.shared.callInvitationRevision == revision else { return }
         ChatModel.shared.callInvitations = callsByChat(callInvitations)
         #if DEBUG
         XauXatDirectCallTest.shared.restoreIncomingInvitation()
