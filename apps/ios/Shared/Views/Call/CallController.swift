@@ -291,7 +291,7 @@ class CallController: NSObject, CXProviderDelegate, PKPushRegistryDelegate, Obse
             let deadline = ProcessInfo.processInfo.systemUptime + expires.timeIntervalSinceNow
             _ = try await EmbeddedTorManager.shared.readyBefore(deadline, maxAge: 15)
             guard canPrepare(), isXauXatTorReady() else { return }
-            if !model.chatInitialized {
+            if !model.chatInitialized || model.chatRunning != true {
                 guard v3DBMigrationDefault.get().startChat else { return }
                 if !nseStateGroupDefault.get().inactive {
                     let suspended = await withCheckedContinuation { continuation in
@@ -300,8 +300,14 @@ class CallController: NSObject, CXProviderDelegate, PKPushRegistryDelegate, Obse
                     guard suspended, nseStateGroupDefault.get().inactive,
                           canPrepare(), isXauXatTorReady() else { return }
                 }
-                try initializeChat(start: true, refreshInvitations: false)
-                userId = model.currentUser?.userId
+                if !model.chatInitialized {
+                    try initializeChat(start: true, refreshInvitations: false)
+                    userId = model.currentUser?.userId
+                } else if model.chatRunning != true {
+                    // The unlocked local profile can precede this push's Tor verification.
+                    guard userId != nil, isChatStoreOpen() || chatReopenStore() else { return }
+                    try startChat(refreshInvitations: false)
+                }
             } else {
                 guard model.chatRunning == true else { return }
                 _ = try applyXauXatRecoveryConfiguration()

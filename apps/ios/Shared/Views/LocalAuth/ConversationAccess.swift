@@ -13,7 +13,7 @@ struct HiddenGroupAccess {
     @MainActor var current: Bool {
         let model = ChatModel.shared
         return model.currentUser?.userId == userID && scope == xauXatStorageScope()
-            && model.chatRunning == true && model.laRequest == nil && model.vaultPINRequest == nil
+            && model.localChatReady && model.laRequest == nil && model.vaultPINRequest == nil
             && UIApplication.shared.applicationState != .background
             && (try? xauXatHiddenGroups(userID: userID)) == groups
     }
@@ -132,7 +132,7 @@ final class ConversationAccess {
 
     private init(_ action: Action, chatID: ChatId?, completion: @escaping () -> Void) throws {
         let model = ChatModel.shared
-        guard let userID = model.currentUser?.userId, model.chatRunning == true,
+        guard let userID = model.currentUser?.userId, model.localChatReady,
               model.laRequest == nil, model.vaultPINRequest == nil else { throw CancellationError() }
         self.userID = userID
         scope = xauXatStorageScope()
@@ -174,7 +174,7 @@ final class ConversationAccess {
         guard !finished, Self.active === self, host?.presentingViewController != nil,
               UIApplication.shared.applicationState != .background,
               model.currentUser?.userId == userID, xauXatStorageScope() == scope,
-              model.chatRunning == true, model.laRequest == nil, model.vaultPINRequest == nil else { return false }
+              model.localChatReady, model.laRequest == nil, model.vaultPINRequest == nil else { return false }
         guard let chat else {
             if action == .manageHidden { return true }
             do { return try xauXatHiddenGroups(userID: userID) == hiddenGroups }
@@ -241,7 +241,7 @@ final class ConversationAccess {
             if Self.active === self { Self.active = nil }
             let model = ChatModel.shared
             guard authorized, model.currentUser?.userId == userID, scope == xauXatStorageScope(),
-                  UIApplication.shared.applicationState != .background, model.chatRunning == true else { return }
+                  UIApplication.shared.applicationState != .background, model.localChatReady else { return }
             if let chat {
                 guard model.getChat(chat.id) === chat, !model.deletedChats.contains(chat.id),
                       let locks = try? xauXatConversationLocks(),

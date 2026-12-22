@@ -192,39 +192,20 @@ See [Database & Storage specification](database.md) for full details.
 6. NtfManager.shared.registerCategories()  // Register notification action categories
 ```
 
-### State Transitions
+### Local access and messaging
 
-```
-              ┌──────────┐
-              │ Launched  │
-              └─────┬─────┘
-                    │ initChatAndMigrate()
-                    v
-              ┌──────────┐
-              │ DB Setup  │ chat_migrate_init_key()
-              └─────┬─────┘
-                    │ startChat()                                    SimpleXAPI.swift L2098
-                    v
-              ┌──────────┐
-              │  Active   │ apiActivateChat()                        SimpleXAPI.swift L358
-              └─────┬─────┘
-                    │ scenePhase == .background
-                    v
-              ┌──────────┐
-              │Background │ apiSuspendChat(timeoutMicroseconds:)     SimpleXAPI.swift L368
-              └─────┬─────┘
-                    │ scenePhase == .active
-                    v
-              ┌──────────┐
-              │  Active   │ startChatAndActivate()
-              └──────────┘
-```
+For a completed profile, foreground startup runs two independent operations.
 
-### [Scene Phase Handling (SimpleXApp.swift)](../Shared/SimpleXApp.swift#L38-L123)
+1. `prepareLocalAccess()` waits for any notification extension using the store. A decoy or duress PIN selects the storage scope before initialization. `initChatAndMigrate(start: false)` loads the profile and previews. App authentication and the separate conversation and vault locks still apply.
+2. `startEmbeddedTor()` verifies a private route. Once the profile is available, `resumeChatAfterTor()` starts messaging and restores subscriptions. If the route fails, the user can retry while continuing to read local data.
 
-- **`.active`**: Calls `startChatAndActivate()`, processes pending notification responses, refreshes chat list and call invitations
-- **`.background`**: Records authentication timestamp, calls `suspendChat()` (unless CallKit call active), schedules `BGManager` background refresh, updates badge count
-- **`.inactive`**: No explicit handling (transitional state)
+`ChatModel.localChatReady` tracks access to the selected store. `chatRunning` tracks the messaging agent. History, search, downloaded attachments and private vaults use local storage. A draft written before the first connection stays a draft until the user sends it. Network delivery and call signaling still require the private route.
+
+### Scene phase handling
+
+- On returning to the foreground, the app can reopen the selected store without activating networking. If a previous suspension finishes late, the app checks local access again.
+- In the background, a local-only session closes its store immediately. A running agent uses the normal delivery and suspension window.
+- An inactive scene pauses Tor startup authentication recovery. An explicit stop or unfinished migration keeps its existing restart requirements.
 
 ### CallKit Exception
 

@@ -179,18 +179,16 @@ struct ChatView: View {
                     )
                     if im.messageLoadError == chat.id {
                         VStack(spacing: 12) {
-                            Text(chatModel.chatRunning == true ? "Could not load messages" : "Waiting for Tor")
+                            Text("Could not load messages")
                                 .font(.headline)
-                            Text(chatModel.chatRunning == true ? "Try again to load this conversation." : "Messages will load when the private connection is ready.")
+                            Text("Try again to load this conversation.")
                                 .font(.callout)
-                            if chatModel.chatRunning == true {
-                                Button("Retry") {
-                                    Task {
-                                        await loadChat(chat: chat, im: im, contentTag: contentFilter?.contentTag, search: searchText)
-                                    }
+                            Button("Retry") {
+                                Task {
+                                    await loadChat(chat: chat, im: im, contentTag: contentFilter?.contentTag, search: searchText)
                                 }
-                                .buttonStyle(.borderedProminent)
                             }
+                            .buttonStyle(.borderedProminent)
                         }
                         .multilineTextAlignment(.center)
                         .padding(24)
@@ -239,7 +237,7 @@ struct ChatView: View {
                             keyboardHiddenDate: $keyboardHiddenDate,
                             selectedRange: $selectedRange
                         )
-                        .disabled(chatModel.chatRunning != true)
+                        .disabled(!chatModel.localChatReady && chatModel.chatRunning != true)
                     }
                 } else {
                     SelectedItemsBottomToolbar(

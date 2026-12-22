@@ -38,6 +38,7 @@ text = "import Foundation\n" + function("apps/ios/Shared/Model/SuspendChat.swift
 text += "\n" + function("apps/ios/Shared/Model/SuspendChat.swift", "activateChat")
 suspend_source = (root / "apps/ios/Shared/Model/SuspendChat.swift").read_text(encoding="utf-8")
 text += "\n" + next(line for line in suspend_source.splitlines() if line.startswith("private var currentSuspendRequest:"))
+text += "\nextension Notification.Name {\n" + next(line for line in suspend_source.splitlines() if "static let xauXatStoreDidSuspend" in line) + "\n}"
 for name in ["_suspendChat", "chatSuspended", "_chatSuspended"]:
     text += "\n" + function("apps/ios/Shared/Model/SuspendChat.swift", name)
 text += "\n" + function("apps/ios/Shared/Model/SuspendChat.swift", "xauXatAppIsForeground")

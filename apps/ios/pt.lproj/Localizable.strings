@@ -471,7 +471,10 @@
 "Connect to your friends faster." = "Conecte aos seus amigos mais rapidamente.";
 "Connected" = "Conectado";
 "Connected servers" = "Servidores conectados";
-"Connecting" = "Conectando";
+"Connecting" = "A ligar";
+"Offline" = "Sem ligação";
+"Could not load messages" = "Não foi possível carregar as mensagens";
+"Try again to load this conversation." = "Tenta carregar esta conversa novamente.";
 "Connecting to contact, please wait or check later!" = "Conectando ao contacto, por favor aguarde ou volte depois!";
 "Connection" = "Ligação";
 "Connection and servers status." = "Ligação e status dos servidores.";

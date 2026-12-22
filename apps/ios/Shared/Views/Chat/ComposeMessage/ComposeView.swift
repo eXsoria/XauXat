@@ -795,7 +795,7 @@ struct ComposeView: View {
                 let simplexLinkProhibited = im.secondaryIMFilter == nil && hasSimplexLink && !chat.groupFeatureEnabled(.simplexLinks)
                 let fileProhibited = im.secondaryIMFilter == nil && composeState.attachmentPreview && !chat.groupFeatureEnabled(.files)
                 let voiceProhibited = composeState.voicePreview && !chat.chatInfo.featureEnabled(.voice)
-                let disableSendButton = simplexLinkProhibited || fileProhibited || voiceProhibited || expressionSending
+                let disableSendButton = !canSubmitMessage || simplexLinkProhibited || fileProhibited || voiceProhibited || expressionSending
                 if simplexLinkProhibited {
             msgNotAllowedView("Connection links not allowed", icon: "link")
                     Divider()
@@ -858,6 +858,7 @@ struct ComposeView: View {
                 } else if !voiceRecordingPaused {
                     HStack (alignment: .center) {
                         attachmentAndCommandsButtons(showVoiceMask: true)
+                            .disabled(!canSubmitMessage)
                         sendMessageView(
                             disableSendButton,
                             placeholder: chat.chatInfo.groupInfo.map { gi in
@@ -1492,6 +1493,12 @@ struct ComposeView: View {
         .padding(.horizontal, 12)
     }
 
+    // Keep the text editor mounted during startup. The user can draft now
+    // and explicitly submit after messaging starts. Vault writes stay local.
+    private var canSubmitMessage: Bool {
+        chat.chatInfo.chatType == .local ? chatModel.localChatReady : chatModel.chatRunning == true
+    }
+
     // Spec: spec/client/compose.md#sendMessageView
     private func sendMessageView(_ disableSendButton: Bool, placeholder: String? = nil, sendToConnect: (() -> Void)? = nil) -> some View {
         ZStack(alignment: .leading) {
@@ -1507,7 +1514,7 @@ struct ComposeView: View {
                     sendMessage(ttl: nil, sign: true)
                     resetLinkPreview()
                 },
-                sendLiveMessage: chat.chatInfo.chatType != .local && codeLockCode == nil ? sendLiveMessage : nil,
+                sendLiveMessage: canSubmitMessage && chat.chatInfo.chatType != .local && codeLockCode == nil ? sendLiveMessage : nil,
                 updateLiveMessage: updateLiveMessage,
                 cancelLiveMessage: {
                     composeState.liveMessage = nil
@@ -1515,6 +1522,7 @@ struct ComposeView: View {
                 },
                 sendToConnect: sendToConnect,
                 hideSendButton: chat.chatInfo.nextConnect && chat.chatInfo.contact?.nextSendGrpInv != true && composeState.whitespaceOnly,
+                showVoiceMessageButton: canSubmitMessage,
                 voiceMessageAllowed: codeLockCode == nil && chat.chatInfo.featureEnabled(.voice),
                 disableSendButton: disableSendButton || pendingTextSend != nil,
                 showEnableVoiceMessagesAlert: chat.chatInfo.showEnableVoiceMessagesAlert,
@@ -2238,6 +2246,7 @@ struct ComposeView: View {
 
     // Spec: spec/client/compose.md#sendMessage
     private func sendMessage(ttl: Int?, sign: Bool = false) {
+        guard canSubmitMessage else { return }
         if composeState.voicePreview, !composeState.editing {
             switch composeState.voiceMaskingState {
             case .processing: return

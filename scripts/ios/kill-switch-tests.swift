@@ -388,7 +388,7 @@ func apiCreateActiveUser(_ profile: Profile, pastTimestamp: Bool) throws -> User
     try write("user:" + profile.displayName, to: path)
     return User(name: profile.displayName)
 }
-func startChat() throws { ChatModel.shared.chatRunning = true }
+func getUserChatData() throws {}
 
 func testSharedVaultBudget() throws {
     let a = try XauXatVaultStorage(userID: 1, scope: .primary)

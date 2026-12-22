@@ -1385,7 +1385,7 @@ private struct VaultEditor: View {
         saving = true
         defer { saving = false }
         guard editing?.id == session.id, model.currentUser?.userId == session.userID,
-              session.scope == xauXatStorageScope(), model.chatRunning == true,
+              session.scope == xauXatStorageScope(), model.localChatReady,
               model.getChat(session.chatID)?.chatInfo.chatType == .local,
               UIApplication.shared.applicationState != .background else { editing = nil; return }
         var record = session.record
@@ -1549,7 +1549,7 @@ private struct XauXatNotesView: View {
                 }
                 .buttonStyle(.plain)
                 .padding(.horizontal, 22)
-                .disabled(creating || chatModel.vaultPINRequest != nil || chatModel.chatRunning != true)
+                .disabled(creating || chatModel.vaultPINRequest != nil || !chatModel.localChatReady)
             }
         }
         .sheet(isPresented: $creatingSharedVault) {
@@ -1646,7 +1646,7 @@ private struct XauXatNotesView: View {
                     let data = try JSONEncoder().encode(record)
                     let chat = try await apiCreateVault(userID: userID, scope: scope)
                     guard chatModel.currentUser?.userId == userID, xauXatStorageScope() == scope,
-                          chatModel.chatRunning == true, case let .local(folder) = chat.chatInfo,
+                          chatModel.localChatReady, case let .local(folder) = chat.chatInfo,
                           let folderID = folder.additionalFolderID else { return }
                     if chatModel.getChat(chat.id) == nil { chatModel.addChat(chat) }
                     let storage = try XauXatVaultStorage(userID: userID, scope: scope, additionalFolderID: folderID)
@@ -2295,7 +2295,7 @@ private struct XauXatChatDestination: View {
         .buttonStyle(.plain)
         .accessibilityIdentifier("xauxat.chat.\(chat.id)")
         .disabled(
-            (chatModel.chatRunning != true && !isDirectCallTestContact) ||
+            (!chatModel.localChatReady && !isDirectCallTestContact) ||
             chatModel.deletedChats.contains(chat.id)
         )
     }

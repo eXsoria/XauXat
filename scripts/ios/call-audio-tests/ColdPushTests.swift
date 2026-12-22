@@ -87,6 +87,13 @@ func initializeChat(start: Bool, refreshInvitations: Bool) throws {
     ChatModel.shared.currentUser = User(userId: 1)
     ChatModel.shared.chatRunning = true
 }
+func isChatStoreOpen() -> Bool { false }
+func chatReopenStore() -> Bool { events.append("reopen"); return true }
+func startChat(refreshInvitations: Bool) throws {
+    precondition(!refreshInvitations && routeReady)
+    events.append("start")
+    ChatModel.shared.chatRunning = true
+}
 func applyXauXatRecoveryConfiguration() throws -> Bool { events.append("configure"); return false }
 func startChatAndActivate(ifAllowed: () -> Bool, _ finish: () -> Void) {
     if ifAllowed() { events.append("activate") }
@@ -125,7 +132,8 @@ extension CallController {
         await Task.yield()
         precondition(events == ["reported", "completed"])
         pin = false
-        for scenario in ["cancel", "stop", "lock", "scope", "no-route", "expiry", "cancel-handover", "ready"] {
+        for scenario in ["cancel", "stop", "lock", "scope", "no-route", "expiry", "cancel-handover", "ready", "local"] {
+            if scenario == "local" { ChatModel.shared.chatRunning = false }
             AppChatState.shared.value = .suspended
             pin = false
             routeReady = true
@@ -157,6 +165,7 @@ extension CallController {
             try await Task.sleep(nanoseconds: 10_000_000)
             let steps = ["reported", "completed", "tor"] + (scenario == "ready" ? ["core", "activate"] : [])
                 + (scenario == "cancel-handover" ? ["handover"] : [])
+                + (scenario == "local" ? ["reopen", "start", "activate"] : [])
             precondition(events == steps, "\(scenario) \(events)")
         }
         print("Cold push passed: launch registration, immediate report/completion, verified host Tor before core, cancellation, expiry, stop and identity gates.")

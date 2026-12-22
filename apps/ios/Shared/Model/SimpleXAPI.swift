@@ -792,7 +792,7 @@ func testStorageEncryption(key: String, ctrl: chat_ctrl? = nil) async throws {
 func apiCreateVault(userID: Int64, scope: XauXatStorageScope) async throws -> Chat {
     guard XauXatPlusEntitlements.shared.isAuthorized(for: .multipleVaults),
           ChatModel.shared.currentUser?.userId == userID, xauXatStorageScope() == scope,
-          ChatModel.shared.chatRunning == true else { throw CancellationError() }
+          ChatModel.shared.localChatReady else { throw CancellationError() }
     let response: ChatResponse0 = try await chatSendCmd(.apiCreateNoteFolder(userId: userID))
     guard case let .apiChat(user, chat, _) = response, user.userId == userID,
           case let .local(folder) = chat.chatInfo, folder.additionalFolderID != nil else {
@@ -3310,6 +3310,7 @@ private func chatInitialized(start: Bool, refreshInvitations: Bool) throws {
         try startChat(refreshInvitations: refreshInvitations)
     } else {
         m.chatRunning = false
+        m.users = try listUsers()
         try getUserChatData()
         NtfManager.shared.setNtfBadgeCount(m.totalUnreadCountForAllUsers())
         m.onboardingStage = onboardingStageDefault.get()
@@ -3330,7 +3331,11 @@ func startChat(refreshInvitations: Bool = true, onboarding: Bool = false) throws
     // A core started by another app entry point may precede the first local
     // screen. Running networking alone must never leave onboardingStage nil.
     if !chatRunning || m.onboardingStage == nil {
-        try getUserChatData()
+        // An offline unlock already prepared this profile. A second synchronous
+        // read would replace the conversation behind an in-progress PIN or draft.
+        if !(m.chatRunning == false && m.onboardingStage == .onboardingComplete && m.localChatReady) {
+            try getUserChatData()
+        }
         NtfManager.shared.setNtfBadgeCount(m.totalUnreadCountForAllUsers())
         if (refreshInvitations) {
             Task { try await refreshCallInvitations() }
@@ -3431,6 +3436,7 @@ func getUserChatData() throws {
     let tags = try apiGetChatTags()
     m.updateChats(chats)
     Task {
+        guard m.chatRunning == true else { return }
         await expirePendingXauXatContactInvites()
         await expirePendingXauXatGroupAccesses()
     }

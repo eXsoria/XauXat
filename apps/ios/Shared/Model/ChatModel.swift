@@ -455,6 +455,14 @@ final class ChatModel: ObservableObject {
     }
     @Published var chatInitialized = false
     @Published var chatRunning: Bool?
+
+    // Local access is independent of the messaging agent. isChatStoreOpen
+    // also verifies that the controller belongs to the selected storage scope.
+    var localChatReady: Bool {
+        chatInitialized && !ctrlInitInProgress && chatDbStatus == .ok && v3DBMigration.startChat
+            && currentUser != nil && AppChatState.shared.value != .stopped && isChatStoreOpen()
+            && (!UserDefaults.standard.bool(forKey: DEFAULT_PERFORM_LA) || contentViewAccessAuthenticated)
+    }
     @Published var chatDbChanged = false
     @Published var chatDbEncrypted: Bool?
     @Published var chatDbStatus: DBMigrationResult?

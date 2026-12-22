@@ -1380,6 +1380,9 @@ testMaintenanceMode ps = do
       alice <## "error: chat not stopped"
       alice ##> "/_stop"
       alice <## "chat stopped"
+      alice #$> ("/_get chat @2 count=1", chat, [(1, "hi")])
+      alice ##> "/_send @2 text offline"
+      alice <## "error: chat not started"
       alice ##> "/_start"
       alice <## "chat started"
       -- chat works after start

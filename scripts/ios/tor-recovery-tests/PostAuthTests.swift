@@ -7,7 +7,7 @@ func xauXatStorageScope() -> StorageScope { storageScope }
 func resumePendingNotificationRegistration() {}
 func xauXatRequiresUnlockBeforeInitialization() -> Bool { kcDecoyPassword.get() != nil }
 var initializations = 0
-func initChatAndMigrate() { initializations += 1; ChatModel.shared.chatInitialized = true }
+func initChatAndMigrate(start: Bool) { precondition(!start); initializations += 1; ChatModel.shared.chatInitialized = true }
 
 @MainActor func apiGetChatsAsync(userId: Int64) async throws -> [Int] {
     let fixture = postAuthFixture!

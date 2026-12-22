@@ -70,7 +70,7 @@ struct VaultPINRequest: Identifiable {
 
     func isCurrent(_ model: ChatModel) -> Bool {
         model.vaultPINRequest?.id == id && model.currentUser?.userId == userID
-            && xauXatStorageScope() == scope && model.chatRunning == true
+            && xauXatStorageScope() == scope && model.localChatReady
             && model.getChat(chatID)?.chatInfo.chatType == .local
             && UIApplication.shared.applicationState != .background
     }
@@ -116,7 +116,7 @@ extension ChatModel {
         do {
             let scope = xauXatStorageScope()
             let storage = try XauXatVaultStorage(userID: userID, scope: scope)
-            guard chatRunning == true, isChatStoreOpen() else { return true }
+            guard localChatReady, isChatStoreOpen() else { return true }
             // Native ListUsers includes hidden profiles. A failed or partial
             // refresh must never allow changing the active credential.
             let ids = Set(try listUsers().map { $0.user.userId })
@@ -131,7 +131,7 @@ extension ChatModel {
                          prepareNewVault: ((VaultPINRecord) -> Void)? = nil, authorized: @escaping () -> Void) {
         guard vaultPINRequest == nil, laRequest == nil, let userID = currentUser?.userId,
               let chat = getChat(chatID), case let .local(folder) = chat.chatInfo,
-              folder.ready, !chat.chatInfo.chatDeleted, chatRunning == true else { return }
+              folder.ready, !chat.chatInfo.chatDeleted, localChatReady else { return }
         let scope = xauXatStorageScope()
         do {
             let storage = try XauXatVaultStorage(userID: userID, scope: scope, additionalFolderID: folder.additionalFolderID)
@@ -607,6 +607,6 @@ struct VaultLockSection: View {
                 Text("The app PIN option requires App Lock in passcode mode. Face ID requires an enrolled face.")
             }
         }
-        .disabled(model.chatRunning != true || model.vaultPINRequest != nil)
+        .disabled(!model.localChatReady || model.vaultPINRequest != nil)
     }
 }

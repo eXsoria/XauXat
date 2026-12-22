@@ -79,6 +79,9 @@ struct ContentView: View {
         }
         #endif
         guard !chatModel.ctrlInitInProgress, let stage = chatModel.onboardingStage else { return true }
+        if stage == .onboardingComplete, chatModel.chatInitialized, chatModel.currentUser != nil {
+            return false
+        }
         if stage == .step1_SimpleXInfo, chatModel.chatInitialized, chatModel.currentUser == nil,
            !prefPerformLA, UserDefaults.standard.bool(forKey: DEFAULT_XAUXAT_EMPTY_SETUP) {
             // This local setup screen can be shown while finishOnboarding waits for verified Tor.
@@ -89,12 +92,8 @@ struct ContentView: View {
 
     private var contentAuthenticationReady: Bool {
         guard scenePhase == .active, !chatModel.ctrlInitInProgress else { return false }
-        // Both Face ID and PIN wait for the same startup boundary. A decoy or
-        // duress PIN must still select the store before it can be initialized.
-        if xauXatRequiresUnlockBeforeInitialization() && !chatModel.chatInitialized {
-            guard case .ready = tor.state, isXauXatTorReady() else { return false }
-            return true
-        }
+        // A decoy or duress PIN selects the store before local initialization.
+        if xauXatRequiresUnlockBeforeInitialization() && !chatModel.chatInitialized { return true }
         // An already prepared local screen can be unlocked offline too. Relay
         // reconnection remains separate from authorization to read local data.
         guard let status = chatModel.chatDbStatus else { return false }
@@ -102,7 +101,7 @@ struct ContentView: View {
         if XauXatDirectCallTest.shared.canOpenLocalProfile, chatModel.onboardingStage != nil { return true }
         #endif
         return status != .ok || !chatModel.v3DBMigration.startChat
-            || (tor.hasVerifiedStartupRoute && chatModel.onboardingStage != nil)
+            || (chatModel.chatInitialized && chatModel.onboardingStage != nil)
     }
 
     var body: some View {
@@ -195,7 +194,10 @@ struct ContentView: View {
             }
         }
         .background {
-            Color.clear.alert(isPresented: $tor.presentsStartupAuthenticationRetry) {
+            Color.clear.alert(isPresented: Binding(
+                get: { tor.presentsStartupAuthenticationRetry && showsInitializationView && !xauXatRequiresUnlockBeforeInitialization() },
+                set: { tor.presentsStartupAuthenticationRetry = $0 }
+            )) {
                 Alert(
                     title: Text("Private connection unavailable"),
                     message: Text("XauXat is waiting for its local Tor controller and will retry while the app is open."),
@@ -363,40 +365,18 @@ struct ContentView: View {
                         )
                 )
                 .redacted(reason: appSheetState.redactionReasons(protectScreen))
-            .onAppear {
-                // Connect only after the notifications prompt is resolved: the system prompt suspends
-                // the app (scene .inactive), which kills an in-flight connect and makes
-                // getTopViewController() nil. Deferring keeps the URL until the app is active again.
-                let openingViaLink = pendingConnectUrl != nil
-                let notificationMode = xauXatNotificationModeIntent() ?? chatModel.notificationMode
-                if notificationMode == .off {
-                    connectViaUrl()
-                } else {
-                    requestNtfAuthorization(showDeniedAlert: !openingViaLink) {
-                        connectViaUrl()
-                    }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if chatModel.chatRunning != true || !chatModel.networkInfo.online || !tor.hasCurrentRoute {
+                    localConnectionStatus
                 }
-                if !openingViaLink {
-                    // Local Authentication notice is to be shown on next start after onboarding is complete
-                    if (!prefLANoticeShown && prefShowLANotice && chatModel.chats.count > 2) {
-                        prefLANoticeShown = true
-                        alertManager.showAlert(laNoticeAlert())
-                    } else if !chatModel.showCallView && CallController.shared.activeCallInvitation == nil {
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
-                            if !noticesShown {
-                                let showUpdatedConditions = chatModel.conditions.conditionsAction?.showNotice ?? false
-                                noticesShown = showUpdatedConditions
-                                if showUpdatedConditions {
-                                    noticesSheetItem = .updatedConditions
-                                }
-                            }
-                        }
-                    }
-                    showReRegisterTokenAlert()
-                }
-                prefShowLANotice = true
             }
-            .onChange(of: chatModel.appOpenUrl) { _ in connectViaUrl() }
+            .onAppear { prepareOnlineFeatures() }
+            .onChange(of: chatModel.chatRunning) { running in
+                if running == true { prepareOnlineFeatures() }
+            }
+            .onChange(of: chatModel.appOpenUrl) { _ in
+                if chatModel.chatRunning == true { connectViaUrl() }
+            }
             .onChange(of: chatModel.reRegisterTknStatus) { _ in showReRegisterTokenAlert() }
             .sheet(item: $noticesSheetItem) { item in
                 switch item {
@@ -421,6 +401,76 @@ struct ContentView: View {
                 chatModel.appOpenUrl = url
             }
         }
+    }
+
+    private func prepareOnlineFeatures() {
+        guard chatModel.chatRunning == true else { return }
+        // Connect only after the notifications prompt is resolved: the system prompt suspends
+        // the app (scene .inactive), which kills an in-flight connect and makes
+        // getTopViewController() nil. Deferring keeps the URL until the app is active again.
+        let openingViaLink = pendingConnectUrl != nil
+        let notificationMode = xauXatNotificationModeIntent() ?? chatModel.notificationMode
+        if notificationMode == .off {
+            connectViaUrl()
+        } else {
+            requestNtfAuthorization(showDeniedAlert: !openingViaLink) {
+                connectViaUrl()
+            }
+        }
+        if !openingViaLink {
+            // Local Authentication notice is to be shown on next start after onboarding is complete
+            if (!prefLANoticeShown && prefShowLANotice && chatModel.chats.count > 2) {
+                prefLANoticeShown = true
+                alertManager.showAlert(laNoticeAlert())
+            } else if !chatModel.showCallView && CallController.shared.activeCallInvitation == nil {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                    if !noticesShown {
+                        let showUpdatedConditions = chatModel.conditions.conditionsAction?.showNotice ?? false
+                        noticesShown = showUpdatedConditions
+                        if showUpdatedConditions {
+                            noticesSheetItem = .updatedConditions
+                        }
+                    }
+                }
+            }
+            showReRegisterTokenAlert()
+        }
+        prefShowLANotice = true
+    }
+
+    @State private var retryingPrivateConnection = false
+
+    private var localConnectionStatus: some View {
+        HStack(spacing: 8) {
+            Image(systemName: chatModel.networkInfo.online ? "lock.shield" : "wifi.slash")
+            if !chatModel.networkInfo.online {
+                Text("Offline")
+            } else if tor.requiresRelaunch {
+                Text("The embedded Tor process stopped. Close XauXat completely and reopen it.")
+            } else {
+                if case .failed = tor.state {
+                    Text("Private connection unavailable")
+                } else {
+                    Text("Connecting to Tor")
+                }
+                Spacer()
+                Button("Retry") {
+                    retryingPrivateConnection = true
+                    Task { @MainActor in
+                        defer { retryingPrivateConnection = false }
+                        tor.allowStartupAuthentication()
+                        tor.retryStartupAuthenticationNow()
+                        try? await refreshConnection()
+                    }
+                }
+                .disabled(retryingPrivateConnection)
+            }
+        }
+        .font(.footnote)
+        .padding(.horizontal)
+        .padding(.vertical, 6)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.thinMaterial)
     }
 
     private func setConditionsNotified_() async {
@@ -503,7 +553,7 @@ struct ContentView: View {
                         // PIN selection already initializes its chosen store.
                         // System authentication may instead release a deferred
                         // primary-store startup after successful verification.
-                        initChatAndMigrate()
+                        initChatAndMigrate(start: false)
                     }
                     // Deferred startup may only now have a profile to resume.
                     recoverXauXatSessionAfterAuthentication()

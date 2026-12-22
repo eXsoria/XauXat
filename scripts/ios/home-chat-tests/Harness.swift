@@ -73,6 +73,7 @@ enum ChatDeleteMode { case full(notify: Bool), entity, messages }
 final class ChatModel: ObservableObject {
     static let shared = ChatModel()
     var chatRunning: Bool? = true
+    var localChatReady = true
     var deletedChats = Set<String>()
     @Published var chats: [Chat] = []
     @Published var result = "No deletion"

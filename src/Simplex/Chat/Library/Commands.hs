@@ -636,7 +636,9 @@ processChatCommand cxt nm = \case
   ExecAgentStoreSQL query -> CRSQLResult <$> withAgent (`execAgentStoreSQL` query)
   APISaveAppSettings as -> withFastStore' (`saveAppSettings` as) >> ok_
   APIGetAppSettings platformDefaults -> CRAppSettings <$> withFastStore' (`getAppSettings` platformDefaults)
-  APICreateNoteFolder userId -> withUserId userId $ \user -> do
+  -- Local vaults and saved history only need an open store and its active
+  -- profile. Network commands (including APISendMessages) still require the agent.
+  APICreateNoteFolder userId -> withUserId' userId $ \user -> do
     (chat, navInfo) <- withFastStore $ \db -> do
       folderId <- createAdditionalNoteFolder db user
       getLocalChat db user folderId Nothing (CPLast 1) Nothing
@@ -648,14 +650,14 @@ processChatCommand cxt nm = \case
     (errs, previews) <- partitionEithers <$> withFastStore' (\db -> getChatPreviews db cxt user pendingConnections pagination query)
     unless (null errs) $ toView $ CEvtChatErrors (map ChatErrorStore errs)
     pure $ CRApiChats user previews
-  APIGetChat (ChatRef cType cId scope_) contentFilter pagination search -> withUser $ \user -> case cType of
+  APIGetChat (ChatRef cType cId scope_) contentFilter pagination search -> withUser' $ \user -> case cType of
     -- TODO optimize queries calculating ChatStats, currently they're disabled
     CTDirect -> do
       (directChat, navInfo) <- withFastStore (\db -> getDirectChat db cxt user cId contentFilter pagination search)
       pure $ CRApiChat user (AChat SCTDirect directChat) navInfo
     CTGroup -> do
       (groupChat, navInfo) <- withFastStore (\db -> getGroupChat db cxt user cId scope_ contentFilter pagination search)
-      groupChat' <- checkSupportChatAttention user groupChat
+      groupChat' <- ifM (lift chatStarted) (checkSupportChatAttention user groupChat) (pure groupChat)
       pure $ CRApiChat user (AChat SCTGroup groupChat') navInfo
     CTLocal -> do
       (localChat, navInfo) <- withFastStore (\db -> getLocalChat db user cId contentFilter pagination search)
@@ -684,12 +686,12 @@ processChatCommand cxt nm = \case
               newFromMember (CChatItem _ ChatItem {chatDir = CIGroupRcv m, meta = CIMeta {itemStatus = CISRcvNew}}) =
                 groupMemberId' m == scopeGMId
               newFromMember _ = False
-  APIGetChatContentTypes chatRef -> withUser $ \user ->
+  APIGetChatContentTypes chatRef -> withUser' $ \user ->
     CRChatContentTypes <$> withStore (\db -> getChatContentTypes db user chatRef)
-  APIGetChatItems pagination search -> withUser $ \user -> do
+  APIGetChatItems pagination search -> withUser' $ \user -> do
     chatItems <- withFastStore $ \db -> getAllChatItems db cxt user pagination search
     pure $ CRChatItems user Nothing chatItems
-  APIGetChatItemInfo chatRef itemId -> withUser $ \user -> do
+  APIGetChatItemInfo chatRef itemId -> withUser' $ \user -> do
     (aci@(AChatItem cType dir _ ci), versions) <- withFastStore $ \db ->
       (,) <$> getAChatItem db cxt user chatRef itemId <*> liftIO (getChatItemVersions db itemId)
     let itemVersions = if null versions then maybeToList $ mkItemVersion ci else versions
@@ -744,7 +746,7 @@ processChatCommand cxt nm = \case
   APIReorderChatTags tagIds -> withUser $ \user -> do
     withFastStore' $ \db -> reorderChatTags db user $ L.toList tagIds
     ok user
-  APICreateChatItems freeVault folderId cms -> withUser $ \user -> do
+  APICreateChatItems freeVault folderId cms -> withUser' $ \user -> do
     forM_ cms $ \cm -> assertAllowedContent' cm >> assertNoMentions cm
     createNoteFolderContentItems freeVault False user folderId (L.map composedMessageReq cms)
   APIReportMessage gId reportedItemId reportReason reportText -> withUser $ \user ->
@@ -757,7 +759,7 @@ processChatCommand cxt nm = \case
     gId <- withFastStore $ \db -> getGroupIdByName db user groupName
     reportedItemId <- withFastStore $ \db -> getGroupChatItemIdByText db user gId contactName_ reportedMessage
     processChatCommand cxt nm $ APIReportMessage gId reportedItemId reportReason ""
-  APIUpdateChatItem (ChatRef cType chatId scope) itemId live (UpdatedMessage mc mentions) -> withUser $ \user -> assertAllowedContent mc >> case cType of
+  APIUpdateChatItem (ChatRef cType chatId scope) itemId live (UpdatedMessage mc mentions) -> withChatTarget cType $ \user -> assertAllowedContent mc >> case cType of
     CTDirect -> withContactLock "updateChatItem" chatId $ do
       unless (null mentions) $ throwCmdError "mentions are not supported in this chat"
       ct@Contact {contactId} <- withFastStore $ \db -> getContact db cxt user chatId
@@ -833,7 +835,7 @@ processChatCommand cxt nm = \case
         _ -> throwChatError CEInvalidChatItemUpdate
     CTContactRequest -> throwCmdError "not supported"
     CTContactConnection -> throwCmdError "not supported"
-  APIDeleteChatItem (ChatRef cType chatId scope) itemIds mode -> withUser $ \user -> case cType of
+  APIDeleteChatItem (ChatRef cType chatId scope) itemIds mode -> withChatTarget cType $ \user -> case cType of
     CTDirect -> withContactLock "deleteChatItem" chatId $ do
       (ct, items) <- getCommandDirectChatItems user chatId itemIds
       deletions <- case mode of
@@ -995,7 +997,7 @@ processChatCommand cxt nm = \case
       liftIO $ getReactionMembers db cxt user groupId itemSharedMId reaction
     pure $ CRReactionMembers user memberReactions
   -- TODO [knocking] forward from scope?
-  APIPlanForwardChatItems (ChatRef fromCType fromChatId _scope) itemIds -> withUser $ \user -> case fromCType of
+  APIPlanForwardChatItems (ChatRef fromCType fromChatId _scope) itemIds -> withUser' $ \user -> case fromCType of
     CTDirect -> planForward user . snd =<< getCommandDirectChatItems user fromChatId itemIds
     CTGroup -> planForward user . snd =<< getCommandGroupChatItems user fromChatId itemIds
     CTLocal -> planForward user . snd =<< getCommandLocalChatItems user fromChatId itemIds
@@ -1043,7 +1045,7 @@ processChatCommand cxt nm = \case
                 MCChat {} -> True
                 MCUnknown {} -> True
   -- TODO [knocking] forward from / to scope
-  APIForwardChatItems freeVault toChat@(ChatRef toCType toChatId toScope) sendAsGroup fromChat@(ChatRef fromCType fromChatId _fromScope) itemIds itemTTL -> withUser $ \user -> case toCType of
+  APIForwardChatItems freeVault toChat@(ChatRef toCType toChatId toScope) sendAsGroup fromChat@(ChatRef fromCType fromChatId _fromScope) itemIds itemTTL -> withChatTarget toCType $ \user -> case toCType of
     CTDirect -> do
       cmrs <- prepareForward user
       case L.nonEmpty cmrs of
@@ -1283,7 +1285,7 @@ processChatCommand cxt nm = \case
     CTLocal -> throwCmdError "not supported"
     CTContactRequest -> throwCmdError "not supported"
     CTContactConnection -> throwCmdError "not supported"
-  APIChatUnread (ChatRef cType chatId scope) unreadChat -> withUser $ \user -> case cType of
+  APIChatUnread (ChatRef cType chatId scope) unreadChat -> withChatTarget cType $ \user -> case cType of
     CTDirect -> do
       withFastStore $ \db -> do
         ct <- getContact db cxt user chatId
@@ -1373,7 +1375,7 @@ processChatCommand cxt nm = \case
                 ms <- withFastStore' $ \db -> getGroupMembers db cxt user gInfo
                 pure (ms, filter memberCurrentOrPending ms)
     _ -> throwCmdError "not supported"
-  APIClearChat (ChatRef cType chatId scope) -> withUser $ \user@User {userId} -> case cType of
+  APIClearChat (ChatRef cType chatId scope) -> withChatTarget cType $ \user@User {userId} -> case cType of
     CTDirect -> do
       ct <- withFastStore $ \db -> getContact db cxt user chatId
       filesInfo <- withFastStore' $ \db -> getContactFileInfo db user ct
@@ -3668,6 +3670,11 @@ processChatCommand cxt nm = \case
       (chatRef,) <$> case cType of
         CTGroup -> withFastStore' $ \db -> getMessageMentions db user chatId msg
         _ -> pure []
+    -- Only a local destination can be mutated before starting the agent.
+    -- Forwarding from a vault into a conversation still requires messaging.
+    withChatTarget :: ChatType -> (User -> CM ChatResponse) -> CM ChatResponse
+    withChatTarget CTLocal = withUser'
+    withChatTarget _ = withUser
     checkChatStopped :: CM ChatResponse -> CM ChatResponse
     checkChatStopped a = asks agentAsync >>= readTVarIO >>= maybe a (const $ throwChatError CEChatNotStopped)
     setStoreChanged :: CM ()

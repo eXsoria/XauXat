@@ -20,6 +20,7 @@ chatLocalChatsTests = do
   describe "note folders" $ do
     it "create folders, add notes, read, search" testNotes
     it "isolates multiple vaults within one profile" testMultipleVaults
+    it "opens and edits a local vault before starting messaging" testOfflineVault
     it "switch users" testUserNotes
     it "preview pagination for notes" testPreviewsPagination
     it "chat pagination" testChatPagination
@@ -60,6 +61,24 @@ testNotes ps = withNewTestChat ps "alice" aliceProfile $ \alice -> do
   alice ##> "/_update item *1 2 text Greetings."
   alice ##> "/tail *"
   alice <# "* Greetings."
+
+testOfflineVault :: TestParams -> IO ()
+testOfflineVault ps = withNewTestChat ps "alice" aliceProfile $ \alice -> do
+  createCCNoteFolder alice
+  alice >* "saved"
+  alice ##> "/_stop"
+  alice <## "chat stopped"
+  alice #$> ("/_get chat *1 count=10", chat, [(1, "saved")])
+  alice ##> "/_update item *1 1 text edited"
+  alice #$> ("/_create vault 1", chat, [])
+  alice ##> "/_create *2 text offline"
+  alice <# "* offline"
+  alice #$> ("/_get chat *2 count=10", chat, [(1, "offline")])
+  alice ##> "/_send @2 text requires messaging"
+  alice <## "error: chat not started"
+  alice ##> "/_start"
+  alice <## "chat started"
+  alice #$> ("/_get chat *1 count=10", chat, [(1, "edited")])
 
 testMultipleVaults :: TestParams -> IO ()
 testMultipleVaults ps = withNewTestChat ps "alice" aliceProfile $ \alice -> do

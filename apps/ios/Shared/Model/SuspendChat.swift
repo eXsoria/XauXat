@@ -42,6 +42,9 @@ private func _suspendChat(timeout: Int) {
     let state = AppChatState.shared.value
     if !state.canSuspend {
         logger.error("_suspendChat called, current state: \(state.rawValue)")
+    } else if ChatModel.ok && ChatModel.shared.chatInitialized && ChatModel.shared.chatRunning == false {
+        // No agent or receiver exists to acknowledge a suspend command.
+        _chatSuspended()
     } else if ChatModel.ok {
         AppChatState.shared.set(.suspending)
         apiSuspendChat(timeoutMicroseconds: timeout * 1000000)
@@ -109,12 +112,21 @@ func terminateChat() {
     }
 }
 
+extension Notification.Name {
+    static let xauXatStoreDidSuspend = Notification.Name("pt.exsoria.xauxat.storeDidSuspend")
+}
+
 func chatSuspended(request: UUID? = nil) {
     suspendLockQueue.sync {
         // An older iOS execution grant may expire during a later suspension.
         if let request, request != currentSuspendRequest { return }
         if case .suspending = AppChatState.shared.value {
             _chatSuspended()
+            // An acknowledgement can arrive after the next foreground visit.
+            // Recheck local access outside the suspension lock, even offline.
+            DispatchQueue.main.async {
+                NotificationCenter.default.post(name: .xauXatStoreDidSuspend, object: nil)
+            }
         }
     }
 }
@@ -141,7 +153,7 @@ func reopenChatStoreForHistory() -> Bool {
         let model = ChatModel.shared
         let state = AppChatState.shared.value
         guard xauXatAppIsForeground(), model.currentUser != nil,
-              !model.ctrlInitInProgress, model.chatRunning == true, hasChatCtrl(),
+              !model.ctrlInitInProgress, model.chatInitialized, hasChatCtrl(),
               (kcDecoyPassword.get() == nil || model.contentViewAccessAuthenticated),
               state == .suspended || state == .active else { return false }
         if isChatStoreOpen() { return true }
