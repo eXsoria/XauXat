@@ -8,6 +8,8 @@ import tempfile
 ios = Path(__file__).resolve().parents[2] / "apps/ios"
 meta = (ios / "Shared/Views/Chat/ChatItem/CIMetaView.swift").read_text(encoding="utf-8")
 types = (ios / "SimpleXChat/ChatTypes.swift").read_text(encoding="utf-8")
+api = (ios / "Shared/Model/SimpleXAPI.swift").read_text(encoding="utf-8")
+recovery = (ios / "Shared/Model/XauXatConnectionRecoveryManager.swift").read_text(encoding="utf-8")
 
 
 def section(source, start, end):
@@ -20,7 +22,16 @@ swift += section(types, "public enum CIStatus:", "    public var id: String") + 
 swift += section(types, "public enum MsgReceiptStatus:", "public enum GroupSndStatus:")
 swift += section(types, "public enum FileProtocol:", "    public var id: String") + "}\n"
 swift += section(meta, "private enum DeliveryDotTiming", "enum MetaColorMode")
+swift += "typealias LocalizedStringKey = String\nstruct Recovery {\n"
+swift += section(recovery, "    enum State:", "    struct Relay:")
+swift += "    var state: State\n"
+swift += section(api, "    var connectionLabel:", "\n}")
 swift += """
+}
+let monitoring = Recovery(state: .monitoring)
+precondition(monitoring.connectionLabel == "Waiting for relay")
+precondition(monitoring.outboundStatus == Recovery(state: .idle).outboundStatus)
+precondition(monitoring.outboundStatus != Recovery(state: .reconnectingRelays).outboundStatus)
 public enum SndError: String, Decodable, Hashable { case other }
 public enum FileError: String, Decodable, Hashable { case auth }
 struct CIFile {
@@ -44,14 +55,14 @@ struct Bubble {
     var showStatus = true, separateMessageMetadata = true
     enum Tor { case ready, failed(String) }
     var tor = (state: Tor.ready, active: true)
-    var deliveryStatusOverride: String? = "Waiting for relay"
+    var deliveryStatusOverride: String? = monitoring.outboundStatus
     var visible: String? { pendingTextStatus }
 """
 swift += section(meta, "    private var pendingTextStatus:", "    private func metadataText")
 swift += """
 }
 var bubble = Bubble()
-precondition(bubble.visible == "Waiting for relay")
+precondition(bubble.visible == "Queued for relay")
 bubble.tor.state = .failed("offline")
 precondition(bubble.visible == nil)
 bubble = Bubble()

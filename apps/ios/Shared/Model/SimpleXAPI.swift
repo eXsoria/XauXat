@@ -236,11 +236,12 @@ extension XauXatConnectionRecoveryManager {
 
     var outboundStatus: String {
         switch state {
-        case .idle, .waiting: NSLocalizedString("Queued for relay", comment: "outbound message delivery status")
+        // Monitoring is profile-wide. It does not tell us which relay, if any,
+        // is delaying this particular pending message.
+        case .idle, .waiting, .monitoring: NSLocalizedString("Queued for relay", comment: "outbound message delivery status")
         case .waitingForNetwork: NSLocalizedString("Waiting for network", comment: "outbound message delivery status")
         case .verifyingTor: NSLocalizedString("Verifying Tor", comment: "outbound message delivery status")
         case .reconnectingRelays: NSLocalizedString("Connecting to relay", comment: "outbound message delivery status")
-        case .monitoring: NSLocalizedString("Waiting for relay", comment: "outbound message delivery status")
         case .delayed: NSLocalizedString("Retrying via Tor", comment: "outbound message delivery status")
         }
     }
