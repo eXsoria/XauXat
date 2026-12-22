@@ -2,7 +2,9 @@ XauXat 2.0 (372) · Teste interno
 
 Esta beta recupera a interface do XauXat e corrige falhas ao ler códigos QR e abrir a fototeca. As opções que ainda não estão disponíveis mostram «not implemented».
 
-Em Conversas, abre «Ler código QR». Lê com a câmara um convite privado da 0.0.1, de utilização única, sem prazo, código ou restrições. Abre também «Escolher imagem QR da fototeca», cancela e volta a abrir para escolher uma captura de ecrã com outro convite. Confirma que a app continua aberta e que consegues verificar a pessoa antes de a adicionar.
+Em Conversas, abre «Ler código QR». Lê com a câmara um convite privado da 0.0.1, de utilização única, sem prazo, código ou restrições. Abre também «Escolher imagem QR da fototeca», cancela e volta a abrir para escolher uma captura de ecrã com outro convite.
+
+Nos dois casos, verifica que a app permanece aberta e pede confirmação antes de adicionar o contacto. Confirma com a pessoa, por outro canal, que te enviou o convite antes de tocares em «Adicionar contacto».
 
 Para ligar dois iPhones com a 2.0, cria um convite no botão + e aceita o pedido no iPhone que gerou o código. Escreve um rascunho com várias linhas, muda de conversa e volta. Testa o envio e a receção de texto com acentos e emoji nos dois sentidos. Confirma que as mensagens e os recibos aparecem uma só vez na conversa certa.
 
