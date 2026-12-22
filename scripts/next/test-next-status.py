@@ -51,21 +51,27 @@ class Status(unittest.TestCase):
 
     def test_declaration_scope(self):
         declare = run(str(script.with_name("next-package.py")))["beta_declaration"]
-        os.environ["NEXT_SHA"] = "8ebfd13a980d34fc6b57226dcb65c230fc1bf61b"
+        os.environ["NEXT_SHA"] = "9c383f94f70df913935ce50cde683107a5cce5a7"
         app = Path(os.environ["RUNNER_TEMP"])
         path = app / "Info.plist"
-        payload = dict(CFBundleIdentifier="pt.exsoria.xauxat", CFBundleVersion="371",
+        payload = dict(CFBundleIdentifier="pt.exsoria.xauxat", CFBundleVersion="372",
                        CFBundleShortVersionString="2.0", existing=True)
         path.write_bytes(plistlib.dumps(payload))
-        declare(app, "371")
+        declare(app, "372")
         self.assertEqual(plistlib.loads(path.read_bytes()), payload)
         os.environ["APPROVED_EXEMPTION"] = "true"
-        with self.assertRaises(RuntimeError):
+        for build in ("371", "373"):
+            path.write_bytes(plistlib.dumps(dict(payload, CFBundleVersion=build)))
+            with self.assertRaises(RuntimeError):
+                declare(app, build)
+        path.write_bytes(plistlib.dumps(payload))
+        with patch.dict(os.environ, NEXT_SHA="0" * 40), self.assertRaises(RuntimeError):
             declare(app, "372")
-        declare(app, "371")
+        self.assertEqual(plistlib.loads(path.read_bytes()), payload)
+        declare(app, "372")
         self.assertEqual(plistlib.loads(path.read_bytes()), dict(payload, ITSAppUsesNonExemptEncryption=False))
         with self.assertRaises(RuntimeError):
-            declare(app, "371")
+            declare(app, "372")
 
     def test_no_proof_or_wrong_version(self):
         os.environ["APPROVED_EXEMPTION"] = "true"
