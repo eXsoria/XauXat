@@ -21,7 +21,7 @@ on:
       approved_exemption:
         type: boolean
         default: false
-        description: Include the exemption only with explicit approval for 2.0 (372)
+        description: Include the approved exemption for internal 2.0 builds under unchanged distribution and encryption conditions
 permissions:
   contents: read
   actions: read
@@ -29,7 +29,7 @@ concurrency:
   group: ${{ github.event_name == 'workflow_dispatch' && 'xauxat-testflight' || github.ref }}
   cancel-in-progress: false
 env:
-  NEXT_SHA: 9c383f94f70df913935ce50cde683107a5cce5a7
+  NEXT_SHA: 8c7b6db5de0f4d5f67e4e4cadc259d290917dcaa
   XAUXAT_BUILD_NUMBER: ${{ inputs.build_number }}
 jobs:
   checks:

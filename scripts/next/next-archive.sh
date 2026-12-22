@@ -5,7 +5,7 @@ set -euo pipefail
 root="$PWD"
 cd next-source
 test "$(git rev-parse HEAD)" = "$NEXT_SHA"
-test "$(git rev-parse HEAD^{tree})" = 460bdd8913b0631ec9d7d92ea3cbd8a849a65280
+test "$(git rev-parse HEAD^{tree})" = 145cbca93c42c0390e42e657b3346865db5dfcbf
 rustup toolchain install 1.100.1 --profile minimal --target aarch64-apple-ios
 cargo +1.100.1 fetch --locked
 python3 -B "$root/scripts/next/next-package.py" prepare "$RUNNER_TEMP/operators.json"
