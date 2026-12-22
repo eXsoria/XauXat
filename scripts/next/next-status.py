@@ -28,16 +28,10 @@ elif mode == "publish":
     if train["version"] != "2.0" or train["platform"] != "IOS":
         raise RuntimeError("Unexpected TestFlight version")
     print("Apple VALID 2.0", build, "https://appstoreconnect.apple.com/apps/" + app + "/testflight/ios/" + bid, flush=True)
-    if (uploaded["attributes"].get("usesNonExemptEncryption") is None
-            and os.environ.get("APPROVED_EXEMPTION") == "true"):
-        # A separate, explicit decision for this newly uploaded internal build.
-        # Never change an existing declaration or set an app-wide default.
-        proof = json.loads(Path(os.environ["RUNNER_TEMP"], "testflight-preflight.json").read_text())
-        if (proof["build_number"] != build or not proof["unused"] or proof["app_id"] != app
-                or proof["source"] != os.environ["NEXT_SHA"] or uploaded["attributes"]["version"] != str(build)):
-            raise RuntimeError("Unexpected preflight record")
-        uploaded = api("v1/builds/" + bid, "PATCH", {"data": {
-            "type": "builds", "id": bid, "attributes": {"usesNonExemptEncryption": False}}})["data"]
+    proof = json.loads(Path(os.environ["RUNNER_TEMP"], "testflight-preflight.json").read_text())
+    if (proof["build_number"] != build or not proof["unused"] or proof["app_id"] != app
+            or proof["source"] != os.environ["NEXT_SHA"] or uploaded["attributes"]["version"] != str(build)):
+        raise RuntimeError("Unexpected preflight record")
     if uploaded["attributes"].get("usesNonExemptEncryption") is not False:
         raise RuntimeError("Check export compliance for the existing build in App Store Connect")
     result = tf["publish_internal"](api, uploaded, Path("docs/xauxat/NEXT_TESTFLIGHT.txt").read_text().strip())

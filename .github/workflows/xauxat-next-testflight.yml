@@ -21,7 +21,7 @@ on:
       approved_exemption:
         type: boolean
         default: false
-        description: Confirm export exemption for this internal beta build only
+        description: Include the approved exemption for 2.0 (371) only
 permissions:
   contents: read
   actions: read
@@ -29,7 +29,7 @@ concurrency:
   group: ${{ github.event_name == 'workflow_dispatch' && 'xauxat-testflight' || github.ref }}
   cancel-in-progress: false
 env:
-  NEXT_SHA: 16f17612f8b615e86818e1aa0fc26c24c8e82df2
+  NEXT_SHA: 8ebfd13a980d34fc6b57226dcb65c230fc1bf61b
   XAUXAT_BUILD_NUMBER: ${{ inputs.build_number }}
 jobs:
   checks:
@@ -90,6 +90,7 @@ jobs:
           path: ${{ runner.temp }}/bundle
       - name: Verify the transfer and reconstruct reviewed public resources
         env:
+          APPROVED_EXEMPTION: ${{ inputs.operation == 'upload' && inputs.approved_exemption }}
           EXPECTED: ${{ needs.archive.outputs.digest }}
         run: |
           set -euo pipefail
@@ -132,7 +133,6 @@ jobs:
       - name: Verify Apple processing and enable XauXat Internal
         if: inputs.operation == 'upload'
         env:
-          APPROVED_EXEMPTION: ${{ inputs.operation == 'upload' && inputs.approved_exemption }}
           APP_STORE_CONNECT_KEY_P8: ${{ secrets.APP_STORE_CONNECT_KEY_P8 }}
           APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}

@@ -8,7 +8,7 @@ import re
 import sys
 import urllib.request
 
-SOURCE = "16f17612f8b615e86818e1aa0fc26c24c8e82df2"
+SOURCE = "8ebfd13a980d34fc6b57226dcb65c230fc1bf61b"
 DIRECTORY = "dfa43d9f8819d15d14bba8d1dc1210fa8eb272349ac1cb9b2ec8a9e1ec0a5e8b"
 UPSTREAM = ("https://raw.githubusercontent.com/simplex-chat/simplex-chat/"
             "3d1abbbb916dc742f3fec82fe2901d813be73a40/src/Simplex/Chat/Operators/Presets.hs")
@@ -34,6 +34,19 @@ def directory():
     content = encode(dict(enabled=True, routers=[dict(pin=p, onion=o, port=5223) for p, o in entries]))
     require(len(entries) == 11 and hashlib.sha256(content).hexdigest() == DIRECTORY)
     return content
+
+
+def beta_declaration(app, build):
+    if os.environ.get("APPROVED_EXEMPTION") != "true":
+        return
+    require(build == "371" and os.environ["NEXT_SHA"] == "8ebfd13a980d34fc6b57226dcb65c230fc1bf61b")
+    path = app / "Info.plist"
+    info = plistlib.loads(path.read_bytes())
+    require(info["CFBundleIdentifier"] == "pt.exsoria.xauxat" and info["CFBundleVersion"] == build
+            and info["CFBundleShortVersionString"] == "2.0" and "ITSAppUsesNonExemptEncryption" not in info)
+    info["ITSAppUsesNonExemptEncryption"] = False
+    path.write_bytes(plistlib.dumps(info, fmt=plistlib.FMT_BINARY))
+    require(plistlib.loads(path.read_bytes()) == info)
 
 
 def main():
@@ -63,6 +76,8 @@ def main():
             require(not list(path.rglob(name)))
             with dest.open("xb") as f:
                 f.write(content)
+    if mode == "restore":
+        beta_declaration(path, build)
 
 
 if __name__ == "__main__":
