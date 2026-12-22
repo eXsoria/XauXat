@@ -292,6 +292,7 @@ final class ChatModel {
         try await routeRetriesBackOffAndStopAfterSuccess()
         try await routeRetriesRespectContextAndSessionGates()
         try await clearingOutboxDoesNotCancelRouteRecovery()
+        try await failedManualRefreshRestartsShortRetry()
         try await verifiedConfigurationStopsRouteRetries()
         try await failedRouteInterruptsAnOlderOutboxBackoff()
         routeRetryTimingIsBounded()
@@ -1412,6 +1413,25 @@ final class ChatModel {
             require(f.forces.isEmpty && f.commands.isEmpty && f.resumeCount == 0, "A delayed route retry cannot cross a lifecycle, profile, store or session gate")
             f.manager.pause()
         }
+    }
+
+    static func failedManualRefreshRestartsShortRetry() async throws {
+        let f = RecoveryFixture()
+        f.sessionState = .suspended
+        var delays: [TimeInterval] = []
+        f.sleep = { seconds in
+            delays.append(seconds)
+            if delays.count == 2 || delays.count > 3 { try await Task.sleep(nanoseconds: 60_000_000_000) }
+        }
+        f.ensure = { if f.forces.count == 1 { throw RecoveryFixture.Failure.synthetic } }
+        f.manager.routeUnavailable()
+        try await until { delays.count == 2 }
+        f.manager.routeUnavailable(afterManualRefresh: true)
+        try await until { f.commands == [.all] }
+        require(Array(delays.prefix(3)) == [2, 5, 2], "A failed refresh restarts the short retry even during backoff")
+        require(f.manager.openedChatSession && f.resumeCount == 1 && f.forces == [true, true],
+                "Foreground verification must reopen the suspended session without a send or app restart")
+        f.manager.pause()
     }
 
     static func clearingOutboxDoesNotCancelRouteRecovery() async throws {

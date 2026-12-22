@@ -708,13 +708,14 @@ final class XauXatConnectionRecoveryManager: ObservableObject {
 
     /// A temporarily unavailable route also blocks incoming messages. Recover
     /// it in the foreground even when no outbound message has been queued.
-    func routeUnavailable() {
+    func routeUnavailable(afterManualRefresh: Bool = false) {
         let context = dependencies.context()
         guard !context.torRequiresRelaunch, context.active, context.online, context.userId != nil,
               dependencies.sessionState().canRecover else { return }
-        if !needsRouteRetry && !needsSessionRetry {
+        if afterManualRefresh || (!needsRouteRetry && !needsSessionRetry) {
             // An old outbox check may be sleeping for 90 seconds. Promoting
             // it to a failed-route repair must start the short backoff now.
+            // A failed manual refresh also starts a fresh retry interval.
             // Cancel the scheduler only, never a caller's shared flight.
             loop?.cancel()
             loop = nil

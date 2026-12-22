@@ -686,11 +686,10 @@ struct XauXatOpeningView: View {
     @State private var offersConnectionRefresh = false
     @State private var refreshTask: Task<Void, Never>?
     @State private var refreshInProgress = false
-    @State private var showRefreshError = false
-    @State private var refreshError = ""
+    @State private var refreshError: String?
 
     private var canRefreshConnection: Bool {
-        showsProgress && refreshConnection != nil && scenePhase == .active
+        showsProgress && refreshConnection != nil && scenePhase == .active && !tor.requiresRelaunch
             && chatModel.networkInfo.online && (!isXauXatTorReady() || waitingForChatSession)
     }
 
@@ -701,6 +700,23 @@ struct XauXatOpeningView: View {
     private var connectionFailed: Bool {
         if case .failed = tor.state { return true }
         return false
+    }
+
+    // Keep an actionable result on screen across automatic retry attempts.
+    // The opening artwork is also used as a privacy cover and must stay neutral there.
+    private var openingIssue: String? {
+        guard showsProgress, refreshConnection != nil, scenePhase == .active else { return nil }
+        if tor.requiresRelaunch {
+            return NSLocalizedString("The embedded Tor process stopped. Close XauXat completely and reopen it.", comment: "Tor runtime ended")
+        }
+        guard chatModel.networkInfo.online, !refreshInProgress else { return nil }
+        if case let .failed(reason) = tor.state { return NSLocalizedString(reason, comment: "Private connection failure") }
+        if let refreshError, !isXauXatTorReady() { return refreshError }
+        guard offersConnectionRefresh && canRefreshConnection else { return nil }
+        if isXauXatTorReady() {
+            return NSLocalizedString("Tor is connected, but the chat session has not opened yet.", comment: "Slow chat activation")
+        }
+        return NSLocalizedString("The private connection is taking longer than usual. You can retry now.", comment: "Slow Tor connection")
     }
 
     private var connectionStatus: LocalizedStringKey {
@@ -808,51 +824,31 @@ struct XauXatOpeningView: View {
                     .foregroundStyle(openingAccent)
                     .offset(x: 2)
 
-                VStack(spacing: 12) {
-                    ProgressView()
-                        .progressViewStyle(.circular)
-                        .tint(openingAccent)
-                        .scaleEffect(0.72)
-                        .frame(width: 20, height: 20)
-
-                    Text(loadingMessageIndex == 0 || !chatModel.networkInfo.online || connectionFailed ? connectionStatus : loadingMessages[loadingMessageIndex])
-                        .font(.system(size: 11.5, weight: .regular))
-                        .foregroundStyle(loadingGray)
-                        .multilineTextAlignment(.center)
-                        .lineSpacing(3)
-                        .frame(
-                            width: 330,
-                            height: 42,
-                            alignment: .top
-                        )
-                        .lineLimit(2)
-                        .minimumScaleFactor(0.92)
-                }
-                .frame(height: 78, alignment: .top)
-                .padding(.top, 4)
-                .opacity(showsProgress ? 1 : 0)
-                .accessibilityHidden(!showsProgress)
-            }
-
-            if (offersConnectionRefresh || connectionFailed) && canRefreshConnection {
-                VStack(spacing: 8) {
-                    if !connectionFailed {
-                        Text("Taking too long?")
-                            .font(.footnote)
+                if let issue = openingIssue {
+                    VStack(spacing: 14) {
+                        Text(verbatim: issue)
+                            .font(.subheadline)
                             .foregroundStyle(loadingGray)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: 330)
+                            .accessibilityIdentifier("openingConnectionIssue")
+                        if canRefreshConnection {
+                            Button(action: refreshTorConnection) {
+                                Text(refreshTitle)
+                                    .font(.subheadline.weight(.semibold))
+                                    .padding(.horizontal, 16)
+                                    .padding(.vertical, 12)
+                            }
+                            .foregroundStyle(openingAccent)
+                            .disabled(refreshInProgress || tor.refreshingConnection)
+                            .accessibilityIdentifier("refreshTorConnection")
+                        }
                     }
-                    Button(action: refreshTorConnection) {
-                        Text(refreshInProgress ? "Refreshing…" : refreshTitle)
-                            .font(.footnote.weight(.medium))
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 12)
-                    }
-                    .foregroundStyle(openingAccent)
-                    .disabled(refreshInProgress || tor.refreshingConnection)
-                    .accessibilityIdentifier("refreshTorConnection")
+                    .padding(.horizontal, 24)
+                } else {
+                    progressStatus
                 }
-                .frame(maxHeight: .infinity, alignment: .bottom)
-                .padding(.bottom, 32)
             }
         }
         .task(id: canRefreshConnection) {
@@ -863,10 +859,8 @@ struct XauXatOpeningView: View {
             guard !Task.isCancelled, canRefreshConnection else { return }
             offersConnectionRefresh = true
         }
-        .alert("Connection refresh failed", isPresented: $showRefreshError) {
-            Button("OK", role: .cancel) { }
-        } message: {
-            Text(refreshError)
+        .onChange(of: tor.state) { state in
+            if case .ready = state { refreshError = nil }
         }
         .onAppear {
             if showsProgress { startLoadingMessages() }
@@ -874,22 +868,56 @@ struct XauXatOpeningView: View {
         .onDisappear {
             refreshTask?.cancel()
             refreshTask = nil
-
             messageTask?.cancel()
             messageTask = nil
         }
     }
 
+    private var progressLabel: LocalizedStringKey {
+        guard chatModel.networkInfo.online else { return connectionStatus }
+        if refreshInProgress { return "Refreshing…" }
+        if loadingMessageIndex == 0 || connectionFailed { return connectionStatus }
+        return loadingMessages[loadingMessageIndex]
+    }
+
+    private var progressStatus: some View {
+        VStack(spacing: 12) {
+            ProgressView()
+                .progressViewStyle(.circular)
+                .tint(openingAccent)
+                .scaleEffect(0.72)
+                .frame(width: 20, height: 20)
+
+            Text(progressLabel)
+                .font(.system(size: 11.5, weight: .regular))
+                .foregroundStyle(loadingGray)
+                .multilineTextAlignment(.center)
+                .lineSpacing(3)
+                .frame(
+                    width: 330,
+                    height: 42,
+                    alignment: .top
+                )
+                .lineLimit(2)
+                .minimumScaleFactor(0.92)
+        }
+        .frame(height: 78, alignment: .top)
+        .padding(.top, 4)
+        .opacity(showsProgress ? 1 : 0)
+        .accessibilityHidden(!showsProgress)
+    }
+
     private func refreshTorConnection() {
         guard canRefreshConnection, !refreshInProgress, let refreshConnection else { return }
+        refreshError = nil
         refreshInProgress = true
         refreshTask = Task { @MainActor in
             defer { refreshInProgress = false; refreshTask = nil }
             do { try await refreshConnection() }
             catch {
-                guard !Task.isCancelled, scenePhase == .active else { return }
-                refreshError = EmbeddedTorManager.shared.failureMessage(for: error)
-                showRefreshError = true
+                guard !Task.isCancelled, !(error is CancellationError), scenePhase == .active else { return }
+                let reason = EmbeddedTorManager.shared.failureMessage(for: error)
+                refreshError = NSLocalizedString(reason, comment: "Manual connection recovery failed")
             }
         }
     }

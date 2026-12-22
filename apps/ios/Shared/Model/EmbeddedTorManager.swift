@@ -450,24 +450,32 @@ final class EmbeddedTorManager: ObservableObject {
         state = .stopped
     }
 
-    /// Replace a stuck check and its local control channel, retaining startup
-    /// callers. Rebuild networking in the one live C-Tor runtime after auth;
-    /// never shut down/re-enter Tor or publish an unverified SOCKS endpoint.
-    func refreshConnection() async throws -> UInt16 {
+    /// Keep startup waiters alive when the manual retry times out. The
+    /// foreground coordinator can still join the repair or try again.
+    func refreshConnection(resumeTimeout: TimeInterval = 30) async throws -> UInt16 {
         try Task.checkCancellation()
         allowStartupAuthentication()
-        if refreshingConnection { return try await ensureReady() }
+        let budget = hasVerifiedStartupRoute ? resumeTimeout : Double(startupTimeout) / 1_000_000_000
+        let expires = ProcessInfo.processInfo.systemUptime + budget
+        if refreshingConnection { return try await readyBefore(expires, maxAge: 15) }
         refreshingConnection = true
         defer { refreshingConnection = false }
         record(.manualRefresh)
         invalidateReadiness()
         refreshNetworkRequested = true
         removeObservers()
-        controller?.xauxatCloseControlSocket()
-        controller = nil
-        authenticated = false
+        // A slow relay probe does not imply a broken control connection.
+        // While probing, the authenticated socket may be the only working
+        // one after suspension. startTor checks it before resetting the
+        // listener and reopens it if the command fails. Never reuse a
+        // controller in the middle of authentication or a mutable repair.
+        if !hasVerifiedStartupRoute || routeTask == nil || recoveryAttempted || !authenticated {
+            controller?.xauxatCloseControlSocket()
+            controller = nil
+            authenticated = false
+        }
         begin()
-        return try await ensureReady()
+        return try await readyBefore(expires, maxAge: 15)
     }
 
     private func start(waiter: UUID, _ completion: @escaping (Result<UInt16, Error>) -> Void) {
@@ -677,7 +685,7 @@ final class EmbeddedTorManager: ObservableObject {
                     guard attempt == id else { return }
                     try await command(controller, "SETCONF", ["DisableNetwork=0"])
                     guard attempt == id else { return }
-                    observeCircuit(controller, id: id)
+                    await checkOrRefreshNetwork(controller, id: id)
                     return
                 } catch {
                     guard attempt == id else { return }
@@ -778,6 +786,10 @@ final class EmbeddedTorManager: ObservableObject {
         guard attempt == id else { return }
         // Restore networking after an interrupted repair before awaiting a circuit.
         try await command(control, "SETCONF", ["DisableNetwork=0"])
+        await checkOrRefreshNetwork(control, id: id)
+    }
+
+    private func checkOrRefreshNetwork(_ control: TorController, id: UUID) async {
         guard attempt == id else { return }
         if refreshNetworkRequested {
             refreshNetworkRequested = false

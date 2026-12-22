@@ -2733,6 +2733,21 @@
 "%d seconds(s)" = "%d segundos";
 
 "The embedded Tor process stopped. Close XauXat completely and reopen it." = "O Tor parou. Fecha completamente o XauXat e volta a abri-lo.";
+"Refresh Tor connection" = "Atualizar ligação ao Tor";
+"Refreshing…" = "A atualizar a ligação…";
+"Connecting to the Tor network…" = "A estabelecer ligação ao Tor…";
+"Checking the connection to a messaging relay…" = "A verificar a ligação a um relay de mensagens…";
+"Opening XauXat…" = "A abrir o XauXat…";
+"Private connection unavailable." = "A ligação privada está indisponível.";
+"Tor is connected, but the chat session has not opened yet." = "A ligação ao Tor está ativa. As conversas ainda não abriram.";
+"The private connection is taking longer than usual. You can retry now." = "A ligação privada está a demorar mais do que o habitual. Podes tentar novamente.";
+"Tor took too long to start." = "O Tor demorou demasiado a responder. Tenta novamente.";
+"Tor refused the local control connection. If refreshing does not help, close XauXat completely and reopen it." = "O Tor recusou a ligação local. Tenta novamente. Se o problema persistir, fecha completamente o XauXat e volta a abri-lo.";
+"Tor did not answer a local control command in time." = "O Tor não respondeu a tempo ao pedido de ligação local.";
+"Tor did not answer a local status request in time." = "O Tor não respondeu a tempo à verificação da ligação.";
+"Tor did not answer local authentication in time." = "O Tor não respondeu a tempo ao pedido de autenticação local.";
+"The private connection stopped responding." = "A ligação privada deixou de responder.";
+"The Tor SOCKS route could not reach a messaging relay." = "Não foi possível contactar um relay de mensagens através do Tor.";
 
 
 /* Protected contact invitations. */

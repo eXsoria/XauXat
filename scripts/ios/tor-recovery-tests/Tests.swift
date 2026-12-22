@@ -75,6 +75,7 @@ import Tor
         try await pathChangeStopsTheTrafficPoll()
         try await offlineStopsTheTrafficPoll()
         try await refreshDuringTheWarmCheckOwnsTheAttempt()
+        try await timedOutRefreshReleasesButtonAndKeepsStartup()
         try await probeAndSilenceProduceOneOutcome()
         try await diagnosticsCarryNoByteTotals()
         try await bootstrapWithTrafficIsNotStalled()

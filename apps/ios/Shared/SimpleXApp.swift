@@ -71,9 +71,18 @@ struct XauXatApp: App {
             ContentView(contentAccessAuthenticationExtended: !authenticationExpired(), refreshConnection: {
                 guard xauXatAppIsForeground(), chatModel.networkInfo.online else { throw CancellationError() }
                 if !EmbeddedTorManager.shared.hasCurrentRoute {
-                    _ = try await EmbeddedTorManager.shared.refreshConnection()
+                    do {
+                        _ = try await EmbeddedTorManager.shared.refreshConnection()
+                    } catch {
+                        guard !(error is CancellationError), !Task.isCancelled,
+                              xauXatAppIsForeground(), chatModel.networkInfo.online else { throw CancellationError() }
+                        if !EmbeddedTorManager.shared.hasCurrentRoute {
+                            XauXatConnectionRecoveryManager.shared.routeUnavailable(afterManualRefresh: true)
+                            throw error
+                        }
+                    }
                 }
-                guard xauXatAppIsForeground() else { return }
+                guard !Task.isCancelled, xauXatAppIsForeground(), EmbeddedTorManager.shared.hasCurrentRoute else { return }
                 resumeChatAfterTor()
             })
                 .environmentObject(chatModel)
