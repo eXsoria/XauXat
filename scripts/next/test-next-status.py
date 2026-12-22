@@ -1,5 +1,7 @@
 """Offline release checks. No credentials or Apple traffic."""
 from pathlib import Path
+from contextlib import redirect_stdout
+from io import StringIO
 import os
 import plistlib
 import runpy
@@ -48,6 +50,52 @@ class Status(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             self.invoke("publish")
         self.assertFalse(self.writes)
+
+    def inspect(self, uploads, builds):
+        requests = []
+
+        def get(path):
+            requests.append(path)
+            if path == "v1/apps/app/buildUploads?filter[cfBundleVersion]=373&filter[cfBundleShortVersionString]=2.0&filter[platform]=IOS":
+                if uploads is None:
+                    raise RuntimeError("App Store Connect HTTP 403")
+                return {"data": uploads}
+            if path == "v1/builds?filter[app]=app&filter[version]=373":
+                return {"data": builds}
+            if path == "v1/builds/beta/buildBetaDetail":
+                return {"data": {"attributes": {"internalBuildState": "IN_BETA_TESTING"}}}
+            return self.request(path)
+
+        self.tf["Apple"] = lambda: get
+        out = StringIO()
+        with redirect_stdout(out), self.assertRaises(SystemExit) as result:
+            self.invoke("inspect")
+        self.assertEqual(result.exception.code, 0)
+        self.assertFalse(self.writes)
+        self.assertGreaterEqual(len(requests), 2)
+        self.assertEqual(list(Path(os.environ["RUNNER_TEMP"]).iterdir()), [])
+        return out.getvalue()
+
+    def test_inspect_incomplete_or_unavailable_upload_never_publishes(self):
+        item = dict(attributes=dict(cfBundleVersion="373", cfBundleShortVersionString="2.0",
+                                    platform="IOS", state=dict(state="PROCESSING", errors=["private detail"])))
+        status = self.inspect([item], [])
+        self.assertIn("PROCESSING", status)
+        self.assertNotIn("private detail", status)
+        self.assertIn("Do not retry", status)
+        self.assertIn("Upload detail unavailable", self.inspect(None, []))
+        item["attributes"]["cfBundleVersion"] = "372"
+        with self.assertRaisesRegex(RuntimeError, "Unexpected upload status"):
+            self.inspect([item], [])
+
+    def test_inspect_existing_build_is_read_only(self):
+        build = dict(id="beta", attributes=dict(version="373", processingState="VALID"))
+        self.assertIn("Internal testing active True", self.inspect([], [build]))
+        with self.assertRaisesRegex(RuntimeError, "Ambiguous"):
+            self.inspect([], [build, build])
+        self.version = "0.0.1"
+        with self.assertRaisesRegex(RuntimeError, "another release"):
+            self.inspect([], [build])
 
     def test_declaration_scope(self):
         declare = run(str(script.with_name("next-package.py")))["beta_declaration"]

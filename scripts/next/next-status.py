@@ -12,6 +12,51 @@ if not re.fullmatch("[1-9][0-9]{0,3}", os.environ["XAUXAT_BUILD_NUMBER"]):
     raise ValueError("Invalid build number")
 build = int(os.environ["XAUXAT_BUILD_NUMBER"])
 mode = sys.argv[1]
+
+
+def inspect_status():
+    # A stalled upload can appear here before it is returned by /builds.
+    # GET only. Never treat an inspection as a preflight or a release receipt.
+    query = "filter[cfBundleVersion]=" + str(build) + "&filter[cfBundleShortVersionString]=2.0&filter[platform]=IOS"
+    try:
+        uploads = api("v1/apps/" + app + "/buildUploads?" + query)
+    except RuntimeError as error:
+        if str(error) not in ("App Store Connect HTTP 403", "App Store Connect HTTP 404"):
+            raise
+        print("Upload detail unavailable")
+    else:
+        states = []
+        for item in uploads["data"]:
+            attrs = item["attributes"]
+            state = attrs["state"]["state"]
+            if (attrs["platform"] != "IOS" or attrs["cfBundleShortVersionString"] != "2.0"
+                    or attrs["cfBundleVersion"] != str(build)
+                    or state not in {"AWAITING_UPLOAD", "PROCESSING", "FAILED", "COMPLETE"}):
+                raise RuntimeError("Unexpected upload status")
+            states.append(state)
+        print("Apple upload states", ", ".join(sorted(states)) or "not visible")
+    results = api("v1/builds?filter[app]=" + app + "&filter[version]=" + str(build))["data"]
+    if not results:
+        print("Apple build not visible yet. Do not retry on this signal alone.")
+        return
+    if len(results) != 1 or results[0]["attributes"]["version"] != str(build):
+        raise RuntimeError("Ambiguous Apple build")
+    item = results[0]
+    state = item["attributes"]["processingState"]
+    if state not in {"PROCESSING", "FAILED", "INVALID", "VALID"}:
+        raise RuntimeError("Unexpected build status")
+    print("Apple build", build, state)
+    if state == "VALID":
+        train = api("v1/builds/" + item["id"] + "/preReleaseVersion")["data"]["attributes"]
+        if train["version"] != "2.0" or train["platform"] != "IOS":
+            raise RuntimeError("Build number used by another release")
+        status = api("v1/builds/" + item["id"] + "/buildBetaDetail")["data"]["attributes"]
+        print("Internal testing active", status["internalBuildState"] == "IN_BETA_TESTING")
+
+
+if mode == "inspect":
+    inspect_status()
+    sys.exit(0)
 if mode == "preflight":
     result = tf["preflight"](api, build)
     groups = api("v1/apps/" + app + "/betaGroups")["data"]
