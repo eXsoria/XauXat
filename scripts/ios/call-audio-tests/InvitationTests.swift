@@ -149,8 +149,20 @@ func verifyInvitations() async throws {
     try await refreshCallInvitations()
     precondition(model.callInvitations["A"]?.callUUID == "native", "A late empty snapshot cannot erase a live invite")
     duringSnapshot = nil
+    let cancelled = scheduleIncomingCall(native)
+    model.callInvitations.removeValue(forKey: native.contact.id)
+    await cancelled.value
+    precondition(controller.presentations == 2, "A queued end suppresses the delayed pop-up")
+    model.callInvitations["A"] = native
+    var stale = native
+    stale.callTs = Date().addingTimeInterval(-181)
+    model.callInvitations["A"] = stale
+    await scheduleIncomingCall(stale).value
+    precondition(controller.presentations == 2, "An expired invitation cannot ring")
+    model.callInvitations["A"] = native
     serverInvitations = [native, denied]
     try await refreshCallInvitations()
+    await scheduleIncomingCall(native).value
     precondition(model.callInvitations["blocked"] == nil && controller.latest?.callUUID == "native" && controller.presentations == 3)
     for code: CXErrorCodeIncomingCallError.Code in [.callUUIDAlreadyExists, .filteredByDoNotDisturb] {
         controller.completion?(CXErrorCodeIncomingCallError(code: code))

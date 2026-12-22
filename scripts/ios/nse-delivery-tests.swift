@@ -132,6 +132,20 @@ final class NotificationService {
         call.deliverBestAttemptNtf()
         precondition(events == closed, "CallKit must not wait for receipt grace")
         reset()
+        let concurrent = NotificationService(), background = NotificationService()
+        concurrent.start()
+        background.start()
+        concurrent.notificationEntities["call"] = Entity(callInvitation: RcvCallInvitation())
+        suspendLock.wait()
+        concurrent.deliverBestAttemptNtf()
+        precondition(events == ["deliver"], "Other active notifications cannot delay PushKit handoff")
+        NSEChatState.shared.value = .suspended
+        storeOpen = false
+        suspendLock.signal()
+        NSEThreads.shared.cleanupQueue.sync {}
+        background.deliverBestAttemptNtf(urgent: true)
+        precondition(events == ["deliver", "deliver"])
+        reset()
         xauXatNotificationFilteringEnabled = false
         let fallback = NotificationService()
         fallback.start()

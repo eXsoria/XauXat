@@ -135,7 +135,11 @@ Beyond WebRTC's built-in SRTP encryption, SimpleX adds an extra encryption layer
 
 ## 4. Call Flow via SMP
 
-All call signaling travels through the same encrypted SMP message channels used for chat. No separate signaling server is needed.
+In production, invitations, answers, ICE candidates and hangups use the encrypted SMP channels over Tor. Audio and video use WebRTC with TURN by default. Local history can be available while the signaling route is still starting.
+
+The outgoing UI tracks the call item as soon as the app submits the invitation. A successful command means the core accepted the request. A completed send indicates relay acceptance. Only a valid, complete delivery receipt confirms delivery. That receipt can precede the command response and does not establish that the recipient saw an alert. If the receipt is missing, the app checks relay health without resending the invitation.
+
+The app waits 120 ms before presenting an invitation from the event stream or a restored snapshot. The reader continues to process cancellations during that interval. The app checks the selected store and current invitation again before presenting it. PushKit reports directly to CallKit without this delay.
 
 ### Outgoing Call (Caller Side)
 
@@ -153,7 +157,7 @@ All call signaling travels through the same encrypted SMP message channels used 
    └── ChatEvent.callExtraInfo received → WebRTCClient.addIceCandidate()
    └── WebRTCClient generates candidates → apiSendCallExtraInfo(contact:, extraInfo:)
 
-4. P2P connection established
+4. WebRTC connection established
    └── Media streams flowing
 
 5. End call

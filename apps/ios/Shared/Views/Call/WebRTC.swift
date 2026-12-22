@@ -93,9 +93,17 @@ class Call: ObservableObject, Equatable {
     let startWithModifiedVoice: Bool
     @Published var localMediaSources: CallMediaSources
     @Published var callState: CallState {
-        didSet { setupTimeline.record(callState) }
+        didSet {
+            setupTimeline.record(callState)
+            if callState != .waitCapabilities && callState != .invitationSent {
+                invitationMonitor?.cancel()
+                invitationMonitor = nil
+            }
+        }
     }
     let setupTimeline: XauXatCallSetupTimeline
+    @Published var invitationDelivery: XauXatInvitationDelivery?
+    var invitationMonitor: Task<Void, Never>?
     @Published var localCapabilities: CallCapabilities?
     @Published var peerMediaSources: CallMediaSources = CallMediaSources()
     @Published var sharedKey: String?
@@ -183,6 +191,46 @@ enum CallState: String {
     }
 }
 
+// An accepted send command is not a delivery receipt. Observe the actual
+// outbound call item, including events that precede the command response.
+struct XauXatInvitationDelivery {
+    enum Phase: String {
+        case queued, relayed, delivered, failed
+        var text: LocalizedStringKey {
+            switch self {
+            case .queued: "Sending call invitation…"
+            case .relayed: "Invitation sent. Waiting for delivery confirmation…"
+            case .delivered: "Invitation delivered. Waiting for an answer…"
+            case .failed: "Call failed"
+            }
+        }
+    }
+
+    let userId: Int64
+    let started: Date
+    private(set) var itemId: Int64?
+    private(set) var phase: Phase = .queued
+
+    init(userId: Int64, started: Date = Date()) {
+        self.userId = userId
+        self.started = started
+    }
+
+    mutating func advance(userId: Int64, itemId: Int64, created: Date, to next: Phase) -> Bool {
+        guard self.userId == userId, phase != .delivered, phase != .failed else { return false }
+        if let current = self.itemId {
+            guard current == itemId else { return false }
+        } else {
+            // Allow for millisecond precision in decoded item timestamps.
+            guard created.timeIntervalSince(started) >= -0.001 else { return false }
+            self.itemId = itemId
+        }
+        guard next != .queued, phase != next else { return false }
+        phase = next
+        return true
+    }
+}
+
 /// Keep only the latest call's coarse stages in memory. No contact, call UUID,
 /// address, SDP, ICE candidate, key or raw error enters the exported diagnostic.
 final class XauXatCallSetupTimeline {
@@ -218,6 +266,13 @@ final class XauXatCallSetupTimeline {
         events.append("+\(Int(max(0, now - startedAt)))s \(state.rawValue)")
         if events.count > 24 { events.removeFirst(events.count - 24) }
         lastState = state
+    }
+
+    func recordDelivery(_ phase: XauXatInvitationDelivery.Phase) {
+        lock.lock()
+        defer { lock.unlock() }
+        events.append("+\(Int(max(0, clock() - startedAt)))s invitation_\(phase.rawValue)")
+        if events.count > 24 { events.removeFirst(events.count - 24) }
     }
 
     var elapsedSeconds: Int {

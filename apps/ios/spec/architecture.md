@@ -140,6 +140,8 @@ Haskell Core --[chat_recv_msg_wait]--> Swift event loop --> ChatModel update -->
 
 The event loop is implemented in [`ChatReceiver`](../Shared/Model/SimpleXAPI.swift#L2220-L2263), and events are dispatched by [`processReceivedMsg`](../Shared/Model/SimpleXAPI.swift#L2266).
 
+The receiver processes events in order and yields after each success. Up to 32 reads share a background task. After 250 ms the next read starts a new task. Each read retains its normal native timeout. Only empty or failed reads incur a fixed pause, so a backlog of chat events does not add a sleep per event before an incoming call.
+
 ### [Event Types (ChatEvent enum)](../Shared/Model/AppAPITypes.swift#L1055-L1129)
 
 Key async events delivered from core to UI:

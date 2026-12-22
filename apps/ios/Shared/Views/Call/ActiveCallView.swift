@@ -162,11 +162,18 @@ extension Call {
                 let callType = CallType(media: call.initialCallType, capabilities: capabilities)
                 Task {
                     guard m.activeCall === call, call.webRTCClient === client else { return }
+                    guard call.callState == .waitCapabilities, call.invitationDelivery == nil else { return }
+                    guard let userId = m.currentUser?.userId else {
+                        showSignalingError(for: call)
+                        return
+                    }
+                    call.invitationDelivery = XauXatInvitationDelivery(userId: userId)
                     XauXatCallTiming.mark("invitation.sending")
                     let monitor = XauXatConnectionRecoveryManager.shared.monitorCallInvitation { [weak call] in
                         guard let call, m.activeCall === call else { return false }
                         return call.callState == .waitCapabilities || call.callState == .invitationSent
                     }
+                    call.invitationMonitor = monitor
                     do {
                         try await apiSendCallInvitation(call.contact, callType)
                         XauXatCallTiming.mark("invitation.queued")
@@ -187,8 +194,11 @@ extension Call {
                         try? AVAudioSession.sharedInstance().setCategory(.playback, options: [.allowBluetooth, .allowAirPlay, .allowBluetoothA2DP])
                     }
                     if call.callState == .invitationSent {
-                        CallSoundsPlayer.shared.startConnectingCallSound()
-                        activeCallWaitDeliveryReceipt(monitor)
+                        if call.invitationDelivery?.phase == .delivered {
+                            CallSoundsPlayer.shared.startInCallSound()
+                        } else {
+                            CallSoundsPlayer.shared.startConnectingCallSound()
+                        }
                     } else {
                         monitor.cancel()
                     }
@@ -316,23 +326,27 @@ extension Call {
     }
 
     @MainActor
-    private func activeCallWaitDeliveryReceipt(_ monitor: Task<Void, Never>) {
-        ChatReceiver.shared.messagesChannel = { [weak self] msg in
-            guard let call = self, ChatModel.shared.activeCall === call, call.callState == .invitationSent else {
-                monitor.cancel()
-                ChatReceiver.shared.messagesChannel = nil
-                return
-            }
-            if case let .result(.chatItemsStatusesUpdated(user, chatItems)) = msg, active(user),
-               chatItems.contains(where: { ci in
-                   ci.chatInfo.id == call.contact.id &&
-                   ci.chatItem.content.isSndCall &&
-                   ci.chatItem.meta.itemStatus.isSndRcvd
-               }) {
-                monitor.cancel()
-                CallSoundsPlayer.shared.startInCallSound()
-                ChatReceiver.shared.messagesChannel = nil
-            }
+    func observeInvitationStatus(userId: Int64, chatId: ChatId, item: ChatItem) {
+        guard contact.id == chatId, item.content.isSndCall,
+              callState == .waitCapabilities || callState == .invitationSent else { return }
+        let next: XauXatInvitationDelivery.Phase
+        switch item.meta.itemStatus {
+        case .sndNew, .sndWarning: next = .queued
+        case .sndSent(.complete): next = .relayed
+        case .sndRcvd(.ok, .complete): next = .delivered
+        case .sndError, .sndErrorAuth: next = .failed
+        default: return
+        }
+        guard invitationDelivery?.advance(userId: userId, itemId: item.meta.itemId,
+                                          created: item.meta.createdAt, to: next) == true else { return }
+        setupTimeline.recordDelivery(next)
+        switch next {
+        case .delivered:
+            invitationMonitor?.cancel()
+            if callState == .invitationSent { CallSoundsPlayer.shared.startInCallSound() }
+        case .failed:
+            showSignalingError(for: self)
+        case .queued, .relayed: break
         }
     }
 
@@ -625,6 +639,11 @@ struct XauXatCallSetupStatusView: View {
     var body: some View {
         if call.reconnecting {
             Text("reconnecting…")
+        } else if call.callState == .invitationSent, let delivery = call.invitationDelivery {
+            Text(delivery.phase.text)
+                .fixedSize(horizontal: false, vertical: true)
+                .multilineTextAlignment(alignment == .center ? .center : .leading)
+                .frame(maxWidth: 300)
         } else if call.callState.isEstablishing {
             VStack(alignment: alignment, spacing: 8) {
                 HStack(spacing: 8) {

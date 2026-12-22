@@ -717,25 +717,12 @@ class NotificationService: UNNotificationServiceExtension {
             NSEThreads.shared.cleanupQueue.async(execute: cleanup)
             _ = cleanup.wait(timeout: .now() + (urgent ? 0.05 : 0.5))
         } else if callKit {
-            logger.debug("NotificationService.deliverCallkitOrNotification: will suspend, callkit")
-            // suspending NSE even though there may be other notifications
-            // to allow the app to process callkit call
-            if urgent {
-                // Do not block an expiring CallKit handoff on suspendLock.
-                DispatchQueue.global(qos: .userInitiated).async { suspendChat(0) }
-                deliverNotification(handler, callInv)
-            } else {
-                // when not "urgent", suspending NSE with delay and delivering after the suspension
-                // because pushkit notification must be processed without delay
-                // to avoid app termination.
-                DispatchQueue.global().asyncAfter(deadline: .now() + fastNSESuspendSchedule.delay) {
-                    suspendChat(fastNSESuspendSchedule.timeout)
-                    DispatchQueue.global().asyncAfter(deadline: .now() + Double(fastNSESuspendSchedule.timeout)) {
-                        self.deliverNotification(handler, callInv)
-                    }
-                }
+            // The host reports PushKit immediately and waits for NSE storage
+            // handoff before opening the core. Never hold the alert for two
+            // fixed timers just because another notification is in flight.
+            NSEThreads.shared.cleanupQueue.async {
+                suspendChat(urgent ? 0 : fastNSESuspendSchedule.timeout)
             }
-            return
         }
         deliverNotification(handler, callInv)
     }

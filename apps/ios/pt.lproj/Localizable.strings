@@ -1630,7 +1630,10 @@
 "via one-time link" = "via ligação de utilização única";
 "video" = "vídeo";
 "video call (not e2e encrypted)" = "chamada de vídeo (sem encriptação ponta a ponta)";
-"waiting for answer…" = "aguardando resposta…";
+"waiting for answer…" = "A aguardar resposta…";
+"Sending call invitation…" = "A enviar o convite para a chamada…";
+"Invitation sent. Waiting for delivery confirmation…" = "Convite enviado. A aguardar confirmação de entrega…";
+"Invitation delivered. Waiting for an answer…" = "Convite entregue. A aguardar resposta…";
 "waiting for confirmation…" = "aguardando confirmação…";
 "wants to connect to you!" = "quer se conectar com você!";
 "weeks" = "semanas";
@@ -1762,6 +1765,7 @@
 "CONTACT PERMISSIONS" = "PERMISSÕES DE CONTATO";
 "Call audio effects" = "Chamada de efeitos de áudio";
 "Call failed" = "A chamada falhou";
+"Wait for the private connection before starting a call." = "Aguarda pela ligação privada antes de iniciares uma chamada.";
 "Calls unavailable" = "Chamadas não disponíveis";
 "Can't change profile" = "Não é possível alterar o perfil";
 "Cancel and delete channel" = "Cancelar e excluir canal";

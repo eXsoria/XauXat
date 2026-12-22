@@ -490,8 +490,22 @@ class CallController: NSObject, CXProviderDelegate, PKPushRegistryDelegate, Obse
         }
     }
 
+    @MainActor
     private func startCallAfterPrivacyConfirmation(_ contact: Contact, _ media: CallMediaType, startWithModifiedVoice: Bool) {
         guard ChatModel.shared.activeCall == nil else { return }
+        #if DEBUG
+        let directTest = XauXatDirectCallTest.shared.usesDirectSignaling(for: contact)
+        #else
+        let directTest = false
+        #endif
+        guard directTest || (ChatModel.shared.networkInfo.online && EmbeddedTorManager.shared.hasCurrentRoute
+                             && xauXatRecoverySessionState() == .running) else {
+            AlertManager.shared.showAlertMsg(
+                title: "Calls unavailable",
+                message: "Wait for the private connection before starting a call."
+            )
+            return
+        }
         XauXatCallTiming.mark("outgoing.start")
         let callUUID = callManager.newOutgoingCall(contact, media, startWithModifiedVoice: startWithModifiedVoice)
         guard let uuid = UUID(uuidString: callUUID) else {

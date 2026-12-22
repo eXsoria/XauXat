@@ -3423,7 +3423,7 @@ func changeActiveUserAsync_(_ userId: Int64?, viewPwd: String?, keepingChatId: S
     await MainActor.run {
         if let currentUser = currentUser, var (_, invitation) = ChatModel.shared.callInvitations.first(where: { _, inv in inv.user.userId == userId }) {
             invitation.user = currentUser
-            activateCall(invitation)
+            scheduleIncomingCall(invitation)
         }
     }
 }
@@ -3482,8 +3482,6 @@ class ChatReceiver {
     private var receiveMessages = false
     private var _lastMsgTime = Date.now
 
-    @MainActor var messagesChannel: ((APIResult<ChatEvent>) -> Void)? = nil
-
     static let shared = ChatReceiver()
 
     var lastMsgTime: Date { receiveLock.withLock { _lastMsgTime } }
@@ -3502,21 +3500,35 @@ class ChatReceiver {
             if !receiveMessages { receiveLoop = nil }
             return receiveMessages
         }) {
-            if let msg = await chatRecvMsg() {
+            await receiveBurst()
+        }
+    }
+
+    private func receiveBurst() async {
+        // Drain queued events in order, sharing a bounded background task.
+        // Keep the normal native timeout even for the last read in a burst:
+        // the native timeout covers more than just waiting for a queue item.
+        let endTask = beginBGTask()
+        DispatchQueue.global().asyncAfter(deadline: .now() + maxTaskDuration) { endTask() }
+        defer { DispatchQueue.global().asyncAfter(deadline: .now() + msgDelay) { endTask() } }
+        let deadline = ProcessInfo.processInfo.systemUptime + 0.25
+        for _ in 0..<32 {
+            guard receiveLock.withLock({ receiveMessages }) else { return }
+            if let msg: APIResult<ChatEvent> = recvSimpleXMsg() {
                 receiveLock.withLock { _lastMsgTime = .now }
                 Task { await TerminalItems.shared.addResult(msg) }
                 switch msg {
-                case let .result(evt): await processReceivedMsg(evt)
+                case let .result(evt):
+                    await processReceivedMsg(evt)
+                    await Task.yield()
+                    guard ProcessInfo.processInfo.systemUptime < deadline else { return }
+                    continue
                 case let .error(err): logger.debug("chatRecvMsg error: \(responseError(err))")
                 case let .invalid(type, _): logger.debug("chatRecvMsg invalid event: \(type)")
                 }
-                // Receipt registration and delivery share the main actor so
-                // an old callback cannot clear the next call's observer.
-                if case .result(.chatItemsStatusesUpdated) = msg {
-                    await MainActor.run { self.messagesChannel?(msg) }
-                }
             }
             _ = try? await Task.sleep(nanoseconds: 7_500_000)
+            return
         }
     }
 
@@ -3653,6 +3665,7 @@ func processReceivedMsg(_ res: ChatEvent) async {
             let cItem = chatItem.chatItem
             await MainActor.run {
                 if active(user) {
+                    m.activeCall?.observeInvitationStatus(userId: user.userId, chatId: cInfo.id, item: cItem)
                     m.addChatItem(cInfo, cItem)
                     if cItem.isActiveReport {
                         m.increaseGroupReportsCounter(cInfo.id)
@@ -3681,7 +3694,11 @@ func processReceivedMsg(_ res: ChatEvent) async {
             let cInfo = chatItem.chatInfo
             let cItem = chatItem.chatItem
             if !cItem.isDeletedContent && active(user) {
-                _ = await MainActor.run { m.upsertChatItem(cInfo, cItem) }
+                await MainActor.run {
+                    guard active(user) else { return }
+                    m.activeCall?.observeInvitationStatus(userId: user.userId, chatId: cInfo.id, item: cItem)
+                    _ = m.upsertChatItem(cInfo, cItem)
+                }
             }
             switch cItem.meta.itemStatus {
             // MWARN is retried by the agent. Success or a final send error ends tracking.
@@ -3961,7 +3978,7 @@ func processReceivedMsg(_ res: ChatEvent) async {
         }
         await MainActor.run {
             m.callInvitations[invitation.contact.id] = invitation
-            activateCall(invitation)
+            scheduleIncomingCall(invitation)
         }
     case let .callOffer(_, contact, callType, offer, sharedKey, _):
         XauXatCallTiming.mark("offer.received")
@@ -4289,7 +4306,7 @@ func refreshCallInvitations() async throws {
             m.ntfCallInvitationAction = nil
             CallController.shared.callAction(invitation: invitation, action: ntfAction)
         } else if let invitation = m.callInvitations.values.filter({ $0.user.showNotifications }).max(by: { $0.callTs < $1.callTs }) {
-            activateCall(invitation)
+            scheduleIncomingCall(invitation)
         }
     }
 }
@@ -4309,6 +4326,29 @@ func justRefreshCallInvitations() async throws {
 private func callsByChat(_ callInvitations: [RcvCallInvitation]) -> [ChatId: RcvCallInvitation] {
     callInvitations.filter { xauXatContactInvitePermissions($0.contact).calls }.reduce(into: [ChatId: RcvCallInvitation]()) {
         result, inv in result[inv.contact.id] = inv
+    }
+}
+
+// PushKit reports directly in pushRegistry. Only coalesce app events and
+// restored snapshots, without blocking the reader that must consume callEnded.
+@MainActor private var pendingCallBanners: [ChatId: UUID] = [:]
+
+@MainActor @discardableResult
+func scheduleIncomingCall(_ invitation: RcvCallInvitation) -> Task<Void, Never> {
+    let chatId = invitation.contact.id
+    let token = UUID()
+    let scope = xauXatStorageScope()
+    pendingCallBanners[chatId] = token
+    return Task { @MainActor in
+        defer {
+            if pendingCallBanners[chatId] == token { pendingCallBanners[chatId] = nil }
+        }
+        do { try await Task.sleep(nanoseconds: 120_000_000) } catch { return }
+        guard pendingCallBanners[chatId] == token, scope == xauXatStorageScope(),
+              invitation.callTs.timeIntervalSinceNow >= -180,
+              ChatModel.shared.callInvitations[chatId]?.matches(invitation) == true,
+              CallController.shared.activeCallInvitation?.matches(invitation) != true else { return }
+        activateCall(invitation)
     }
 }
 
