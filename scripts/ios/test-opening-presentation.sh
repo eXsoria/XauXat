@@ -27,6 +27,9 @@ def declaration(source, marker):
     return source[start:end]
 
 layers = declaration(content, 'func allViews()')
+assert layers.index('if isInitializing { initializationView() }') < layers.index('IncomingCallView()') < layers.index('callView(call)')
+assert 'IncomingCallView()' in declaration(layers, 'if (!prefPerformLA || accessAuthenticated)')
+assert content.count('IncomingCallView()') == 1
 assert 'let isInitializing = showsInitializationView' in layers
 assert layers.index('contentView()') < layers.index('if isInitializing { initializationView() }') < layers.index('callView(call)') < layers.index('LocalAuthView(')
 base = declaration(layers, 'if !isInitializing || hasPresentedBaseScreen {')
@@ -60,6 +63,7 @@ final class AppSheetState {
 enum TorState { case starting, ready(UInt16), failed(String) }
 final class Tor {
     var state: TorState = .starting
+    var requiresRelaunch = false
     var hasVerifiedStartupRoute = false
 }
 var socksReady = false
@@ -109,7 +113,7 @@ func recoverXauXatSessionAfterAuthentication() {
     precondition(activeModel?.contentViewAccessAuthenticated == true)
     recoveredAfterInitialization = activeModel?.chatInitialized == true
 }
-func initChatAndMigrate() {
+func initChatAndMigrate(start: Bool = true) {
     precondition(activeModel?.contentViewAccessAuthenticated == true)
     initializations += 1
     activeModel?.chatInitialized = true
@@ -203,9 +207,12 @@ checks_source = r'''
         UserDefaults.standard.removeObject(forKey: DEFAULT_XAUXAT_EMPTY_SETUP)
         chatModel.chatInitialized = false
         chatModel.onboardingStage = .onboardingComplete
-        check(true, "a prepared screen is covered until the first relay verification")
-        expect(!contentAuthenticationReady, "prepared local data does not bypass first verification")
-        tor.hasVerifiedStartupRoute = true
+        check(true, "an unfinished local profile stays covered")
+        expect(!contentAuthenticationReady, "initialization must complete before ordinary authentication")
+        chatModel.chatInitialized = true
+        chatModel.currentUser = 1
+        check(false, "completed local profile opens before the first relay verification")
+        expect(contentAuthenticationReady, "normal PIN or Face ID works before the first Tor route")
         socksReady = false
         tor.state = .starting
         expect(contentAuthenticationReady, "prepared local screen stays unlockable offline")
@@ -241,19 +248,20 @@ checks_source = r'''
         expect(chatModel.contentViewAccessAuthenticated && lastSuccessfulUnlock != nil, "successful unlock grants access")
         expect(initializations == 0, "prepared normal database is not initialized twice")
         chatModel.currentUser = 1
-        check(true, "a prior Tor success cannot uncover a suspended conversation after unlock")
+        check(false, "unlock reveals local history without a messaging session")
         tor.state = .starting
         socksReady = false
-        check(true, "refused local control after background keeps the conversation covered")
+        check(false, "refused Tor control after background cannot cover local history")
         tor.state = .ready(12345)
         socksReady = true
-        check(true, "a verified relay alone cannot open a closed store")
+        check(false, "relay verification does not remount the conversation")
+        tor.hasVerifiedStartupRoute = true
         recovery.openedChatSession = true
         check(false, "ready chats replace opening")
         tor.state = .starting
         check(false, "a routine route probe does not cover an open conversation")
         recovery.openedChatSession = false
-        check(true, "the next foreground visit waits for activation again")
+        check(false, "a new foreground visit can read the initialized store offline")
         chatModel.currentUser = nil
         tor.state = .ready(12345)
         chatModel.onboardingStage = .createProfile
@@ -275,7 +283,8 @@ checks_source = r'''
         kcAppPassword.value = "test-only"
         kcDecoyPassword.value = "test-only-decoy"
         tor.state = .starting
-        expect(!contentAuthenticationReady, "cold alternate PIN waits for startup before selecting store")
+        chatModel.chatInitialized = false
+        expect(contentAuthenticationReady, "cold alternate PIN selects a store before Tor")
         tor.state = .ready(12345)
         expect(contentAuthenticationReady, "decoy PIN must precede database selection")
         result = nil
@@ -346,8 +355,9 @@ checks_source = r'''
 ui = 'import SwiftUI\n' + declaration(sheet, 'class AppSheetState: ObservableObject')
 ui += '''
 @MainActor final class EmbeddedTorManager: ObservableObject {
-    enum State { case stopped, starting, bootstrapping(Int), verifying, ready(UInt16), failed(String) }
+    enum State: Equatable { case stopped, starting, bootstrapping(Int), verifying, ready(UInt16), failed(String) }
     static let shared = EmbeddedTorManager()
+    var requiresRelaunch = false
     @Published var refreshingConnection = false
     @Published var state: State = .stopped
     func failureMessage(for error: Error) -> String { error.localizedDescription }
@@ -388,15 +398,21 @@ struct OpeningUsage: View {
 
 # Execute the actual visibility gate and post-refresh initialization, including
 # the alternate-PIN boundary. The action must also work after startup timed out.
-assert 'if (offersConnectionRefresh || connectionFailed) && canRefreshConnection' in content
+assert 'if let issue = openingIssue' in content and 'if canRefreshConnection {' in content
+assert 'showRefreshError' not in content and 'routeUnavailable(afterManualRefresh: true)' in app
 refresh_gate = declaration(content, 'private var canRefreshConnection: Bool').replace('private ', '', 1)
 refresh_gate += '\n' + declaration(content, 'private var connectionFailed: Bool')
+refresh_gate += '\n' + declaration(content, 'private var openingIssue: String?')
 refresh_gate += '\n' + declaration(content, 'private var refreshTitle: LocalizedStringKey').replace('LocalizedStringKey', 'String')
 initializer = declaration(app, 'private func initializeAfterTor()').replace('private ', '', 1)
 (temp / 'Refresh.swift').write_text(adapters[:adapters.index('struct Harness {')] + selection + '\n' + declaration(suspend, 'func xauXatAppIsForeground()') + '''
 final class RefreshHarness {
     let tor = Tor()
+    var refreshError: String?
+    var offersConnectionRefresh = false
+    var refreshInProgress = false
     var waitingForChatSession = false
+    var localStoreRequest: UUID?
     var resumes = 0
     func resumeChatAfterTor() { resumes += 1 }
     var showsProgress = true
@@ -408,11 +424,25 @@ final class RefreshHarness {
         socksReady = false
         expect(canRefreshConnection, "a stalled online launch can offer refresh")
         expect(!connectionFailed, "routine bootstrap waits for the normal refresh delay")
+        expect(openingIssue == nil, "brief startup shows progress")
+        offersConnectionRefresh = true
+        expect(openingIssue != nil && canRefreshConnection, "long waits replace progress with retry")
+        offersConnectionRefresh = false
         tor.state = .failed("control_socket_refused")
         expect(connectionFailed && canRefreshConnection && refreshTitle == "Refresh Tor connection",
                "a known failure offers immediate recovery while online")
+        expect(openingIssue == "control_socket_refused", "a failed route keeps its explanation on screen")
         tor.state = .starting
+        refreshError = "manual failure"
+        expect(openingIssue == refreshError && canRefreshConnection, "automatic retry cannot restore an endless spinner after manual failure")
+        refreshInProgress = true
+        expect(openingIssue == nil, "a new tap can show progress")
+        refreshInProgress = false
+        tor.requiresRelaunch = true
+        expect(openingIssue?.contains("reopen") == true && !canRefreshConnection, "a stopped runtime offers no futile refresh")
         showsProgress = false
+        expect(openingIssue == nil, "privacy cover cannot expose the failure")
+        tor.requiresRelaunch = false
         expect(!canRefreshConnection, "privacy and lock opening views never offer refresh")
         showsProgress = true
         refreshConnection = nil
@@ -427,9 +457,13 @@ final class RefreshHarness {
         expect(!canRefreshConnection, "offline app cannot offer refresh")
         chatModel.networkInfo.online = true
         socksReady = true
+        expect(openingIssue == nil, "a recovered route retires the error")
         expect(!canRefreshConnection, "database loading after Tor readiness cannot offer Tor refresh")
         waitingForChatSession = true
         expect(canRefreshConnection && refreshTitle == "Retry", "an initialized profile that failed activation can retry with Tor ready")
+        offersConnectionRefresh = true
+        expect(openingIssue?.contains("chat session") == true, "distinguish a delayed chat session from a failed Tor route")
+        offersConnectionRefresh = false
         waitingForChatSession = false
         activeModel = chatModel
         chatModel.contentViewAccessAuthenticated = true

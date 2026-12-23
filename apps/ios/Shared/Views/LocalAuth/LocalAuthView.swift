@@ -241,6 +241,7 @@ struct LocalAuthView: View {
                 if m.chatRunning == true {
                     try await stopChatAsync()
                 }
+                try await xauXatPrepareLocalStorageChange()
                 if m.chatInitialized {
                     chatCloseStore()
                 }
@@ -251,7 +252,7 @@ struct LocalAuthView: View {
                 m.chatDbChanged = true
                 m.chatInitialized = false
                 resetChatCtrl()
-                try initializeChat(start: true)
+                try initializeChat(start: false)
                 m.chatDbChanged = false
                 AppChatState.shared.set(.active)
 
@@ -265,7 +266,7 @@ struct LocalAuthView: View {
                     )
                     onboardingStageDefault.set(.onboardingComplete)
                     m.onboardingStage = .onboardingComplete
-                    try startChat()
+                    try getUserChatData()
                 }
 
                 await NtfManager.shared.removeAllNotifications()
@@ -325,7 +326,7 @@ struct LocalAuthView: View {
                 try initializeLocalProfile(.decoy, createIfEmpty: true)
                 closeLocalProfile()
                 try initializeLocalProfile(.primary, createIfEmpty: false)
-                try startChat()
+                // Messaging starts after successful authentication and Tor verification.
                 m.chatDbChanged = false
                 AppChatState.shared.set(.active)
                 completed(.success)
@@ -437,7 +438,7 @@ struct LocalAuthView: View {
                     m.chatInitialized = false
                 }
                 resetChatCtrl()
-                try initializeChat(start: true)
+                try initializeChat(start: false)
                 m.chatDbChanged = false
                 AppChatState.shared.set(.active)
                 guard m.chatInitialized else {
@@ -454,7 +455,7 @@ struct LocalAuthView: View {
                 m.currentUser = try apiCreateActiveUser(profile, pastTimestamp: true)
                 onboardingStageDefault.set(.onboardingComplete)
                 m.onboardingStage = .onboardingComplete
-                try startChat()
+                try getUserChatData()
                 completed(.success)
             } catch {
                 completed(.failed(authError: NSLocalizedString("Incorrect passcode", comment: "PIN entry")))

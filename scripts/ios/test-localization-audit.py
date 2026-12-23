@@ -38,6 +38,12 @@ class LocalizationAudit(unittest.TestCase):
                "Avoid sequences, repeated patterns and your device PIN.")
         self.assertIn("端末のPINは使用しないでください", strings[key])
 
+    def test_portuguese_pending_message_and_subscription(self):
+        strings = audit["catalog"](ios / "pt.lproj/Localizable.strings")
+        self.assertEqual(strings["Queued for relay"], "Envio pendente")
+        self.assertEqual(strings["Waiting for relay"], "A aguardar o relay")
+        self.assertEqual(strings["Connecting relay"], "A ligar ao relay")
+
     def test_portuguese_conversation_actions(self):
         strings = audit["catalog"](ios / "pt.lproj/Localizable.strings")
         for key, label in {

@@ -471,7 +471,10 @@
 "Connect to your friends faster." = "Conecte aos seus amigos mais rapidamente.";
 "Connected" = "Conectado";
 "Connected servers" = "Servidores conectados";
-"Connecting" = "Conectando";
+"Connecting" = "A ligar";
+"Offline" = "Sem ligação";
+"Could not load messages" = "Não foi possível carregar as mensagens";
+"Try again to load this conversation." = "Tenta carregar esta conversa novamente.";
 "Connecting to contact, please wait or check later!" = "Conectando ao contacto, por favor aguarde ou volte depois!";
 "Connection" = "Ligação";
 "Connection and servers status." = "Ligação e status dos servidores.";
@@ -1627,7 +1630,10 @@
 "via one-time link" = "via ligação de utilização única";
 "video" = "vídeo";
 "video call (not e2e encrypted)" = "chamada de vídeo (sem encriptação ponta a ponta)";
-"waiting for answer…" = "aguardando resposta…";
+"waiting for answer…" = "A aguardar resposta…";
+"Sending call invitation…" = "A enviar o convite para a chamada…";
+"Invitation sent. Waiting for delivery confirmation…" = "Convite enviado. A aguardar confirmação de entrega…";
+"Invitation delivered. Waiting for an answer…" = "Convite entregue. A aguardar resposta…";
 "waiting for confirmation…" = "aguardando confirmação…";
 "wants to connect to you!" = "quer se conectar com você!";
 "weeks" = "semanas";
@@ -1759,6 +1765,7 @@
 "CONTACT PERMISSIONS" = "PERMISSÕES DE CONTATO";
 "Call audio effects" = "Chamada de efeitos de áudio";
 "Call failed" = "A chamada falhou";
+"Wait for the private connection before starting a call." = "Aguarda pela ligação privada antes de iniciares uma chamada.";
 "Calls unavailable" = "Chamadas não disponíveis";
 "Can't change profile" = "Não é possível alterar o perfil";
 "Cancel and delete channel" = "Cancelar e excluir canal";
@@ -1826,7 +1833,8 @@
 "Connected to desktop" = "Conectado ao desktop";
 "Connecting to Tor" = "A ligar ao Tor…";
 "Connecting to desktop" = "Conectando-se ao desktop";
-"Connecting to relay" = "Conectando-se ao relay";
+"Connecting relay" = "A ligar ao relay";
+"Connecting to relay" = "A ligar ao relay";
 "Connection blocked: %@" = "Conexão bloqueada: %@";
 "Connection failed" = "A conexão falhou";
 "Connection is blocked by server operator:\n%@" = "A conexão está bloqueada pelo operador do servidor:\n%@";
@@ -2217,7 +2225,7 @@
 "Push notifications are unavailable in this build. XauXat will not use a third-party notification server as a fallback." = "Notificações push não estão disponíveis nesta compilação. O XauXat não usará um servidor de notificação de terceiros como um fallback.";
 "Push notifications unavailable" = "Notificações push indisponíveis";
 "QR code unavailable. Try creating a smaller invitation." = "Código QR indisponível. Tente criar um convite menor.";
-"Queued for relay" = "Em fila para o relay";
+"Queued for relay" = "Envio pendente";
 "React…" = "Reagir…";
 "Read" = "Lida";
 "Reason: %@. Only the selected message and the text you add will be sent to group moderators. No chat history is included." = "Motivo: %@. Apenas a mensagem selecionada e o texto que você adicionar serão enviados para os moderadores do grupo. Nenhum histórico de chat está incluído.";
@@ -2262,8 +2270,8 @@
 "Resume" = "Retomar";
 "Resume recording" = "Retomar a gravação";
 "Retry group invitation" = "Tente novamente o convite de grupo";
-"Retrying delivery" = "Retentar a entrega";
-"Retrying via Tor" = "Tentando novamente via Tor";
+"Retrying delivery" = "A tentar enviar de novo";
+"Retrying via Tor" = "A tentar de novo via Tor";
 "Reveal protected content" = "Revelar conteúdo protegido";
 "Reveal protected content for ten seconds" = "Revelar conteúdo protegido por dez segundos";
 "Review group members" = "Revisar membros do grupo";
@@ -2299,7 +2307,7 @@
 "Send voice message without Voice Mask?" = "Enviar mensagem de voz sem máscara de voz?";
 "Send without Voice Mask" = "Enviar sem máscara de voz";
 "Sending a link preview may reveal your IP address to the website. You can change this in Privacy settings later." = "O envio de uma pré-visualização do link pode revelar o seu endereço IP para o site. Você pode alterar isso nas definições de privacidade mais tarde.";
-"Sending to relays" = "Envio para retransmissões";
+"Sending to relays" = "A enviar para os relays";
 "Sending…" = "A enviar...";
 "Sent" = "Enviado";
 "Server %@ does not support name resolution. Configure servers, or use a connection link." = "O servidor %@ não suporta resolução de nomes. Configure servidores ou use um link de conexão.";
@@ -2492,7 +2500,7 @@
 "Verify code with desktop" = "Verificar código com desktop";
 "Verify name" = "Verifique o nome";
 "Verify public names" = "Verificar nomes públicos";
-"Verifying Tor" = "Verificando o Tor";
+"Verifying Tor" = "A verificar o Tor";
 "Voice masked" = "A voz mascarada";
 "Voice masking is unavailable on the current audio route. Your microphone is muted until you disable masking or change route." = "A máscara de voz não está disponível na rota de áudio atual. Seu microfone fica mudo até que você desative o mascaramento ou altere a rota.";
 "Voice masking unavailable" = "Mascaragem de voz indisponível";
@@ -2504,7 +2512,7 @@
 "Waiting for channel owner to add relays." = "Esperando pelo dono do canal para adicionar retransmissões.";
 "Waiting for desktop..." = "Aguardando o desktop...";
 "Waiting for network" = "À espera de rede";
-"Waiting for relay" = "À procura de um relay";
+"Waiting for relay" = "A aguardar o relay";
 "Webpage code" = "Código da página web";
 "Webpage settings were changed. If you save, the updated settings will be sent to subscribers." = "As definições da página foram alteradas. Se você salvar, as definições atualizadas serão enviadas aos assinantes.";
 "Welcome to XauXat." = "Bem-vindo ao XauXat.";
@@ -2733,6 +2741,21 @@
 "%d seconds(s)" = "%d segundos";
 
 "The embedded Tor process stopped. Close XauXat completely and reopen it." = "O Tor parou. Fecha completamente o XauXat e volta a abri-lo.";
+"Refresh Tor connection" = "Atualizar ligação ao Tor";
+"Refreshing…" = "A atualizar a ligação…";
+"Connecting to the Tor network…" = "A estabelecer ligação ao Tor…";
+"Checking the connection to a messaging relay…" = "A verificar a ligação a um relay de mensagens…";
+"Opening XauXat…" = "A abrir o XauXat…";
+"Private connection unavailable." = "A ligação privada está indisponível.";
+"Tor is connected, but the chat session has not opened yet." = "A ligação ao Tor está ativa. As conversas ainda não abriram.";
+"The private connection is taking longer than usual. You can retry now." = "A ligação privada está a demorar mais do que o habitual. Podes tentar novamente.";
+"Tor took too long to start." = "O Tor demorou demasiado a responder. Tenta novamente.";
+"Tor refused the local control connection. If refreshing does not help, close XauXat completely and reopen it." = "O Tor recusou a ligação local. Tenta novamente. Se o problema persistir, fecha completamente o XauXat e volta a abri-lo.";
+"Tor did not answer a local control command in time." = "O Tor não respondeu a tempo ao pedido de ligação local.";
+"Tor did not answer a local status request in time." = "O Tor não respondeu a tempo à verificação da ligação.";
+"Tor did not answer local authentication in time." = "O Tor não respondeu a tempo ao pedido de autenticação local.";
+"The private connection stopped responding." = "A ligação privada deixou de responder.";
+"The Tor SOCKS route could not reach a messaging relay." = "Não foi possível contactar um relay de mensagens através do Tor.";
 
 
 /* Protected contact invitations. */

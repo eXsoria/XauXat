@@ -221,7 +221,10 @@ final class XauXatConnectionRecoveryManager: ObservableObject {
                 if covered { return try result.get() }
                 continue
             }
+            // A recent session start cannot satisfy foreground entry if its
+            // route was invalidated before the chat screen could open.
             if reason != .manual, dependencies.sessionState() == .running,
+               (scope != .all || openedChatSession || dependencies.routeIsCurrent()),
                let restarted = recentGlobalRestart(context, epoch) {
                 if scope == .automatic { nextRelayCheck = restarted + cooldown }
                 if scope == .all { confirmChatSession() }
@@ -583,6 +586,26 @@ final class XauXatConnectionRecoveryManager: ObservableObject {
         if status == .unstable { record(reason, "relays_unstable", count: unhealthy) }
     }
 
+    // An invite is queued separately from the message outbox. Check for
+    // failed sessions while dialing, without sending a second invitation or
+    // treating a missing receipt as proof of a broken connection.
+    func monitorCallInvitation(whilePending: @escaping @MainActor () -> Bool) -> Task<Void, Never> {
+        let context = dependencies.context()
+        let generation = epoch
+        return Task { [weak self] in
+            guard let self else { return }
+            for delay in [2.0, 6.0, 10.0, 15.0] {
+                do { try await self.dependencies.sleep(delay) } catch { return }
+                guard !Task.isCancelled, self.epoch == generation, self.dependencies.context() == context,
+                      context.active, context.online, context.userId != nil, !context.torRequiresRelaunch,
+                      self.dependencies.sessionState() == .running, whilePending() else { return }
+                guard !self.networkSettling, !self.needsRouteRetry, !self.needsSessionRetry else { continue }
+                self.record(.pendingWork, "call_invite_check")
+                try? await self.reconnect(.automatic, reason: .pendingWork)
+            }
+        }
+    }
+
     // Only the interval before the native command returns is eligible. A
     // registered item waiting for sndSent or a receipt cannot arm this path.
     func directSendStarted(_ token: UUID, timeout: TimeInterval) {
@@ -685,13 +708,14 @@ final class XauXatConnectionRecoveryManager: ObservableObject {
 
     /// A temporarily unavailable route also blocks incoming messages. Recover
     /// it in the foreground even when no outbound message has been queued.
-    func routeUnavailable() {
+    func routeUnavailable(afterManualRefresh: Bool = false) {
         let context = dependencies.context()
         guard !context.torRequiresRelaunch, context.active, context.online, context.userId != nil,
               dependencies.sessionState().canRecover else { return }
-        if !needsRouteRetry && !needsSessionRetry {
+        if afterManualRefresh || (!needsRouteRetry && !needsSessionRetry) {
             // An old outbox check may be sleeping for 90 seconds. Promoting
             // it to a failed-route repair must start the short backoff now.
+            // A failed manual refresh also starts a fresh retry interval.
             // Cancel the scheduler only, never a caller's shared flight.
             loop?.cancel()
             loop = nil

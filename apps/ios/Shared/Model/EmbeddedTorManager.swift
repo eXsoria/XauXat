@@ -450,24 +450,32 @@ final class EmbeddedTorManager: ObservableObject {
         state = .stopped
     }
 
-    /// Replace a stuck check and its local control channel, retaining startup
-    /// callers. Rebuild networking in the one live C-Tor runtime after auth;
-    /// never shut down/re-enter Tor or publish an unverified SOCKS endpoint.
-    func refreshConnection() async throws -> UInt16 {
+    /// Keep startup waiters alive when the manual retry times out. The
+    /// foreground coordinator can still join the repair or try again.
+    func refreshConnection(resumeTimeout: TimeInterval = 30) async throws -> UInt16 {
         try Task.checkCancellation()
         allowStartupAuthentication()
-        if refreshingConnection { return try await ensureReady() }
+        let budget = hasVerifiedStartupRoute ? resumeTimeout : Double(startupTimeout) / 1_000_000_000
+        let expires = ProcessInfo.processInfo.systemUptime + budget
+        if refreshingConnection { return try await readyBefore(expires, maxAge: 15) }
         refreshingConnection = true
         defer { refreshingConnection = false }
         record(.manualRefresh)
         invalidateReadiness()
         refreshNetworkRequested = true
         removeObservers()
-        controller?.xauxatCloseControlSocket()
-        controller = nil
-        authenticated = false
+        // A slow relay probe does not imply a broken control connection.
+        // While probing, the authenticated socket may be the only working
+        // one after suspension. startTor checks it before resetting the
+        // listener and reopens it if the command fails. Never reuse a
+        // controller in the middle of authentication or a mutable repair.
+        if !hasVerifiedStartupRoute || routeTask == nil || recoveryAttempted || !authenticated {
+            controller?.xauxatCloseControlSocket()
+            controller = nil
+            authenticated = false
+        }
         begin()
-        return try await ensureReady()
+        return try await readyBefore(expires, maxAge: 15)
     }
 
     private func start(waiter: UUID, _ completion: @escaping (Result<UInt16, Error>) -> Void) {
@@ -677,7 +685,7 @@ final class EmbeddedTorManager: ObservableObject {
                     guard attempt == id else { return }
                     try await command(controller, "SETCONF", ["DisableNetwork=0"])
                     guard attempt == id else { return }
-                    observeCircuit(controller, id: id)
+                    await checkOrRefreshNetwork(controller, id: id)
                     return
                 } catch {
                     guard attempt == id else { return }
@@ -778,6 +786,10 @@ final class EmbeddedTorManager: ObservableObject {
         guard attempt == id else { return }
         // Restore networking after an interrupted repair before awaiting a circuit.
         try await command(control, "SETCONF", ["DisableNetwork=0"])
+        await checkOrRefreshNetwork(control, id: id)
+    }
+
+    private func checkOrRefreshNetwork(_ control: TorController, id: UUID) async {
         guard attempt == id else { return }
         if refreshNetworkRequested {
             refreshNetworkRequested = false
@@ -1147,16 +1159,21 @@ final class EmbeddedTorManager: ObservableObject {
     /// ignore cancellation. The caller decides as soon as one outcome exists.
     private func warmRouteOutcome(port: UInt16, id: UUID, control: TorController) async -> WarmRouteOutcome {
         let started = ProcessInfo.processInfo.systemUptime
-        let baseline = await trafficRead(control)
         guard attempt == id, !Task.isCancelled else { return .abandoned }
         let gate = WarmRouteGate()
         let window = routeCheckWindow
+        // A slow GETINFO is not a prerequisite for the SOCKS probe. Start
+        // sampling first, but let a successful relay answer win immediately.
+        let monitor = Task {
+            guard self.attempt == id, !Task.isCancelled else { return }
+            let baseline = await self.trafficRead(control)
+            guard self.attempt == id, !Task.isCancelled, gate.outcome == nil else { return }
+            await self.watchWarmTraffic(baseline: baseline, started: started, id: id, control: control, gate: gate)
+        }
         let probe = Task { [routeProbe] in
+            guard !Task.isCancelled else { return }
             do { gate.resolve(.answered(try await routeProbe(port, window))) }
             catch { gate.resolve(.failed(error)) }
-        }
-        let monitor = Task {
-            await self.watchWarmTraffic(baseline: baseline, started: started, id: id, control: control, gate: gate)
         }
         let outcome = await withTaskCancellationHandler {
             await gate.wait()
@@ -1476,16 +1493,15 @@ enum TorSOCKSProbe {
             "jssqzccmrcws6bhmn77vgmhfjmhwlyr3u7puw4erkyoosywgl67slqqd.onion"
         ]
         // Flux preset relays (allPresetServers), a second operator and
-        // infrastructure. One operator's outage must not keep the fail-closed
-        // route shut while Tor itself works. They start later so a healthy
-        // first operator costs no extra onion circuits.
+        // infrastructure. Race one relay per operator immediately, keeping
+        // two initial circuits and two delayed alternatives on slow paths.
         let otherOperatorRelays = [
             "qb4yoanyl4p7o33yrknv4rs6qo7ugeb2tu2zo66sbebezs4cpyosarid.onion",
             "yiqtuh3q4x7hgovkomafsod52wvfjucdljqbbipg5sdssnklgongxbqd.onion"
         ]
         let relayPort: UInt16 = networkSMPWebPortServersDefault.get() == .off ? 5223 : 443
-        return try await firstReachable(relays, port: relayPort, through: port, timeout: timeoutInterval,
-                                        then: otherOperatorRelays, after: 3)
+        return try await firstReachable([relays[0], otherOperatorRelays[0]], port: relayPort, through: port,
+                                        timeout: timeoutInterval, then: [relays[1], otherOperatorRelays[1]], after: 3)
     }
 
     static func firstReachable(_ hosts: [String], port: UInt16, through socksPort: UInt16, timeout: TimeInterval,

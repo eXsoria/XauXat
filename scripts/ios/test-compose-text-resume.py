@@ -21,13 +21,13 @@ import Foundation
 
 enum Session { case suspended, running, unlockRequired }
 enum Phase { case active, background }
-enum Kind { case direct }
+enum Kind { case direct, local }
 struct Info {
-    let chatType = Kind.direct, sendMsgEnabled = true, id = "@1"
+    var chatType = Kind.direct, sendMsgEnabled = true, id = "@1"
     func groupChatScope() -> Int { 0 }
 }
 struct Chat {
-    let chatInfo = Info()
+    var chatInfo = Info()
     var id: String { chatInfo.id }
 }
 struct State {
@@ -38,6 +38,7 @@ struct State {
 struct Destination: Equatable { let chatId: String, owner: Int }
 class Model {
     var chatId = "@1", owner = 1
+    var chatRunning: Bool? = false, localChatReady = true
     var draft: State?
     var draftChatId: String?
 }
@@ -81,7 +82,10 @@ func getNetCfg() -> Config { Config() }
     init(wrappedValue: T) { self.wrappedValue = wrappedValue }
 }
 @MainActor struct Composer {
-    let chat = Chat(), chatModel = Model(), codeLockCode: String? = nil
+    var chat = Chat()
+    let chatModel = Model(), codeLockCode: String? = nil
+    // local submission
+    var canSubmit: Bool { canSubmitMessage }
     @Box var composeState = State()
     @Box var scenePhase = Phase.active
     @Box var pendingTextSend: UUID? = nil
@@ -112,6 +116,19 @@ func getNetCfg() -> Config { Config() }
     static func main() async throws {
         let recovery = XauXatConnectionRecoveryManager.shared
         let delivery = OutboundDeliveryManager.shared
+        var offline = Composer()
+        precondition(!offline.canSubmit)
+        offline.leaveAndReturn()
+        precondition(offline.composeState.message == "hello" && offline.sent == 0)
+        offline.chat.chatInfo.chatType = .local
+        precondition(offline.canSubmit)
+        offline.chatModel.localChatReady = false
+        precondition(!offline.canSubmit)
+        offline.chat.chatInfo.chatType = .direct
+        offline.chatModel.localChatReady = true
+        offline.chatModel.chatRunning = true
+        precondition(offline.canSubmit && offline.sent == 0)
+        print("PASS offline vault and draft admission")
         for blocked in [Session.suspended, .unlockRequired] {
             state = blocked
             precondition(beginDirectSend() == nil && delivery.started == 0 && recovery.watched == nil)
@@ -154,6 +171,7 @@ func getNetCfg() -> Config { Config() }
     }
 }
 """
+source = source.replace("// local submission", section(compose, "    private var canSubmitMessage:", "    // Spec:"))
 source = source.replace("// wait and tap", section(compose, "    @MainActor\n    private func waitForTextSession", "        // Hand off the snapshot"))
 source = source.replace("// save\n", section(compose, "    private func saveCurrentDraft()", "    // Spec:"))
 source = source.replace("// cancel on exit", section(compose, "        .onDisappear {", "            voiceRecordingViewVisible").split("{", 1)[1])

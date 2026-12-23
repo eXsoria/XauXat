@@ -42,6 +42,7 @@ api="$root/apps/ios/Shared/Model/SimpleXAPI.swift"
   sed -n '/^public struct RcvCallInvitation: Decodable {/,/^}$/p' "$root/apps/ios/SimpleXChat/CallTypes.swift"
   sed -n '/^extension RcvCallInvitation {/,/^}$/p' "$root/apps/ios/Shared/Views/Call/CallManager.swift"
   sed -n '/^func refreshCallInvitations()/,/^}$/p; /^private func callsByChat(/,/^}$/p' "$api"
+  sed -n '/^@MainActor private var pendingCallBanners:/,/^}$/p' "$api"
   echo '@MainActor'
   sed -n '/^func activateCall(/,/^}$/p' "$api" | sed '/logger\./d'
   echo '@MainActor struct BannerFixture { let m = ChatModel.shared; let cc = CallController.shared'

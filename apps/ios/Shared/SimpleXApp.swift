@@ -24,6 +24,9 @@ struct XauXatApp: App {
     @Environment(\.scenePhase) var scenePhase
     @State private var enteredBackgroundAuthenticated: TimeInterval? = nil
 
+    @State private var localStoreRequest: UUID?
+    @State private var pendingNetworkStart: Task<Void, Never>?
+
     init() {
         DispatchQueue.global(qos: .background).sync {
             haskell_init()
@@ -71,9 +74,18 @@ struct XauXatApp: App {
             ContentView(contentAccessAuthenticationExtended: !authenticationExpired(), refreshConnection: {
                 guard xauXatAppIsForeground(), chatModel.networkInfo.online else { throw CancellationError() }
                 if !EmbeddedTorManager.shared.hasCurrentRoute {
-                    _ = try await EmbeddedTorManager.shared.refreshConnection()
+                    do {
+                        _ = try await EmbeddedTorManager.shared.refreshConnection()
+                    } catch {
+                        guard !(error is CancellationError), !Task.isCancelled,
+                              xauXatAppIsForeground(), chatModel.networkInfo.online else { throw CancellationError() }
+                        if !EmbeddedTorManager.shared.hasCurrentRoute {
+                            XauXatConnectionRecoveryManager.shared.routeUnavailable(afterManualRefresh: true)
+                            throw error
+                        }
+                    }
                 }
-                guard xauXatAppIsForeground() else { return }
+                guard !Task.isCancelled, xauXatAppIsForeground(), EmbeddedTorManager.shared.hasCurrentRoute else { return }
                 resumeChatAfterTor()
             })
                 .environmentObject(chatModel)
@@ -97,18 +109,29 @@ struct XauXatApp: App {
                         onboardingStageDefault.set(.step1_SimpleXInfo)
                         chatModel.onboardingStage = onboardingStageDefault.get()
                     }
-                    initializeNewInstallation()
+                    prepareLocalAccess()
                     startEmbeddedTor(showError: true) { resumeChatAfterTor() }
                 }
                 .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
-                    initializeNewInstallation()
+                    prepareLocalAccess()
                     #if DEBUG
                     prepareDirectCallTest()
                     #endif
                 }
+                .onReceive(NotificationCenter.default.publisher(for: .xauXatStoreDidSuspend)) { _ in
+                    prepareLocalAccess()
+                }
                 .onChange(of: chatModel.networkInfo.online) { online in
                     guard online, xauXatAppIsForeground(), chatModel.chatRunning != true else { return }
                     startEmbeddedTor { resumeChatAfterTor() }
+                }
+                .onChange(of: chatModel.contentViewAccessAuthenticated) { authenticated in
+                    guard authenticated else { return }
+                    prepareLocalAccess()
+                    startPreparedProfileIfReady()
+                }
+                .onChange(of: chatModel.chatInitialized) { initialized in
+                    if initialized { startPreparedProfileIfReady() }
                 }
                 #if DEBUG
                 .onChange(of: chatModel.onboardingStage) { _ in
@@ -124,6 +147,9 @@ struct XauXatApp: App {
                     AppSheetState.shared.scenePhaseActive = phase == .active
                     switch (phase) {
                     case .background:
+                        localStoreRequest = nil
+                        pendingNetworkStart?.cancel()
+                        pendingNetworkStart = nil
                         EmbeddedTorManager.shared.pauseStartupAuthenticationRecovery()
                         // Cancel applies to the current foreground visit.
                         EmbeddedTorManager.shared.allowStartupAuthentication()
@@ -147,7 +173,7 @@ struct XauXatApp: App {
                         EmbeddedTorManager.shared.pauseStartupAuthenticationRecovery()
                     case .active:
                         CallController.shared.shouldSuspendChat = false
-                        initializeNewInstallation()
+                        prepareLocalAccess()
                         startEmbeddedTor {
                             guard xauXatAppIsForeground() else { return }
                             resumeChatAfterTor()
@@ -159,11 +185,58 @@ struct XauXatApp: App {
         }
     }
 
+    // Local storage and messaging have separate lifetimes. Claim the store
+    // before opening it and give an active notification extension time to yield.
+    private func prepareLocalAccess() {
+        guard xauXatAppIsForeground(), AppChatState.shared.value != .stopped,
+              !chatModel.ctrlInitInProgress, chatModel.migrationState == nil,
+              !xauXatStoragePromotionPending(), localStoreRequest == nil,
+              !xauXatRequiresUnlockBeforeInitialization() || chatModel.contentViewAccessAuthenticated else { return }
+        if !chatModel.chatInitialized {
+            initializeNewInstallation()
+            guard !chatModel.chatInitialized, onboardingStageDefault.get() == .onboardingComplete,
+                  hasDatabase(), chatModel.chatDbStatus == nil || chatModel.chatDbStatus == .ok else { return }
+        } else if chatModel.currentUser == nil || isChatStoreOpen() {
+            return
+        }
+        let scope = xauXatStorageScope()
+        let userID = chatModel.currentUser?.userId
+        if !nseStateGroupDefault.get().inactive {
+            let request = UUID()
+            localStoreRequest = request
+            setAppState(.activating)
+            waitNSESuspended(timeout: nseSuspendTimeout) { [self] ok in
+                guard localStoreRequest == request else { return }
+                localStoreRequest = nil
+                guard xauXatAppIsForeground(), AppChatState.shared.value == .activating,
+                      xauXatStorageScope() == scope, chatModel.currentUser?.userId == userID else { return }
+                // Follow the same stale extension recovery as startChatAndActivate.
+                if !ok { nseStateGroupDefault.set(.suspended) }
+                if nseStateGroupDefault.get().inactive {
+                    setAppState(.suspended)
+                    prepareLocalAccess()
+                    if isXauXatTorReady() { resumeChatAfterTor() }
+                }
+            }
+        } else if !chatModel.chatInitialized {
+            setAppState(.activating)
+            initChatAndMigrate(start: false)
+        } else if reopenChatStoreForHistory() {
+            chatModel.objectWillChange.send()
+        }
+    }
+
+    private func startPreparedProfileIfReady() {
+        guard xauXatAppIsForeground(), chatModel.chatInitialized, chatModel.currentUser != nil,
+              chatModel.chatRunning != true, chatModel.onboardingStage == .onboardingComplete,
+              chatModel.networkInfo.online, EmbeddedTorManager.shared.hasCurrentRoute else { return }
+        resumeChatAfterTor()
+    }
+
     private func initializeNewInstallation() {
         xauXatRecordStartup("local_setup", capturedScene: String(describing: scenePhase))
-        // Only stores known to have no profile can open before Tor, including
-        // after relaunching an empty setup database. Clear this marker before
-        // profile creation; existing profiles keep their startup boundary.
+        // Only mark a new or known-empty installation as eligible for setup.
+        // Completed profiles use the separate local-store path above.
         guard xauXatAppIsForeground(), AppChatState.shared.value != .stopped,
               (!hasDatabase() || (UserDefaults.standard.bool(forKey: DEFAULT_XAUXAT_EMPTY_SETUP)
                   && onboardingStageDefault.get() == .step1_SimpleXInfo)), !chatModel.chatInitialized,
@@ -177,7 +250,8 @@ struct XauXatApp: App {
         guard chatModel.migrationState == nil, !xauXatRequiresUnlockBeforeInitialization() else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [self] in
             xauXatRecordStartup("after_tor", capturedScene: String(describing: scenePhase))
-            guard xauXatAppIsForeground(), isXauXatTorReady(), !chatModel.chatInitialized, !chatModel.ctrlInitInProgress,
+            guard xauXatAppIsForeground(), isXauXatTorReady(), localStoreRequest == nil,
+                  AppChatState.shared.value != .stopped, !chatModel.chatInitialized, !chatModel.ctrlInitInProgress,
                   chatModel.migrationState == nil, !xauXatRequiresUnlockBeforeInitialization() else { return }
             initChatAndMigrate()
             // The previous process can leave the shared app state suspended
@@ -193,6 +267,7 @@ struct XauXatApp: App {
         prepareDirectCallTest()
         if XauXatDirectCallTest.shared.holdsTorForTest { return }
         #endif
+        guard chatModel.networkInfo.online else { return }
         EmbeddedTorManager.shared.startRetrying(whileAvailable: {
             xauXatAppIsForeground() && ChatModel.shared.networkInfo.online
         }) { result in
@@ -205,7 +280,9 @@ struct XauXatApp: App {
                 #if DEBUG
                 if XauXatDirectCallTest.shared.canOpenLocalProfile { return }
                 #endif
-                if showError {
+                if chatModel.onboardingStage == .onboardingComplete || xauXatRequiresUnlockBeforeInitialization() {
+                    scheduleNetworkStart()
+                } else if showError {
                     AlertManager.shared.showAlert(Alert(
                         title: Text("Private connection unavailable"),
                         message: Text("XauXat could not establish its private connection. No chat traffic was sent directly.\n\n\(EmbeddedTorManager.shared.failureMessage(for: error))"),
@@ -231,31 +308,51 @@ struct XauXatApp: App {
     }
     #endif
 
+    // The usual recovery loop requires an already started agent. Cover the
+    // first connection separately while a local profile is usable offline.
+    private func scheduleNetworkStart() {
+        guard pendingNetworkStart == nil, xauXatAppIsForeground(), chatModel.networkInfo.online,
+              chatModel.chatRunning != true, !EmbeddedTorManager.shared.requiresRelaunch else { return }
+        pendingNetworkStart = Task { @MainActor in
+            do { try await Task.sleep(nanoseconds: 15_000_000_000) } catch { return }
+            pendingNetworkStart = nil
+            guard xauXatAppIsForeground(), chatModel.chatRunning != true,
+                  AppChatState.shared.value != .stopped else { return }
+            startEmbeddedTor { resumeChatAfterTor() }
+        }
+    }
+
     private func resumeChatAfterTor() {
-        guard xauXatAppIsForeground() else { return }
+        guard xauXatAppIsForeground(), EmbeddedTorManager.shared.hasCurrentRoute, localStoreRequest == nil,
+              !chatModel.ctrlInitInProgress, chatModel.migrationState == nil,
+              !xauXatStoragePromotionPending() else { return }
         // With a decoy PIN configured, the unlock PIN must select the storage
         // scope before the native core is allowed to open either database.
-        if kcDecoyPassword.get() != nil && !chatModel.contentViewAccessAuthenticated {
+        if (kcDecoyPassword.get() != nil || xauXatRequiresUnlockBeforeInitialization()) && !chatModel.contentViewAccessAuthenticated {
             return
         }
         let appState = AppChatState.shared.value
         guard appState != .stopped else { return }
         guard chatModel.chatInitialized else { initializeAfterTor(); return }
+        guard chatModel.v3DBMigration.startChat, chatModel.currentUser != nil else { return }
         var startedMessaging = false
-        if chatModel.chatRunning != true, chatModel.currentUser != nil {
+        if chatModel.chatRunning != true {
             do {
                 guard isChatStoreOpen() || chatReopenStore() else { throw RuntimeError("Chat storage is unavailable") }
                 try startChat()
                 startedMessaging = true
-                if let id = chatModel.chatId, let chat = chatModel.getChat(id) {
+                if let id = chatModel.chatId, ItemsModel.shared.messageLoadError == id, let chat = chatModel.getChat(id) {
                     Task { await loadChat(chat: chat, im: ItemsModel.shared, clearItems: false) }
                 }
             } catch {
                 logger.error("XauXat could not start messaging after verifying Tor")
+                scheduleNetworkStart()
                 return
             }
         }
 
+        pendingNetworkStart?.cancel()
+        pendingNetworkStart = nil
         var configurationReconnected = false
         if hasChatCtrl(), chatModel.currentUser != nil {
             do { configurationReconnected = try applyXauXatRecoveryConfiguration() }
@@ -293,17 +390,28 @@ struct XauXatApp: App {
                 chatModel.notificationResponse = nil
                 NtfManager.shared.processNotificationResponse(ntfResponse)
             }
-            if appState.inactive {
-                Task { await updateChats() }
+            if appState.inactive || appState == .activating {
+                // The core already has invitations received by the extension.
+                // Reading them does not require the relay reconnect to finish.
+                if !chatModel.showCallView && !CallController.shared.hasActiveCalls() {
+                    Task { await updateCallInvitations() }
+                }
+                if startedMessaging && appState == .activating {
+                    // Local startup already loaded the list. Do not replace it
+                    // or interrupt a vault PIN prompt when Tor becomes ready.
+                    Task {
+                        await expirePendingXauXatContactInvites()
+                        await expirePendingXauXatGroupAccesses()
+                    }
+                } else {
+                    Task { await updateChats() }
+                }
                 Task {
                     do {
                         if !configurationReconnected && !startedMessaging { try await reconnectAllServers(reason: .foreground) }
                         logger.notice("XauXat foreground recovery reconnected relay sessions")
                     } catch {
                         logger.error("XauXat foreground recovery failed: \(responseError(error), privacy: .public)")
-                    }
-                    if !chatModel.showCallView && !CallController.shared.hasActiveCalls() {
-                        await updateCallInvitations()
                     }
                     if let url = chatModel.appOpenUrlLater {
                         await MainActor.run {

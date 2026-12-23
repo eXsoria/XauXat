@@ -171,6 +171,17 @@ let logger = Logger()
         startChatAndActivate {}
         require(AppChatState.shared.value == .active && activations == 1, "Activation reuses the stores already reopened for history")
 
+        reset()
+        ChatModel.shared.chatRunning = false
+        torReady = false
+        setAppState(.activating)
+        _suspendChat(timeout: 15)
+        require(!isChatStoreOpen() && AppChatState.shared.value == .suspended,
+                "Local-only background closes storage without waiting for a missing agent")
+        require(reopenChatStoreForHistory() && isChatStoreOpen() && activations == 0,
+                "Return from background can reopen history without ever starting Tor")
+        require(xauXatRecoverySessionState() == .uninitialized, "Local access must not claim a running network session")
+
         for blocker in 0..<4 {
             reset()
             chatCloseStore()

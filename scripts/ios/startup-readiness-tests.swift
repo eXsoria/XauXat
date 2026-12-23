@@ -13,7 +13,20 @@ final class AppSheetState {
 }
 enum NotificationsMode { case off }
 enum OnboardingStage { case step1_SimpleXInfo, step2_CreateProfile, step4_NetworkCommitments, onboardingComplete }
-enum AppState { case active, suspended, stopped }
+enum AppState { case active, activating, suspended, stopped }
+extension Int { var userId: Int { self } }
+struct ModelUpdates { func send() {} }
+enum NSEState { case active, suspended
+    var inactive: Bool { self == .suspended }
+}
+let nseStateGroupDefault = Setting(NSEState.suspended)
+let nseSuspendTimeout = 5.0
+var nseYield: ((Bool) -> Void)?
+func waitNSESuspended(timeout: Double, suspended: @escaping (Bool) -> Void) { nseYield = suspended }
+func xauXatStorageScope() -> Int { 1 }
+func xauXatStoragePromotionPending() -> Bool { false }
+func setAppState(_ state: AppState) { AppChatState.shared.set(state) }
+func reopenChatStoreForHistory() -> Bool { chatReopenStore() }
 enum AuthMode { case passcode }
 enum MigrationConfirmation { case yes }
 enum DBMigrationResult { case ok, error }
@@ -75,6 +88,7 @@ final class ChatModel {
     var chatInitialized = false, ctrlInitInProgress = false
     var v3DBMigration = Migration()
     var currentUser: Int?
+    let objectWillChange = ModelUpdates()
     var networkInfo = NetworkInfo()
     var users: [Int] = []
     var onboardingStage: OnboardingStage?
@@ -184,6 +198,7 @@ func responseError(_ error: Error) -> String { String(describing: error) }
 }
 
 @MainActor final class EmbeddedTorManager {
+    var hasCurrentRoute: Bool { torReady }
     static let shared = EmbeddedTorManager()
     var waiter: CheckedContinuation<UInt16, Error>?
     var hint: String?
@@ -237,6 +252,53 @@ func responseError(_ error: Error) -> String { String(describing: error) }
     }
     static func main() async throws {
         try failedInitializationCanRetryInTheSameProcess()
+        reset()
+        databaseExists = true
+        nativeUser = 1
+        let local = StartupHarness()
+        let model = ChatModel.shared
+        model.networkInfo.online = false
+        UserDefaults.standard.set(true, forKey: DEFAULT_PERFORM_LA)
+        local.prepareLocalAccess()
+        expect(!model.localChatReady && model.chatInitialized, "locked profile stays private")
+        model.contentViewAccessAuthenticated = true
+        local.prepareLocalAccess()
+        local.startPreparedProfileIfReady()
+        expect(model.localChatReady && model.chatRunning == false && dataLoads == 1 && coreStarts == 0,
+               "offline PIN unlock can read a completed profile without starting the agent")
+        storeOpen = false
+        expect(!model.localChatReady, "a closed store cannot authorize a vault")
+        local.prepareLocalAccess()
+        expect(model.localChatReady && coreStarts == 0, "offline foreground reopens only the store")
+        model.networkInfo.online = true
+        local.startPreparedProfileIfReady()
+        expect(coreStarts == 0, "network availability alone cannot start the agent")
+        torReady = true
+        local.startPreparedProfileIfReady()
+        local.startPreparedProfileIfReady()
+        expect(coreStarts == 1 && model.chatRunning == true && localStarts == [false] && dataLoads == 1,
+               "verified Tor promotes the existing local session only once")
+        UserDefaults.standard.removeObject(forKey: DEFAULT_PERFORM_LA)
+        reset()
+        databaseExists = true
+        nativeUser = 1
+        alternatePIN = true
+        local.prepareLocalAccess()
+        expect(localStarts.isEmpty, "no store before the profile selection PIN")
+        alternatePIN = false
+        nseStateGroupDefault.set(.active)
+        local.prepareLocalAccess()
+        expect(localStarts.isEmpty && nseYield != nil, "wait for notification extension ownership")
+        let previousVisit = nseYield
+        local.localStoreRequest = nil
+        local.prepareLocalAccess()
+        previousVisit?(false)
+        expect(!nseStateGroupDefault.get().inactive && localStarts.isEmpty,
+               "a late timeout from an earlier visit cannot take the store")
+        nseStateGroupDefault.set(.suspended)
+        nseYield?(true)
+        nseYield = nil
+        expect(localStarts == [false] && model.localChatReady, "extension hands over the store offline")
         reset()
         let first = StartupHarness()
         first.scenePhase = .inactive // The App value captured before UIKit became active.

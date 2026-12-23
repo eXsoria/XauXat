@@ -35,6 +35,7 @@ public enum NSENotificationData {
     case contactRequest(_ user: any UserLike, _ contactRequest: UserContactRequest)
     case messageReceived(_ user: any UserLike, _ cInfo: ChatInfo, _ cItem: ChatItem)
     case callInvitation(_ invitation: RcvCallInvitation)
+    case callEnded(userId: Int64)
     case msgInfo(NtfMsgAckInfo)
     case noNtf
 
@@ -53,7 +54,7 @@ public enum NSENotificationData {
         case let .contactRequest(user, contactRequest): createContactRequestNtf(user, contactRequest, badgeCount)
         case let .messageReceived(user, cInfo, cItem): createMessageReceivedNtf(user, cInfo, cItem, badgeCount)
         case let .callInvitation(invitation): createCallInvitationNtf(invitation, badgeCount, mediaOverride: .audio)
-        case .msgInfo: UNMutableNotificationContent()
+        case .msgInfo, .callEnded: UNMutableNotificationContent()
         case .noNtf: UNMutableNotificationContent()
         }
     }
@@ -66,7 +67,7 @@ public enum NSENotificationData {
         case .contactRequest: self
         case .messageReceived: self
         case .callInvitation: self
-        case .msgInfo: nil
+        case .msgInfo, .callEnded: nil
         case .noNtf: nil
         }
     }
@@ -632,6 +633,15 @@ class NotificationService: UNNotificationServiceExtension {
                 return true
             }
         } else if ntfEntity.ntfConn.user.showNotifications {
+            // The core matches call IDs before emitting callEnded. If both
+            // events are in this batch, don't hand a finished call to iOS.
+            if case let .callEnded(userId) = ntf {
+                if let invite = ntfEntity.msgBestAttemptNtf.callInvitation,
+                   invite.user.userId == userId, invite.contact.id == id {
+                    notificationEntities[id]?.msgBestAttemptNtf = .noNtf
+                }
+                return false
+            }
             // This is the notification event for the user with enabled notifications.
             logger.debug("NotificationService processNtf: setting best attempt")
             if case .noNtf = ntf, ntfEntity.msgBestAttemptNtf.isVaultMessage {
@@ -641,11 +651,7 @@ class NotificationService: UNNotificationServiceExtension {
             if ntf.notificationEvent != nil && !ntf.isVaultMessage {
                 setBadgeCount()
             }
-            // If previous "best attempt" is not a call, or if the current notification is a call, replace best attempt.
-            // NOTE: we are delaying it until notification marker to make sure we are not delivering stale calls that can't be connected.
-            // A better logic could be to check whether we have a call in the best attempt while processing .msgInfo marker above.
-            // If the best attempt is a call, and its marker is received, and the call is recent (e.g., the last 30 seconds), it would deliver at once,
-            // instead of requesting further messages.
+            // Keep the latest invitation through ordinary events until its marker or cancellation.
             if ntfEntity.msgBestAttemptNtf.callInvitation == nil || ntf.callInvitation != nil {
                 notificationEntities[id]?.msgBestAttemptNtf = ntf
             } // otherwise keep call as best attempt
@@ -690,7 +696,7 @@ class NotificationService: UNNotificationServiceExtension {
         // iOS may freeze the extension as soon as the last handler returns.
         // Keep the receipt window BEFORE that handoff. Expiration can claim
         // the handler early, and the delayed callback then becomes a no-op.
-        if !urgent, !graceElapsed, !callKit, isChatStoreOpen(), NSEThreads.shared.isLastActiveThread(t) {
+        if !urgent, !graceElapsed, callInv == nil, isChatStoreOpen(), NSEThreads.shared.isLastActiveThread(t) {
             waitingForReceipts = true
             deliveryLock.unlock()
             DispatchQueue.global().asyncAfter(deadline: .now() + receiptGrace) {
@@ -711,25 +717,12 @@ class NotificationService: UNNotificationServiceExtension {
             NSEThreads.shared.cleanupQueue.async(execute: cleanup)
             _ = cleanup.wait(timeout: .now() + (urgent ? 0.05 : 0.5))
         } else if callKit {
-            logger.debug("NotificationService.deliverCallkitOrNotification: will suspend, callkit")
-            // suspending NSE even though there may be other notifications
-            // to allow the app to process callkit call
-            if urgent {
-                // Do not block an expiring CallKit handoff on suspendLock.
-                DispatchQueue.global(qos: .userInitiated).async { suspendChat(0) }
-                deliverNotification(handler, callInv)
-            } else {
-                // when not "urgent", suspending NSE with delay and delivering after the suspension
-                // because pushkit notification must be processed without delay
-                // to avoid app termination.
-                DispatchQueue.global().asyncAfter(deadline: .now() + fastNSESuspendSchedule.delay) {
-                    suspendChat(fastNSESuspendSchedule.timeout)
-                    DispatchQueue.global().asyncAfter(deadline: .now() + Double(fastNSESuspendSchedule.timeout)) {
-                        self.deliverNotification(handler, callInv)
-                    }
-                }
+            // The host reports PushKit immediately and waits for NSE storage
+            // handoff before opening the core. Never hold the alert for two
+            // fixed timers just because another notification is in flight.
+            NSEThreads.shared.cleanupQueue.async {
+                suspendChat(urgent ? 0 : fastNSESuspendSchedule.timeout)
             }
-            return
         }
         deliverNotification(handler, callInv)
     }
@@ -1194,6 +1187,8 @@ func receivedMsgNtf(_ res: NSEChatEvent) async -> (String, NSENotificationData)?
     case let .callInvitation(invitation):
         // Do not post it without CallKit support, iOS will stop launching the app without showing CallKit
         return (invitation.contact.id, .callInvitation(invitation))
+    case let .callEnded(user, contact):
+        return (contact.id, .callEnded(userId: user.userId))
     case let .ntfMessage(_, connEntity, ntfMessage):
         return if let id = connEntity.id { (id, .msgInfo(ntfMessage)) } else { nil }
     case .chatSuspended:

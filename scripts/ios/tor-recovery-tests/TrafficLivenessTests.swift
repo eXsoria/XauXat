@@ -44,6 +44,20 @@ extension Tests {
     static func repairs() -> Int { TorTestState.commands.filter { $0 == "SETCONF SocksPort=0" }.count }
     static func elapse(_ seconds: TimeInterval) async throws { try await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000)) }
 
+    static func slowTrafficQueryDoesNotBlockRelaySuccess() async throws {
+        reset()
+        let check = HeldWarmCheck()
+        try await check.ready()
+        TorTestState.dropCommandContaining = "traffic/read"
+        check.tor.invalidateReadiness()
+        let start = ProcessInfo.processInfo.systemUptime
+        let port = try await check.tor.ensureReady()
+        require(TorTestState.dropCommandContaining == nil && check.probe.calls == 2,
+                "The warm check must start both the traffic query and a real relay probe")
+        require(ProcessInfo.processInfo.systemUptime - start < 2 && port == check.initialPort && repairs() == 0,
+                "A successful probe must not wait for the five-second GETINFO timeout")
+    }
+
     static func silentWarmRouteIsRepairedBeforeTheLimit() async throws {
         reset()
         let check = HeldWarmCheck()
@@ -188,13 +202,41 @@ extension Tests {
         let check = HeldWarmCheck()
         try await check.ready()
         try await check.holdWarmCheck()
+        // The relay is stuck after suspension. The existing authenticated
+        // connection still works, but Tor is refusing new control sockets.
+        TorTestState.refuseConnections = true
         let refreshed = Task { try await check.tor.refreshConnection() }
         let port = try await refreshed.value
+        require(TorTestState.controllers == 1 && TorTestState.threadStarts == 1 && port != check.initialPort,
+                "Refresh can repair the listener through the surviving control socket")
         try await until { check.result != nil }
         require((try? check.result!.get()) == port && publishedTorPort == port, "Refresh returns and publishes its verified listener")
         try await elapse(0.3)
         require(!check.tor.diagnosticText.contains("routeSilent") && repairs() == 1 && publishedTorPort == port,
                 "The old poller ends and records nothing against the refreshed attempt")
+        check.held!.resume(returning: true)
+    }
+
+    static func timedOutRefreshReleasesButtonAndKeepsStartup() async throws {
+        reset()
+        let check = HeldWarmCheck()
+        try await check.ready()
+        try await check.holdWarmCheck()
+        var retry: CheckedContinuation<Bool, Error>?
+        check.probe.handler = { _ in try await withCheckedThrowingContinuation { retry = $0 } }
+        do {
+            _ = try await check.tor.refreshConnection(resumeTimeout: 0.3)
+            fatalError("A stalled foreground refresh must return control to the user")
+        } catch {
+            require(error.localizedDescription == "Tor took too long to start.", "Expected the manual retry deadline")
+        }
+        require(!check.tor.refreshingConnection && publishedTorPort == nil && check.result == nil,
+                "Timeout releases the action, never opens chat and preserves the original waiter")
+        try await until { retry != nil }
+        retry!.resume(returning: true)
+        try await until { check.result != nil }
+        require((try? check.result!.get()) == publishedTorPort && check.tor.hasCurrentRoute,
+                "The pending app startup still receives a later verified route")
         check.held!.resume(returning: true)
     }
 

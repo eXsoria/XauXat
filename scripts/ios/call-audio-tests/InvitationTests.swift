@@ -46,7 +46,10 @@ final class Active {
 }
 final class ChatModel {
     static let shared = ChatModel()
-    var callInvitations: [String: RcvCallInvitation] = [:]
+    private(set) var callInvitationRevision: UInt64 = 0
+    var callInvitations: [String: RcvCallInvitation] = [:] {
+        didSet { callInvitationRevision &+= 1 }
+    }
     var currentUser: User? = User.sampleData
     var chatInitialized = true
     var chatRunning: Bool? = true
@@ -55,7 +58,12 @@ final class ChatModel {
     var ntfCallInvitationAction: (String, Int)?
 }
 var serverInvitations: [RcvCallInvitation] = []
-func apiGetCallInvitations() async throws -> [RcvCallInvitation] { serverInvitations }
+var duringSnapshot: (@MainActor () -> Void)?
+func apiGetCallInvitations() async throws -> [RcvCallInvitation] {
+    let result = serverInvitations
+    await MainActor.run { duringSnapshot?() }
+    return result
+}
 
 struct CXErrorCodeIncomingCallError: Error {
     enum Code { case unknown, unentitled, callUUIDAlreadyExists, filteredByDoNotDisturb }
@@ -133,7 +141,28 @@ func verifyInvitations() async throws {
     denied.contact.id = "blocked"; denied.contact.calls = false
     denied.callTs = native.callTs.addingTimeInterval(10)
     serverInvitations = [native, denied]
+    duringSnapshot = { model.callInvitations.removeValue(forKey: "A") }
     try await refreshCallInvitations()
+    precondition(model.callInvitations.isEmpty && controller.presentations == 2, "A late snapshot cannot ring after a hangup")
+    serverInvitations = []
+    duringSnapshot = { model.callInvitations["A"] = native }
+    try await refreshCallInvitations()
+    precondition(model.callInvitations["A"]?.callUUID == "native", "A late empty snapshot cannot erase a live invite")
+    duringSnapshot = nil
+    let cancelled = scheduleIncomingCall(native)
+    model.callInvitations.removeValue(forKey: native.contact.id)
+    await cancelled.value
+    precondition(controller.presentations == 2, "A queued end suppresses the delayed pop-up")
+    model.callInvitations["A"] = native
+    var stale = native
+    stale.callTs = Date().addingTimeInterval(-181)
+    model.callInvitations["A"] = stale
+    await scheduleIncomingCall(stale).value
+    precondition(controller.presentations == 2, "An expired invitation cannot ring")
+    model.callInvitations["A"] = native
+    serverInvitations = [native, denied]
+    try await refreshCallInvitations()
+    await scheduleIncomingCall(native).value
     precondition(model.callInvitations["blocked"] == nil && controller.latest?.callUUID == "native" && controller.presentations == 3)
     for code: CXErrorCodeIncomingCallError.Code in [.callUUIDAlreadyExists, .filteredByDoNotDisturb] {
         controller.completion?(CXErrorCodeIncomingCallError(code: code))

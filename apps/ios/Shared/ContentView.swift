@@ -79,6 +79,9 @@ struct ContentView: View {
         }
         #endif
         guard !chatModel.ctrlInitInProgress, let stage = chatModel.onboardingStage else { return true }
+        if stage == .onboardingComplete, chatModel.chatInitialized, chatModel.currentUser != nil {
+            return false
+        }
         if stage == .step1_SimpleXInfo, chatModel.chatInitialized, chatModel.currentUser == nil,
            !prefPerformLA, UserDefaults.standard.bool(forKey: DEFAULT_XAUXAT_EMPTY_SETUP) {
             // This local setup screen can be shown while finishOnboarding waits for verified Tor.
@@ -89,12 +92,8 @@ struct ContentView: View {
 
     private var contentAuthenticationReady: Bool {
         guard scenePhase == .active, !chatModel.ctrlInitInProgress else { return false }
-        // Both Face ID and PIN wait for the same startup boundary. A decoy or
-        // duress PIN must still select the store before it can be initialized.
-        if xauXatRequiresUnlockBeforeInitialization() && !chatModel.chatInitialized {
-            guard case .ready = tor.state, isXauXatTorReady() else { return false }
-            return true
-        }
+        // A decoy or duress PIN selects the store before local initialization.
+        if xauXatRequiresUnlockBeforeInitialization() && !chatModel.chatInitialized { return true }
         // An already prepared local screen can be unlocked offline too. Relay
         // reconnection remains separate from authorization to read local data.
         guard let status = chatModel.chatDbStatus else { return false }
@@ -102,7 +101,7 @@ struct ContentView: View {
         if XauXatDirectCallTest.shared.canOpenLocalProfile, chatModel.onboardingStage != nil { return true }
         #endif
         return status != .ok || !chatModel.v3DBMigration.startChat
-            || (tor.hasVerifiedStartupRoute && chatModel.onboardingStage != nil)
+            || (chatModel.chatInitialized && chatModel.onboardingStage != nil)
     }
 
     var body: some View {
@@ -149,6 +148,15 @@ struct ContentView: View {
             // Cover the mounted conversation, leaving calls and unlock above it.
             if isInitializing { initializationView() }
 
+            // A received invitation must stay actionable above the loading
+            // cover. Keep the same authentication and profile boundaries.
+            if (!prefPerformLA || accessAuthenticated), chatModel.chatDbStatus == .ok,
+               chatModel.v3DBMigration.startChat, chatModel.onboardingStage == .onboardingComplete,
+               chatModel.currentUser != nil {
+                IncomingCallView()
+                    .frame(maxHeight: .infinity, alignment: .top)
+            }
+
             if showCallArea, let call = chatModel.activeCall {
                 VStack {
                     activeCallInteractiveArea(call)
@@ -186,7 +194,10 @@ struct ContentView: View {
             }
         }
         .background {
-            Color.clear.alert(isPresented: $tor.presentsStartupAuthenticationRetry) {
+            Color.clear.alert(isPresented: Binding(
+                get: { tor.presentsStartupAuthenticationRetry && showsInitializationView && !xauXatRequiresUnlockBeforeInitialization() },
+                set: { tor.presentsStartupAuthenticationRetry = $0 }
+            )) {
                 Alert(
                     title: Text("Private connection unavailable"),
                     message: Text("XauXat is waiting for its local Tor controller and will retry while the app is open."),
@@ -354,40 +365,18 @@ struct ContentView: View {
                         )
                 )
                 .redacted(reason: appSheetState.redactionReasons(protectScreen))
-            .onAppear {
-                // Connect only after the notifications prompt is resolved: the system prompt suspends
-                // the app (scene .inactive), which kills an in-flight connect and makes
-                // getTopViewController() nil. Deferring keeps the URL until the app is active again.
-                let openingViaLink = pendingConnectUrl != nil
-                let notificationMode = xauXatNotificationModeIntent() ?? chatModel.notificationMode
-                if notificationMode == .off {
-                    connectViaUrl()
-                } else {
-                    requestNtfAuthorization(showDeniedAlert: !openingViaLink) {
-                        connectViaUrl()
-                    }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if chatModel.chatRunning != true || !chatModel.networkInfo.online || !tor.hasCurrentRoute {
+                    localConnectionStatus
                 }
-                if !openingViaLink {
-                    // Local Authentication notice is to be shown on next start after onboarding is complete
-                    if (!prefLANoticeShown && prefShowLANotice && chatModel.chats.count > 2) {
-                        prefLANoticeShown = true
-                        alertManager.showAlert(laNoticeAlert())
-                    } else if !chatModel.showCallView && CallController.shared.activeCallInvitation == nil {
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
-                            if !noticesShown {
-                                let showUpdatedConditions = chatModel.conditions.conditionsAction?.showNotice ?? false
-                                noticesShown = showUpdatedConditions
-                                if showUpdatedConditions {
-                                    noticesSheetItem = .updatedConditions
-                                }
-                            }
-                        }
-                    }
-                    showReRegisterTokenAlert()
-                }
-                prefShowLANotice = true
             }
-            .onChange(of: chatModel.appOpenUrl) { _ in connectViaUrl() }
+            .onAppear { prepareOnlineFeatures() }
+            .onChange(of: chatModel.chatRunning) { running in
+                if running == true { prepareOnlineFeatures() }
+            }
+            .onChange(of: chatModel.appOpenUrl) { _ in
+                if chatModel.chatRunning == true { connectViaUrl() }
+            }
             .onChange(of: chatModel.reRegisterTknStatus) { _ in showReRegisterTokenAlert() }
             .sheet(item: $noticesSheetItem) { item in
                 switch item {
@@ -403,7 +392,6 @@ struct ContentView: View {
             if chatModel.setDeliveryReceipts {
                 SetDeliveryReceiptsView()
             }
-            IncomingCallView()
         }
         .onContinueUserActivity("INStartCallIntent", perform: processUserActivity)
         .onContinueUserActivity("INStartAudioCallIntent", perform: processUserActivity)
@@ -413,6 +401,76 @@ struct ContentView: View {
                 chatModel.appOpenUrl = url
             }
         }
+    }
+
+    private func prepareOnlineFeatures() {
+        guard chatModel.chatRunning == true else { return }
+        // Connect only after the notifications prompt is resolved: the system prompt suspends
+        // the app (scene .inactive), which kills an in-flight connect and makes
+        // getTopViewController() nil. Deferring keeps the URL until the app is active again.
+        let openingViaLink = pendingConnectUrl != nil
+        let notificationMode = xauXatNotificationModeIntent() ?? chatModel.notificationMode
+        if notificationMode == .off {
+            connectViaUrl()
+        } else {
+            requestNtfAuthorization(showDeniedAlert: !openingViaLink) {
+                connectViaUrl()
+            }
+        }
+        if !openingViaLink {
+            // Local Authentication notice is to be shown on next start after onboarding is complete
+            if (!prefLANoticeShown && prefShowLANotice && chatModel.chats.count > 2) {
+                prefLANoticeShown = true
+                alertManager.showAlert(laNoticeAlert())
+            } else if !chatModel.showCallView && CallController.shared.activeCallInvitation == nil {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                    if !noticesShown {
+                        let showUpdatedConditions = chatModel.conditions.conditionsAction?.showNotice ?? false
+                        noticesShown = showUpdatedConditions
+                        if showUpdatedConditions {
+                            noticesSheetItem = .updatedConditions
+                        }
+                    }
+                }
+            }
+            showReRegisterTokenAlert()
+        }
+        prefShowLANotice = true
+    }
+
+    @State private var retryingPrivateConnection = false
+
+    private var localConnectionStatus: some View {
+        HStack(spacing: 8) {
+            Image(systemName: chatModel.networkInfo.online ? "lock.shield" : "wifi.slash")
+            if !chatModel.networkInfo.online {
+                Text("Offline")
+            } else if tor.requiresRelaunch {
+                Text("The embedded Tor process stopped. Close XauXat completely and reopen it.")
+            } else {
+                if case .failed = tor.state {
+                    Text("Private connection unavailable")
+                } else {
+                    Text("Connecting to Tor")
+                }
+                Spacer()
+                Button("Retry") {
+                    retryingPrivateConnection = true
+                    Task { @MainActor in
+                        defer { retryingPrivateConnection = false }
+                        tor.allowStartupAuthentication()
+                        tor.retryStartupAuthenticationNow()
+                        try? await refreshConnection()
+                    }
+                }
+                .disabled(retryingPrivateConnection)
+            }
+        }
+        .font(.footnote)
+        .padding(.horizontal)
+        .padding(.vertical, 6)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.thinMaterial)
     }
 
     private func setConditionsNotified_() async {
@@ -495,7 +553,7 @@ struct ContentView: View {
                         // PIN selection already initializes its chosen store.
                         // System authentication may instead release a deferred
                         // primary-store startup after successful verification.
-                        initChatAndMigrate()
+                        initChatAndMigrate(start: false)
                     }
                     // Deferred startup may only now have a profile to resume.
                     recoverXauXatSessionAfterAuthentication()
@@ -678,11 +736,10 @@ struct XauXatOpeningView: View {
     @State private var offersConnectionRefresh = false
     @State private var refreshTask: Task<Void, Never>?
     @State private var refreshInProgress = false
-    @State private var showRefreshError = false
-    @State private var refreshError = ""
+    @State private var refreshError: String?
 
     private var canRefreshConnection: Bool {
-        showsProgress && refreshConnection != nil && scenePhase == .active
+        showsProgress && refreshConnection != nil && scenePhase == .active && !tor.requiresRelaunch
             && chatModel.networkInfo.online && (!isXauXatTorReady() || waitingForChatSession)
     }
 
@@ -693,6 +750,23 @@ struct XauXatOpeningView: View {
     private var connectionFailed: Bool {
         if case .failed = tor.state { return true }
         return false
+    }
+
+    // Keep an actionable result on screen across automatic retry attempts.
+    // The opening artwork is also used as a privacy cover and must stay neutral there.
+    private var openingIssue: String? {
+        guard showsProgress, refreshConnection != nil, scenePhase == .active else { return nil }
+        if tor.requiresRelaunch {
+            return NSLocalizedString("The embedded Tor process stopped. Close XauXat completely and reopen it.", comment: "Tor runtime ended")
+        }
+        guard chatModel.networkInfo.online, !refreshInProgress else { return nil }
+        if case let .failed(reason) = tor.state { return NSLocalizedString(reason, comment: "Private connection failure") }
+        if let refreshError, !isXauXatTorReady() { return refreshError }
+        guard offersConnectionRefresh && canRefreshConnection else { return nil }
+        if isXauXatTorReady() {
+            return NSLocalizedString("Tor is connected, but the chat session has not opened yet.", comment: "Slow chat activation")
+        }
+        return NSLocalizedString("The private connection is taking longer than usual. You can retry now.", comment: "Slow Tor connection")
     }
 
     private var connectionStatus: LocalizedStringKey {
@@ -800,51 +874,31 @@ struct XauXatOpeningView: View {
                     .foregroundStyle(openingAccent)
                     .offset(x: 2)
 
-                VStack(spacing: 12) {
-                    ProgressView()
-                        .progressViewStyle(.circular)
-                        .tint(openingAccent)
-                        .scaleEffect(0.72)
-                        .frame(width: 20, height: 20)
-
-                    Text(loadingMessageIndex == 0 || !chatModel.networkInfo.online || connectionFailed ? connectionStatus : loadingMessages[loadingMessageIndex])
-                        .font(.system(size: 11.5, weight: .regular))
-                        .foregroundStyle(loadingGray)
-                        .multilineTextAlignment(.center)
-                        .lineSpacing(3)
-                        .frame(
-                            width: 330,
-                            height: 42,
-                            alignment: .top
-                        )
-                        .lineLimit(2)
-                        .minimumScaleFactor(0.92)
-                }
-                .frame(height: 78, alignment: .top)
-                .padding(.top, 4)
-                .opacity(showsProgress ? 1 : 0)
-                .accessibilityHidden(!showsProgress)
-            }
-
-            if (offersConnectionRefresh || connectionFailed) && canRefreshConnection {
-                VStack(spacing: 8) {
-                    if !connectionFailed {
-                        Text("Taking too long?")
-                            .font(.footnote)
+                if let issue = openingIssue {
+                    VStack(spacing: 14) {
+                        Text(verbatim: issue)
+                            .font(.subheadline)
                             .foregroundStyle(loadingGray)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: 330)
+                            .accessibilityIdentifier("openingConnectionIssue")
+                        if canRefreshConnection {
+                            Button(action: refreshTorConnection) {
+                                Text(refreshTitle)
+                                    .font(.subheadline.weight(.semibold))
+                                    .padding(.horizontal, 16)
+                                    .padding(.vertical, 12)
+                            }
+                            .foregroundStyle(openingAccent)
+                            .disabled(refreshInProgress || tor.refreshingConnection)
+                            .accessibilityIdentifier("refreshTorConnection")
+                        }
                     }
-                    Button(action: refreshTorConnection) {
-                        Text(refreshInProgress ? "Refreshing…" : refreshTitle)
-                            .font(.footnote.weight(.medium))
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 12)
-                    }
-                    .foregroundStyle(openingAccent)
-                    .disabled(refreshInProgress || tor.refreshingConnection)
-                    .accessibilityIdentifier("refreshTorConnection")
+                    .padding(.horizontal, 24)
+                } else {
+                    progressStatus
                 }
-                .frame(maxHeight: .infinity, alignment: .bottom)
-                .padding(.bottom, 32)
             }
         }
         .task(id: canRefreshConnection) {
@@ -855,10 +909,8 @@ struct XauXatOpeningView: View {
             guard !Task.isCancelled, canRefreshConnection else { return }
             offersConnectionRefresh = true
         }
-        .alert("Connection refresh failed", isPresented: $showRefreshError) {
-            Button("OK", role: .cancel) { }
-        } message: {
-            Text(refreshError)
+        .onChange(of: tor.state) { state in
+            if case .ready = state { refreshError = nil }
         }
         .onAppear {
             if showsProgress { startLoadingMessages() }
@@ -866,22 +918,56 @@ struct XauXatOpeningView: View {
         .onDisappear {
             refreshTask?.cancel()
             refreshTask = nil
-
             messageTask?.cancel()
             messageTask = nil
         }
     }
 
+    private var progressLabel: LocalizedStringKey {
+        guard chatModel.networkInfo.online else { return connectionStatus }
+        if refreshInProgress { return "Refreshing…" }
+        if loadingMessageIndex == 0 || connectionFailed { return connectionStatus }
+        return loadingMessages[loadingMessageIndex]
+    }
+
+    private var progressStatus: some View {
+        VStack(spacing: 12) {
+            ProgressView()
+                .progressViewStyle(.circular)
+                .tint(openingAccent)
+                .scaleEffect(0.72)
+                .frame(width: 20, height: 20)
+
+            Text(progressLabel)
+                .font(.system(size: 11.5, weight: .regular))
+                .foregroundStyle(loadingGray)
+                .multilineTextAlignment(.center)
+                .lineSpacing(3)
+                .frame(
+                    width: 330,
+                    height: 42,
+                    alignment: .top
+                )
+                .lineLimit(2)
+                .minimumScaleFactor(0.92)
+        }
+        .frame(height: 78, alignment: .top)
+        .padding(.top, 4)
+        .opacity(showsProgress ? 1 : 0)
+        .accessibilityHidden(!showsProgress)
+    }
+
     private func refreshTorConnection() {
         guard canRefreshConnection, !refreshInProgress, let refreshConnection else { return }
+        refreshError = nil
         refreshInProgress = true
         refreshTask = Task { @MainActor in
             defer { refreshInProgress = false; refreshTask = nil }
             do { try await refreshConnection() }
             catch {
-                guard !Task.isCancelled, scenePhase == .active else { return }
-                refreshError = EmbeddedTorManager.shared.failureMessage(for: error)
-                showRefreshError = true
+                guard !Task.isCancelled, !(error is CancellationError), scenePhase == .active else { return }
+                let reason = EmbeddedTorManager.shared.failureMessage(for: error)
+                refreshError = NSLocalizedString(reason, comment: "Manual connection recovery failed")
             }
         }
     }
