@@ -21,6 +21,7 @@ struct XauXatExpression: Identifiable, Codable, Equatable {
     var favorite: Bool = false
     var lastUsed: Date? = nil
     var contentHash: String? = nil
+    var sourceHash: String? = nil
 }
 
 enum XauXatExpressionError: LocalizedError {
@@ -186,6 +187,12 @@ final class XauXatExpressionLibrary: ObservableObject {
         }
     }
 
+    func importCroppedSticker(_ image: UIImage) throws {
+        guard let png = image.pngData() else { throw XauXatExpressionError.invalidFile }
+        try saveImport(Self.normalizeSticker(png), kind: .sticker,
+                       title: NSLocalizedString("Sticker", comment: "photo sticker"), duration: 0)
+    }
+
     func data(for item: XauXatExpression) throws -> Data {
         guard items.contains(where: { $0.id == item.id && $0.kind == item.kind }) else { throw XauXatExpressionError.unavailable }
         return try open(Data(contentsOf: assetURL(item)), context: item.id.uuidString)
@@ -194,16 +201,27 @@ final class XauXatExpressionLibrary: ObservableObject {
     func addStickerToFavorites(_ image: UIImage) throws {
         guard let png = image.pngData() else { throw XauXatExpressionError.invalidFile }
         let data = try Self.normalizeSticker(png)
+        try addToFavorites(data, kind: .sticker, title: NSLocalizedString("Sticker", comment: "received sticker"))
+    }
+
+    func addSoundToFavorites(_ data: Data, duration: Int, sourceHash: String) throws {
+        try addToFavorites(data, kind: .sound, title: NSLocalizedString("Audio sticker", comment: "saved from a voice message"), duration: duration, sourceHash: sourceHash)
+    }
+
+    private func addToFavorites(_ data: Data, kind: XauXatExpressionKind, title: String, duration: Int = 0, sourceHash: String? = nil) throws {
         let hash = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
-        if let index = items.firstIndex(where: { $0.kind == .sticker && $0.contentHash == hash }) {
+        if let index = items.firstIndex(where: {
+            $0.kind == kind && ($0.contentHash == hash || (sourceHash != nil && $0.sourceHash == sourceHash))
+        }) {
             var updated = items
             updated[index].favorite = true
+            if let sourceHash { updated[index].sourceHash = sourceHash }
             try persist(updated)
             items = updated
             return
         }
         guard items.count < Self.maxItems else { throw XauXatExpressionError.libraryFull }
-        try append(data, kind: .sticker, title: NSLocalizedString("Sticker", comment: "received sticker"))
+        try append(data, kind: kind, title: title, duration: duration, sourceHash: sourceHash)
         var updated = items
         updated[updated.count - 1].favorite = true
         do { try persist(updated); items = updated }
@@ -241,9 +259,9 @@ final class XauXatExpressionLibrary: ObservableObject {
         try FileManager.default.removeItem(at: assetURL(item))
     }
 
-    private func append(_ data: Data, kind: XauXatExpressionKind, title: String, builtin: Bool = false, duration: Int = 0) throws {
+    private func append(_ data: Data, kind: XauXatExpressionKind, title: String, builtin: Bool = false, duration: Int = 0, sourceHash: String? = nil) throws {
         let hash = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
-        let item = XauXatExpression(id: UUID(), kind: kind, title: title, builtin: builtin, duration: duration, contentHash: hash)
+        let item = XauXatExpression(id: UUID(), kind: kind, title: title, builtin: builtin, duration: duration, contentHash: hash, sourceHash: sourceHash)
         try write(data, to: assetURL(item), context: item.id.uuidString)
         items.append(item)
     }
@@ -274,7 +292,7 @@ final class XauXatExpressionLibrary: ObservableObject {
         try url.setResourceValues(values)
     }
 
-    nonisolated static func normalizeSticker(_ data: Data) throws -> Data {
+    nonisolated static func stickerPhotoPixels(_ data: Data, maxPixelSize: Int) throws -> CGImage {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil),
               let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
               let width = properties[kCGImagePropertyPixelWidth] as? Int,
@@ -284,8 +302,13 @@ final class XauXatExpressionLibrary: ObservableObject {
               let pixels = CGImageSourceCreateThumbnailAtIndex(source, 0, [
                 kCGImageSourceCreateThumbnailFromImageAlways: true,
                 kCGImageSourceCreateThumbnailWithTransform: true,
-                kCGImageSourceThumbnailMaxPixelSize: 512
+                kCGImageSourceThumbnailMaxPixelSize: maxPixelSize
               ] as CFDictionary) else { throw XauXatExpressionError.invalidFile }
+        return pixels
+    }
+
+    nonisolated static func normalizeSticker(_ data: Data) throws -> Data {
+        let pixels = try stickerPhotoPixels(data, maxPixelSize: 512)
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         format.opaque = false
@@ -335,6 +358,22 @@ final class XauXatExpressionLibrary: ObservableObject {
         let data = try Data(contentsOf: output)
         guard data.count <= 512 * 1024 else { throw XauXatExpressionError.tooLarge }
         return (data, max(1, Int(ceil(seconds))))
+    }
+
+    nonisolated static func prepareFavoriteSound(_ url: URL, decrypt: (() throws -> Data)?) throws -> (Data, Int, String) {
+        let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+        guard size > 0 else { throw XauXatExpressionError.invalidFile }
+        guard size <= maxInputBytes else { throw XauXatExpressionError.tooLarge }
+
+        let source = try decrypt?() ?? Data(contentsOf: url)
+        guard !source.isEmpty, source.count <= maxInputBytes else { throw XauXatExpressionError.invalidFile }
+        let hash = SHA256.hash(data: source).map { String(format: "%02x", $0) }.joined()
+
+        let temporary = try temporaryMediaURL("m4a")
+        defer { try? FileManager.default.removeItem(at: temporary.deletingLastPathComponent()) }
+        try source.write(to: temporary, options: [.atomic, .completeFileProtection])
+        let (data, duration) = try readSound(temporary)
+        return (data, duration, hash)
     }
 
     nonisolated private static func writeTone(_ notes: [Double]) throws -> URL {

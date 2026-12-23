@@ -70,6 +70,8 @@ struct Harness: View {
     @State private var image: UIImage?
     @State private var saved: UIImage?
     @State private var saveCount = 0
+    @State private var cropSticker = false
+    @State private var stickerPixels = 0
 
     var body: some View {
         NavigationView {
@@ -81,10 +83,20 @@ struct Harness: View {
                 Button("Paste image") { image = fixtureImage() }
                     .accessibilityIdentifier("profile.paste")
                 Text("Saved \(saveCount)").accessibilityIdentifier("profile.saved")
+                Button("Edit sticker") { cropSticker = true }
+                Text("Sticker \(stickerPixels)")
                 if let saved {
                     Image(uiImage: saved).resizable().frame(width: 128, height: 128)
                         .accessibilityLabel("Saved avatar")
                         .accessibilityIdentifier("profile.avatar")
+                }
+            }
+            .fullScreenCover(isPresented: $cropSticker) {
+                XauXatAvatarEditor(image: fixtureImage(), cropShape: .square, onCancel: { cropSticker = false }) { image in
+                    if let pixels = image.cgImage, pixels.width == pixels.height {
+                        stickerPixels = pixels.width
+                    }
+                    cropSticker = false
                 }
             }
             .navigationBarHidden(true)

@@ -12,6 +12,10 @@ source = root / "apps/ios/Shared/Views/Chat/ComposeMessage"
 for original, name in [("XauXatExpressionLibrary.swift", "Library.swift"), ("XauXatExpressionsView.swift", "Tray.swift")]:
     shutil.copyfile(source / original, out / name)
 
+# Use the live crop editor with the tray. The avatar picker belongs to its own fixture.
+editor = (source.parent.parent / "Helpers/XauXatAvatarEditor.swift").read_text(encoding="utf-8")
+(out / "Crop.swift").write_text("import SwiftUI\nimport UIKit\n" + editor[editor.index("struct XauXatAvatarEditor: View"):], encoding="utf-8")
+
 project = out / "ExpressionsHarness.xcodeproj"
 project.mkdir(exist_ok=True)
 objects = []
@@ -23,14 +27,14 @@ def add(ident, body):
 
 
 add("P", 'isa=PBXProject; buildConfigurationList=PC; compatibilityVersion="Xcode 14.0"; developmentRegion=en; knownRegions=(en,Base); mainGroup=G; productRefGroup=PG; projectDirPath=""; projectRoot=""; targets=(A,T); attributes={LastUpgradeCheck=1600; TargetAttributes={T={TestTargetID=A;};};};')
-add("G", 'isa=PBXGroup; children=(F1,F2,F3,F4,PG); sourceTree="<group>";')
+add("G", 'isa=PBXGroup; children=(F1,F2,F3,F4,F5,PG); sourceTree="<group>";')
 add("PG", 'isa=PBXGroup; name=Products; children=(AP,TP); sourceTree="<group>";')
-for i, name in enumerate(["Harness.swift", "Library.swift", "Tray.swift", "UITests.swift"], 1):
+for i, name in enumerate(["Harness.swift", "Library.swift", "Tray.swift", "UITests.swift", "Crop.swift"], 1):
     add(f"F{i}", f'isa=PBXFileReference; lastKnownFileType=sourcecode.swift; path={name}; sourceTree="<group>";')
     add(f"B{i}", f"isa=PBXBuildFile; fileRef=F{i};")
 add("AP", 'isa=PBXFileReference; explicitFileType=wrapper.application; path=ExpressionsHarness.app; sourceTree=BUILT_PRODUCTS_DIR;')
 add("TP", 'isa=PBXFileReference; explicitFileType=wrapper.cfbundle; path=ExpressionsHarnessUITests.xctest; sourceTree=BUILT_PRODUCTS_DIR;')
-add("AS", "isa=PBXSourcesBuildPhase; buildActionMask=2147483647; files=(B1,B2,B3); runOnlyForDeploymentPostprocessing=0;")
+add("AS", "isa=PBXSourcesBuildPhase; buildActionMask=2147483647; files=(B1,B2,B3,B5); runOnlyForDeploymentPostprocessing=0;")
 add("TS", "isa=PBXSourcesBuildPhase; buildActionMask=2147483647; files=(B4); runOnlyForDeploymentPostprocessing=0;")
 add("A", 'isa=PBXNativeTarget; buildConfigurationList=AC; buildPhases=(AS); buildRules=(); dependencies=(); name=ExpressionsHarness; productName=ExpressionsHarness; productReference=AP; productType="com.apple.product-type.application";')
 add("T", 'isa=PBXNativeTarget; buildConfigurationList=TC; buildPhases=(TS); buildRules=(); dependencies=(DEP); name=ExpressionsHarnessUITests; productName=ExpressionsHarnessUITests; productReference=TP; productType="com.apple.product-type.bundle.ui-testing";')

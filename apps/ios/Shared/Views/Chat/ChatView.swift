@@ -2470,11 +2470,17 @@ struct ChatView: View {
                     copyButton(ci)
                 }
                 if !codeLocked, let fileSource = fileSource, fileExists, mediaExportAllowed {
-                    if xauXatIsSticker(ci), let userID = m.currentUser?.userId {
+                    if let userID = m.currentUser?.userId, xauXatIsSticker(ci) || xauXatCanFavoriteVoice(ci) {
                         let storageScope = xauXatStorageScope()
                         Button {
-                            guard userID == m.currentUser?.userId, storageScope == xauXatStorageScope() else { return }
-                            xauXatFavoriteSticker(ci, userID: userID)
+                            Task { @MainActor in
+                                guard userID == m.currentUser?.userId, storageScope == xauXatStorageScope() else { return }
+                                if xauXatIsSticker(ci) {
+                                    xauXatFavoriteSticker(ci, userID: userID)
+                                } else {
+                                    await xauXatFavoriteVoice(ci, userID: userID)
+                                }
+                            }
                         } label: { Label("Add to Favorites", systemImage: "star") }
                     }
                     if ci.content.msgContent?.isImage == true, let image = getLoadedXauXatImage(ci) {

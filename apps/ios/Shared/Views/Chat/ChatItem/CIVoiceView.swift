@@ -18,6 +18,49 @@ func xauXatIsOneTimeVoice(_ item: ChatItem) -> Bool {
     item.content.msgContent?.isVoice == true && item.file?.fileName.hasPrefix(xauXatVoiceOncePrefix) == true
 }
 
+func xauXatCanFavoriteVoice(_ item: ChatItem) -> Bool {
+    guard case let .voice(_, duration) = item.content.msgContent,
+          duration >= 0, Double(duration) <= XauXatExpressionLibrary.maxSoundSeconds,
+          !xauXatIsOneTimeVoice(item), item.meta.itemDeleted == nil,
+          let file = item.file, file.fileSize > 0 else { return false }
+    return file.fileSize <= Int64(XauXatExpressionLibrary.maxInputBytes)
+}
+
+@MainActor
+func xauXatFavoriteVoice(_ item: ChatItem, userID: Int64) async {
+    guard xauXatCanFavoriteVoice(item), let source = getLoadedFileSource(item.file) else { return }
+    let scope = xauXatStorageScope()
+    let path = getAppFilePath(source.filePath)
+
+    func stillAuthorized() -> Bool {
+        ChatModel.shared.currentUser?.userId == userID && scope == xauXatStorageScope()
+            && UIApplication.shared.applicationState == .active
+            && (!UserDefaults.standard.bool(forKey: DEFAULT_PERFORM_LA)
+                || ChatModel.shared.contentViewAccessAuthenticated)
+    }
+
+    guard stillAuthorized() else { return }
+    do {
+        let (data, duration, sourceHash) = try await Task.detached(priority: .userInitiated) {
+            let decrypt: (() throws -> Data)? = source.cryptoArgs.map { args in
+                { try getFileData(path, args) }
+            }
+            return try XauXatExpressionLibrary.prepareFavoriteSound(path, decrypt: decrypt)
+        }.value
+        try Task.checkCancellation()
+        guard stillAuthorized() else { return }
+        let library = try XauXatExpressionLibrary.forProfile(userID)
+        try library.seedIfNeeded()
+        try library.addSoundToFavorites(data, duration: duration, sourceHash: sourceHash)
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+    } catch is CancellationError {
+    } catch {
+        guard stillAuthorized() else { return }
+        let reason = error as? XauXatExpressionError ?? .unavailable
+        AlertManager.shared.showAlertMsg(title: "Could not save audio sticker", message: LocalizedStringKey(reason.localizedDescription))
+    }
+}
+
 struct VoicePlaybackSpeedButton: View {
     @Environment(\.colorScheme) private var colorScheme
     @AppStorage(AudioPlayer.Speed.preferenceKey) private var speed = AudioPlayer.Speed.normal

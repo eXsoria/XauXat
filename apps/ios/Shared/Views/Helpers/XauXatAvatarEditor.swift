@@ -74,7 +74,12 @@ struct XauXatAvatarPicker: ViewModifier {
 }
 
 struct XauXatAvatarEditor: View {
+    enum CropShape {
+        case circle, square
+    }
+
     let image: UIImage
+    var cropShape: CropShape = .circle
     let onCancel: () -> Void
     let onConfirm: (UIImage) -> Void
 
@@ -83,7 +88,7 @@ struct XauXatAvatarEditor: View {
     @State private var offset: CGSize = .zero
     @State private var lastOffset: CGSize = .zero
 
-    private let cropSize: CGFloat = 300
+    @State private var cropSize: CGFloat = 300
 
     var body: some View {
         VStack(spacing: 0) {
@@ -108,7 +113,7 @@ struct XauXatAvatarEditor: View {
                 Button {
                     if let result = renderCrop() { onConfirm(result) }
                 } label: {
-                    Text("Use Photo")
+                    Text(cropShape == .square ? LocalizedStringKey("Use as Sticker") : LocalizedStringKey("Use Photo"))
                         .fontWeight(.semibold)
                         .frame(minHeight: 44)
                         .contentShape(Rectangle())
@@ -139,7 +144,7 @@ struct XauXatAvatarEditor: View {
                         .gesture(dragGesture)
                         .simultaneousGesture(magnificationGesture)
 
-                    avatarMask
+                    cropMask
                         .allowsHitTesting(false)
                 }
                 .frame(
@@ -149,10 +154,22 @@ struct XauXatAvatarEditor: View {
                 .contentShape(Rectangle())
                 .clipped()
                 .accessibilityIdentifier("avatar.crop")
+                .onAppear { updateCropSize(for: geometry.size) }
+                .onChange(of: geometry.size, perform: updateCropSize)
             }
         }
         .background(Color.black.ignoresSafeArea())
         .preferredColorScheme(.dark)
+    }
+
+    private func updateCropSize(for viewport: CGSize) {
+        let newSize = min(300, viewport.width - 16, viewport.height - 16)
+        guard newSize > 0, newSize != cropSize else { return }
+        let ratio = newSize / cropSize
+        let scaledOffset = CGSize(width: offset.width * ratio, height: offset.height * ratio)
+        cropSize = newSize
+        offset = clampedOffset(scaledOffset)
+        lastOffset = offset
     }
 
     private var minimumScale: CGFloat {
@@ -169,15 +186,23 @@ struct XauXatAvatarEditor: View {
         )
     }
 
-    private var avatarMask: some View {
+    @ViewBuilder
+    private var cropMask: some View {
+        switch cropShape {
+        case .circle: cropMask(Circle())
+        case .square: cropMask(Rectangle())
+        }
+    }
+
+    private func cropMask<S: Shape>(_ shape: S) -> some View {
         ZStack {
             Color.black.opacity(0.58)
 
-            Circle()
+            shape
                 .frame(width: cropSize, height: cropSize)
                 .blendMode(.destinationOut)
 
-            Circle()
+            shape
                 .stroke(Color.white.opacity(0.9), lineWidth: 1)
                 .frame(width: cropSize, height: cropSize)
         }
@@ -256,21 +281,25 @@ struct XauXatAvatarEditor: View {
         let pixelScaleX = CGFloat(cgImage.width) / normalized.size.width
         let pixelScaleY = CGFloat(cgImage.height) / normalized.size.height
 
-        let pixelRect = CGRect(
+        let proposedPixelRect = CGRect(
             x: cropRect.origin.x * pixelScaleX,
             y: cropRect.origin.y * pixelScaleY,
             width: cropRect.width * pixelScaleX,
             height: cropRect.height * pixelScaleY
         )
-        .integral
-        .intersection(
-            CGRect(
-                x: 0,
-                y: 0,
-                width: cgImage.width,
-                height: cgImage.height
+        let bounds = CGRect(x: 0, y: 0, width: cgImage.width, height: cgImage.height)
+        let pixelRect: CGRect
+        if cropShape == .square {
+            let side = max(1, min(proposedPixelRect.width.rounded(), bounds.width, bounds.height))
+            pixelRect = CGRect(
+                x: min(max(0, proposedPixelRect.minX.rounded()), bounds.width - side),
+                y: min(max(0, proposedPixelRect.minY.rounded()), bounds.height - side),
+                width: side,
+                height: side
             )
-        )
+        } else {
+            pixelRect = proposedPixelRect.integral.intersection(bounds)
+        }
 
         guard
             pixelRect.width > 0,
@@ -280,11 +309,16 @@ struct XauXatAvatarEditor: View {
             return nil
         }
 
-        return UIImage(
-            cgImage: cropped,
-            scale: normalized.scale,
-            orientation: .up
-        )
+        let result = UIImage(cgImage: cropped, scale: normalized.scale, orientation: .up)
+        guard cropShape == .square, cropped.width > 512 else { return result }
+
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = false
+        let size = CGSize(width: 512, height: 512)
+        return UIGraphicsImageRenderer(size: size, format: format).image { _ in
+            result.draw(in: CGRect(origin: .zero, size: size))
+        }
     }
 
     private func normalizedImage(_ image: UIImage) -> UIImage {

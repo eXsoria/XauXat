@@ -60,6 +60,24 @@ final class AvatarEditorTests: XCTestCase {
         }
     }
 
+    func testStickerCropSavesSquareAfterPanAndZoom() {
+        app.launch()
+        app.buttons["Edit sticker"].tap()
+        assertControls()
+        XCTAssertEqual(app.buttons["avatar.confirm"].label, "Use as Sticker")
+        let middle = app.coordinate(withNormalizedOffset: CGVector(dx: 0.53, dy: 0.55))
+        let top = app.coordinate(withNormalizedOffset: CGVector(dx: 0.48, dy: 0.47))
+        app.pinch(withScale: 1.7, velocity: 1)
+        middle.press(forDuration: 0.1, thenDragTo: top)
+        app.buttons["avatar.confirm"].tap()
+        XCTAssertTrue(app.staticTexts["Sticker 512"].waitForExistence(timeout: 5))
+
+        app.buttons["Edit sticker"].tap()
+        assertControls()
+        app.buttons["avatar.cancel"].tap()
+        XCTAssertTrue(app.staticTexts["Sticker 512"].waitForExistence(timeout: 5))
+    }
+
     func testLibraryAndPasteCanConfirm() {
         app.launch()
         app.buttons["profile.library"].tap()
