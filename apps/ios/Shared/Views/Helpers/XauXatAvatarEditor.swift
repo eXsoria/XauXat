@@ -88,7 +88,7 @@ struct XauXatAvatarEditor: View {
     @State private var offset: CGSize = .zero
     @State private var lastOffset: CGSize = .zero
 
-    private let cropSize: CGFloat = 300
+    @State private var cropSize: CGFloat = 300
 
     var body: some View {
         VStack(spacing: 0) {
@@ -154,10 +154,22 @@ struct XauXatAvatarEditor: View {
                 .contentShape(Rectangle())
                 .clipped()
                 .accessibilityIdentifier("avatar.crop")
+                .onAppear { updateCropSize(for: geometry.size) }
+                .onChange(of: geometry.size, perform: updateCropSize)
             }
         }
         .background(Color.black.ignoresSafeArea())
         .preferredColorScheme(.dark)
+    }
+
+    private func updateCropSize(for viewport: CGSize) {
+        let newSize = min(300, viewport.width - 16, viewport.height - 16)
+        guard newSize > 0, newSize != cropSize else { return }
+        let ratio = newSize / cropSize
+        let scaledOffset = CGSize(width: offset.width * ratio, height: offset.height * ratio)
+        cropSize = newSize
+        offset = clampedOffset(scaledOffset)
+        lastOffset = offset
     }
 
     private var minimumScale: CGFloat {
