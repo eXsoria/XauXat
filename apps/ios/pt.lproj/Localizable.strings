@@ -1723,7 +1723,7 @@
 "Add relays to restore message delivery." = "Adicione retransmissões para restaurar a entrega de mensagens.";
 "Add the address to your profile so your XauXat contacts can share it with other people. The profile update will be sent to your XauXat contacts." = "Adicione o endereço ao seu perfil para que seus contactos do XauXat possam compartilhá-lo com outras pessoas. A atualização do perfil será enviada para os seus contactos XauXat.";
 "Add this code to your webpage. It will display the preview of your channel / group." = "Adicione este código à sua página web. Ele exibirá a pré-visualização do seu canal / grupo.";
-"Add to Favorites" = "Adicionar ao carrinho";
+"Add to Favorites" = "Adicionar aos favoritos";
 "Advanced invite controls" = "Controles avançados de convite";
 "Advanced options" = "As opções avançadas";
 "All chats will be removed from the list %@, and the list deleted." = "Todos os chats serão removidos da lista %@ e a lista excluída.";
@@ -1849,7 +1849,10 @@
 "Could not protect media" = "Não foi possível proteger a mídia";
 "Could not protect message" = "Não foi possível proteger a mensagem";
 "Could not reset local pack" = "Não foi possível redefinir o pacote local";
-"Could not save sticker" = "Não foi possível salvar a etiqueta";
+"Could not save sticker" = "Não foi possível guardar o sticker";
+"Could not save audio sticker" = "Não foi possível guardar o sticker de áudio";
+"Audio sticker" = "Sticker de áudio";
+"Soundboard" = "Stickers de áudio";
 "Could not verify" = "Não foi possível verificar";
 "Couldn't check group capacity" = "Não foi possível verificar a capacidade do grupo";
 "Couldn't create one-time invite" = "Não foi possível criar um convite único";
@@ -2474,6 +2477,7 @@
 "Upgrade link" = "Link de atualização";
 "Upgrade your address" = "Atualize o seu endereço";
 "Use Photo" = "Use a foto";
+"Use as Sticker" = "Usar como sticker";
 "Use TCP port 443 for preset servers only." = "Use a porta TCP 443 apenas para servidores predefinidos.";
 "Use a code between 4 and 128 characters." = "Use um código entre 4 e 128 caracteres.";
 "Use for new channels" = "Use para novos canais";

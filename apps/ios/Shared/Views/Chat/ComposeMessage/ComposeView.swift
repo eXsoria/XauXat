@@ -883,6 +883,8 @@ struct ComposeView: View {
                 }
             }
             if showExpressions, let library = expressionLibrary {
+                let userID = chatModel.currentUser?.userId
+                let scope = xauXatStorageScope()
                 Divider()
                 XauXatExpressionsView(
                     library: library,
@@ -892,7 +894,14 @@ struct ComposeView: View {
                     allowPlayback: chatModel.activeCall == nil && !voiceInteraction.active,
                     sending: expressionSending || composeState.inProgress,
                     close: closeExpressions,
-                    select: stageExpression
+                    select: stageExpression,
+                    canSaveSticker: {
+                        expressionLibrary === library && userID == chatModel.currentUser?.userId
+                            && scope == xauXatStorageScope()
+                            && UIApplication.shared.applicationState == .active
+                            && (!UserDefaults.standard.bool(forKey: DEFAULT_PERFORM_LA)
+                                || chatModel.contentViewAccessAuthenticated)
+                    }
                 )
                 .frame(height: verticalSizeClass == .compact ? 230 : 320)
                 .transition(.move(edge: .bottom).combined(with: .opacity))

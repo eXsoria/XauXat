@@ -228,5 +228,24 @@ func privacyChecks() async throws -> Int {
     try check(lib.items.count == favoritesCount && lib.items.contains(where: { $0.favorite }), "received favorite deduplicated")
     try check(XauXatExpressionLibrary.isStickerFilename("sticker_\(UUID().uuidString).png"), "sticker filename recognized")
     try check(!XauXatExpressionLibrary.isStickerFilename("sticker_not-a-uuid.png") && !XauXatExpressionLibrary.isStickerFilename("../sticker_\(UUID().uuidString).png"), "ordinary filenames not treated as stickers")
+    let audioLibrary = try XauXatExpressionLibrary(
+        directory: root.appendingPathComponent("audio-favorites"), key: Data(repeating: 31, count: 32)
+    )
+    try audioLibrary.seedIfNeeded()
+    let tone = audioLibrary.items.first { $0.kind == .sound }!
+    let originalAudio = try audioLibrary.data(for: tone)
+    let audioURL = root.appendingPathComponent("voice.m4a")
+    try originalAudio.write(to: audioURL)
+    let (audio, seconds, sourceHash) = try XauXatExpressionLibrary.prepareFavoriteSound(audioURL, decrypt: nil)
+    try audioLibrary.addSoundToFavorites(audio, duration: seconds, sourceHash: sourceHash)
+    let afterSave = audioLibrary.items.count
+    let (_, _, decryptedHash) = try XauXatExpressionLibrary.prepareFavoriteSound(audioURL, decrypt: { originalAudio })
+    try audioLibrary.addSoundToFavorites(audio, duration: seconds, sourceHash: decryptedHash)
+    let restored = try XauXatExpressionLibrary(
+        directory: root.appendingPathComponent("audio-favorites"), key: Data(repeating: 31, count: 32)
+    )
+    try check(sourceHash == decryptedHash && restored.items.count == afterSave
+        && restored.items.filter { $0.kind == .sound && $0.favorite }.count == 1,
+        "audio favorites deduplicate and persist across reopening")
     return checks
 }
