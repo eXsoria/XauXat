@@ -8,10 +8,11 @@ export APP_STORE_CONNECT_KEY_PATH="$API_PRIVATE_KEYS_DIR/AuthKey_$APP_STORE_CONN
 trap 'rm -f "$APP_STORE_CONNECT_KEY_PATH" "$RUNNER_TEMP/next-transport.log"' EXIT
 printf '%s' "$APP_STORE_CONNECT_KEY_P8" > "$APP_STORE_CONNECT_KEY_PATH"
 unset APP_STORE_CONNECT_KEY_P8
-if [[ "$1" == publish ]]; then
-    python3 -B scripts/next/next-status.py publish
+if [[ "$1" == publish || "$1" == inspect ]]; then
+    python3 -B scripts/next/next-status.py "$1"
     exit 0
 fi
+[[ "$1" == validate || "$1" == upload ]] || exit 2
 python3 -B scripts/next/next-status.py preflight
 transport() {
     if ! xcrun altool "$1" -f "$RUNNER_TEMP/next.ipa" -t ios \

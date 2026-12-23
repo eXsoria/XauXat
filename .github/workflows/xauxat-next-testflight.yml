@@ -11,25 +11,25 @@ on:
       build_number:
         type: string
         required: true
-        description: Unused TestFlight build number
+        description: TestFlight build number (must be unused for validate and upload)
       operation:
         type: choice
         required: true
-        options: [validate, upload]
+        options: [validate, upload, inspect]
         default: validate
-        description: Validate or validate and upload once
+        description: Validate, upload once or inspect Apple status without modifying it
       approved_exemption:
         type: boolean
         default: false
-        description: Include the exemption only with explicit approval for 2.0 (372)
+        description: Include the approved exemption for internal 2.0 builds under unchanged distribution and encryption conditions
 permissions:
   contents: read
   actions: read
 concurrency:
-  group: ${{ github.event_name == 'workflow_dispatch' && 'xauxat-testflight' || github.ref }}
+  group: ${{ inputs.operation == 'inspect' && 'xauxat-next-inspect' || github.event_name == 'workflow_dispatch' && 'xauxat-testflight' || github.ref }}
   cancel-in-progress: false
 env:
-  NEXT_SHA: 9c383f94f70df913935ce50cde683107a5cce5a7
+  NEXT_SHA: 8c7b6db5de0f4d5f67e4e4cadc259d290917dcaa
   XAUXAT_BUILD_NUMBER: ${{ inputs.build_number }}
 jobs:
   checks:
@@ -44,6 +44,25 @@ jobs:
           python3 -B scripts/ios/test-testflight-status.py
           python3 -B scripts/next/test-next-status.py
           python3 -m compileall -q scripts/next
+  inspect:
+    needs: checks
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.repository == 'eXsoria/XauXat' &&
+      github.ref == 'refs/heads/xauxat/main' && inputs.operation == 'inspect'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Read upload and build status from App Store Connect
+        env:
+          APP_STORE_CONNECT_KEY_P8: ${{ secrets.APP_STORE_CONNECT_KEY_P8 }}
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+        run: bash scripts/next/next-apple.sh inspect
   archive:
     needs: checks
     if: github.event_name == 'workflow_dispatch' && github.repository == 'eXsoria/XauXat' && github.ref == 'refs/heads/xauxat/main' && (inputs.operation == 'validate' || inputs.operation == 'upload')

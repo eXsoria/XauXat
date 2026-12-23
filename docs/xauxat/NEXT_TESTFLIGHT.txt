@@ -1,11 +1,11 @@
-XauXat 2.0 (372) · Teste interno
+XauXat 2.0 (373) · Teste interno
 
-Esta beta recupera a interface do XauXat e corrige falhas ao ler códigos QR e abrir a fototeca. As opções que ainda não estão disponíveis mostram «not implemented».
+Esta beta corrige a ligação a contactos da 0.0.1 com fotografia no perfil. Distingue o envio do pedido da espera pela confirmação e permite voltar a ligar quando a receção é interrompida.
 
-Em Conversas, abre «Ler código QR». Lê com a câmara um convite privado da 0.0.1, de utilização única, sem prazo, código ou restrições. Abre também «Escolher imagem QR da fototeca», cancela e volta a abrir para escolher uma captura de ecrã com outro convite.
+No iPhone com a 0.0.1, mantém a fotografia e gera um convite novo de utilização única, sem prazo, código ou restrições. Um pedido que tenha ficado preso na versão anterior pode já ter sido descartado. Usa um QR novo mesmo que o anterior ainda apareça na lista.
 
-Nos dois casos, verifica que a app permanece aberta e pede confirmação antes de adicionar o contacto. Confirma com a pessoa, por outro canal, que te enviou o convite antes de tocares em «Adicionar contacto».
+Na 2.0, fecha o convite antigo pelo X, abre «Ler código QR» e lê o novo código. Confirma com a pessoa, por outro canal, que te enviou o convite antes de tocares em «Adicionar contacto». Mantém as duas apps abertas. Se a ligação se interromper depois do envio do pedido, toca em «Voltar a ligar» para voltar a procurar a resposta ao mesmo pedido.
 
-Para ligar dois iPhones com a 2.0, cria um convite no botão + e aceita o pedido no iPhone que gerou o código. Escreve um rascunho com várias linhas, muda de conversa e volta. Testa o envio e a receção de texto com acentos e emoji nos dois sentidos. Confirma que as mensagens e os recibos aparecem uma só vez na conversa certa.
+Quando a conversa abrir, enviem uma mensagem em cada sentido, com acentos e emoji. Voltem a abrir a conversa e confirmem que as mensagens aparecem uma só vez e que chegaram os recibos.
 
-Mantém a app aberta para receber mensagens. A app usa Tor e admite até oito conversas ou convites por perfil. Ainda não há notificações em segundo plano. Esta beta substitui a instalação anterior e não importa o histórico da 0.0.1 nem da 369. Usa apenas dados de teste. Não incluas PINs, convites nem mensagens nos relatórios.
+A app usa Tor e admite até oito conversas ou convites por perfil. Ainda não há notificações em segundo plano. Esta beta substitui a instalação anterior e não importa o histórico da 0.0.1 nem da 369. Usa apenas dados de teste. Não incluas PINs, convites nem mensagens nos relatórios.

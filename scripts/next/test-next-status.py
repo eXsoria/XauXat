@@ -1,5 +1,7 @@
 """Offline release checks. No credentials or Apple traffic."""
 from pathlib import Path
+from contextlib import redirect_stdout
+from io import StringIO
 import os
 import plistlib
 import runpy
@@ -23,7 +25,7 @@ class Status(unittest.TestCase):
                        preflight=lambda api, n: dict(app_id="app", build_number=n, previous_build_number=n-1, unused=True),
                        wait_ready=lambda api, n: dict(id="beta", attributes=dict(version=str(n), usesNonExemptEncryption=self.encryption)),
                        publish_internal=lambda *args: dict(internal_build_state="IN_BETA_TESTING", internal_testers=1))
-        env = patch.dict(os.environ, RUNNER_TEMP=temp.name, NEXT_SHA="revision", XAUXAT_BUILD_NUMBER="369",
+        env = patch.dict(os.environ, RUNNER_TEMP=temp.name, NEXT_SHA="revision", XAUXAT_BUILD_NUMBER="373",
                          APPROVED_EXEMPTION="false")
         env.start()
         self.addCleanup(env.stop)
@@ -49,29 +51,75 @@ class Status(unittest.TestCase):
             self.invoke("publish")
         self.assertFalse(self.writes)
 
+    def inspect(self, uploads, builds):
+        requests = []
+
+        def get(path):
+            requests.append(path)
+            if path == "v1/apps/app/buildUploads?filter[cfBundleVersion]=373&filter[cfBundleShortVersionString]=2.0&filter[platform]=IOS":
+                if uploads is None:
+                    raise RuntimeError("App Store Connect HTTP 403")
+                return {"data": uploads}
+            if path == "v1/builds?filter[app]=app&filter[version]=373":
+                return {"data": builds}
+            if path == "v1/builds/beta/buildBetaDetail":
+                return {"data": {"attributes": {"internalBuildState": "IN_BETA_TESTING"}}}
+            return self.request(path)
+
+        self.tf["Apple"] = lambda: get
+        out = StringIO()
+        with redirect_stdout(out), self.assertRaises(SystemExit) as result:
+            self.invoke("inspect")
+        self.assertEqual(result.exception.code, 0)
+        self.assertFalse(self.writes)
+        self.assertGreaterEqual(len(requests), 2)
+        self.assertEqual(list(Path(os.environ["RUNNER_TEMP"]).iterdir()), [])
+        return out.getvalue()
+
+    def test_inspect_incomplete_or_unavailable_upload_never_publishes(self):
+        item = dict(attributes=dict(cfBundleVersion="373", cfBundleShortVersionString="2.0",
+                                    platform="IOS", state=dict(state="PROCESSING", errors=["private detail"])))
+        status = self.inspect([item], [])
+        self.assertIn("PROCESSING", status)
+        self.assertNotIn("private detail", status)
+        self.assertIn("Do not retry", status)
+        self.assertIn("Upload detail unavailable", self.inspect(None, []))
+        item["attributes"]["cfBundleVersion"] = "372"
+        with self.assertRaisesRegex(RuntimeError, "Unexpected upload status"):
+            self.inspect([item], [])
+
+    def test_inspect_existing_build_is_read_only(self):
+        build = dict(id="beta", attributes=dict(version="373", processingState="VALID"))
+        self.assertIn("Internal testing active True", self.inspect([], [build]))
+        with self.assertRaisesRegex(RuntimeError, "Ambiguous"):
+            self.inspect([], [build, build])
+        self.version = "0.0.1"
+        with self.assertRaisesRegex(RuntimeError, "another release"):
+            self.inspect([], [build])
+
     def test_declaration_scope(self):
         declare = run(str(script.with_name("next-package.py")))["beta_declaration"]
-        os.environ["NEXT_SHA"] = "9c383f94f70df913935ce50cde683107a5cce5a7"
+        os.environ["NEXT_SHA"] = "8c7b6db5de0f4d5f67e4e4cadc259d290917dcaa"
         app = Path(os.environ["RUNNER_TEMP"])
         path = app / "Info.plist"
-        payload = dict(CFBundleIdentifier="pt.exsoria.xauxat", CFBundleVersion="372",
+        payload = dict(CFBundleIdentifier="pt.exsoria.xauxat", CFBundleVersion="373",
                        CFBundleShortVersionString="2.0", existing=True)
         path.write_bytes(plistlib.dumps(payload))
-        declare(app, "372")
+        declare(app, "373")
         self.assertEqual(plistlib.loads(path.read_bytes()), payload)
         os.environ["APPROVED_EXEMPTION"] = "true"
-        for build in ("371", "373"):
+        for build in ("372", "374"):
             path.write_bytes(plistlib.dumps(dict(payload, CFBundleVersion=build)))
             with self.assertRaises(RuntimeError):
                 declare(app, build)
         path.write_bytes(plistlib.dumps(payload))
         with patch.dict(os.environ, NEXT_SHA="0" * 40), self.assertRaises(RuntimeError):
-            declare(app, "372")
+            declare(app, "373")
         self.assertEqual(plistlib.loads(path.read_bytes()), payload)
-        declare(app, "372")
+        declare(app, "373")
         self.assertEqual(plistlib.loads(path.read_bytes()), dict(payload, ITSAppUsesNonExemptEncryption=False))
         with self.assertRaises(RuntimeError):
-            declare(app, "372")
+            declare(app, "373")
 
     def test_no_proof_or_wrong_version(self):
         os.environ["APPROVED_EXEMPTION"] = "true"
