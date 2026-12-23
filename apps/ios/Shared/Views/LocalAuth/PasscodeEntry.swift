@@ -14,6 +14,24 @@ enum PasscodeEntryLayout {
     case landscape
 }
 
+struct XauXatPINKeypadSession {
+    static let shufflePreferenceKey = "xauxat.shufflePINKeypad"
+    static let standardOrder = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0]
+
+    private(set) var digits = Self.standardOrder
+    private var fixed = false
+
+    mutating func prepareShuffle() {
+        guard !fixed else { return }
+        repeat { digits.shuffle() } while digits == Self.standardOrder
+        fixed = true
+    }
+
+    mutating func beginTyping() {
+        fixed = true
+    }
+}
+
 struct PasscodeEntry: View {
     @Environment(\.colorScheme) private var colorScheme
     private var palette: XauXatPalette { XauXatPalette(colorScheme) }
@@ -25,6 +43,7 @@ struct PasscodeEntry: View {
     var showsIndicators = true
     var buttonsEnabled = true
     var cancel: (() -> Void)? = nil
+    var digitOrder = XauXatPINKeypadSession.standardOrder
 
     var body: some View {
         VStack(spacing: 22) {
@@ -45,12 +64,12 @@ struct PasscodeEntry: View {
     private var portraitKeypad: some View {
         let keySize = min((width - 72) / 3, 78)
         return VStack(spacing: 15) {
-            digitRow(keySize, 1, 2, 3)
-            digitRow(keySize, 4, 5, 6)
-            digitRow(keySize, 7, 8, 9)
+            digitRow(keySize, startingAt: 0)
+            digitRow(keySize, startingAt: 3)
+            digitRow(keySize, startingAt: 6)
             HStack(spacing: 24) {
                 cancelButton(keySize)
-                digitButton(keySize, 0)
+                digitButton(keySize, digitOrder[9])
                 deleteButton(keySize)
             }
         }
@@ -61,31 +80,31 @@ struct PasscodeEntry: View {
         let keySize = min((height - 24) / 3, (width - 72) / 4, 64)
         return VStack(spacing: 10) {
             HStack(spacing: 18) {
-                digitButton(keySize, 1)
-                digitButton(keySize, 2)
-                digitButton(keySize, 3)
+                digitButton(keySize, digitOrder[0])
+                digitButton(keySize, digitOrder[1])
+                digitButton(keySize, digitOrder[2])
                 clearButton(keySize)
             }
             HStack(spacing: 18) {
-                digitButton(keySize, 4)
-                digitButton(keySize, 5)
-                digitButton(keySize, 6)
-                digitButton(keySize, 0)
+                digitButton(keySize, digitOrder[3])
+                digitButton(keySize, digitOrder[4])
+                digitButton(keySize, digitOrder[5])
+                digitButton(keySize, digitOrder[9])
             }
             HStack(spacing: 18) {
-                digitButton(keySize, 7)
-                digitButton(keySize, 8)
-                digitButton(keySize, 9)
+                digitButton(keySize, digitOrder[6])
+                digitButton(keySize, digitOrder[7])
+                digitButton(keySize, digitOrder[8])
                 deleteButton(keySize)
             }
         }
     }
 
-    private func digitRow(_ size: CGFloat, _ first: Int, _ second: Int, _ third: Int) -> some View {
+    private func digitRow(_ size: CGFloat, startingAt index: Int) -> some View {
         HStack(spacing: 24) {
-            digitButton(size, first)
-            digitButton(size, second)
-            digitButton(size, third)
+            digitButton(size, digitOrder[index])
+            digitButton(size, digitOrder[index + 1])
+            digitButton(size, digitOrder[index + 2])
         }
     }
 

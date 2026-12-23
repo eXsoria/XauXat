@@ -160,6 +160,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - run: bash scripts/ios/test-nse-tor.sh
       - run: bash scripts/ios/test-opening-presentation.sh
+      - run: python3 scripts/ios/test-pin-keypad.py
       - run: bash scripts/ios/test-startup-readiness.sh
       - run: swiftc -swift-version 5 -typecheck scripts/ios/verify-onboarding-screenshot.swift
       - run: bash scripts/ios/test-onboarding-notifications.sh

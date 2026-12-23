@@ -21,12 +21,16 @@ public enum XauXatPlusConfiguration {
     // the product fetch, with the same grace-period handling as the paywall.
     public static func requiresFreeVaultLimit() async -> Bool {
         if includedInBuild { return false }
+        return await !hasVerifiedMembership()
+    }
+
+    public static func hasVerifiedMembership() async -> Bool {
         for await result in StoreKit.Transaction.currentEntitlements {
             if case let .verified(transaction) = result,
                transaction.productID == productID,
-               transaction.revocationDate == nil { return false }
+               transaction.revocationDate == nil { return true }
         }
-        return true
+        return false
     }
 
     public static var productID: String {
