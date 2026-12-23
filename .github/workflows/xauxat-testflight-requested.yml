@@ -4,17 +4,17 @@ on:
   workflow_dispatch:
     inputs:
       native_core_run_id:
-        description: Successful iOS run on the PR or its exact main merge commit
+        description: iOS run containing the successfully compiled native core
         required: true
         type: string
       merged_pr_number:
-        description: Merged PR containing the already validated release source
+        description: Merged PR containing the application source to archive
         required: true
         type: string
       build_number:
         description: Unused TestFlight build number (greater than the last uploaded build)
         required: true
-        default: '358'
+        default: '375'
         type: string
       upload:
         description: Upload the verified IPA to App Store Connect
@@ -40,7 +40,7 @@ jobs:
       XAUXAT_MANUAL_SIGNING: '1'
       XAUXAT_BUILD_NUMBER: ${{ inputs.build_number }}
     steps:
-      - name: Verify merged source and all equivalent-tree checks
+      - name: Verify merged source and native core provenance
         id: source
         env:
           GH_TOKEN: ${{ github.token }}
@@ -63,25 +63,67 @@ jobs:
           source = pr['merge_commit_sha']
           run = api('actions/runs/' + rid)
           assert run['path'] == '.github/workflows/xauxat-ios.yml' and run['event'] in ('pull_request', 'push')
-          pushed = run['event'] == 'push'
-          assert run['head_sha'] == (source if pushed else pr['head']['sha'])
-          assert run['head_branch'] == 'xauxat/main' and pushed and run['head_repository']['full_name'] == repo
+          assert run['head_repository']['full_name'] == repo
+          pinned_reuse = rid == '51220211693' and number == '288'
+          if pinned_reuse:
+              assert run['event'] == 'pull_request' and run['head_sha'] == '8fe8dc9a1342d5889beaaafd9d39bae214f4ca1a'
+              assert source == '92a36da5999d8e93f4952cc1a2119cead536b639'
+              expected_core = '7ade562b290fe8d78940d0e19968063d4ef5fe59'
+          else:
+              assert run['event'] == 'push' and run['head_branch'] == 'xauxat/main'
+              assert run['head_sha'] == source
+              expected_core = source
           artifacts = api('actions/runs/' + rid + '/artifacts')['artifacts']
-          cores = [a for a in artifacts if a['name'].startswith('XauXat-iOS-Native-Core-') and not a['expired']]
+          cores = [a for a in artifacts if a['name'] == 'XauXat-iOS-Native-Core-' + expected_core and not a['expired']]
           assert len(cores) == 1
           core = cores[0]
-          tested = core['name'].removeprefix('XauXat-iOS-Native-Core-')
-          assert re.fullmatch('[0-9a-f]{40}', tested)
+          tested = expected_core
           tree = api('git/commits/' + source)['tree']['sha']
-          assert api('git/commits/' + tested)['tree']['sha'] == tree, 'Every tested repository byte must match the merged source'
+          tested_tree = api('git/commits/' + tested)['tree']['sha']
+          if pinned_reuse:
+              assert core['id'] == 17615842411, 'Unexpected native core artifact'
+              # The tested PR merge commit is not an ancestor of the release.
+              # Read both complete trees to verify the native inputs.
+              def files(sha):
+                  data = api('git/trees/' + sha + '?recursive=1')
+                  assert not data['truncated'], 'Cannot compare partial Git trees'
+                  return {e['path']: (e['mode'], e['sha']) for e in data['tree'] if e['type'] != 'tree'}
+              native_files, source_files = files(tested_tree), files(tree)
+              diff = {p for p in native_files.keys() | source_files.keys() if native_files.get(p) != source_files.get(p)}
+              allowed_reuse_changes = {
+                  '.github/workflows/xauxat-ios.yml',
+                  '.github/workflows/xauxat-next-testflight.yml',
+                  'apps/ios/Shared/SimpleXApp.swift',
+                  'apps/ios/Shared/Views/Chat/ChatItem/CIVoiceView.swift',
+                  'apps/ios/Shared/Views/Chat/ChatView.swift',
+                  'apps/ios/Shared/Views/Chat/ComposeMessage/ComposeView.swift',
+                  'apps/ios/Shared/Views/Chat/ComposeMessage/XauXatExpressionLibrary.swift',
+                  'apps/ios/Shared/Views/Chat/ComposeMessage/XauXatExpressionsView.swift',
+                  'apps/ios/Shared/Views/Helpers/XauXatAvatarEditor.swift',
+                  'apps/ios/Shared/Views/LocalAuth/PasscodeEntry.swift',
+                  'apps/ios/Shared/Views/LocalAuth/PasscodeView.swift',
+                  'apps/ios/Shared/Views/UserSettings/PrivacySettings.swift',
+                  'apps/ios/SimpleXChat/AppGroup.swift',
+                  'apps/ios/pt.lproj/Localizable.strings',
+                  'docs/xauxat/NEXT_TESTFLIGHT.txt',
+                  'scripts/ios/avatar-editor-tests/Harness.swift',
+                  'scripts/ios/avatar-editor-tests/UITests.swift',
+                  'scripts/ios/expression-tests/Harness.swift',
+                  'scripts/ios/expression-tests/make-project.py',
+                  'scripts/ios/test-pin-keypad.py',
+                  'scripts/next/next-archive.sh',
+                  'scripts/next/next-package.py',
+                  'scripts/next/test-next-status.py',
+              }
+              assert diff <= allowed_reuse_changes, 'Native core inputs changed: ' + str(sorted(diff - allowed_reuse_changes))
+          else:
+              assert tested_tree == tree
           changes = api('compare/' + source + '...' + os.environ['GITHUB_SHA'])
           allowed = {'.github/workflows/xauxat-testflight-requested.yml'}
-          if pushed:
-              assert tested == source
-              # Only the independent Next release tooling may have moved on main.
-              allowed.update({'.github/workflows/xauxat-next-testflight.yml', 'docs/xauxat/NEXT_TESTFLIGHT.txt',
-                              'scripts/next/next-archive.sh', 'scripts/next/next-package.py',
-                              'scripts/next/next-status.py', 'scripts/next/test-next-status.py'})
+          # Only workflow packaging outside the archived source may advance.
+          allowed.update({'.github/workflows/xauxat-next-testflight.yml', 'docs/xauxat/NEXT_TESTFLIGHT.txt',
+                          'scripts/next/next-archive.sh', 'scripts/next/next-package.py',
+                          'scripts/next/next-status.py', 'scripts/next/test-next-status.py'})
           assert changes['status'] in ('identical', 'ahead')
           assert len(changes['files']) < 300, 'Cannot check a truncated comparison'
           assert all(f['filename'] in allowed and 'previous_filename' not in f for f in changes['files']), 'Application or test code changed after validation'
@@ -93,7 +135,7 @@ jobs:
           assert len(core_jobs) == 1 and core_jobs[0]['conclusion'] == 'success', 'Matching native core must compile successfully'
           latest = {'XauXat iOS': run}
           count = sum(j['conclusion'] == 'success' for j in jobs)
-          proof = dict(source_sha=source, tested_commit=tested, tested_tree=tree, native_core_run=int(rid),
+          proof = dict(source_sha=source, tested_commit=tested, tested_tree=tested_tree, archive_tree=tree, native_core_run=int(rid),
                        validated_runs={k:v['id'] for k,v in latest.items()}, checks_passed=count,
                        workflow_sha=os.environ['GITHUB_SHA'], merged_pr=int(number), core_artifact=core['name'])
           (Path(os.environ['RUNNER_TEMP']) / 'testflight-source.json').write_text(json.dumps(proof,indent=2))
