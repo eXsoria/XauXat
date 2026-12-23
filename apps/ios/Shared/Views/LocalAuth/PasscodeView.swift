@@ -8,9 +8,12 @@
 // Spec: spec/architecture.md
 
 import SwiftUI
+import XauXatCore
 
 struct PasscodeView: View {
     @Environment(\.colorScheme) private var colorScheme
+    @AppStorage(XauXatPINKeypadSession.shufflePreferenceKey) private var shufflePIN = false
+    @State private var keypadSession = XauXatPINKeypadSession()
     private var palette: XauXatPalette { XauXatPalette(colorScheme) }
     @Binding var passcode: String
     var title: LocalizedStringKey
@@ -34,6 +37,19 @@ struct PasscodeView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(palette.background.ignoresSafeArea())
+        .task {
+            guard shufflePIN, passcode.isEmpty,
+                  await XauXatPlusConfiguration.hasVerifiedMembership(),
+                  !Task.isCancelled, shufflePIN, passcode.isEmpty else { return }
+            keypadSession.prepareShuffle()
+        }
+    }
+
+    private var keypadPasscode: Binding<String> {
+        Binding(get: { passcode }, set: { next in
+            keypadSession.beginTyping()
+            passcode = next
+        })
     }
 
     private func portraitLayout(_ geometry: GeometryProxy) -> some View {
@@ -49,11 +65,12 @@ struct PasscodeView: View {
             PasscodeEntry(
                 width: min(geometry.size.width - 40, 390),
                 height: min(geometry.size.height * 0.52, 375),
-                password: $passcode,
+                password: keypadPasscode,
                 layout: .portrait,
                 showsIndicators: false,
                 buttonsEnabled: buttonsEnabled,
-                cancel: cancel
+                cancel: cancel,
+                digitOrder: keypadSession.digits
             )
 
             Spacer(minLength: 16)
@@ -78,11 +95,12 @@ struct PasscodeView: View {
             PasscodeEntry(
                 width: geometry.size.width * 0.58,
                 height: geometry.size.height - 28,
-                password: $passcode,
+                password: keypadPasscode,
                 layout: .landscape,
                 expectedPasscodeLength: nil,
                 showsIndicators: false,
-                buttonsEnabled: buttonsEnabled
+                buttonsEnabled: buttonsEnabled,
+                digitOrder: keypadSession.digits
             )
         }
         .padding(.horizontal, 28)

@@ -440,6 +440,7 @@ struct SimplexLockView: View {
     @AppStorage(DEFAULT_LA_NOTICE_SHOWN) private var prefLANoticeShown = false
     @State private var laMode: LAMode = privacyLocalAuthModeDefault.get()
     @AppStorage(DEFAULT_LA_LOCK_DELAY) private var laLockDelay = 0
+    @AppStorage(XauXatPINKeypadSession.shufflePreferenceKey) private var shufflePIN = false
     @State private var performLA: Bool = UserDefaults.standard.bool(forKey: DEFAULT_PERFORM_LA)
     @AppStorage(DEFAULT_LA_SELF_DESTRUCT) private var selfDestruct = false
     @State private var currentSelfDestruct: Bool = UserDefaults.standard.bool(forKey: DEFAULT_LA_SELF_DESTRUCT)
@@ -567,6 +568,16 @@ struct SimplexLockView: View {
                 }
                 if conversationNeedsAppPIN {
                     Text("Remove conversation locks that use the app PIN before changing the lock mode.")
+                }
+            }
+
+            if plusEntitlements.isAuthorized(for: .scrambledPIN) {
+                XauXatSettingsSection {
+                    Toggle("Shuffle PIN keypad", isOn: $shufflePIN)
+                        .xauXatSettingsField()
+                        .accessibilityIdentifier("xauxat.settings.shufflePIN")
+                } footer: {
+                    Text("Each PIN entry opens with the digits in a random order.")
                 }
             }
 

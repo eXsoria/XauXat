@@ -2917,3 +2917,6 @@
 "Photo send pending" = "Envio de foto pendente";
 "Group moderators, admins and owners will see your group profile, the selected message, the reason and your comment." = "Os moderadores, administradores e proprietários do grupo vão ver o teu perfil no grupo, a mensagem selecionada, o motivo e o teu comentário.";
 "The author may see reports sent to group moderators. You can contact XauXat support separately." = "Quem escreveu esta mensagem pode ver as denúncias enviadas à moderação do grupo. Podes contactar o apoio do XauXat em privado.";
+
+"Shuffle PIN keypad" = "Baralhar os números do PIN";
+"Each PIN entry opens with the digits in a random order." = "A ordem dos números é sorteada sempre que abres o ecrã para introduzir o PIN.";

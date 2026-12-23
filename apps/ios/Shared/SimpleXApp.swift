@@ -381,6 +381,7 @@ struct XauXatApp: App {
 enum XauXatPlusFeature: String, CaseIterable {
     case decoyPIN
     case duressPIN
+    case scrambledPIN
     case conversationLock
     case hiddenChats
     case protectedProfiles
@@ -444,7 +445,8 @@ final class XauXatPlusEntitlements: ObservableObject, XauXatPlusAuthorizing {
     }
 
     func isAuthorized(for feature: XauXatPlusFeature) -> Bool {
-        hasAccess
+        if feature == .scrambledPIN { return status.hasAccess }
+        return hasAccess
     }
 
     func start() {
