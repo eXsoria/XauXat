@@ -1,11 +1,11 @@
-XauXat 2.0 (373) · Teste interno
+XauXat 2.0 (374) · Teste interno
 
-Esta beta corrige a ligação a contactos da 0.0.1 com fotografia no perfil. Distingue o envio do pedido da espera pela confirmação e permite voltar a ligar quando a receção é interrompida.
+Esta versão corrige os convites que a 2.0 marcava como inválidos depois de a 0.0.1 ler o QR. Mostra também a fotografia do contacto em Conversas, Contactos, no topo da conversa, em Mais e na ficha.
 
-No iPhone com a 0.0.1, mantém a fotografia e gera um convite novo de utilização única, sem prazo, código ou restrições. Um pedido que tenha ficado preso na versão anterior pode já ter sido descartado. Usa um QR novo mesmo que o anterior ainda apareça na lista.
+Se já conseguem conversar, mantenham essa conversa. Podem cancelar o convite que ficou inválido. Esse código é de utilização única.
 
-Na 2.0, fecha o convite antigo pelo X, abre «Ler código QR» e lê o novo código. Confirma com a pessoa, por outro canal, que te enviou o convite antes de tocares em «Adicionar contacto». Mantém as duas apps abertas. Se a ligação se interromper depois do envio do pedido, toca em «Voltar a ligar» para voltar a procurar a resposta ao mesmo pedido.
+Para testar uma ligação nova, gera outro QR na 2.0 e lê-o na 0.0.1. Na 2.0, confirma o nome e toca em «Aceitar contacto». Envia uma mensagem em cada sentido, confirma os recibos e volta a abrir a conversa. Testa também o convite criado na 0.0.1.
 
-Quando a conversa abrir, enviem uma mensagem em cada sentido, com acentos e emoji. Voltem a abrir a conversa e confirmem que as mensagens aparecem uma só vez e que chegaram os recibos.
+Se já conversavam na 373, atualiza apenas o iPhone com a 2.0. A fotografia aparece quando a 0.0.1 voltar a enviar o perfil. Para a receber agora, na 0.0.1 toca no título da conversa e abre «Preferências de contacto». Em «Reações de mensagens», anota o valor de «Você permite». Se estiver permitido, escolhe «não» e toca em «Salvar e notificar contacto». Assim que a fotografia aparecer, repõe o valor anterior e volta a gravar. A alteração aplica-se só a esse contacto.
 
-A app usa Tor e admite até oito conversas ou convites por perfil. Ainda não há notificações em segundo plano. Esta beta substitui a instalação anterior e não importa o histórico da 0.0.1 nem da 369. Usa apenas dados de teste. Não incluas PINs, convites nem mensagens nos relatórios.
+Mantém as duas apps abertas durante o teste. A 2.0 usa Tor, recebe em primeiro plano e admite oito conversas ou convites por perfil. Esta beta substitui a instalação anterior e não importa o histórico da 0.0.1 nem da 369. Evita regressar à 373 depois de receber uma fotografia ou atualização do perfil. A 373 não lê o formato novo. Usa dados de teste e omite fotografias, convites, mensagens e PINs dos relatórios.

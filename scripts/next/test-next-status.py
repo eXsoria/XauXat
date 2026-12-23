@@ -25,7 +25,7 @@ class Status(unittest.TestCase):
                        preflight=lambda api, n: dict(app_id="app", build_number=n, previous_build_number=n-1, unused=True),
                        wait_ready=lambda api, n: dict(id="beta", attributes=dict(version=str(n), usesNonExemptEncryption=self.encryption)),
                        publish_internal=lambda *args: dict(internal_build_state="IN_BETA_TESTING", internal_testers=1))
-        env = patch.dict(os.environ, RUNNER_TEMP=temp.name, NEXT_SHA="revision", XAUXAT_BUILD_NUMBER="373",
+        env = patch.dict(os.environ, RUNNER_TEMP=temp.name, NEXT_SHA="revision", XAUXAT_BUILD_NUMBER="374",
                          APPROVED_EXEMPTION="false")
         env.start()
         self.addCleanup(env.stop)
@@ -56,11 +56,11 @@ class Status(unittest.TestCase):
 
         def get(path):
             requests.append(path)
-            if path == "v1/apps/app/buildUploads?filter[cfBundleVersion]=373&filter[cfBundleShortVersionString]=2.0&filter[platform]=IOS":
+            if path == "v1/apps/app/buildUploads?filter[cfBundleVersion]=374&filter[cfBundleShortVersionString]=2.0&filter[platform]=IOS":
                 if uploads is None:
                     raise RuntimeError("App Store Connect HTTP 403")
                 return {"data": uploads}
-            if path == "v1/builds?filter[app]=app&filter[version]=373":
+            if path == "v1/builds?filter[app]=app&filter[version]=374":
                 return {"data": builds}
             if path == "v1/builds/beta/buildBetaDetail":
                 return {"data": {"attributes": {"internalBuildState": "IN_BETA_TESTING"}}}
@@ -77,19 +77,19 @@ class Status(unittest.TestCase):
         return out.getvalue()
 
     def test_inspect_incomplete_or_unavailable_upload_never_publishes(self):
-        item = dict(attributes=dict(cfBundleVersion="373", cfBundleShortVersionString="2.0",
+        item = dict(attributes=dict(cfBundleVersion="374", cfBundleShortVersionString="2.0",
                                     platform="IOS", state=dict(state="PROCESSING", errors=["private detail"])))
         status = self.inspect([item], [])
         self.assertIn("PROCESSING", status)
         self.assertNotIn("private detail", status)
         self.assertIn("Do not retry", status)
         self.assertIn("Upload detail unavailable", self.inspect(None, []))
-        item["attributes"]["cfBundleVersion"] = "372"
+        item["attributes"]["cfBundleVersion"] = "373"
         with self.assertRaisesRegex(RuntimeError, "Unexpected upload status"):
             self.inspect([item], [])
 
     def test_inspect_existing_build_is_read_only(self):
-        build = dict(id="beta", attributes=dict(version="373", processingState="VALID"))
+        build = dict(id="beta", attributes=dict(version="374", processingState="VALID"))
         self.assertIn("Internal testing active True", self.inspect([], [build]))
         with self.assertRaisesRegex(RuntimeError, "Ambiguous"):
             self.inspect([], [build, build])
@@ -99,27 +99,27 @@ class Status(unittest.TestCase):
 
     def test_declaration_scope(self):
         declare = run(str(script.with_name("next-package.py")))["beta_declaration"]
-        os.environ["NEXT_SHA"] = "8c7b6db5de0f4d5f67e4e4cadc259d290917dcaa"
+        os.environ["NEXT_SHA"] = "79741cb66d32d9cc8fdfa3a4bd33dcaf1590a3c1"
         app = Path(os.environ["RUNNER_TEMP"])
         path = app / "Info.plist"
-        payload = dict(CFBundleIdentifier="pt.exsoria.xauxat", CFBundleVersion="373",
+        payload = dict(CFBundleIdentifier="pt.exsoria.xauxat", CFBundleVersion="374",
                        CFBundleShortVersionString="2.0", existing=True)
         path.write_bytes(plistlib.dumps(payload))
-        declare(app, "373")
+        declare(app, "374")
         self.assertEqual(plistlib.loads(path.read_bytes()), payload)
         os.environ["APPROVED_EXEMPTION"] = "true"
-        for build in ("372", "374"):
+        for build in ("373", "375"):
             path.write_bytes(plistlib.dumps(dict(payload, CFBundleVersion=build)))
             with self.assertRaises(RuntimeError):
                 declare(app, build)
         path.write_bytes(plistlib.dumps(payload))
         with patch.dict(os.environ, NEXT_SHA="0" * 40), self.assertRaises(RuntimeError):
-            declare(app, "373")
+            declare(app, "374")
         self.assertEqual(plistlib.loads(path.read_bytes()), payload)
-        declare(app, "373")
+        declare(app, "374")
         self.assertEqual(plistlib.loads(path.read_bytes()), dict(payload, ITSAppUsesNonExemptEncryption=False))
         with self.assertRaises(RuntimeError):
-            declare(app, "373")
+            declare(app, "374")
 
     def test_no_proof_or_wrong_version(self):
         os.environ["APPROVED_EXEMPTION"] = "true"
