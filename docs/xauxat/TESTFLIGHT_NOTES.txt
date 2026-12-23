@@ -1,4 +1,4 @@
-XauXat 0.0.1 (373)
+XauXat 0.0.1 (374)
 
 This build updates the original chat app. XauXat 2.0 shares the same TestFlight installation. Switching builds replaces the installed app. Use test data and keep the two test histories separate.
 
