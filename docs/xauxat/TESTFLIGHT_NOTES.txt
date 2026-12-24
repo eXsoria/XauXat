@@ -1,8 +1,10 @@
-XauXat 0.0.1 (374)
+XauXat 0.0.1 — PIN keypad update
 
 This build updates the original chat app. XauXat 2.0 shares the same TestFlight installation. Switching builds replaces the installed app. Use test data and keep the two test histories separate.
 
 What to test
+
+- Open the app lock settings and enable Shuffle PIN keypad. Plus is included in this beta; no subscription is required. Check the app, vault and protected conversation PIN prompts. Digits should be shuffled when a new prompt opens and remain stable during entry and rotation. Disable the option and check the standard keypad returns.
 
 - With an existing profile, turn on airplane mode and reopen XauXat. Unlock the app, read saved chats and open a private vault. Check that downloaded files open and protected vaults still ask for their PIN.
 - Write a draft offline. Reconnect and tap Send when the private connection is ready. Check that the other phone receives the message once.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise the production keypad state and the verified StoreKit gate."""
+"""Exercise the production keypad state and bundled/verified Plus access."""
 from pathlib import Path
 import subprocess
 import sys
@@ -16,9 +16,13 @@ keypad = entry[entry.index("struct XauXatPINKeypadSession"):entry.index("struct 
 plus = group[group.index("public enum XauXatPlusConfiguration"):group.index("public static var productID:")]
 assert view.count("digitOrder: keypadSession.digits") == 2
 assert "keypadSession.beginTyping()" in view
-assert "await XauXatPlusConfiguration.hasVerifiedMembership()" in view
+assert "await XauXatPlusConfiguration.hasPlusAccess()" in view
+assert "hasVerifiedMembership()" not in view
+assert "!Task.isCancelled, shufflePIN, passcode.isEmpty" in view
 assert "if plusEntitlements.isAuthorized(for: .scrambledPIN)" in settings
-assert "if feature == .scrambledPIN { return status.hasAccess }" in app
+assert "if feature == .scrambledPIN" not in app
+assert "XauXatPlusConfiguration.includedInBuild || status.hasAccess" in app
+assert "func isAuthorized(for feature: XauXatPlusFeature) -> Bool {\n        return hasAccess\n    }" in app
 
 swift = """
 import Foundation
@@ -72,19 +76,33 @@ struct Tests {
         let unrelated = StoreKit.Transaction(productID: "other", revocationDate: nil)
         StoreKit.Transaction.fixture = [.unverified(transaction), .verified(revoked), .verified(unrelated)]
         let noMembership = await XauXatPlusConfiguration.hasVerifiedMembership()
+        let accessWithoutMembership = await XauXatPlusConfiguration.hasPlusAccess()
+        precondition(accessWithoutMembership == XauXatPlusConfiguration.includedInBuild)
         let freeVaultLimit = await XauXatPlusConfiguration.requiresFreeVaultLimit()
         precondition(!noMembership && freeVaultLimit == !XauXatPlusConfiguration.includedInBuild)
         StoreKit.Transaction.fixture.append(.verified(transaction))
         let verifiedMembership = await XauXatPlusConfiguration.hasVerifiedMembership()
-        precondition(verifiedMembership)
-        print("PIN keypad order, stable entry and verified membership passed.")
+        let accessWithMembership = await XauXatPlusConfiguration.hasPlusAccess()
+        precondition(verifiedMembership && accessWithMembership)
+
+        StoreKit.Transaction.fixture = [.verified(revoked)]
+        let accessAfterRevocation = await XauXatPlusConfiguration.hasPlusAccess()
+        precondition(accessAfterRevocation == XauXatPlusConfiguration.includedInBuild)
+        print("PIN keypad order, stable entry and Plus gate passed; bundled = \\(XauXatPlusConfiguration.includedInBuild)")
     }
 }
 """
 
+# Exercise both build policies with the same production functions. Only the
+# compile-time flag in the isolated fixture is changed, never in the app.
+import re
+assert len(re.findall(r"public static let includedInBuild = (?:true|false)", swift)) == 1
 with tempfile.TemporaryDirectory() as directory:
-    path = Path(directory) / "PIN.swift"
-    path.write_text(swift, encoding="utf-8")
-    executable = path.with_suffix(".exe" if sys.platform == "win32" else "")
-    subprocess.run(["swiftc", "-swift-version", "5", "-parse-as-library", str(path), "-o", str(executable)], check=True)
-    subprocess.run([str(executable)], check=True)
+    for included in ("true", "false"):
+        path = Path(directory) / f"PIN-{included}.swift"
+        fixture = re.sub(r"public static let includedInBuild = (?:true|false)",
+                         f"public static let includedInBuild = {included}", swift)
+        path.write_text(fixture, encoding="utf-8")
+        executable = path.with_suffix(".exe" if sys.platform == "win32" else "")
+        subprocess.run(["swiftc", "-swift-version", "5", "-parse-as-library", str(path), "-o", str(executable)], check=True)
+        subprocess.run([str(executable)], check=True)
