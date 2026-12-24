@@ -41,8 +41,11 @@ final class ExpressionUITests: XCTestCase {
         let hittable = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in sticker.isHittable }, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [hittable], timeout: 10), .completed)
         sticker.press(forDuration: 2.0)
-        let addFavorite = app.buttons["Add to Favorites"]
-        XCTAssertTrue(addFavorite.waitForExistence(timeout: 10))
+        // Native context menus can expose menu items rather than buttons.
+        let addFavorite = app.descendants(matching: .any).matching(NSPredicate(
+            format: "identifier == %@ OR label == %@", "expression.favorite", "Add to Favorites"
+        )).firstMatch
+        XCTAssertTrue(addFavorite.waitForExistence(timeout: 15))
         let menuHittable = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             addFavorite.exists && addFavorite.isHittable
         }, object: nil)

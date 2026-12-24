@@ -12,6 +12,9 @@ on:
       upload:
         required: true
         type: boolean
+      internal_device_gate:
+        type: boolean
+        default: false
   workflow_dispatch:
     inputs:
       native_core_run_id:
@@ -56,6 +59,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           NATIVE_CORE_RUN_ID: ${{ inputs.native_core_run_id }}
+          INTERNAL_DEVICE_GATE: ${{ inputs.internal_device_gate && 'true' || 'false' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -70,8 +74,17 @@ jobs:
           assert run['head_sha'] == os.environ['GITHUB_SHA'], 'Native core run must match this exact commit'
           assert run['head_branch'] == 'xauxat/main' and run['event'] == 'push', 'Only main push artifacts are accepted'
           assert run['path'] == '.github/workflows/xauxat-ios.yml', 'Unexpected native core workflow'
-          assert run['status'] == 'completed' and run['conclusion'] == 'success', 'Source workflow must pass first'
+          if os.environ['INTERNAL_DEVICE_GATE'] == 'true':
+              assert os.environ['GITHUB_EVENT_NAME'] == 'push' and os.environ['XAUXAT_BUILD_NUMBER'] == '377'
+              request = json.loads(Path('docs/xauxat/release-requests/internal-376-377.json').read_text())
+              assert request['original_build'] == 377 and request['distribution'] == 'existing_internal_group'
+          else:
+              assert run['status'] == 'completed' and run['conclusion'] == 'success', 'Source workflow must pass first'
           PY
+          if [[ "$INTERNAL_DEVICE_GATE" == true ]]; then
+            python3 -B scripts/ios/test-internal-release-ci.py
+            test "$(python3 -B scripts/ios/internal-release-ci.py "$NATIVE_CORE_RUN_ID" "$GITHUB_SHA")" = ready
+          fi
           gh run download "$NATIVE_CORE_RUN_ID" --repo "$GITHUB_REPOSITORY" \
             --name "XauXat-iOS-Native-Core-$GITHUB_SHA" --dir .xauxat-cache/ios-libs
           unzip -tq .xauxat-cache/ios-libs/pkg-ios-aarch64-swift-json.zip

@@ -33,7 +33,7 @@ concurrency:
   group: ${{ inputs.operation == 'inspect' && 'xauxat-next-inspect' || github.event_name != 'pull_request' && 'xauxat-testflight' || github.ref }}
   cancel-in-progress: false
 env:
-  NEXT_SHA: 4144248d3b35a63e50cd89f6f113b257378a5291
+  NEXT_SHA: 8192259449ec6c992b32ec52d52aeccc31774dde
   XAUXAT_BUILD_NUMBER: ${{ inputs.build_number }}
 jobs:
   checks:
