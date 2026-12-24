@@ -10,7 +10,7 @@ import runpy
 import sys
 import urllib.request
 
-SOURCE = "4144248d3b35a63e50cd89f6f113b257378a5291"
+SOURCE = "8192259449ec6c992b32ec52d52aeccc31774dde"
 DIRECTORY = "0cf84a405856c2dd57e4d8ac38b2d4d14c033dfa42cc6739c926e639f7a65345"
 UPSTREAM = ("https://raw.githubusercontent.com/simplex-chat/simplex-chat/"
             "3d1abbbb916dc742f3fec82fe2901d813be73a40/src/Simplex/Chat/Operators/Presets.hs")

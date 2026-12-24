@@ -226,6 +226,7 @@ struct XauXatExpressionsView: View {
                 Button {
                     do { try library.toggleFavorite(item) } catch { self.error = XauXatExpressionError.unavailable.localizedDescription }
                 } label: { Label(item.favorite ? "Remove from Favorites" : "Add to Favorites", systemImage: "star") }
+                .accessibilityIdentifier("expression.favorite")
                 Button(role: .destructive) {
                     do {
                         if playing == item.id { stop() }
