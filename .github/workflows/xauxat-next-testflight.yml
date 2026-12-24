@@ -40,6 +40,7 @@ jobs:
           python3 -B scripts/ios/test-testflight-status.py
           python3 -B scripts/next/test-next-status.py
           python3 -B scripts/next/test-next-package.py
+          python3 -B scripts/next/test-next-spm.py
           python3 -m compileall -q scripts/next
   inspect:
     needs: checks

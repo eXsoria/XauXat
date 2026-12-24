@@ -6,15 +6,23 @@ root="$PWD"
 cd next-source
 test "$(git rev-parse HEAD)" = "$NEXT_SHA"
 test "$(git rev-parse HEAD^{tree})" = f41fa8c50125ec02ec51fb08f35f9fad10051974
+# Print only repository status on error, not network inputs or build secrets.
+trap 'git status --short --untracked-files=all >&2 || true' EXIT
+# Xcode creates project-local SwiftPM metadata even for showBuildSettings.
+# Resolve and validate it before the source preparation's clean-tree guard.
+python3 -B "$root/scripts/next/next-spm.py" prepare "$PWD"
+
 rustup toolchain install 1.100.1 --profile minimal --target aarch64-apple-ios
 cargo +1.100.1 fetch --locked
 python3 -B "$root/scripts/next/next-package.py" prepare "$RUNNER_TEMP/operators.json"
 python3 -B ci/prepare_ios_access.py --commit "$NEXT_SHA" --operators "$RUNNER_TEMP/operators.json" \
     --confirm-reviewed --build "$XAUXAT_BUILD_NUMBER"
+python3 -B "$root/scripts/next/next-spm.py" verify "$PWD"
 cd ios
 archive="$RUNNER_TEMP/Next.xcarchive"
 xcodebuild -quiet -project XauXatNext.xcodeproj -scheme XauXatNext -configuration Release \
     -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+    -disableAutomaticPackageResolution -onlyUsePackageVersionsFromResolvedFile \
     -archivePath "$archive" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
     XAU_APP_ID=pt.exsoria.xauxat XAU_SHARE_ID=pt.exsoria.xauxat.share \
     INFOPLIST_KEY_CFBundleDisplayName=XauXat CURRENT_PROJECT_VERSION="$XAUXAT_BUILD_NUMBER" archive
@@ -23,7 +31,7 @@ python3 -B ../ci/check_ios_access.py "$app" --commit "$NEXT_SHA"
 for file in XauOperators.json XauAccess.json; do
     cmp -s "XauXatNext/$file" "$app/$file"
 done
-test -z "$(git status --porcelain --untracked-files=all)"
+python3 -B "$root/scripts/next/next-spm.py" verify "$(cd .. && pwd -P)"
 for file in PrivacyInfo.xcprivacy TorNotices.txt RustNotices.txt RustLibraryNotices.html Assets.car; do
     test -s "$app/$file"
 done
@@ -49,8 +57,9 @@ if xcrun otool -L "$app/XauXatNext" | grep -F 'WebRTC.framework/WebRTC'; then
     test -f "$app/Frameworks/WebRTC.framework/WebRTC"
     xcrun lipo "$app/Frameworks/WebRTC.framework/WebRTC" -verify_arch arm64
 fi
-test -z "$(git status --porcelain --untracked-files=all)"
+python3 -B "$root/scripts/next/next-spm.py" verify "$(cd .. && pwd -P)"
 python3 -B "$root/scripts/next/next-package.py" strip "$app"
 # Transfer only the unsigned app without access inputs or provisioning material.
 COPYFILE_DISABLE=1 tar -cf "$RUNNER_TEMP/unsigned.tar" -C "$archive/Products/Applications" XauXatNext.app
 echo "digest=$(shasum -a 256 "$RUNNER_TEMP/unsigned.tar" | cut -d ' ' -f1)" >> "$GITHUB_OUTPUT"
+trap - EXIT
