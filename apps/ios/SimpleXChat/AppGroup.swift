@@ -24,6 +24,14 @@ public enum XauXatPlusConfiguration {
         return await !hasVerifiedMembership()
     }
 
+    // The PIN prompt must not depend on a loaded paywall or on a purchase
+    // when the beta already includes Plus. Once bundled access is disabled,
+    // a verified, non-revoked StoreKit entitlement is still required.
+    public static func hasPlusAccess() async -> Bool {
+        if includedInBuild { return true }
+        return await hasVerifiedMembership()
+    }
+
     public static func hasVerifiedMembership() async -> Bool {
         for await result in StoreKit.Transaction.currentEntitlements {
             if case let .verified(transaction) = result,

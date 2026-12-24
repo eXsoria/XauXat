@@ -39,7 +39,7 @@ struct PasscodeView: View {
         .background(palette.background.ignoresSafeArea())
         .task {
             guard shufflePIN, passcode.isEmpty,
-                  await XauXatPlusConfiguration.hasVerifiedMembership(),
+                  await XauXatPlusConfiguration.hasPlusAccess(),
                   !Task.isCancelled, shufflePIN, passcode.isEmpty else { return }
             keypadSession.prepareShuffle()
         }

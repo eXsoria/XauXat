@@ -553,7 +553,6 @@ final class XauXatPlusEntitlements: ObservableObject, XauXatPlusAuthorizing {
     }
 
     func isAuthorized(for feature: XauXatPlusFeature) -> Bool {
-        if feature == .scrambledPIN { return status.hasAccess }
         return hasAccess
     }
 
