@@ -11,6 +11,7 @@ for name, filename in [
     ('IOS_DISTRIBUTION_P12_BASE64', 'xauxat-distribution.p12'),
     ('IOS_APPSTORE_PROFILE_BASE64', 'XAUXAT_MAIN_PROFILE.mobileprovision'),
     ('IOS_SHARE_APPSTORE_PROFILE_BASE64', 'XAUXAT_SHARE_PROFILE.mobileprovision'),
+    ('IOS_NSE_APPSTORE_PROFILE_BASE64', 'XAUXAT_NSE_PROFILE.mobileprovision'),
 ]:
     with Path(os.environ["RUNNER_TEMP"], filename).open("xb") as f:
         f.write(base64.b64decode(os.environ[name], validate=True))

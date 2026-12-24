@@ -1,11 +1,5 @@
-XauXat 2.0 (374) · Teste interno
+XauXat 2.0 · Teste interno (Next)
 
-Esta versão corrige os convites que a 2.0 marcava como inválidos depois de a 0.0.1 ler o QR. Mostra também a fotografia do contacto em Conversas, Contactos, no topo da conversa, em Mais e na ficha.
+Nova versão experimental do motor Rust e da interface nativa Swift, com transporte Tor e servidores SMP/XFTP, chamadas de áudio WebRTC, partilha de outras aplicações e suporte a notificações APNs com prévias genéricas protegidas.
 
-Se já conseguem conversar, mantenham essa conversa. Podem cancelar o convite que ficou inválido. Esse código é de utilização única.
-
-Para testar uma ligação nova, gera outro QR na 2.0 e lê-o na 0.0.1. Na 2.0, confirma o nome e toca em «Aceitar contacto». Envia uma mensagem em cada sentido, confirma os recibos e volta a abrir a conversa. Testa também o convite criado na 0.0.1.
-
-Se já conversavam na 373, atualiza apenas o iPhone com a 2.0. A fotografia aparece quando a 0.0.1 voltar a enviar o perfil. Para a receber agora, na 0.0.1 toca no título da conversa e abre «Preferências de contacto». Em «Reações de mensagens», anota o valor de «Você permite». Se estiver permitido, escolhe «não» e toca em «Salvar e notificar contacto». Assim que a fotografia aparecer, repõe o valor anterior e volta a gravar. A alteração aplica-se só a esse contacto.
-
-Mantém as duas apps abertas durante o teste. A 2.0 usa Tor, recebe em primeiro plano e admite oito conversas ou convites por perfil. Esta beta substitui a instalação anterior e não importa o histórico da 0.0.1 nem da 369. Evita regressar à 373 depois de receber uma fotografia ou atualização do perfil. A 373 não lê o formato novo. Usa dados de teste e omite fotografias, convites, mensagens e PINs dos relatórios.
+Usar dados de teste. A beta usa o identificador existente, substitui a instalação anterior e não migra o histórico do cliente 0.0.1. Não instalar sobre uma conta com dados importantes sem preparar recuperação. Confirmar convites nos dois sentidos, mensagens e recibos, anexos, reconexão, notificações após bloqueio, partilha e chamadas com servidores TURN configurados no perfil. Não incluir convites, mensagens, PINs ou identificadores privados nos relatórios.
