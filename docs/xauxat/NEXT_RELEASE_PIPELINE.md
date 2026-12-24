@@ -1,7 +1,7 @@
 # Next internal TestFlight release
 
-Candidate source: f1cf1985388bcd01fafc52bed08e0061840f6eda (tree f41fa8c50125ec02ec51fb08f35f9fad10051974).
-The source remains pinned in the workflow and package builder. Change both and the tree guard only after reviewing a new revision. Validate before upload. This is the existing XauXat app, not a separate installation.
+Candidate source: ad46afce69eed8a127309a8443b8f00bf9b2945f (tree 8ebc99bd77210848fde72755141ddd6fb54e58be).
+The source remains pinned in the workflow and package builder. Change both and the tree guard only after reviewing a new revision. The pinned source is the merged public main revision from Next PR #416, including the deletion label and group integration fixture corrections. The archive verifies it is an ancestor of public main. Validate before upload. This is the existing XauXat app, not a separate installation.
 
 The unsigned macOS archive includes Rust, Swift, TorRuntime, the pinned WebRTC and LZString packages, Share and the independently built NotificationService. The original repository reconstructs the reviewed SMP/XFTP resources and configures the public NTF endpoint from Release.xcconfig before signing. No Next scripts run on the signing runner. No account keys, push credentials, TURN credentials or shared container rights are added to the notification extension. No default TURN credentials are bundled; testers configure their own authorized TURN servers in Settings.
 

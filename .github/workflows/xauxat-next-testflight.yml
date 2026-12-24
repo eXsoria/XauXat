@@ -25,7 +25,7 @@ concurrency:
   group: ${{ inputs.operation == 'inspect' && 'xauxat-next-inspect' || github.event_name == 'workflow_dispatch' && 'xauxat-testflight' || github.ref }}
   cancel-in-progress: false
 env:
-  NEXT_SHA: f1cf1985388bcd01fafc52bed08e0061840f6eda
+  NEXT_SHA: ad46afce69eed8a127309a8443b8f00bf9b2945f
   XAUXAT_BUILD_NUMBER: ${{ inputs.build_number }}
 jobs:
   checks:
@@ -77,6 +77,7 @@ jobs:
         with:
           repository: eXsoria/XauXat-Next
           ref: ${{ env.NEXT_SHA }}
+          fetch-depth: 0
           path: next-source
           persist-credentials: false
       - name: Archive pinned Next tree and check Tor, sources and operator inputs
