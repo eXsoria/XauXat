@@ -5,7 +5,7 @@ set -euo pipefail
 root="$PWD"
 cd next-source
 test "$(git rev-parse HEAD)" = "$NEXT_SHA"
-test "$(git rev-parse HEAD^{tree})" = 9b263d45f9503361e5e12bf4c65b4f43c5a3e79f
+test "$(git rev-parse HEAD^{tree})" = f41fa8c50125ec02ec51fb08f35f9fad10051974
 rustup toolchain install 1.100.1 --profile minimal --target aarch64-apple-ios
 cargo +1.100.1 fetch --locked
 python3 -B "$root/scripts/next/next-package.py" prepare "$RUNNER_TEMP/operators.json"
@@ -31,6 +31,25 @@ cmp -s "$app/XauXatLicense.txt" ../LICENSE
 plutil -lint "$app/PrivacyInfo.xcprivacy" "$app/Frameworks/TorRuntime.framework/Info.plist"
 xcrun lipo "$app/Frameworks/TorRuntime.framework/TorRuntime" -verify_arch arm64
 xcrun otool -L "$app/XauXatNext" | grep -F 'TorRuntime.framework/TorRuntime'
+# Compile the isolated notification service without distribution credentials.
+# The signed-only local embed phase is intentionally not invoked.
+xcodebuild -quiet -project XauXatNext.xcodeproj -target NotificationService \
+    -configuration Release -sdk iphoneos ARCHS=arm64 \
+    CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+    XAU_NSE_ID=pt.exsoria.xauxat.notification-service \
+    CURRENT_PROJECT_VERSION="$XAUXAT_BUILD_NUMBER" \
+    CONFIGURATION_BUILD_DIR="$RUNNER_TEMP/NotificationProducts" \
+    OBJROOT="$RUNNER_TEMP/NotificationIntermediates" SYMROOT="$RUNNER_TEMP/NotificationBuild" build
+service="$RUNNER_TEMP/NotificationProducts/NotificationService.appex"
+test -x "$service/NotificationService"
+test ! -e "$app/PlugIns/NotificationService.appex"
+/usr/bin/ditto "$service" "$app/PlugIns/NotificationService.appex"
+xcrun lipo "$app/PlugIns/NotificationService.appex/NotificationService" -verify_arch arm64
+if xcrun otool -L "$app/XauXatNext" | grep -F 'WebRTC.framework/WebRTC'; then
+    test -f "$app/Frameworks/WebRTC.framework/WebRTC"
+    xcrun lipo "$app/Frameworks/WebRTC.framework/WebRTC" -verify_arch arm64
+fi
+test -z "$(git status --porcelain --untracked-files=all)"
 python3 -B "$root/scripts/next/next-package.py" strip "$app"
 # Transfer only the unsigned app without access inputs or provisioning material.
 COPYFILE_DISABLE=1 tar -cf "$RUNNER_TEMP/unsigned.tar" -C "$archive/Products/Applications" XauXatNext.app

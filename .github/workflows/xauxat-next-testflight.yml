@@ -18,10 +18,6 @@ on:
         options: [validate, upload, inspect]
         default: validate
         description: Validate, upload once or inspect Apple status without modifying it
-      approved_exemption:
-        type: boolean
-        default: false
-        description: Include the approved exemption for internal 2.0 builds under unchanged distribution and encryption conditions
 permissions:
   contents: read
   actions: read
@@ -29,7 +25,7 @@ concurrency:
   group: ${{ inputs.operation == 'inspect' && 'xauxat-next-inspect' || github.event_name == 'workflow_dispatch' && 'xauxat-testflight' || github.ref }}
   cancel-in-progress: false
 env:
-  NEXT_SHA: 79741cb66d32d9cc8fdfa3a4bd33dcaf1590a3c1
+  NEXT_SHA: f1cf1985388bcd01fafc52bed08e0061840f6eda
   XAUXAT_BUILD_NUMBER: ${{ inputs.build_number }}
 jobs:
   checks:
@@ -43,6 +39,7 @@ jobs:
           for f in scripts/next/*.sh; do bash -n "$f"; done
           python3 -B scripts/ios/test-testflight-status.py
           python3 -B scripts/next/test-next-status.py
+          python3 -B scripts/next/test-next-package.py
           python3 -m compileall -q scripts/next
   inspect:
     needs: checks
@@ -109,7 +106,6 @@ jobs:
           path: ${{ runner.temp }}/bundle
       - name: Verify the transfer and reconstruct reviewed public resources
         env:
-          APPROVED_EXEMPTION: ${{ inputs.operation == 'upload' && inputs.approved_exemption }}
           EXPECTED: ${{ needs.archive.outputs.digest }}
         run: |
           set -euo pipefail
@@ -126,12 +122,13 @@ jobs:
               archive.extractall(sys.argv[2], filter='data')
           PY
           python3 -B scripts/next/next-package.py restore "$RUNNER_TEMP/next/Payload/XauXatNext.app"
-      - name: Load only app and Share distribution credentials
+      - name: Load app, Share and notification service distribution credentials
         env:
           IOS_DISTRIBUTION_P12_BASE64: ${{ secrets.IOS_DISTRIBUTION_P12_BASE64 }}
           IOS_DISTRIBUTION_P12_PASSWORD: ${{ secrets.IOS_DISTRIBUTION_P12_PASSWORD }}
           IOS_APPSTORE_PROFILE_BASE64: ${{ secrets.IOS_APPSTORE_PROFILE_BASE64 }}
           IOS_SHARE_APPSTORE_PROFILE_BASE64: ${{ secrets.IOS_SHARE_APPSTORE_PROFILE_BASE64 }}
+          IOS_NSE_APPSTORE_PROFILE_BASE64: ${{ secrets.IOS_NSE_APPSTORE_PROFILE_BASE64 }}
         run: bash scripts/next/next-import.sh
       - name: Sign and verify IPA
         env:

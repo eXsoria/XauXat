@@ -1,17 +1,26 @@
 """Pin public inputs and separate the unsigned build from the signing machine."""
+import base64
 import hashlib
 import json
 import os
 from pathlib import Path
 import plistlib
 import re
+import runpy
 import sys
 import urllib.request
 
-SOURCE = "79741cb66d32d9cc8fdfa3a4bd33dcaf1590a3c1"
-DIRECTORY = "dfa43d9f8819d15d14bba8d1dc1210fa8eb272349ac1cb9b2ec8a9e1ec0a5e8b"
+SOURCE = "f1cf1985388bcd01fafc52bed08e0061840f6eda"
+DIRECTORY = "0cf84a405856c2dd57e4d8ac38b2d14c033dfa42cc6739c926e639f7a65345"
 UPSTREAM = ("https://raw.githubusercontent.com/simplex-chat/simplex-chat/"
             "3d1abbbb916dc742f3fec82fe2901d813be73a40/src/Simplex/Chat/Operators/Presets.hs")
+
+XFTP_UPSTREAM = ("https://raw.githubusercontent.com/simplex-chat/simplexmq/"
+                 "efaad8e73436d60f5052f07dda6b71151ad5039b/src/Simplex/FileTransfer/Client/Presets.hs")
+GROUP = "group.pt.exsoria.xauxat"
+PUSH = "XauXatNotificationServerBase64"
+PROVIDER = "XauPushEnvironment"
+GROUP_KEY = "XauShareAppGroup"
 
 
 def require(ok):
@@ -31,22 +40,45 @@ def directory():
     section = source.decode().split("enabledSimplexChatSMPServers =\n", 1)[1].split("]", 1)[0]
     entries = re.findall(r'"smp://([\w-]{43}=)@smp\d+\.simplex\.im,([a-z2-7]{56}\.onion)"', section)
     entries[1], entries[2] = entries[2], entries[1]
-    content = encode(dict(enabled=True, routers=[dict(pin=p, onion=o, port=5223) for p, o in entries]))
-    require(len(entries) == 11 and hashlib.sha256(content).hexdigest() == DIRECTORY)
+    with urllib.request.urlopen(XFTP_UPSTREAM, timeout=30) as response:
+        files = response.read(65537)
+    require(hashlib.sha256(files).hexdigest() == "c9a6c33a044815697b1ffa2a9e6281afdf1b1b43b6546c57e3ed509ffeea7f23")
+    transfers = re.findall(r'"xftp://([\w-]{43}=)@(xftp\d+\.simplex\.im),([a-z2-7]{56}\.onion)"', files.decode())
+    content = encode(dict(enabled=True, routers=[dict(pin=p, onion=o, port=5223) for p, o in entries],
+                          xftp=[dict(pin=p, host=h, onion=o, port=443) for p, h, o in transfers]))
+    require(len(entries) == 11 and len(transfers) == 6 and hashlib.sha256(content).hexdigest() == DIRECTORY)
     return content
 
 
-def beta_declaration(app, build):
-    if os.environ.get("APPROVED_EXEMPTION") != "true":
-        return
-    require(build == "374" and os.environ["NEXT_SHA"] == "79741cb66d32d9cc8fdfa3a4bd33dcaf1590a3c1")
-    path = app / "Info.plist"
-    info = plistlib.loads(path.read_bytes())
-    require(info["CFBundleIdentifier"] == "pt.exsoria.xauxat" and info["CFBundleVersion"] == build
-            and info["CFBundleShortVersionString"] == "2.0" and "ITSAppUsesNonExemptEncryption" not in info)
-    info["ITSAppUsesNonExemptEncryption"] = False
-    path.write_bytes(plistlib.dumps(info, fmt=plistlib.FMT_BINARY))
-    require(plistlib.loads(path.read_bytes()) == info)
+def notification_address():
+    # The original release endpoint is public and validated in this checkout.
+    verifier = runpy.run_path(str(Path(__file__).resolve().parents[1] / "ios/verify-notification-configuration.py"))
+    address = verifier["release_server"]()
+    pin = base64.urlsafe_b64decode(address.split("://", 1)[1].split("@", 1)[0])
+    require(len(pin) == 32 and any(pin))
+    return base64.b64encode(address.encode("ascii")).decode("ascii")
+
+
+def configure(app, restore):
+    targets = (
+        (app, {PUSH: notification_address() if restore else None, PROVIDER: "production",
+               GROUP_KEY: GROUP}),
+        (app / "PlugIns/Share.appex", {GROUP_KEY: GROUP}),
+        (app / "PlugIns/NotificationService.appex", {}),
+    )
+    for bundle, values in targets:
+        path = bundle / "Info.plist"
+        info = plistlib.loads(path.read_bytes())
+        require(not set(info).intersection({PUSH, PROVIDER, GROUP_KEY,
+                                           "XauXatCallRelaysBase64", "ITSAppUsesNonExemptEncryption"}))
+        modes = info.get("UIBackgroundModes", [])
+        require(isinstance(modes, list) and "remote-notification" not in modes)
+        if restore:
+            info.update(values)
+            if bundle == app:
+                info["UIBackgroundModes"] = [*modes, "remote-notification"]
+            path.write_bytes(plistlib.dumps(info, fmt=plistlib.FMT_BINARY))
+
 
 
 def main():
@@ -76,8 +108,7 @@ def main():
             require(not list(path.rglob(name)))
             with dest.open("xb") as f:
                 f.write(content)
-    if mode == "restore":
-        beta_declaration(path, build)
+    configure(path, mode == "restore")
 
 
 if __name__ == "__main__":
