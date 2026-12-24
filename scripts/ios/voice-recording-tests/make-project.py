@@ -26,6 +26,10 @@ sources = [(compose / name).read_text(encoding="utf-8").replace("import XauXatCo
 chat_types = (root / "apps/ios/SimpleXChat/ChatTypes.swift").read_text(encoding="utf-8")
 sources += [declaration(chat_types, "public func durationText(")]
 sources += [(compose / name).read_text(encoding="utf-8") for name in ("XauXatExpressionLibrary.swift", "XauXatExpressionsView.swift")]
+# The production expression tray presents the live square crop editor.
+# Include the editor, not the unrelated camera/library picker adapter.
+editor = (compose.parent.parent / "Helpers/XauXatAvatarEditor.swift").read_text(encoding="utf-8")
+sources += ["import SwiftUI\nimport UIKit\n" + editor[editor.index("struct XauXatAvatarEditor: View"):]]
 audio = (root / "apps/ios/Shared/Model/AudioRecPlay.swift").read_text(encoding="utf-8")
 sources += ["import AVFoundation\nimport OSLog\n", declaration(audio, "@MainActor\nclass AudioRecorder:"), declaration(audio, "class AudioPlayer:")]
 preview = (compose / "ComposeVoiceView.swift").read_text(encoding="utf-8")
