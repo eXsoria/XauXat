@@ -1,6 +1,7 @@
 """Offline tests for release configuration and least-privilege signing."""
 import datetime
 import hashlib
+import json
 from pathlib import Path
 import plistlib
 import runpy
@@ -15,6 +16,21 @@ GROUP = "group.pt.exsoria.xauxat"
 
 
 class Configuration(unittest.TestCase):
+    def test_pinned_directory(self):
+        # Public server strings extracted from the two pinned upstream revisions.
+        fixture = json.loads((ROOT / "fixtures/next-presets.json").read_text())
+        smp = ("enabledSimplexChatSMPServers =\n" + json.dumps(fixture["smp"])).encode()
+        files = json.dumps(fixture["xftp"]).encode()
+        self.assertRegex(package["DIRECTORY"], r"^[0-9a-f]{64}$")
+        encoded = package["encode_directory"](smp, files)
+        self.assertEqual(hashlib.sha256(encoded).hexdigest(), package["DIRECTORY"])
+        directory = json.loads(encoded)
+        self.assertEqual(len(directory["routers"]), 11)
+        self.assertEqual(len(directory["xftp"]), 6)
+        self.assertEqual(directory["routers"][1]["pin"], fixture["smp"][2].split("://")[1].split("@")[0])
+        with self.assertRaises(RuntimeError):
+            package["encode_directory"](smp, files.replace(b"xftp6.simplex.im", b"xftp7.simplex.im"))
+
     def test_configuration_scope(self):
         with tempfile.TemporaryDirectory() as tmp:
             app = Path(tmp)

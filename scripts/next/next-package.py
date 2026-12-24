@@ -11,7 +11,7 @@ import sys
 import urllib.request
 
 SOURCE = "f1cf1985388bcd01fafc52bed08e0061840f6eda"
-DIRECTORY = "0cf84a405856c2dd57e4d8ac38b2d14c033dfa42cc6739c926e639f7a65345"
+DIRECTORY = "0cf84a405856c2dd57e4d8ac38b2d4d14c033dfa42cc6739c926e639f7a65345"
 UPSTREAM = ("https://raw.githubusercontent.com/simplex-chat/simplex-chat/"
             "3d1abbbb916dc742f3fec82fe2901d813be73a40/src/Simplex/Chat/Operators/Presets.hs")
 
@@ -37,16 +37,25 @@ def directory():
     with urllib.request.urlopen(UPSTREAM, timeout=30) as response:
         source = response.read(65536)
     require(hashlib.sha256(source).hexdigest() == "ffe49464398268d39d7345519f47f1240341e7985b969ed4d8f0fd166be7a6b7")
-    section = source.decode().split("enabledSimplexChatSMPServers =\n", 1)[1].split("]", 1)[0]
-    entries = re.findall(r'"smp://([\w-]{43}=)@smp\d+\.simplex\.im,([a-z2-7]{56}\.onion)"', section)
-    entries[1], entries[2] = entries[2], entries[1]
     with urllib.request.urlopen(XFTP_UPSTREAM, timeout=30) as response:
         files = response.read(65537)
     require(hashlib.sha256(files).hexdigest() == "c9a6c33a044815697b1ffa2a9e6281afdf1b1b43b6546c57e3ed509ffeea7f23")
+    return encode_directory(source, files)
+
+
+def encode_directory(source, files):
+    """Parse independently verified upstream bytes and enforce the approved directory digest."""
+    section = source.decode().split("enabledSimplexChatSMPServers =\n", 1)[1].split("]", 1)[0]
+    entries = re.findall(r'"smp://([\w-]{43}=)@smp\d+\.simplex\.im,([a-z2-7]{56}\.onion)"', section)
+    require(len(entries) == 11)
+    entries[1], entries[2] = entries[2], entries[1]
     transfers = re.findall(r'"xftp://([\w-]{43}=)@(xftp\d+\.simplex\.im),([a-z2-7]{56}\.onion)"', files.decode())
     content = encode(dict(enabled=True, routers=[dict(pin=p, onion=o, port=5223) for p, o in entries],
                           xftp=[dict(pin=p, host=h, onion=o, port=443) for p, h, o in transfers]))
-    require(len(entries) == 11 and len(transfers) == 6 and hashlib.sha256(content).hexdigest() == DIRECTORY)
+    if len(transfers) != 6:
+        raise RuntimeError("Unexpected XFTP directory count")
+    if hashlib.sha256(content).hexdigest() != DIRECTORY:
+        raise RuntimeError("SMP/XFTP directory digest mismatch; review the pinned inputs")
     return content
 
 
