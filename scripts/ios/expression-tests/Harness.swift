@@ -236,11 +236,11 @@ func privacyChecks() async throws -> Int {
     let originalAudio = try audioLibrary.data(for: tone)
     let audioURL = root.appendingPathComponent("voice.m4a")
     try originalAudio.write(to: audioURL)
-    let (audio, seconds, sourceHash) = try XauXatExpressionLibrary.prepareFavoriteSound(audioURL, decrypt: nil)
-    try audioLibrary.addSoundToFavorites(audio, duration: seconds, sourceHash: sourceHash)
+    let (favoriteAudio, seconds, sourceHash) = try XauXatExpressionLibrary.prepareFavoriteSound(audioURL, decrypt: nil)
+    try audioLibrary.addSoundToFavorites(favoriteAudio, duration: seconds, sourceHash: sourceHash)
     let afterSave = audioLibrary.items.count
     let (_, _, decryptedHash) = try XauXatExpressionLibrary.prepareFavoriteSound(audioURL, decrypt: { originalAudio })
-    try audioLibrary.addSoundToFavorites(audio, duration: seconds, sourceHash: decryptedHash)
+    try audioLibrary.addSoundToFavorites(favoriteAudio, duration: seconds, sourceHash: decryptedHash)
     let restored = try XauXatExpressionLibrary(
         directory: root.appendingPathComponent("audio-favorites"), key: Data(repeating: 31, count: 32)
     )

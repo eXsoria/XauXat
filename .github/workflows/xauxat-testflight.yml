@@ -1,6 +1,17 @@
 name: XauXat TestFlight
 
 on:
+  workflow_call:
+    inputs:
+      native_core_run_id:
+        required: true
+        type: string
+      build_number:
+        required: true
+        type: string
+      upload:
+        required: true
+        type: boolean
   workflow_dispatch:
     inputs:
       native_core_run_id:
@@ -28,7 +39,7 @@ concurrency:
 jobs:
   distribution:
     name: Sign and verify TestFlight IPA
-    if: github.ref == 'refs/heads/xauxat/main'
+    if: github.repository == 'eXsoria/XauXat' && github.ref == 'refs/heads/xauxat/main'
     runs-on: macos-26-intel
     timeout-minutes: 90
     env:

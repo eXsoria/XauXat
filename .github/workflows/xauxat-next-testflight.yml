@@ -6,6 +6,14 @@ on:
       - .github/workflows/xauxat-next-testflight.yml
       - scripts/next/**
       - docs/xauxat/NEXT_TESTFLIGHT.txt
+  workflow_call:
+    inputs:
+      build_number:
+        type: string
+        required: true
+      operation:
+        type: string
+        required: true
   workflow_dispatch:
     inputs:
       build_number:
@@ -22,10 +30,10 @@ permissions:
   contents: read
   actions: read
 concurrency:
-  group: ${{ inputs.operation == 'inspect' && 'xauxat-next-inspect' || github.event_name == 'workflow_dispatch' && 'xauxat-testflight' || github.ref }}
+  group: ${{ inputs.operation == 'inspect' && 'xauxat-next-inspect' || github.event_name != 'pull_request' && 'xauxat-testflight' || github.ref }}
   cancel-in-progress: false
 env:
-  NEXT_SHA: ad46afce69eed8a127309a8443b8f00bf9b2945f
+  NEXT_SHA: 4144248d3b35a63e50cd89f6f113b257378a5291
   XAUXAT_BUILD_NUMBER: ${{ inputs.build_number }}
 jobs:
   checks:
@@ -63,7 +71,7 @@ jobs:
         run: bash scripts/next/next-apple.sh inspect
   archive:
     needs: checks
-    if: github.event_name == 'workflow_dispatch' && github.repository == 'eXsoria/XauXat' && github.ref == 'refs/heads/xauxat/main' && (inputs.operation == 'validate' || inputs.operation == 'upload')
+    if: (github.event_name == 'workflow_dispatch' || github.event_name == 'push') && github.repository == 'eXsoria/XauXat' && github.ref == 'refs/heads/xauxat/main' && (inputs.operation == 'validate' || inputs.operation == 'upload')
     runs-on: macos-26-intel
     timeout-minutes: 45
     outputs:
