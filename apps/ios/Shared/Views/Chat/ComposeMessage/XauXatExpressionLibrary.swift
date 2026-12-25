@@ -24,6 +24,19 @@ struct XauXatExpression: Identifiable, Codable, Equatable {
     var sourceHash: String? = nil
 }
 
+/// What a sticker message carries: the PNG file and its inline preview.
+struct XauXatStickerMessage {
+    let png: Data
+    let preview: String
+}
+
+/// A sticker message kept beside its sticker. `png` is absent when the
+/// stored sticker is itself the file that is sent.
+private struct SavedStickerMessage: Codable {
+    let preview: String
+    let png: Data?
+}
+
 enum XauXatExpressionError: LocalizedError {
     case invalidFile, tooLarge, tooLong, libraryFull, unavailable
 
@@ -45,6 +58,8 @@ final class XauXatExpressionLibrary: ObservableObject {
     nonisolated static let maxInputBytes = 10 * 1024 * 1024
     nonisolated static let maxItems = 100
     nonisolated static let maxSoundSeconds = 15.0
+    /// A sticker is stored as it is sent: within the size of a message image.
+    nonisolated static let maxStickerBytes = 255 * 1024
     @Published private(set) var items: [XauXatExpression] = []
     private let directory: URL
     private let key: SymmetricKey
@@ -188,8 +203,7 @@ final class XauXatExpressionLibrary: ObservableObject {
     }
 
     func importCroppedSticker(_ image: UIImage) throws {
-        guard let png = image.pngData() else { throw XauXatExpressionError.invalidFile }
-        try saveImport(Self.normalizeSticker(png), kind: .sticker,
+        try saveImport(Self.normalizeSticker(image), kind: .sticker,
                        title: NSLocalizedString("Sticker", comment: "photo sticker"), duration: 0)
     }
 
@@ -199,9 +213,37 @@ final class XauXatExpressionLibrary: ObservableObject {
     }
 
     func addStickerToFavorites(_ image: UIImage) throws {
-        guard let png = image.pngData() else { throw XauXatExpressionError.invalidFile }
-        let data = try Self.normalizeSticker(png)
+        let data = try Self.normalizeSticker(image)
         try addToFavorites(data, kind: .sticker, title: NSLocalizedString("Sticker", comment: "received sticker"))
+    }
+
+    /// The file and inline preview a sticker is sent as. They are made at its
+    /// first send and sealed beside it, so sending it again does no image
+    /// work. `stored` is the sticker's own data. A sticker saved by an earlier
+    /// build can be larger than a message image; it is fitted here and the
+    /// stored sticker is left as it is.
+    func stickerMessage(for item: XauXatExpression, stored: Data, maxBytes: Int,
+                        preview: (UIImage) async -> String?) async throws -> XauXatStickerMessage {
+        guard item.kind == .sticker, items.contains(where: { $0.id == item.id && $0.kind == .sticker }) else {
+            throw XauXatExpressionError.unavailable
+        }
+        let context = item.id.uuidString + ".message"
+        if let sealed = try? Data(contentsOf: messageURL(item)), let data = try? open(sealed, context: context),
+           let saved = try? JSONDecoder().decode(SavedStickerMessage.self, from: data),
+           !saved.preview.isEmpty, (saved.png ?? stored).count <= maxBytes {
+            return XauXatStickerMessage(png: saved.png ?? stored, preview: saved.preview)
+        }
+        let fits = Self.isStickerFile(stored, maxBytes: maxBytes)
+        let png = fits ? stored : try await Task.detached(priority: .userInitiated) {
+            try Self.normalizeSticker(stored, maxBytes: maxBytes)
+        }.value
+        guard let image = UIImage(data: png), let preview = await preview(image) else { throw XauXatExpressionError.unavailable }
+        // The sticker may have been removed while its preview was made.
+        if items.contains(where: { $0.id == item.id }),
+           let data = try? JSONEncoder().encode(SavedStickerMessage(preview: preview, png: fits ? nil : png)) {
+            try? write(data, to: messageURL(item), context: context)
+        }
+        return XauXatStickerMessage(png: png, preview: preview)
     }
 
     func addSoundToFavorites(_ data: Data, duration: Int, sourceHash: String) throws {
@@ -256,6 +298,7 @@ final class XauXatExpressionLibrary: ObservableObject {
         let updated = items.filter { $0.id != item.id }
         try persist(updated)
         items = updated
+        try? FileManager.default.removeItem(at: messageURL(item))
         try FileManager.default.removeItem(at: assetURL(item))
     }
 
@@ -268,6 +311,10 @@ final class XauXatExpressionLibrary: ObservableObject {
 
     private func assetURL(_ item: XauXatExpression) -> URL {
         directory.appendingPathComponent(item.id.uuidString + ".sealed")
+    }
+
+    private func messageURL(_ item: XauXatExpression) -> URL {
+        directory.appendingPathComponent(item.id.uuidString + ".message.sealed")
     }
 
     private func persist(_ items: [XauXatExpression]) throws {
@@ -307,18 +354,66 @@ final class XauXatExpressionLibrary: ObservableObject {
         return pixels
     }
 
-    nonisolated static func normalizeSticker(_ data: Data) throws -> Data {
-        let pixels = try stickerPhotoPixels(data, maxPixelSize: 512)
+    nonisolated static func normalizeSticker(_ data: Data, maxBytes: Int = maxStickerBytes) throws -> Data {
+        try stickerPNG(UIImage(cgImage: stickerPhotoPixels(data, maxPixelSize: 512)), maxBytes: maxBytes)
+    }
+
+    /// A sticker from a picture that is already decoded, such as a crop.
+    nonisolated static func normalizeSticker(_ image: UIImage, maxBytes: Int = maxStickerBytes) throws -> Data {
+        let width = image.size.width * image.scale, height = image.size.height * image.scale
+        guard width >= 1, height >= 1, width <= 20000, height <= 20000 else { throw XauXatExpressionError.invalidFile }
+        return try stickerPNG(image, maxBytes: maxBytes)
+    }
+
+    /// Whether data is a sticker that can be sent as it is.
+    nonisolated static func isStickerFile(_ data: Data, maxBytes: Int) -> Bool {
+        data.count <= maxBytes && data.starts(with: [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
+    }
+
+    /// The picture as a PNG of at most 512 pixels on its longer edge and at
+    /// most `maxBytes`. Most stickers fit at 512 pixels. A photograph may
+    /// not, and is reduced here, once, instead of each time it is sent.
+    private nonisolated static func stickerPNG(_ image: UIImage, maxBytes: Int) throws -> Data {
+        let width = image.size.width * image.scale, height = image.size.height * image.scale
+        let fit = min(1, 512 / max(width, height))
+        var size = CGSize(width: max(1, (width * fit).rounded(.down)), height: max(1, (height * fit).rounded(.down)))
+        // Work from a copy no larger than a sticker. A crop of a camera photo
+        // has many times the pixels and would be drawn in full at every step.
+        let picture = fit < 1 ? UIImage(cgImage: try stickerPixels(image, size: size, opaque: false)) : image
+        while true {
+            let png = try stickerPNG(picture, size: size)
+            if png.count <= maxBytes { return png }
+            let ratio = (Double(png.count) / Double(maxBytes)).squareRoot() * 1.02
+            let smaller = CGSize(width: max(1, (size.width / ratio).rounded(.down)), height: max(1, (size.height / ratio).rounded(.down)))
+            guard smaller.width < size.width || smaller.height < size.height else { throw XauXatExpressionError.invalidFile }
+            size = smaller
+        }
+    }
+
+    /// The picture drawn at `size` pixels, upright, eight bits a channel in
+    /// sRGB. Left to choose, the renderer draws a Display P3 photo, which is
+    /// every iPhone camera photo, at 16 bits a channel, and its PNG is several
+    /// times larger.
+    private nonisolated static func stickerPixels(_ image: UIImage, size: CGSize, opaque: Bool) throws -> CGImage {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
-        format.opaque = false
-        let size = CGSize(width: pixels.width, height: pixels.height)
-        let rebuilt = UIGraphicsImageRenderer(size: size, format: format).image { _ in
-            UIImage(cgImage: pixels).draw(in: CGRect(origin: .zero, size: size))
+        format.opaque = opaque
+        format.preferredRange = .standard
+        let drawn = UIGraphicsImageRenderer(size: size, format: format).image { context in
+            context.cgContext.interpolationQuality = .high
+            image.draw(in: CGRect(origin: .zero, size: size))
         }
+        guard let pixels = drawn.cgImage else { throw XauXatExpressionError.invalidFile }
+        return pixels
+    }
+
+    /// The picture drawn at `size` pixels and encoded with no metadata.
+    private nonisolated static func stickerPNG(_ image: UIImage, size: CGSize) throws -> Data {
         // UIImage.pngData can add an EXIF dictionary of its own. Encode the
         // newly rendered pixels directly, with no source metadata properties.
-        guard let cleanPixels = rebuilt.cgImage else { throw XauXatExpressionError.invalidFile }
+        var cleanPixels = try stickerPixels(image, size: size, opaque: false)
+        // A picture with no clear pixel needs no alpha channel in its file.
+        if !hasClearPixel(cleanPixels) { cleanPixels = try stickerPixels(image, size: size, opaque: true) }
         let png = NSMutableData()
         guard let destination = CGImageDestinationCreateWithData(png, UTType.png.identifier as CFString, 1, nil) else {
             throw XauXatExpressionError.invalidFile
@@ -326,6 +421,20 @@ final class XauXatExpressionLibrary: ObservableObject {
         CGImageDestinationAddImage(destination, cleanPixels, nil)
         guard CGImageDestinationFinalize(destination) else { throw XauXatExpressionError.invalidFile }
         return png as Data
+    }
+
+    private nonisolated static func hasClearPixel(_ image: CGImage) -> Bool {
+        let width = image.width, height = image.height
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
+            guard let context = CGContext(data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                                          space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+            return true
+        }
+        // Unread pixels keep their alpha channel.
+        guard drawn else { return true }
+        return stride(from: 3, to: pixels.count, by: 4).contains { pixels[$0] < 255 }
     }
 
     /// Reading PCM and encoding a fresh AAC stream drops artwork, tags, extra
