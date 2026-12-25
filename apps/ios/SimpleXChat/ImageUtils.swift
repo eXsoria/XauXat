@@ -216,19 +216,54 @@ public func xauxatSanitizeAnimatedImageData(_ data: Data) -> Data? {
 }
 
 public func saveImage(_ uiImage: UIImage, oneTimeAllowSave: Bool? = nil) -> CryptoFile? {
-    let hasAlpha = imageHasAlpha(uiImage)
-    let ext = hasAlpha ? "png" : "jpg"
-    if let imageDataResized = resizeImageToDataSize(uiImage, maxDataSize: MAX_IMAGE_SIZE, hasAlpha: hasAlpha) {
-        let fileName = xauxatPhotoFileName("IMG", ext, oneTimeAllowSave: oneTimeAllowSave)
+    if let (imageDataResized, hasAlpha) = messageImageData(uiImage) {
+        let fileName = xauxatPhotoFileName("IMG", hasAlpha ? "png" : "jpg", oneTimeAllowSave: oneTimeAllowSave)
         return saveFile(imageDataResized, fileName, encrypted: privacyEncryptLocalFilesGroupDefault.get())
     }
     return nil
 }
 
 public func saveXauXatOneTimeImage(_ image: UIImage, allowSave: Bool, pressToView: Bool = false) -> XauXatPreparedOneTimePhoto? {
-    let hasAlpha = imageHasAlpha(image)
-    guard let sanitizedData = resizeImageToDataSize(image, maxDataSize: MAX_IMAGE_SIZE, hasAlpha: hasAlpha) else { return nil }
+    guard let (sanitizedData, _) = messageImageData(image) else { return nil }
     return saveXauXatProtectedPhotoData(sanitizedData, allowSave: allowSave, pressToView: pressToView)
+}
+
+/// A picked image file decoded for sending in a message, upright and with no
+/// more pixels than a message image can carry. A larger file is decoded at
+/// no more than twice that size on each edge and then reduced with the same
+/// filtering as every other reduction here, so the full bitmap of a very
+/// large photo is never held in memory. Nil if the data is not an image.
+public func messageImage(from data: Data) -> UIImage? {
+    guard let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
+          let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+          let width = properties[kCGImagePropertyPixelWidth] as? CGFloat,
+          let height = properties[kCGImagePropertyPixelHeight] as? CGFloat,
+          width > 0, height > 0 else { return UIImage(data: data) }
+    let pixels = width * height, budget = pixelBudget(maxDataSize: MAX_IMAGE_SIZE)
+    // An image within the budget is not resampled at all.
+    guard pixels > budget else { return UIImage(data: data) }
+    let edge = max(width, height)
+    let options: [CFString: Any] = [
+        kCGImageSourceCreateThumbnailFromImageAlways: true,
+        kCGImageSourceCreateThumbnailWithTransform: true,
+        kCGImageSourceShouldCacheImmediately: true,
+        kCGImageSourceThumbnailMaxPixelSize: min(edge, ceil(2 * edge / sqrt(pixels / budget)))
+    ]
+    guard let decoded = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return UIImage(data: data) }
+    // Drawing it also detaches the result from the file, which would
+    // otherwise be decoded again for the preview and for every encoding.
+    return withinPixelBudget(UIImage(cgImage: decoded), maxDataSize: MAX_IMAGE_SIZE)
+}
+
+/// A still image as it is sent in a message: a PNG if it has transparency,
+/// otherwise a JPEG, within MAX_IMAGE_SIZE. The image is reduced to the pixel
+/// budget before anything looks at its pixels, so a transparency check and
+/// every encoding work on at most about 4 megapixels.
+public func messageImageData(_ image: UIImage) -> (data: Data, hasAlpha: Bool)? {
+    let base = withinPixelBudget(image, maxDataSize: MAX_IMAGE_SIZE)
+    let hasAlpha = imageHasAlpha(base)
+    guard let data = resizeImageToDataSize(base, maxDataSize: MAX_IMAGE_SIZE, hasAlpha: hasAlpha, lowestQuality: lowestJPEGQuality) else { return nil }
+    return (data, hasAlpha)
 }
 
 public func saveXauXatProtectedPhotoData(_ data: Data, allowSave: Bool, pressToView: Bool = false) -> XauXatPreparedOneTimePhoto? {
@@ -261,34 +296,110 @@ public func cropToSquare(_ image: UIImage) -> UIImage {
     return resizeImage(image, newBounds: CGRect(origin: .zero, size: newSize), drawIn: CGRect(origin: origin, size: size), hasAlpha: imageHasAlpha(image))
 }
 
-public func resizeImageToDataSize(_ image: UIImage, maxDataSize: Int64, hasAlpha: Bool) -> Data? {
-    var img = image
-    var data = hasAlpha ? img.pngData() : img.jpegData(compressionQuality: 0.85)
-    var dataSize = data?.count ?? 0
-    while dataSize != 0 && dataSize > maxDataSize {
-        let ratio = sqrt(Double(dataSize) / Double(maxDataSize))
-        let clippedRatio = min(ratio, 2.0)
-        img = reduceSize(img, ratio: clippedRatio, hasAlpha: hasAlpha)
-        data = hasAlpha ? img.pngData() : img.jpegData(compressionQuality: 0.85)
-        dataSize = data?.count ?? 0
-    }
-    logger.debug("resizeImageToDataSize final \(dataSize)")
+/// JPEG quality for an image that fits its size limit without help, and the
+/// lowest quality a message image is given before it gives up pixels instead.
+/// At the same file size, a detailed photo or a screenshot of text keeps more
+/// of what a viewer sees at 0.6 with more pixels than at 0.85 with fewer.
+private let preferredJPEGQuality: CGFloat = 0.85
+private let lowestJPEGQuality: CGFloat = 0.6
+
+/// More pixels than this cannot be kept in `maxDataSize` bytes at any quality
+/// used here: 16 pixels per byte, about 4.2 megapixels for a message image.
+private func pixelBudget(maxDataSize: Int64) -> CGFloat { CGFloat(maxDataSize) * 16 }
+
+private func pixelSize(_ image: UIImage) -> CGSize {
+    CGSize(width: image.size.width * image.scale, height: image.size.height * image.scale)
+}
+
+/// The image with its pixel dimensions divided by `ratio`.
+private func reduceSize(_ image: UIImage, ratio: CGFloat, hasAlpha: Bool) -> UIImage {
+    let size = pixelSize(image)
+    let bounds = CGRect(x: 0, y: 0, width: max(1, floor(size.width / ratio)), height: max(1, floor(size.height / ratio)))
+    return resizeImage(image, newBounds: bounds, drawIn: bounds, hasAlpha: hasAlpha)
+}
+
+/// The image, reduced only if it has more pixels than its size limit can carry.
+private func withinPixelBudget(_ image: UIImage, maxDataSize: Int64) -> UIImage {
+    let size = pixelSize(image)
+    let pixels = size.width * size.height, budget = pixelBudget(maxDataSize: maxDataSize)
+    guard pixels > budget else { return image }
+    return reduceSize(image, ratio: sqrt(pixels / budget), hasAlpha: imageHasAlphaChannel(image))
+}
+
+/// The image within `maxDataSize` bytes. A JPEG keeps the preferred quality
+/// and gives up pixels unless a lower `lowestQuality` is allowed.
+public func resizeImageToDataSize(_ image: UIImage, maxDataSize: Int64, hasAlpha: Bool, lowestQuality: CGFloat = 0.85) -> Data? {
+    let data = fitImage(image, maxDataSize: maxDataSize, hasAlpha: hasAlpha, lowestQuality: lowestQuality)
+    logger.debug("resizeImageToDataSize final \(data?.count ?? 0)")
     return data
 }
 
-public func resizeImageToStrSizeSync(_ image: UIImage, maxDataSize: Int64) -> String? {
-    var img = image
-    let hasAlpha = imageHasAlpha(image)
-    var str = compressImageStr(img, hasAlpha: hasAlpha)
-    var dataSize = str?.count ?? 0
-    while dataSize != 0 && dataSize > maxDataSize {
-        let ratio = sqrt(Double(dataSize) / Double(maxDataSize))
-        let clippedRatio = min(ratio, 2.0)
-        img = reduceSize(img, ratio: clippedRatio, hasAlpha: hasAlpha)
-        str = compressImageStr(img, hasAlpha: hasAlpha)
-        dataSize = str?.count ?? 0
+/// The largest encoding of the image within `maxDataSize`.
+///
+/// A PNG can only give up pixels. A JPEG first gives up quality, down to
+/// `lowestQuality`, then pixels, and is then encoded at the highest quality
+/// that still fits. Each reduction aims at the limit directly from the size
+/// of the last encoding, so a large image takes a few passes, none of them at
+/// full resolution.
+private func fitImage(_ image: UIImage, maxDataSize: Int64, hasAlpha: Bool, lowestQuality: CGFloat) -> Data? {
+    var img = withinPixelBudget(image, maxDataSize: maxDataSize)
+    func encode(_ quality: CGFloat) -> Data? { hasAlpha ? img.pngData() : img.jpegData(compressionQuality: quality) }
+    func fits(_ data: Data) -> Bool { data.count <= maxDataSize }
+    /// Reduces the image for an encoding that is `excess` times too large.
+    /// False when there are no pixels left to give up.
+    func reduce(_ excess: Double) -> Bool {
+        let size = pixelSize(img)
+        guard size.width > 1 || size.height > 1 else { return false }
+        // Slightly more than the size ratio asks for: encodings do not shrink
+        // quite as fast as their pixel count.
+        img = reduceSize(img, ratio: max(1.02, sqrt(excess) * 1.03), hasAlpha: hasAlpha)
+        return true
     }
-    logger.debug("resizeImageToStrSize final \(dataSize)")
+
+    guard var data = encode(preferredJPEGQuality), !data.isEmpty else { return nil }
+    if fits(data) { return data }
+    if hasAlpha || lowestQuality >= preferredJPEGQuality {
+        while !fits(data) {
+            guard reduce(Double(data.count) / Double(maxDataSize)), let next = encode(preferredJPEGQuality), !next.isEmpty else { return nil }
+            data = next
+        }
+        return data
+    }
+
+    // The lowest quality is a little under half the size of the preferred
+    // one. If even that cannot fit, give up pixels before encoding again.
+    let expected = Double(data.count) * 0.45 / Double(maxDataSize)
+    if expected > 1, !reduce(expected) { return nil }
+    guard var smallest = encode(lowestQuality), !smallest.isEmpty else { return nil }
+    while !fits(smallest) {
+        guard reduce(Double(smallest.count) / Double(maxDataSize)), let next = encode(lowestQuality), !next.isEmpty else { return nil }
+        smallest = next
+    }
+    // The pixels are settled. Spend what is left of the limit on quality.
+    var low = lowestQuality, high = preferredJPEGQuality
+    for _ in 0..<3 {
+        let quality = (low + high) / 2
+        guard let candidate = encode(quality), !candidate.isEmpty else { break }
+        if fits(candidate) {
+            smallest = candidate
+            low = quality
+        } else {
+            high = quality
+        }
+    }
+    return smallest
+}
+
+/// A `data:` URL of the image within `maxDataSize` characters. Previews and
+/// profile images keep the preferred quality and give up pixels only.
+public func resizeImageToStrSizeSync(_ image: UIImage, maxDataSize: Int64) -> String? {
+    // Four characters carry three bytes, after the longest prefix used below.
+    let maxBytes = max(0, (maxDataSize - 22) / 4 * 3)
+    let base = withinPixelBudget(image, maxDataSize: maxBytes)
+    let hasAlpha = imageHasAlpha(base)
+    guard let data = fitImage(base, maxDataSize: maxBytes, hasAlpha: hasAlpha, lowestQuality: preferredJPEGQuality) else { return nil }
+    let str = "data:image/\(hasAlpha ? "png" : "jpg");base64,\(data.base64EncodedString())"
+    logger.debug("resizeImageToStrSize final \(str.count)")
     return str
 }
 
@@ -308,12 +419,6 @@ public func compressImageStr(_ image: UIImage, _ compressionQuality: CGFloat = 0
     return nil
 }
 
-private func reduceSize(_ image: UIImage, ratio: CGFloat, hasAlpha: Bool) -> UIImage {
-    let newSize = CGSize(width: floor(image.size.width / ratio), height: floor(image.size.height / ratio))
-    let bounds = CGRect(origin: .zero, size: newSize)
-    return resizeImage(image, newBounds: bounds, drawIn: bounds, hasAlpha: hasAlpha)
-}
-
 public func resizeImage(_ image: UIImage, newBounds: CGRect, drawIn: CGRect, hasAlpha: Bool) -> UIImage {
     let format = UIGraphicsImageRendererFormat()
     format.scale = 1.0
@@ -323,8 +428,18 @@ public func resizeImage(_ image: UIImage, newBounds: CGRect, drawIn: CGRect, has
     }
 }
 
+/// Whether the image stores an alpha channel at all. A photo does not.
+private func imageHasAlphaChannel(_ img: UIImage) -> Bool {
+    guard let cgImage = img.cgImage else { return false }
+    switch cgImage.alphaInfo {
+    case .none, .noneSkipFirst, .noneSkipLast: return false
+    default: return true
+    }
+}
+
 public func imageHasAlpha(_ img: UIImage) -> Bool {
-    if let cgImage = img.cgImage {
+    // Without an alpha channel there is nothing to scan.
+    if imageHasAlphaChannel(img), let cgImage = img.cgImage {
         let colorSpace = CGColorSpaceCreateDeviceRGB()
         let bitmapInfo = CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedFirst.rawValue)
         if let context = CGContext(data: nil, width: cgImage.width, height: cgImage.height, bitsPerComponent: 8, bytesPerRow: cgImage.width * 4, space: colorSpace, bitmapInfo: bitmapInfo.rawValue) {
