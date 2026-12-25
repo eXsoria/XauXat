@@ -8,6 +8,19 @@ func getAppFilePath(_ name: String) -> URL { FileManager.default.temporaryDirect
 func excludeFromSystemBackup(_ url: URL) -> Bool { true }
 func generateNewFileName(_ prefix: String, _ suffix: String) -> String { prefix + "." + suffix }
 func removeFile(_ name: String) { try? FileManager.default.removeItem(at: getAppFilePath(name)) }
+/// Where the audio data starts in a recording. AVFoundation reserves about
+/// 24 KB ahead of it; a finished voice message must not carry that space.
+func audioDataOffset(_ url: URL) -> Int {
+    guard let data = try? Data(contentsOf: url) else { return -1 }
+    var position = 0
+    while position + 8 <= data.count {
+        let size = data[position..<(position + 4)].reduce(0) { $0 << 8 | Int($1) }
+        if String(decoding: data[(position + 4)..<(position + 8)], as: UTF8.self) == "mdat" { return position }
+        guard size >= 8 else { return -1 }
+        position += size
+    }
+    return -1
+}
 func fileSize(_ url: URL) -> Int64? { (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init) }
 struct CryptoFile {
     var filePath: String
@@ -123,6 +136,7 @@ struct HarnessView: View {
     @State var stopPlayback = false
     @State var sent = 0
     @State var validDuration: TimeInterval = 0
+    @State var audioOffset = -1
     @State var selectedRange = NSRange()
     @State var keyboardVisible = false
     @State var keyboardHiddenDate = Date()
@@ -138,6 +152,7 @@ struct HarnessView: View {
         audioRecorder = nil
         if let name = composeState.voiceMessageRecordingFileName {
             validDuration = (try? AVAudioPlayer(contentsOf: getAppFilePath(name)))?.duration ?? 0
+            audioOffset = audioDataOffset(getAppFilePath(name))
         }
         sent += 1
         discardVoiceMessageRecording()
@@ -155,6 +170,7 @@ struct HarnessView: View {
                 Text("Phase \(String(describing: voiceInteraction.phase))").accessibilityIdentifier("voice.phase")
                 Text("Duration \(String(format: "%.2f", voiceMessageRecordingTime ?? 0))").accessibilityIdentifier("voice.duration")
                 Text("Playable \(String(format: "%.2f", validDuration))").accessibilityIdentifier("voice.playable")
+                Text(verbatim: "Audio at \(audioOffset)").accessibilityIdentifier("voice.audioOffset")
                 Text("Error \(audioRecorder?.preparationError ?? "none")")
                     .lineLimit(3)
                     .accessibilityIdentifier("voice.error")
@@ -207,6 +223,7 @@ struct HarnessView: View {
         .onChange(of: composeState.voiceMessageRecordingState) { state in
             if state == .finished, let name = composeState.voiceMessageRecordingFileName {
                 validDuration = (try? AVAudioPlayer(contentsOf: getAppFilePath(name)))?.duration ?? 0
+                audioOffset = audioDataOffset(getAppFilePath(name))
             }
         }
         .onChange(of: scenePhase) { phase in
