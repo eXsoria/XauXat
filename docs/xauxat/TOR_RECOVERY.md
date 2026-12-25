@@ -10,8 +10,10 @@ The main app now coalesces simultaneous starts, withdraws the old readiness flag
 checks the actual route, and publishes only the verified loopback port. Existing
 control sockets are checked and reopened if necessary. After bounded probe
 failures, one controlled repair closes/recreates the loopback SOCKS listener and
-re-enables networking in the existing Tor runtime. It does not reload a torrc,
-enable a direct route, or start a second C-Tor instance. A terminated C runtime
+re-enables networking in the existing Tor runtime. It does not enable a direct
+route or start a second C-Tor instance. The only configuration reload is the
+one that replaces a reclaimed control listener, described under
+[Reclaimed loopback listeners](#reclaimed-loopback-listeners). A terminated C runtime
 produces a clear reopen-app error instead of attempting unsafe in-process re-entry.
 
 The pinned framework's GETINFO/circuit helpers can consume a 650 status event
@@ -71,6 +73,80 @@ bridges/censorship circumvention are not introduced by this change.
 The reported incident included repeated app restarts without recovery. These
 changes fix observable code defects, but the incident's root cause remains
 unconfirmed until the physical test and exact error distinguish the failing stage.
+
+## Reclaimed loopback listeners
+
+iOS can reclaim the sockets of a suspended app. For the embedded Tor that means
+its SOCKS listener, its control listener and the app's control connection. The
+listeners are non-blocking, so Tor sees no event and no error: it keeps
+tracking both dead sockets, its periodic listener check only reopens listeners
+that are missing from its list, and the port file keeps naming a port that
+refuses every connection.
+
+The manager could already rebuild the SOCKS listener, but only through the
+control port. With the control listener gone, every automatic and manual retry
+ended in `control_socket_refused`, and only a new app process, with new
+listeners, recovered. That is the "stuck until force quit" report.
+
+A reload of an unchanged configuration does not help either: Tor matches the
+configured `auto` port to the listener it already tracks. A reload that names
+another port makes Tor open it, close the old listener and rewrite the port
+file. So the runtime now reads its control listener from an app-owned file in
+the backup-excluded Tor directory (`xauxat-torrc`, one line, `ControlPort
+auto`) instead of the command line, which would override the file on every
+reload. Every other option stays on the command line and is applied again by a
+reload.
+
+When the port file names a port that refuses three connections in a row, the
+manager picks a free loopback port, writes `ControlPort 127.0.0.1:<port>` and
+sends the process the reload signal (SIGHUP). It then accepts only that port,
+authenticates with the unchanged cookie and runs the existing repair once,
+because the SOCKS listener and the guard connections were reclaimed with it. A
+reload returns Tor to its startup options, so the address families of the
+current path are sent again before networking is re-enabled.
+
+Limits and safeguards:
+
+- One reload per attempt. If Tor has not moved the listener after 20 more
+  polls, the attempt fails with the same `control_socket_refused` as before and
+  the recovery coordinator backs off; a later attempt uses the replaced
+  listener or asks again.
+- The signal is raised only while a handler is installed. Its default action
+  terminates the process, so a runtime that is not handling it is never
+  signalled. Under a debugger LLDB may stop on SIGHUP; continue, or run
+  `process handle SIGHUP -s false`.
+- If the chosen port is taken before Tor binds it, Tor rejects the reload and
+  stops. That reaches the existing reopen-app error, which is where the old
+  behaviour ended anyway.
+- The listener stays on loopback with cookie authentication. No port is
+  written to the diagnostic journal, which records `controlRebuild` only.
+- Nothing here opens a direct route. The published SOCKS port is withdrawn
+  for the whole attempt and only the probed replacement is published.
+
+`bash scripts/ios/test-tor-socket-reclaim.sh` reproduces this on macOS with the
+production manager, the pinned wrapper and engine (Tor 0.4.9.17), a real
+circuit and the production route probe. It reclaims the process's sockets with
+`pid_shutdown_sockets`, the kernel call iOS uses, three times on one runtime.
+It is a manual check because it needs a network that reaches Tor. Measured
+with it: without the reload every foreground check failed after 2 seconds with
+`control_socket_refused` and nothing published; with it each one was ready
+again in 1.6 to 1.9 seconds, against 6 to 28 seconds for a cold start in the
+same runs. In a separate run with only the engine, neither port had recovered
+70 seconds after the reclaim. Restarting Tor inside the process was rejected:
+the second restart aborted in Tor's worker-thread startup.
+
+`ControlListenerRebuildTests.swift` covers the manager's side with the
+adapters: one rebuild per suspension on the same runtime, a reclaim before the
+first authentication, an unanswered and an unavailable reload, the address
+families and the signal guard. `control-contract.py` checks the reload itself
+against a real Tor without Internet access: an unchanged reload keeps the
+listener, a changed one moves it, the cookie and the command-line options
+survive, and both listeners stay on loopback. Neither can reclaim sockets the
+way iOS does, so the device check remains required: keep the app in the
+background for 30 seconds, 2, 10 and 30 minutes, with the device locked and
+unlocked, return to it and confirm that the banner clears without a force quit.
+In the exported diagnostics a recovered resume shows `controlRebuild` followed
+by `repair` and `ready`.
 
 ## Coordinated and selective recovery
 
