@@ -1,0 +1,402 @@
+import Foundation
+
+typealias LocalizedStringKey = String
+struct Logger {
+  func debug(_ message: String) {}
+  func error(_ message: String) {}
+}
+let logger = Logger()
+func responseError(_ error: Error) -> String { "" }
+enum XauXatCallTiming { static func mark(_ stage: String) {} }
+struct Contact {
+  let apiId: Int64
+  var id: String { "@\(apiId)" }
+}
+enum WCallCommand { case capabilities, start, offer, answer, ice, media, end }
+enum Response { case error(String), other }
+struct Text {
+  let value: String
+  init(_ value: String) { self.value = value }
+}
+struct Alert { let title: Text; let message: Text }
+final class AlertManager {
+  static let shared = AlertManager()
+  var titles: [String] = []
+  func showAlert(_ alert: Alert) { titles.append(alert.title.value) }
+  func showAlertMsg(title: String, message: String? = nil) { titles.append(title) }
+}
+
+/// Time moves only when a test says so, and every sleeper due by then runs
+/// before the test continues.
+@MainActor final class VirtualClock {
+  private(set) var now: TimeInterval = 0
+  private var sleepers: [(wake: TimeInterval, resume: CheckedContinuation<Void, Never>)] = []
+  var sleeping: Int { sleepers.count }
+
+  func sleep(_ seconds: TimeInterval) async throws {
+    await withCheckedContinuation { sleepers.append((now + seconds, $0)) }
+  }
+
+  func settle() async {
+    for _ in 0..<50 { await Task.yield() }
+  }
+
+  func advance(_ seconds: TimeInterval) async {
+    await settle()
+    let target = now + seconds
+    while let next = sleepers.map(\.wake).min(), next <= target {
+      now = next
+      let due = sleepers.filter { $0.wake <= next }
+      sleepers.removeAll { $0.wake <= next }
+      due.forEach { $0.resume.resume() }
+      await settle()
+    }
+    now = target
+  }
+}
+enum Env { @MainActor static let clock = VirtualClock() }
+
+typealias ChatId = String
+public enum SndError: String, Decodable, Hashable { case other }
+struct ChatItem {
+  struct Content { var isSndCall = true }
+  let content = Content()
+  let meta: (itemId: Int64, createdAt: Date, itemStatus: CIStatus)
+}
+final class CallSoundsPlayer {
+  static let shared = CallSoundsPlayer()
+  func startInCallSound() {}
+}
+/* CALL_STATES */
+/* SETUP_DEADLINE */
+/* DELIVERY */
+final class WebRTCClient {}
+final class Call {
+  struct Timeline {
+    func record(_ state: CallState) {}
+    func recordDelivery(_ phase: XauXatInvitationDelivery.Phase) {}
+  }
+  var invitationDelivery: XauXatInvitationDelivery? = XauXatInvitationDelivery(userId: 1, started: .distantPast)
+  /// The invitation's chat item reports this status, as the core's event does.
+  @MainActor func invitation(_ status: CIStatus) {
+    observeInvitationStatus(userId: 1, chatId: contact.id, item: ChatItem(meta: (20, Date(), status)))
+  }
+  let contact: Contact
+  let callUUID: String?
+  let setupTimeline = Timeline()
+  var invitationMonitor: Task<Void, Never>?
+  var webRTCClient: WebRTCClient?
+  var didConnectWebRTC = false
+  var finishes = 0
+/* CALL_STATE */
+  init(_ contact: Int64, _ state: CallState) {
+    self.contact = Contact(apiId: contact)
+    callUUID = UUID().uuidString.lowercased()
+    callState = state
+  }
+  var uuid: UUID { UUID(uuidString: callUUID!)! }
+  /// What attachWebRTC does for the deadline: the client, then the limit.
+  func attach() {
+    webRTCClient = WebRTCClient()
+    armSetupDeadline()
+  }
+  func finishWebRTC() {
+    if webRTCClient != nil { finishes += 1 }
+    webRTCClient = nil
+  }
+/* CALL_VIEW */
+  @MainActor func deliver(_ response: Response, to command: WCallCommand?) {
+    let msg = (resp: response, command: command)
+    let call = self
+    switch msg.resp {
+/* RTC_ERROR */
+    case .other: ()
+    }
+  }
+}
+final class ChatModel {
+  static let shared = ChatModel()
+  var activeCall: Call?
+  var showCallView = true
+  var activeCallViewIsCollapsed = false
+}
+enum Signals {
+  static var ended: [Int64] = []
+  static var fail = false
+}
+struct Unreachable: Error {}
+func apiEndCall(_ contact: Contact) async throws {
+  Signals.ended.append(contact.apiId)
+  if Signals.fail { throw Unreachable() }
+}
+final class CallManager {
+/* CALL_MANAGER */
+}
+enum CXCallEndedReason { case failed, unanswered }
+final class CXProvider {
+  var ended: [UUID] = []
+  var reasons: [CXCallEndedReason] = []
+  func reportCall(with id: UUID, endedAt: Date?, reason: CXCallEndedReason) {
+    ended.append(id)
+    reasons.append(reason)
+  }
+}
+@MainActor final class CallController {
+  static let shared = CallController()
+  nonisolated static func useCallKit() -> Bool { true }
+  let provider = CXProvider()
+  let callManager = CallManager()
+  var failedAnswers: [UUID] = []
+  func finishAnswer(for id: UUID, connected: Bool) { if !connected { failedAnswers.append(id) } }
+  func suspendOnEndCall() {}
+/* CALL_CONTROLLER */
+}
+@MainActor struct Events {
+  let m = ChatModel.shared
+  let res = (responseType: "event", unused: 0)
+/* WITH_CALL */
+}
+
+@main @MainActor enum SetupConvergenceTests {
+  static func main() async {
+    let model = ChatModel.shared
+    let controller = CallController.shared
+    let alerts = AlertManager.shared
+    let clock = Env.clock
+    var failures = 0
+    func check(_ flag: Bool, _ label: String) {
+      print("\(flag ? "PASS" : "FAIL") \(label)")
+      if !flag { failures += 1 }
+    }
+    func reset() async {
+      await clock.settle()
+      model.activeCall = nil
+      Signals.ended = []
+      Signals.fail = false
+      alerts.titles = []
+      controller.provider.ended = []
+      controller.provider.reasons = []
+      controller.failedAnswers = []
+    }
+    func start(_ contact: Int64, _ state: CallState, attached: Bool = true) -> Call {
+      let call = Call(contact, state)
+      model.activeCall = call
+      if attached { call.attach() }
+      return call
+    }
+    func untouched(_ call: Call) -> Bool {
+      model.activeCall === call && Signals.ended.isEmpty && alerts.titles.isEmpty
+        && controller.provider.ended.isEmpty && call.finishes == 0
+    }
+
+    // The limits themselves.
+    typealias Deadline = XauXatCallSetupDeadline
+    check(Deadline.limit(for: .invitationSent)?.seconds == 180
+      && Deadline.limit(for: .invitationSent)?.expiry == .unanswered, "ringing is limited to the invitation's lifetime")
+    let waiting: [CallState] = [.waitCapabilities, .invitationAccepted, .offerSent, .offerReceived, .answerReceived, .negotiated]
+    check(waiting.allSatisfy { Deadline.limit(for: $0)?.seconds == 90 && Deadline.limit(for: $0)?.expiry == .stalled },
+      "every other setup state is limited")
+    check(Deadline.limit(for: .connected) == nil && Deadline.limit(for: .ended) == nil, "a connected or ended call has no limit")
+    check(Deadline.stallLimit > 30 && Deadline.stallLimit < Deadline.invitationLifetime,
+      "a stall outlasts ICE's own failure and stays below the ringing limit")
+
+    var expiries: [Deadline.Expiry] = []
+    let deadline = Deadline(sleep: { try await clock.sleep($0) })
+    deadline.arm(.offerSent) { expiries.append($0) }
+    await clock.advance(80)
+    deadline.arm(.negotiated) { expiries.append($0) }
+    await clock.advance(89)
+    check(expiries.isEmpty, "a new state replaces the running limit")
+    await clock.advance(1)
+    check(expiries == [.stalled], "the replacing limit expires once")
+    await clock.advance(1000)
+    check(expiries == [.stalled], "an expired limit never repeats")
+    deadline.arm(.invitationSent) { expiries.append($0) }
+    await clock.advance(179)
+    deadline.cancel()
+    await clock.advance(1000)
+    check(expiries == [.stalled], "a cancelled limit never expires")
+    let sleepingBefore = clock.sleeping
+    deadline.arm(.connected) { expiries.append($0) }
+    await clock.settle()
+    check(clock.sleeping == sleepingBefore, "a connected call starts no timer")
+
+    // The caller keeps ringing after the other device failed silently.
+    await reset()
+    let ringing = start(1, .waitCapabilities)
+    ringing.callState = .invitationSent
+    await clock.advance(179)
+    check(untouched(ringing), "ringing continues for the whole invitation lifetime")
+    await clock.advance(1)
+    check(model.activeCall == nil && ringing.callState == .ended && ringing.finishes == 1,
+      "unanswered ringing ends by itself")
+    check(Signals.ended == [1], "the expired invitation is cancelled for the other device once")
+    check(controller.provider.ended == [ringing.uuid] && controller.provider.reasons == [.unanswered],
+      "the system call screen ends as unanswered")
+    check(alerts.titles == ["No answer"], "the caller is told the call was not answered")
+    let again = start(1, .waitCapabilities)
+    again.callState = .invitationSent
+    await clock.advance(60)
+    check(model.activeCall === again && Signals.ended == [1] && again.finishes == 0, "the contact can be called again at once")
+    _ = CallManager.clearActiveCall(again)
+    await clock.advance(1000)
+    check(Signals.ended == [1] && alerts.titles == ["No answer"] && controller.provider.ended == [ringing.uuid],
+      "a call the other device ended is not ended twice")
+
+    // The other device's three minutes start when the relay has the invitation.
+    await reset()
+    let slow = start(12, .waitCapabilities)
+    slow.callState = .invitationSent
+    await clock.advance(100)
+    slow.invitation(.sndSent(sndProgress: .complete))
+    await clock.advance(100)
+    slow.invitation(.sndRcvd(msgRcptStatus: .ok, sndProgress: .complete))
+    await clock.advance(79)
+    check(untouched(slow), "an invitation that reached the relay late rings for its whole lifetime there")
+    await clock.advance(1)
+    check(model.activeCall == nil && Signals.ended == [12] && alerts.titles == ["No answer"],
+      "the delivery receipt does not extend ringing again")
+    await reset()
+    let offline = start(13, .waitCapabilities)
+    offline.callState = .invitationSent
+    offline.invitation(.sndNew)
+    await clock.advance(179)
+    check(untouched(offline), "an invitation that is still queued keeps its first limit")
+    await clock.advance(1)
+    check(model.activeCall == nil && Signals.ended == [13], "an invitation that never leaves the device expires")
+    await reset()
+    let undeliverable = start(14, .waitCapabilities)
+    undeliverable.callState = .invitationSent
+    undeliverable.invitation(.sndErrorAuth)
+    await clock.settle()
+    check(model.activeCall == nil && Signals.ended == [14] && alerts.titles == ["Call failed"],
+      "an invitation the relay refused fails at once")
+
+    // A late answer keeps the call, then each step has its own limit.
+    await reset()
+    let answered = start(2, .waitCapabilities)
+    answered.callState = .invitationSent
+    await clock.advance(170)
+    answered.callState = .offerReceived
+    await clock.advance(89)
+    check(untouched(answered), "an answer in the last seconds is not cut off by the ringing limit")
+    await clock.advance(1)
+    check(model.activeCall == nil && Signals.ended == [2] && controller.provider.reasons == [.failed]
+      && alerts.titles == ["Call failed"], "an answered call that stops progressing fails on both devices")
+
+    await reset()
+    let progressing = start(3, .invitationAccepted)
+    for state in [CallState.offerSent, .answerReceived, .negotiated] {
+      await clock.advance(80)
+      progressing.callState = state
+    }
+    await clock.advance(80)
+    progressing.callState = .connected
+    await clock.advance(100_000)
+    check(untouched(progressing), "slow but progressing setup and the connected call are never ended")
+
+    await reset()
+    let connected = start(15, .negotiated)
+    connected.callState = .connected
+    connected.didConnectWebRTC = true
+    connected.callState = .answerReceived
+    await clock.advance(100_000)
+    check(untouched(connected), "a late setup event cannot time a call whose audio connected")
+
+    await reset()
+    let repeated = start(4, .waitCapabilities)
+    repeated.callState = .offerReceived
+    await clock.advance(60)
+    repeated.callState = .offerReceived
+    await clock.advance(29)
+    check(untouched(repeated), "a repeated event keeps the call")
+    await clock.advance(1)
+    check(model.activeCall == nil && Signals.ended == [4], "a repeated event does not extend the limit")
+
+    // An accepted call waits for the app to be unlocked before it has a session.
+    await reset()
+    let locked = start(5, .waitCapabilities, attached: false)
+    locked.callState = .invitationAccepted
+    await clock.advance(100_000)
+    check(untouched(locked), "waiting for the user's unlock is not timed")
+    locked.attach()
+    await clock.advance(89)
+    check(untouched(locked), "the limit starts with the session")
+    await clock.advance(1)
+    check(model.activeCall == nil && Signals.ended == [5] && controller.failedAnswers == [locked.uuid],
+      "a session that never produces an offer fails the answer and tells the caller")
+
+    // An old call's limit cannot end the call that replaced it.
+    await reset()
+    let old = start(6, .offerSent)
+    _ = CallManager.clearActiveCall(old)
+    let replacement = start(6, .connected)
+    await clock.advance(100_000)
+    check(model.activeCall === replacement && Signals.ended.isEmpty && alerts.titles.isEmpty,
+      "an ended call's limit leaves its replacement alone")
+
+    // A setup step that fails here ends the call for the other device too.
+    await reset()
+    let failing = start(7, .invitationAccepted)
+    failing.showSignalingError(for: failing)
+    failing.showSignalingError(for: failing)
+    await clock.settle()
+    check(model.activeCall == nil && failing.callState == .ended && failing.finishes == 1, "a failed step ends the call here")
+    check(Signals.ended == [7] && alerts.titles == ["Call failed"] && controller.provider.ended == [failing.uuid],
+      "a failed step is signalled, reported and shown once")
+    let current = start(7, .invitationSent)
+    failing.showSignalingError(for: failing)
+    await clock.settle()
+    check(model.activeCall === current && Signals.ended == [7] && current.finishes == 0, "a failure of an old call keeps the current one")
+
+    await reset()
+    Signals.fail = true
+    let unreachable = start(8, .offerSent)
+    unreachable.showSignalingError(for: unreachable)
+    await clock.settle()
+    check(model.activeCall == nil && unreachable.callState == .ended && Signals.ended == [8],
+      "the call ends here even when the other device cannot be told")
+
+    for command in [WCallCommand.start, .offer, .answer] {
+      await reset()
+      let call = start(9, .invitationAccepted)
+      call.deliver(.error("failed"), to: command)
+      await clock.settle()
+      check(model.activeCall == nil && Signals.ended == [9] && alerts.titles == ["Call failed"],
+        "a failed \(command) step ends the call on both devices")
+    }
+    for command in [WCallCommand.ice, .media, .capabilities, .end, nil] {
+      await reset()
+      let call = start(9, .connected)
+      call.deliver(.error("failed"), to: command)
+      await clock.settle()
+      check(model.activeCall === call && Signals.ended.isEmpty && alerts.titles == ["Error"],
+        "a failed \(command.map { "\($0)" } ?? "unknown") command keeps the call")
+    }
+
+    // The other device continues a call that this one already left.
+    await reset()
+    let events = Events()
+    var handled = 0
+    await events.withCall(Contact(apiId: 10), endAbandoned: true) { _ in handled += 1 }
+    await clock.settle()
+    check(handled == 0 && Signals.ended == [10], "an answer to a call this device left ends it for the other device")
+    await reset()
+    await events.withCall(Contact(apiId: 10)) { _ in handled += 1 }
+    await clock.settle()
+    check(handled == 0 && Signals.ended.isEmpty, "other late call events are only ignored")
+    let other = start(11, .connected)
+    await events.withCall(Contact(apiId: 10), endAbandoned: true) { _ in handled += 1 }
+    await clock.settle()
+    check(handled == 0 && Signals.ended == [10] && model.activeCall === other, "the call with another contact continues")
+    await reset()
+    let live = start(10, .invitationSent)
+    await events.withCall(Contact(apiId: 10), endAbandoned: true) { call in if call === live { handled += 1 } }
+    CallManager.endAbandonedCall(Contact(apiId: 10))
+    await clock.settle()
+    check(handled == 1 && Signals.ended.isEmpty && model.activeCall === live, "the current call with the contact is never ended as abandoned")
+
+    if failures > 0 { exit(1) }
+    print("Call setup convergence passed: limits, expiry, failure signalling, repeated and stale events")
+  }
+}

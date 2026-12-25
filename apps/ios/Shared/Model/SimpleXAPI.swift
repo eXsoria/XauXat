@@ -3982,7 +3982,7 @@ func processReceivedMsg(_ res: ChatEvent) async {
         }
     case let .callOffer(_, contact, callType, offer, sharedKey, _):
         XauXatCallTiming.mark("offer.received")
-        await withCall(contact) { call in
+        await withCall(contact, endAbandoned: true) { call in
             await MainActor.run {
                 call.callState = .offerReceived
                 call.sharedKey = sharedKey
@@ -4001,7 +4001,7 @@ func processReceivedMsg(_ res: ChatEvent) async {
         }
     case let .callAnswer(_, contact, answer):
         XauXatCallTiming.mark("answer.received")
-        await withCall(contact) { call in
+        await withCall(contact, endAbandoned: true) { call in
             await MainActor.run {
                 call.callState = .answerReceived
             }
@@ -4072,11 +4072,13 @@ func processReceivedMsg(_ res: ChatEvent) async {
         logger.debug("unsupported event: \(res.responseType)")
     }
 
-    func withCall(_ contact: Contact, _ perform: (Call) async -> Void) async {
+    func withCall(_ contact: Contact, endAbandoned: Bool = false, _ perform: (Call) async -> Void) async {
         if let call = m.activeCall, call.contact.apiId == contact.apiId {
             await perform(call)
         } else {
             logger.debug("processReceivedMsg: ignoring \(res.responseType), not in call with the contact \(contact.id)")
+            // The other device is continuing a call this one already left.
+            if endAbandoned { await MainActor.run { CallManager.endAbandonedCall(contact) } }
         }
     }
 }
