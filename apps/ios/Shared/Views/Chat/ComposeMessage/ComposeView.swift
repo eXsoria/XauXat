@@ -1806,22 +1806,21 @@ struct ComposeView: View {
             do {
                 switch item.kind {
                 case .sticker:
-                    guard expressionsAllowStickers, let image = UIImage(data: bytes),
-                          let preview = await resizeImageToStrSize(image, maxDataSize: 14000) else {
-                        throw XauXatExpressionError.unavailable
+                    guard expressionsAllowStickers else { throw XauXatExpressionError.unavailable }
+                    let sticker = try await library.stickerMessage(for: item, stored: bytes, maxBytes: Int(MAX_IMAGE_SIZE)) {
+                        await resizeImageToStrSize($0, maxDataSize: 14000)
                     }
                     guard userID == chatModel.currentUser?.userId, chat.id == chatID,
                           scope == xauXatStorageScope(), chat.chatInfo.sendMsgEnabled,
                           draftChatId(chat.id, chat.chatInfo.groupChatScope()) == conversationScope,
                           !composeState.attachmentDisabled, expressionsAllowStickers else { return }
-                    guard let png = resizeImageToDataSize(image, maxDataSize: MAX_IMAGE_SIZE, hasAlpha: true),
-                          let file = saveFile(png, "sticker_\(UUID().uuidString).png", encrypted: privacyEncryptLocalFilesGroupDefault.get()) else {
+                    guard let file = saveFile(sticker.png, "sticker_\(UUID().uuidString).png", encrypted: privacyEncryptLocalFilesGroupDefault.get()) else {
                         throw XauXatExpressionError.unavailable
                     }
                     let info = chat.chatInfo
                     let quoted: Int64?
                     if case let .quotedItem(ci) = context { quoted = ci.id } else { quoted = nil }
-                    let message = ComposedMessage(fileSource: file, quotedItemId: quoted, msgContent: .image(text: "", image: preview))
+                    let message = ComposedMessage(fileSource: file, quotedItemId: quoted, msgContent: .image(text: "", image: sticker.preview))
                     let sent = info.chatType == .local
                         ? await apiCreateChatItems(noteFolderId: info.apiId, composedMessages: [message])
                         : await apiSendMessages(type: info.chatType, id: info.apiId, scope: info.groupChatScope(), sendAsGroup: info.sendAsGroup,
