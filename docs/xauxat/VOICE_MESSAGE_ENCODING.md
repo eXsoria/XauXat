@@ -79,7 +79,8 @@ has. It returns nothing, and the file is left exactly as it was, when:
   or `mdat`, or there is more than one `moov` or `mdat`;
 - any box uses a 64-bit or to-end-of-file size, or the boxes do not add up to
   the file length;
-- the index has no chunk offset table, or a table is longer than its box;
+- the index has no chunk offset table, every table is empty, or a table is
+  longer than its box;
 - a chunk offset points anywhere outside the audio data;
 - there is no padding ahead of the audio.
 
@@ -87,10 +88,10 @@ Both 32-bit (`stco`) and 64-bit (`co64`) offset tables are rewritten.
 
 `AudioPlayer.removeContainerPadding(at:)` then replaces the recording only if
 the smaller copy has the same number of frames and decodes to the same samples
-in its first and last second. The copy is written beside the recording with the
-recording's own file protection class, the replacement is atomic, the temporary
-copy is always deleted, and the result is excluded from system backups as
-before.
+in its first and last second. The copy that is checked is written to the app's
+temporary directory with the recording's own file protection class and deleted
+afterwards; the replacement itself is atomic, and the result is excluded from
+system backups as before.
 
 It runs in two places, both before the draft is offered for sending:
 

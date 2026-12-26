@@ -149,7 +149,10 @@ for (rate, channels) in [(8000.0, 1), (11025, 1), (12000, 1), (16000, 1), (16000
 check(encodable >= 4, "the format comparison covered formats the earlier configuration could encode")
 
 // A paused and resumed recording is joined before it is finished: by a packet
-// copy where the system allows it, by its M4A export otherwise.
+// copy where the system allows it, by its M4A export otherwise. A host that
+// refuses the packet copy (macOS 27 does) exports a file with no padding, so
+// there these checks show that a joined recording is left intact, not that
+// padding was removed from it.
 do {
     let first = work.appendingPathComponent("part-1.m4a"), second = work.appendingPathComponent("part-2.m4a")
     try write(voiced(seconds: 4, seed: 7), to: first, settings: production)
@@ -182,7 +185,7 @@ do {
     AudioPlayer.removeContainerPadding(at: joined)
     let compact = try Data(contentsOf: joined)
     print("     joined by \(exported ?? "nothing"): \(size) -> \(compact.count) bytes, audio at \(audioOffset(compact))")
-    check(audioOffset(compact) > 0 && audioOffset(compact) < 4096, "a resumed recording carries no reserved space")
+    check(audioOffset(compact) > 0 && audioOffset(compact) < 4096, "a resumed recording has no reserved space once finished")
     check(try !before.isEmpty && before == decoded(joined), "a resumed recording decodes to identical samples")
     check(abs(duration(joined) - length) < 0.001 && abs(length - 7) < 0.3, "a resumed recording keeps its duration")
 }
@@ -254,6 +257,8 @@ untouched(file("stco", chunks: [0, 600], padding: padding).data, "a chunk offset
 untouched(file("stco", chunks: [-9, 300], padding: padding).data, "a chunk offset ahead of the audio leaves the file as it is")
 untouched(Data(header + padding.flatMap { $0 } + box("mdat", payload)), "a file without an index is left as it is")
 untouched(Data(header + index([]) + padding.flatMap { $0 } + box("mdat", payload)), "an index without chunk offsets leaves the file as it is")
+untouched(file("stco", chunks: [], padding: padding).data, "an empty chunk table leaves the file as it is")
+untouched(file("co64", chunks: [], padding: padding).data, "an empty 64-bit chunk table leaves the file as it is")
 untouched(Data(header + index([box("stco", [0, 0, 0, 0, 0, 0, 0, 9, 0, 0, 0, 0])]) + padding.flatMap { $0 } + box("mdat", payload)), "a chunk table longer than its box leaves the file as it is")
 untouched(Data(box("moov", []) + header + padding.flatMap { $0 } + box("mdat", payload)), "a file that does not start with ftyp is left as it is")
 let valid = file("stco", chunks: [0, 300], padding: padding).data

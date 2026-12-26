@@ -83,7 +83,10 @@ func xauXatBoostMaskedVoice(_ sample: Float) -> Float {
     return amplified < 0 ? -limited : limited
 }
 
-/// The AAC configuration of every voice message recorded or rendered here.
+/// The AAC configuration of a voice message as it is recorded, and of a masked
+/// one as it is rendered. A recording resumed after a pause is joined by
+/// AVFoundation, which re-encodes it with its own M4A preset when it refuses
+/// a packet copy.
 enum XauXatVoiceEncoding {
     /// 28 kbps is the lowest target at which the system encoder keeps the
     /// whole 8 kHz band of a 16 kHz mono recording. Below it the band narrows:
@@ -128,7 +131,7 @@ enum XauXatM4APadding {
         guard index.count == 1, audio.count == 1, let moov = index.first, let mdat = audio.first else { return nil }
         let padding = top.filter { ($0.type == "free" || $0.type == "skip") && $0.start < mdat.start }
         let removed = padding.reduce(0) { $0 + $1.size }
-        guard removed > 0, let tables = offsetTables(bytes, in: moov), !tables.isEmpty else { return nil }
+        guard removed > 0, let tables = offsetTables(bytes, in: moov), tables.contains(where: { $0.count > 0 }) else { return nil }
         for table in tables {
             for entry in 0..<table.count {
                 let position = table.start + entry * table.width
@@ -155,7 +158,9 @@ enum XauXatM4APadding {
     static func strip(_ url: URL, accept: (URL) -> Bool) -> Int {
         guard let original = try? Data(contentsOf: url), let compact = removing(from: original) else { return 0 }
         let protection = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.protectionKey] as? FileProtectionType
-        let candidate = url.deletingLastPathComponent().appendingPathComponent(".\(UUID().uuidString)-compact.m4a")
+        // Only read back by `accept`. In the temporary directory the system reclaims it
+        // if the process ends before the `defer` below runs.
+        let candidate = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString)-compact.m4a")
         defer { try? FileManager.default.removeItem(at: candidate) }
         do {
             try compact.write(to: candidate, options: writingOptions(protection))
