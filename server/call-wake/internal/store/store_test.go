@@ -17,6 +17,7 @@ const (
 	tokenA  = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 	tokenB  = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 	tokenC  = "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+	tokenD  = "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
 )
 
 var testTime = time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
@@ -100,6 +101,20 @@ func assertRegistration(t *testing.T, got, want Registration) {
 	}
 	if !got.Updated.Equal(want.Updated) || got.Updated.Location() != time.UTC {
 		t.Errorf("Updated = %v, want %v in UTC", got.Updated, want.Updated)
+	}
+}
+
+// assertTokenReleased checks that the deleted registration r left no token index
+// behind: after the same key registers with newToken, forgetting the old token
+// must not delete it.
+func assertTokenReleased(t *testing.T, s *Store, r Registration, newToken string) {
+	t.Helper()
+	oldToken := r.Token
+	r.Token = newToken
+	put(t, s, r)
+	forget(t, s, oldToken)
+	if !hasRegistration(t, s, r.ID) {
+		t.Error("token index of the deleted registration survived")
 	}
 }
 
@@ -229,14 +244,17 @@ func TestDeleteRegistrationCascades(t *testing.T) {
 		t.Error("registration or capabilities survived")
 	}
 
-	// A new holder of the token is not affected by leftovers, and registering
-	// the same key again starts without the old capabilities.
+	// Registering the same key again starts without the old capabilities.
 	if !put(t, s, a) {
 		t.Error("created = false after delete, want true")
 	}
 	if hasCapability(t, s, first.ID) {
 		t.Error("old capability came back")
 	}
+	if err := s.DeleteRegistration(a.ID); err != nil {
+		t.Fatalf("DeleteRegistration: %v", err)
+	}
+	assertTokenReleased(t, s, a, tokenB)
 }
 
 func TestForgetTokenDeletesItsRegistration(t *testing.T) {
@@ -256,6 +274,7 @@ func TestForgetTokenDeletesItsRegistration(t *testing.T) {
 	if !hasRegistration(t, s, b.ID) {
 		t.Error("unrelated registration was deleted")
 	}
+	assertTokenReleased(t, s, a, tokenC)
 }
 
 func TestRemoveCapabilityOnlyForOwner(t *testing.T) {
@@ -306,6 +325,7 @@ func TestExpireRemovesOnlyOlder(t *testing.T) {
 	if !hasRegistration(t, s, edge.ID) || !hasRegistration(t, s, recent.ID) {
 		t.Error("a registration that was not older was removed")
 	}
+	assertTokenReleased(t, s, old, tokenD)
 }
 
 func TestPutRegistrationFull(t *testing.T) {
