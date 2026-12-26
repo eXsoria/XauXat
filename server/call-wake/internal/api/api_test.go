@@ -55,6 +55,7 @@ type vectors struct {
 type pushed struct {
 	token, env string
 	payload    []byte
+	ctx        context.Context
 	expires    time.Time
 	deadline   time.Duration // time left on the context, zero if it has no deadline
 }
@@ -66,7 +67,7 @@ type fakePusher struct {
 }
 
 func (p *fakePusher) Ring(ctx context.Context, token, env string, payload []byte, expires time.Time) error {
-	call := pushed{token: token, env: env, payload: bytes.Clone(payload), expires: expires}
+	call := pushed{ctx: ctx, token: token, env: env, payload: bytes.Clone(payload), expires: expires}
 	if deadline, ok := ctx.Deadline(); ok {
 		call.deadline = time.Until(deadline)
 	}
@@ -85,6 +86,7 @@ type harness struct {
 	handler http.Handler
 	regKey  ed25519.PrivateKey
 	ringKey ed25519.PrivateKey
+	now     int64 // the clock of the service and its limiters, in Unix seconds
 }
 
 func newHarness(t *testing.T) *harness {
@@ -93,7 +95,7 @@ func newHarness(t *testing.T) *harness {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := &harness{t: t, pusher: &fakePusher{}}
+	h := &harness{t: t, pusher: &fakePusher{}, now: testNow}
 	if err := json.Unmarshal(data, &h.v); err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +107,7 @@ func newHarness(t *testing.T) *harness {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { h.store.Close() })
-	clock := func() time.Time { return time.Unix(testNow, 0) }
+	clock := func() time.Time { return time.Unix(h.now, 0) }
 	h.handler = New(h.store, limit.NewRing(3, 30, 300*time.Second, clock), h.pusher, clock)
 	return h
 }
@@ -560,4 +562,202 @@ func TestNothingSensitiveLogged(t *testing.T) {
 			t.Errorf("line %d = %q, want it to end in %q", i, line, want[i])
 		}
 	}
+}
+
+// testToken returns a distinct well formed token for each n.
+func testToken(n int) string { return fmt.Sprintf("%064x", n+1) }
+
+// deviceKey returns a distinct deterministic private key for each n.
+func deviceKey(n int) ed25519.PrivateKey {
+	return ed25519.NewKeyFromSeed(fmt.Appendf(nil, "%032d", n))
+}
+
+// addRingKeys allows n more ring keys on registration reg, through the store so
+// that the limit on additions does not apply.
+func (h *harness) addRingKeys(reg string, first, n int) []ed25519.PrivateKey {
+	h.t.Helper()
+	keys := make([]ed25519.PrivateKey, n)
+	for i := range keys {
+		keys[i] = deviceKey(first + i)
+		_, pub := publicKey(keys[i])
+		if err := h.store.AddCapability(store.Capability{ID: wire.ID(pub), Reg: reg, RingKey: pub}, 512); err != nil {
+			h.t.Fatal(err)
+		}
+	}
+	return keys
+}
+
+// ringWith rings the capability of key with the n-th call, at the current time.
+func (h *harness) ringWith(key ed25519.PrivateKey, n int) *httptest.ResponseRecorder {
+	h.t.Helper()
+	_, pub := publicKey(key)
+	cap, call := wire.ID(pub), fmt.Sprintf("00000000-0000-0000-0000-%012d", n)
+	return h.post("/v1/ring", map[string]any{"cap": cap, "call": call, "ts": h.now,
+		"sig": sign(key, wire.RingMsg(cap, call, h.now))})
+}
+
+func (h *harness) registration(key ed25519.PrivateKey) (store.Registration, bool) {
+	h.t.Helper()
+	_, pub := publicKey(key)
+	reg, ok, err := h.store.Registration(wire.ID(pub))
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	return reg, ok
+}
+
+func TestRegisterCreationLimit(t *testing.T) {
+	h := newHarness(t)
+	register := func(n, token int) *httptest.ResponseRecorder {
+		return h.post("/v1/register", h.registerRequest(deviceKey(n), testToken(token), h.now))
+	}
+	for i := range 20 {
+		h.expect(register(i, i), 201, "")
+	}
+	h.expect(register(20, 20), 503, "full")
+	if _, ok := h.registration(deviceKey(20)); ok {
+		t.Error("the limited registration was stored")
+	}
+	// A refresh is not a creation, even one that writes.
+	h.expect(register(0, 100), 204, "")
+
+	h.now += 61
+	h.expect(register(20, 20), 201, "")
+}
+
+func TestUnchangedRefreshDoesNotWrite(t *testing.T) {
+	h := newHarness(t)
+	register := func(token, env string, status int) {
+		t.Helper()
+		encoded, pub := publicKey(h.regKey)
+		h.expect(h.post("/v1/register", map[string]any{"reg_key": encoded, "token": token, "env": env, "ts": h.now,
+			"sig": sign(h.regKey, wire.RegisterMsg(wire.ID(pub), token, env, h.now))}), status, "")
+	}
+	// expectStored checks the record; Updated moves on every write.
+	expectStored := func(token, env string, updated int64) {
+		t.Helper()
+		reg, ok := h.registration(h.regKey)
+		if !ok || reg.Token != token || reg.Env != env || reg.Updated.Unix() != updated {
+			t.Fatalf("stored %v %s %s at %d, want %s %s at %d", ok, reg.Token, reg.Env, reg.Updated.Unix(), token, env, updated)
+		}
+	}
+	register(testToken(1), "sandbox", 201)
+
+	h.now += 3599
+	register(testToken(1), "sandbox", 204)
+	expectStored(testToken(1), "sandbox", testNow)
+
+	h.now++
+	register(testToken(1), "sandbox", 204)
+	expectStored(testToken(1), "sandbox", testNow+3600)
+
+	h.now++
+	register(testToken(2), "sandbox", 204)
+	expectStored(testToken(2), "sandbox", testNow+3601)
+
+	h.now++
+	register(testToken(2), "production", 204)
+	expectStored(testToken(2), "production", testNow+3602)
+}
+
+func TestRingPerRegistrationLimit(t *testing.T) {
+	h := newHarness(t)
+	h.expect(h.post("/v1/register", h.vectorRegister()), 201, "")
+	keys := h.addRingKeys(h.v.Reg.ID, 0, 4)
+	for i := range 10 {
+		h.expect(h.ringWith(keys[i%4], i), 202, "")
+	}
+	h.expect(h.ringWith(keys[2], 10), 429, "rate_limited")
+	h.expectPushes(10)
+
+	h.now += 61
+	h.expect(h.ringWith(keys[2], 11), 202, "")
+}
+
+func TestRingGlobalLimit(t *testing.T) {
+	h := newHarness(t)
+	// Seven devices with three ring keys each, rung nine times per device.
+	var keys [][]ed25519.PrivateKey
+	for device := range 7 {
+		_, pub := publicKey(deviceKey(1000 + device))
+		reg := store.Registration{ID: wire.ID(pub), Key: pub, Token: testToken(device), Env: "sandbox", Updated: time.Unix(h.now, 0)}
+		if _, err := h.store.PutRegistration(reg, 100); err != nil {
+			t.Fatal(err)
+		}
+		keys = append(keys, h.addRingKeys(reg.ID, 3*device, 3))
+	}
+	for i := range 60 {
+		h.expect(h.ringWith(keys[i/9][i%3], i), 202, "")
+	}
+	h.expect(h.ringWith(keys[6][0], 60), 429, "rate_limited")
+	h.expectPushes(60)
+	// A call already allowed still succeeds, without a push.
+	h.expect(h.ringWith(keys[0][0], 0), 202, "")
+	h.expectPushes(60)
+}
+
+func TestCapAddGlobalLimit(t *testing.T) {
+	h := newHarness(t)
+	h.expect(h.post("/v1/register", h.vectorRegister()), 201, "")
+	add := func(n int) *httptest.ResponseRecorder {
+		return h.post("/v1/cap/add", h.capAddRequest(deviceKey(n), h.now))
+	}
+	for i := range 100 {
+		h.expect(add(i), 204, "")
+	}
+	h.expect(add(100), 429, "rate_limited")
+	_, pub := publicKey(deviceKey(100))
+	if _, _, ok, err := h.store.Capability(wire.ID(pub)); ok || err != nil {
+		t.Errorf("limited capability: stored = %v, err = %v", ok, err)
+	}
+	h.now += 61
+	h.expect(add(100), 204, "")
+}
+
+func TestRejectedRingsSpendNoBudget(t *testing.T) {
+	h := newHarness(t)
+	h.setUp()
+	// More of each than any push limit allows in a minute.
+	for i := range 70 {
+		call := fmt.Sprintf("11111111-0000-0000-0000-%012d", i)
+		forged := h.ringRequest(call, testNow)
+		forged["sig"] = h.v.Signatures.Ring
+		h.expect(h.post("/v1/ring", forged), 403, "bad_signature")
+		h.expect(h.post("/v1/ring", h.ringRequest(call, testNow-121)), 400, "stale")
+	}
+	for i := range 3 {
+		h.expect(h.ringWith(h.ringKey, i), 202, "")
+	}
+	h.expectPushes(3)
+}
+
+func TestPushSurvivesCallerDisconnect(t *testing.T) {
+	h := newHarness(t)
+	h.setUp()
+	inFlight, release := make(chan struct{}), make(chan struct{})
+	h.pusher.during = func() {
+		close(inFlight)
+		<-release
+	}
+	body, err := json.Marshal(h.vectorRing())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, hangUp := context.WithCancel(context.Background())
+	req := httptest.NewRequest(http.MethodPost, "/v1/ring", bytes.NewReader(body)).WithContext(ctx)
+	res := httptest.NewRecorder()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		h.handler.ServeHTTP(res, req)
+	}()
+
+	<-inFlight
+	hangUp()
+	if err := h.pusher.calls[0].ctx.Err(); err != nil {
+		t.Errorf("push context after the caller hung up: %v", err)
+	}
+	close(release)
+	<-done
+	h.expect(res, 202, "")
 }

@@ -12,6 +12,8 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"strconv"
+	"sync/atomic"
 	"time"
 
 	"github.com/eXsoria/XauXat/server/call-wake/internal/apns"
@@ -31,6 +33,21 @@ const (
 
 	pushTimeout = 15 * time.Second
 	idSize      = 16
+)
+
+// Limits on what callers can make the service do. Keys and tokens cost nothing
+// to invent and every caller arrives through the onion service, so most are
+// global.
+const (
+	creationsPerMinute    = 20        // new registrations, all callers
+	creationsPerHour      = 300       // new registrations, all callers
+	capAddsPerMinute      = 100       // capability additions, all callers
+	capAddsPerHour        = 6000      // capability additions, all callers
+	devicePushesPerMinute = 10        // pushes to one registration
+	devicePushesPerHour   = 60        // pushes to one registration
+	pushesPerMinute       = 60        // pushes, all registrations
+	pushesPerHour         = 1200      // pushes, all registrations
+	refreshInterval       = time.Hour // an unchanged registration is not rewritten sooner
 )
 
 // Error codes of the protocol.
@@ -61,11 +78,31 @@ type server struct {
 	pusher           Pusher
 	now              func() time.Time
 	maxRegistrations int // a field so that tests can fill the store
+
+	creations    *limit.Ring
+	capAdds      *limit.Ring
+	devicePushes *limit.Ring // keyed by registration id
+	allPushes    *limit.Ring
+	spent        atomic.Uint64 // numbers the events of the limiters above
 }
 
 // New returns the handler of the call wake API. The clock is read from now.
 func New(st *store.Store, lim *limit.Ring, push Pusher, now func() time.Time) http.Handler {
-	return &server{store: st, limiter: lim, pusher: push, now: now, maxRegistrations: maxRegistrations}
+	// Without a replay window a limit.Ring only counts.
+	budget := func(perMinute, perHour int) *limit.Ring { return limit.NewRing(perMinute, perHour, 0, now) }
+	return &server{
+		store: st, limiter: lim, pusher: push, now: now, maxRegistrations: maxRegistrations,
+		creations:    budget(creationsPerMinute, creationsPerHour),
+		capAdds:      budget(capAddsPerMinute, capAddsPerHour),
+		devicePushes: budget(devicePushesPerMinute, devicePushesPerHour),
+		allPushes:    budget(pushesPerMinute, pushesPerHour),
+	}
+}
+
+// spend takes one event from the budget of key and reports whether there was
+// one left. Each event has its own number, so none counts as a repeat.
+func (s *server) spend(budget *limit.Ring, key string) bool {
+	return budget.Check(key, strconv.FormatUint(s.spent.Add(1), 10)) == limit.Allow
 }
 
 // reply is the outcome of a request: a status and, for failures, an error code.
@@ -83,6 +120,8 @@ var (
 	forbidden   = reply{http.StatusForbidden, codeBadSignature}
 	unknownCap  = reply{http.StatusNotFound, codeUnknownCap}
 	unknownReg  = reply{http.StatusNotFound, codeUnknownRegistration}
+	rateLimited = reply{http.StatusTooManyRequests, codeRateLimited}
+	full        = reply{http.StatusServiceUnavailable, codeFull}
 	internalErr = reply{http.StatusInternalServerError, codeInternal}
 )
 
@@ -178,12 +217,26 @@ func (s *server) register(_ context.Context, body []byte) reply {
 	if s.skewed(*req.TS, registrySkew) {
 		return stale
 	}
+	old, exists, err := s.store.Registration(id)
+	if err != nil {
+		return internalErr
+	}
+	// Concurrent first registrations of one key may each pass this check; the
+	// budget is a bound, not a count.
+	if !exists && !s.spend(s.creations, "") {
+		return full
+	}
+	// Apps register on every launch; rewriting the same record costs a disk
+	// write and gains nothing.
+	if exists && old.Token == req.Token && old.Env == req.Env && s.now().Sub(old.Updated) < refreshInterval {
+		return noContent
+	}
 	isNew, err := s.store.PutRegistration(store.Registration{
 		ID: id, Key: key, Token: req.Token, Env: req.Env, Updated: s.now(),
 	}, s.maxRegistrations)
 	switch {
 	case errors.Is(err, store.ErrFull):
-		return reply{http.StatusServiceUnavailable, codeFull}
+		return full
 	case err != nil:
 		return internalErr
 	case isNew:
@@ -233,6 +286,9 @@ func (s *server) capAdd(_ context.Context, body []byte) reply {
 	}
 	if s.skewed(*req.TS, registrySkew) {
 		return stale
+	}
+	if !s.spend(s.capAdds, "") {
+		return rateLimited
 	}
 	err = s.store.AddCapability(store.Capability{ID: id, Reg: req.Reg, RingKey: ringKey}, maxCapabilities)
 	switch {
@@ -318,14 +374,20 @@ func (s *server) ring(ctx context.Context, body []byte) reply {
 	case limit.Duplicate:
 		return accepted
 	case limit.Limited:
-		return reply{http.StatusTooManyRequests, codeRateLimited}
+		return rateLimited
+	}
+	// Only new calls reach these, so duplicates cost nothing.
+	if !s.spend(s.devicePushes, reg.ID) || !s.spend(s.allPushes, "") {
+		return rateLimited
 	}
 
 	payload, err := json.Marshal(ringPayload{V: 1, Cap: req.Cap, Call: req.Call, TS: *req.TS, Sig: req.Sig})
 	if err != nil {
 		return internalErr
 	}
-	ctx, cancel := context.WithTimeout(ctx, pushTimeout)
+	// The caller's Tor circuit may drop while APNs answers. The ring is already
+	// recorded, so a retry would be a duplicate: the push has to go through.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), pushTimeout)
 	defer cancel()
 	err = s.pusher.Ring(ctx, reg.Token, reg.Env, payload, time.Unix(*req.TS+pushLifetime, 0))
 	switch {
