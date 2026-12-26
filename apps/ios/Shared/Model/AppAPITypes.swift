@@ -171,6 +171,7 @@ enum ChatCommand: ChatCmdProtocol {
     case apiSendCallAnswer(contact: Contact, answer: WebRTCSession)
     case apiSendCallExtraInfo(contact: Contact, extraInfo: WebRTCExtraInfo)
     case apiEndCall(contact: Contact)
+    case apiSendCallRingKey(contact: Contact, ringKey: String)
     case apiGetCallInvitations
     case apiCallStatus(contact: Contact, callStatus: WebRTCCallStatus)
     // WebRTC calls /
@@ -390,6 +391,7 @@ enum ChatCommand: ChatCmdProtocol {
             case let .apiSendCallAnswer(contact, answer): return "/_call answer @\(contact.apiId) \(encodeJSON(answer))"
             case let .apiSendCallExtraInfo(contact, extraInfo): return "/_call extra @\(contact.apiId) \(encodeJSON(extraInfo))"
             case let .apiEndCall(contact): return "/_call end @\(contact.apiId)"
+            case let .apiSendCallRingKey(contact, ringKey): return "/_call ring_key @\(contact.apiId) \(ringKey)"
             case .apiGetCallInvitations: return "/_call get"
             case let .apiCallStatus(contact, callStatus): return "/_call status @\(contact.apiId) \(callStatus.rawValue)"
             case let .apiChatRead(type, id, scope): return "/_read chat \(ref(type, id, scope: scope))"
@@ -573,6 +575,7 @@ enum ChatCommand: ChatCmdProtocol {
             case .apiSendCallAnswer: return "apiSendCallAnswer"
             case .apiSendCallExtraInfo: return "apiSendCallExtraInfo"
             case .apiEndCall: return "apiEndCall"
+            case .apiSendCallRingKey: return "apiSendCallRingKey"
             case .apiGetCallInvitations: return "apiGetCallInvitations"
             case .apiCallStatus: return "apiCallStatus"
             case .apiChatRead: return "apiChatRead"
@@ -640,6 +643,8 @@ enum ChatCommand: ChatCmdProtocol {
             return .apiDeleteUser(userId: userId, delSMPQueues: delSMPQueues, viewPwd: obfuscate(viewPwd))
         case let .testStorageEncryption(key):
             return .testStorageEncryption(key: obfuscate(key))
+        case let .apiSendCallRingKey(contact, ringKey):
+            return .apiSendCallRingKey(contact: contact, ringKey: obfuscate(ringKey))
         default: return self
         }
     }
@@ -1183,6 +1188,7 @@ enum ChatEvent: Decodable, ChatAPIResult {
     case callAnswer(user: UserRef, contact: Contact, answer: WebRTCSession)
     case callExtraInfo(user: UserRef, contact: Contact, extraInfo: WebRTCExtraInfo)
     case callEnded(user: UserRef, contact: Contact)
+    case callRingKey(user: UserRef, contact: Contact, ringKey: String)
     case contactDisabled(user: UserRef, contact: Contact)
     // notification marker
     case ntfMessage(user: UserRef, connEntity: ConnectionEntity, ntfMessage: NtfMsgAckInfo)
@@ -1259,6 +1265,7 @@ enum ChatEvent: Decodable, ChatAPIResult {
         case .callAnswer: "callAnswer"
         case .callExtraInfo: "callExtraInfo"
         case .callEnded: "callEnded"
+        case .callRingKey: "callRingKey"
         case .contactDisabled: "contactDisabled"
         case .ntfMessage: "ntfMessage"
         case .remoteCtrlFound: "remoteCtrlFound"
@@ -1342,6 +1349,7 @@ enum ChatEvent: Decodable, ChatAPIResult {
         case let .callAnswer(u, contact, answer): return withUser(u, "contact: \(contact.id)\nanswer: \(String(describing: answer))")
         case let .callExtraInfo(u, contact, extraInfo): return withUser(u, "contact: \(contact.id)\nextraInfo: \(String(describing: extraInfo))")
         case let .callEnded(u, contact): return withUser(u, "contact: \(contact.id)")
+        case let .callRingKey(u, contact, _): return withUser(u, "contact: \(contact.id)")
         case let .contactDisabled(u, contact): return withUser(u, String(describing: contact))
         case let .ntfMessage(u, connEntity, ntfMessage): return withUser(u, "connEntity: \(String(describing: connEntity))\nntfMessage: \(String(describing: ntfMessage))")
         case let .remoteCtrlFound(remoteCtrl, ctrlAppInfo_, appVersion, compatible): return "remoteCtrl:\n\(String(describing: remoteCtrl))\nctrlAppInfo_:\n\(String(describing: ctrlAppInfo_))\nappVersion: \(appVersion)\ncompatible: \(compatible)"

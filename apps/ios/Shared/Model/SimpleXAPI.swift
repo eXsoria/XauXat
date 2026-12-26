@@ -667,10 +667,18 @@ func setUserPrivacy_(_ cmd: ChatCommand) async throws -> User {
     throw r.unexpected
 }
 
-func apiDeleteUser(_ userId: Int64, _ delSMPQueues: Bool, viewPwd: String?) async throws {
+/// The core lists the contacts of the active user only. A caller that has to
+/// activate another user first passes the contacts it listed before that.
+func apiDeleteUser(_ userId: Int64, _ delSMPQueues: Bool, viewPwd: String?, contacts: [Contact]? = nil) async throws {
     let expressions = getAppFilesDirectory().appendingPathComponent("expressions-\(userId)", isDirectory: true)
     let scope = xauXatStorageScope()
+    let contacts = if let contacts { contacts } else { await apiListContactsForDeletion(userId) }
     try await sendCommandOkResp(.apiDeleteUser(userId: userId, delSMPQueues: delSMPQueues, viewPwd: viewPwd))
+    await MainActor.run {
+        for contact in contacts {
+            XauXatCallWakeManager.shared.contactRemoved(chatId: contact.id, scope: scope)
+        }
+    }
     try? FileManager.default.removeItem(at: expressions)
     xauXatRemoveExpressionLibraryKey(userID: userId, scope: scope)
     do {
@@ -690,6 +698,12 @@ func apiDeleteUser(_ userId: Int64, _ delSMPQueues: Bool, viewPwd: String?) asyn
     } catch {
         logger.error("Could not remove deleted profile's vault PIN")
     }
+}
+
+/// Empty if the contacts cannot be listed, which must not prevent the deletion.
+func apiListContactsForDeletion(_ userId: Int64) async -> [Contact] {
+    let r: ChatResponse1? = try? await chatSendCmd(.apiListContacts(userId: userId))
+    return if case let .contactsList(_, contacts)? = r { contacts } else { [] }
 }
 
 func apiStartChat(ctrl: chat_ctrl? = nil) throws -> Bool {
@@ -2203,6 +2217,15 @@ private func forgetConversationProtection(_ id: String, scope: XauXatStorageScop
     } catch { logger.error("Could not remove deleted conversation protection") }
 }
 
+// Deleting only the messages keeps the contact, which may still call.
+@MainActor
+private func forgetCallWakeKeys(_ chatId: String, scope: XauXatStorageScope, chatDeleteMode: ChatDeleteMode) {
+    switch chatDeleteMode {
+    case .full, .entity: XauXatCallWakeManager.shared.contactRemoved(chatId: chatId, scope: scope)
+    case .messages: break
+    }
+}
+
 func apiDeleteChat(type: ChatType, id: Int64, chatDeleteMode: ChatDeleteMode = .full(notify: true)) async throws {
     let chatId = type.rawValue + id.description
     let scope = xauXatStorageScope()
@@ -2211,6 +2234,7 @@ func apiDeleteChat(type: ChatType, id: Int64, chatDeleteMode: ChatDeleteMode = .
     let r: ChatResponse1 = try await chatSendCmd(.apiDeleteChat(type: type, id: id, chatDeleteMode: chatDeleteMode), bgTask: false)
     if case .direct = type, case .contactDeleted = r {
         if case .full = chatDeleteMode { forgetConversationProtection(chatId, scope: scope) }
+        await forgetCallWakeKeys(chatId, scope: scope, chatDeleteMode: chatDeleteMode)
         return
     }
     if case .contactConnection = type, case .contactConnectionDeleted = r { return }
@@ -2236,6 +2260,7 @@ func apiDeleteContact(id: Int64, chatDeleteMode: ChatDeleteMode = .full(notify: 
     let r: ChatResponse1 = try await chatSendCmd(.apiDeleteChat(type: type, id: id, chatDeleteMode: chatDeleteMode), bgTask: false)
     if case let .contactDeleted(_, contact) = r {
         if case .full = chatDeleteMode { forgetConversationProtection(chatId, scope: scope) }
+        await forgetCallWakeKeys(chatId, scope: scope, chatDeleteMode: chatDeleteMode)
         return contact
     }
     throw r.unexpected
@@ -2814,6 +2839,11 @@ func apiSendCallExtraInfo(_ contact: Contact, _ rtcIceCandidates: String) async 
 
 func apiEndCall(_ contact: Contact) async throws {
     try await sendCallCommand(contact) { .apiEndCall(contact: $0) }
+}
+
+/// `ringKey` is the public key this device signs its ring requests with.
+func apiSendCallRingKey(_ contact: Contact, _ ringKey: String) async throws {
+    try await sendCommandOkResp(.apiSendCallRingKey(contact: contact, ringKey: ringKey))
 }
 
 func apiGetCallInvitationsSync() throws -> [RcvCallInvitation] {
@@ -3569,11 +3599,13 @@ func processReceivedMsg(_ res: ChatEvent) async {
     logger.debug("processReceivedMsg: \(res.responseType)")
     switch res {
     case let .contactDeletedByContact(user, contact):
+        let scope = xauXatStorageScope()
         if active(user) && contact.directOrUsed {
             await MainActor.run {
                 m.updateContact(contact)
             }
         }
+        await XauXatCallWakeManager.shared.contactRemoved(chatId: contact.id, scope: scope)
     case let .contactConnected(user, contact, _):
         if await rejectExpiredContactInvite(contact) { return }
         markContactInviteUsed(contact)
@@ -3589,6 +3621,7 @@ func processReceivedMsg(_ res: ChatEvent) async {
                     m.chatAgentConnId = conn.agentConnId
                     m.chatSubStatus = .active
                 }
+                XauXatCallWakeManager.shared.contactReady(contact)
             }
         }
         if contact.directOrUsed {
@@ -3617,6 +3650,7 @@ func processReceivedMsg(_ res: ChatEvent) async {
                     m.replaceConnReqView(conn.id, contact.id)
                     m.removeChat(conn.id)
                 }
+                XauXatCallWakeManager.shared.contactReady(contact)
             }
         }
     case let .receivedContactRequest(user, contactRequest, chat_):
@@ -4046,6 +4080,11 @@ func processReceivedMsg(_ res: ChatEvent) async {
             if let call = m.activeCall, call.contact.apiId == contact.apiId, CallManager.clearActiveCall(call) {
                 controller.reportCallRemoteEnded(call: call)
             }
+        }
+    case let .callRingKey(_, contact, ringKey):
+        let callsAllowed = xauXatContactInvitePermissions(contact).calls
+        if xauXatCallWakeStorePeerKey(chatId: contact.id, ringKey: ringKey, callsAllowed: callsAllowed) {
+            await XauXatCallWakeManager.shared.peerKeyStored()
         }
     case .chatSuspended:
         chatSuspended()

@@ -1189,6 +1189,13 @@ func receivedMsgNtf(_ res: NSEChatEvent) async -> (String, NSENotificationData)?
         return (invitation.contact.id, .callInvitation(invitation))
     case let .callEnded(user, contact):
         return (contact.id, .callEnded(userId: user.userId))
+    case let .callRingKey(_, contact, ringKey):
+        // The app sends it to the call wake service when it next runs.
+        _ = xauXatCallWakeStorePeerKey(
+            chatId: contact.id, ringKey: ringKey,
+            callsAllowed: xauXatContactInvitePermissions(contact).calls
+        )
+        return nil
     case let .ntfMessage(_, connEntity, ntfMessage):
         return if let id = connEntity.id { (id, .msgInfo(ntfMessage)) } else { nil }
     case .chatSuspended:

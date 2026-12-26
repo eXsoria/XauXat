@@ -31,10 +31,21 @@ public struct XauXatCallWakeState: Codable, Equatable {
         public var ringKey: Data
         /// Whether the service has this key.
         public var registered: Bool
+        /// When the contact last sent this key. Nil in states stored without it.
+        public var acceptedAt: Date?
+
+        /// Whether it is too early to accept another change to this entry. A time in
+        /// the future means that the clock was set back, and limits nothing.
+        fileprivate func isRecent(_ now: Date) -> Bool {
+            guard let acceptedAt else { return false }
+            return (0...XauXatCallWakeState.peerKeyInterval).contains(now.timeIntervalSince(acceptedAt))
+        }
     }
 
     private static let ringKeySize = 32
     private static let announceInterval: TimeInterval = 24 * 60 * 60
+    private static let peerKeyInterval: TimeInterval = 60 * 60
+    private static let maxPendingRemovals = 512
 
     /// Private key that identifies this device to the service.
     public var registrationKey: Data?
@@ -46,7 +57,7 @@ public struct XauXatCallWakeState: Codable, Equatable {
     public var outgoing: [String: Outgoing] = [:]
     /// By cap, at most one per chat ID.
     public var incoming: [String: Incoming] = [:]
-    /// Caps still to be removed from the service.
+    /// Caps still to be removed from the service, oldest first.
     public var pendingRemovals: [String] = []
 
     public init() {}
@@ -86,14 +97,21 @@ public struct XauXatCallWakeState: Codable, Equatable {
     }
 
     /// Stores the key a contact sent, replacing its previous one. A key already
-    /// held for another contact moves to this one. Returns false if nothing changed.
-    public mutating func acceptPeerKey(chatId: String, ringKey: Data) -> Bool {
+    /// held for another contact moves to this one. A contact repeats its key only
+    /// when the service does not know it, so the same key is sent there again.
+    /// Returns false if nothing changed.
+    ///
+    /// Every change costs a request from a budget the service shares between all
+    /// devices. An entry therefore changes at most once an hour, also when another
+    /// contact sends its key: contacts passing keys around would free each other.
+    public mutating func acceptPeerKey(chatId: String, ringKey: Data, now: Date = Date()) -> Bool {
         guard ringKey.count == Self.ringKeySize else { return false }
         let cap = XauXatCallWake.id(publicKey: ringKey)
-        guard incoming[cap]?.chatId != chatId else { return false }
-        revokeIncoming(chatId: chatId)
+        guard !incoming.contains(where: { ($0.key == cap || $0.value.chatId == chatId) && $0.value.isRecent(now) })
+        else { return false }
+        if incoming[cap]?.chatId != chatId { revokeIncoming(chatId: chatId) }
         pendingRemovals.removeAll { $0 == cap }
-        incoming[cap] = Incoming(chatId: chatId, ringKey: ringKey, registered: false)
+        incoming[cap] = Incoming(chatId: chatId, ringKey: ringKey, registered: false, acceptedAt: now)
         return true
     }
 
@@ -131,6 +149,7 @@ public struct XauXatCallWakeState: Codable, Equatable {
             incoming[cap] = nil
             if !pendingRemovals.contains(cap) { pendingRemovals.append(cap) }
         }
+        pendingRemovals.removeFirst(max(0, pendingRemovals.count - Self.maxPendingRemovals))
     }
 
     private mutating func unregisterIncoming() {
