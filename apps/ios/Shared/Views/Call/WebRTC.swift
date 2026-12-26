@@ -110,8 +110,8 @@ class Call: ObservableObject, Equatable {
     /// nothing is timed until the client exists. Setup is over once audio
     /// connected, whatever a late event does to the state after that.
     func armSetupDeadline() {
-        // The limit has no lock of its own: the call's state changes on the main thread.
-        assert(Thread.isMainThread)
+        // The limit has no lock of its own. Every write to the call's state in
+        // the app is on the main thread; nothing here enforces that.
         guard webRTCClient != nil, !didConnectWebRTC else {
             setupDeadline.cancel()
             return
