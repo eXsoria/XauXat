@@ -319,8 +319,14 @@ func privacyChecks() async throws -> Int {
     try check(unswapped.png == neighbourData && previews == 3, "swapped sticker message rejected")
 
     // A sticker stored by an earlier build can be larger than a message image.
-    let earlier = UIImage(cgImage: cameraPhoto(512, grain: 1)).pngData()!
-    try check(earlier.count > limit, "earlier sticker fixture is larger than a message image")
+    // Build 377 drew stickers with the renderer's extended range: 16 bits a channel.
+    let extended = UIGraphicsImageRendererFormat()
+    extended.scale = 1
+    extended.preferredRange = .extended
+    let earlier = UIGraphicsImageRenderer(size: CGSize(width: 512, height: 512), format: extended).image { _ in
+        UIImage(cgImage: cameraPhoto(512, grain: 1)).draw(in: CGRect(x: 0, y: 0, width: 512, height: 512))
+    }.pngData()!
+    try check(described(earlier)?.depth == 16 && earlier.count > limit, "earlier sticker fixture is 16 bits a channel and larger than a message image")
     let fitted = try await lib.stickerMessage(for: neighbour, stored: earlier, maxBytes: limit, preview: preview)
     try check(fitted.png.count <= limit && described(fitted.png)?.type == UTType.png.identifier && described(fitted.png)?.depth == 8,
               "earlier sticker fitted when sent")
@@ -329,12 +335,29 @@ func privacyChecks() async throws -> Int {
     try check(try lib.data(for: neighbour) == neighbourData, "stored sticker left as it is")
     let tighter = try await lib.stickerMessage(for: cropped, stored: croppedData, maxBytes: 100_000, preview: preview)
     try check(tighter.png.count <= 100_000 && previews == 5, "a smaller message limit is respected")
+    let usual = try await lib.stickerMessage(for: cropped, stored: croppedData, maxBytes: limit, preview: preview)
+    try check(usual.png == croppedData && previews == 6, "a message saved for another limit is not reused")
+    let own = try await lib.stickerMessage(for: neighbour, stored: neighbourData, maxBytes: limit, preview: preview)
+    try check(own.png == neighbourData && previews == 7, "a message saved from other data is not reused")
+
+    // A sticker removed while its preview is being made leaves nothing behind.
+    try lib.importCroppedSticker(UIImage(cgImage: cameraPhoto(700)))
+    let leaving = lib.items.last!
+    let leavingData = try lib.data(for: leaving)
+    _ = try await lib.stickerMessage(for: leaving, stored: leavingData, maxBytes: limit) { _ in
+        try? lib.remove(leaving)
+        return "data:image/png;base64,LEAVING"
+    }
+    try check(!lib.items.contains { $0.id == leaving.id }
+              && !FileManager.default.fileExists(atPath: root.appendingPathComponent(leaving.id.uuidString + ".message.sealed").path)
+              && !FileManager.default.fileExists(atPath: root.appendingPathComponent(leaving.id.uuidString + ".sealed").path),
+              "sticker removed during a send leaves no file")
 
     try lib.remove(cropped)
     try check(!FileManager.default.fileExists(atPath: saved.path), "removed sticker's message deleted")
     var removedRejected = false
     do { _ = try await lib.stickerMessage(for: cropped, stored: croppedData, maxBytes: limit, preview: preview) } catch { removedRejected = true }
-    try check(removedRejected && previews == 5, "removed sticker is not sent")
+    try check(removedRejected && previews == 7, "removed sticker is not sent")
     var soundRejected = false
     do { _ = try await lib.stickerMessage(for: audio, stored: croppedData, maxBytes: limit, preview: preview) } catch { soundRejected = true }
     try check(soundRejected, "a sound is not sent as a sticker")

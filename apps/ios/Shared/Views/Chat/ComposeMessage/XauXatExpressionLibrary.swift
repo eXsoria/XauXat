@@ -35,6 +35,8 @@ struct XauXatStickerMessage {
 private struct SavedStickerMessage: Codable {
     let preview: String
     let png: Data?
+    // SHA-256 of the stored sticker this was made from.
+    let source: String
 }
 
 enum XauXatExpressionError: LocalizedError {
@@ -60,6 +62,9 @@ final class XauXatExpressionLibrary: ObservableObject {
     nonisolated static let maxSoundSeconds = 15.0
     /// A sticker is stored as it is sent: within the size of a message image.
     nonisolated static let maxStickerBytes = 255 * 1024
+    /// Raise this when the preview or the fitting of a sent sticker changes, so that
+    /// messages saved by the earlier way are made again.
+    nonisolated static let stickerMessageVersion = 1
     @Published private(set) var items: [XauXatExpression] = []
     private let directory: URL
     private let key: SymmetricKey
@@ -227,10 +232,13 @@ final class XauXatExpressionLibrary: ObservableObject {
         guard item.kind == .sticker, items.contains(where: { $0.id == item.id && $0.kind == .sticker }) else {
             throw XauXatExpressionError.unavailable
         }
-        let context = item.id.uuidString + ".message"
+        // A saved message opens only for the sticker, the byte limit and the way of
+        // making it that it was saved under, and is used only for the same stored data.
+        let context = "\(item.id.uuidString).message.\(Self.stickerMessageVersion).\(maxBytes)"
+        let source = SHA256.hash(data: stored).map { String(format: "%02x", $0) }.joined()
         if let sealed = try? Data(contentsOf: messageURL(item)), let data = try? open(sealed, context: context),
            let saved = try? JSONDecoder().decode(SavedStickerMessage.self, from: data),
-           !saved.preview.isEmpty, (saved.png ?? stored).count <= maxBytes {
+           saved.source == source, !saved.preview.isEmpty, (saved.png ?? stored).count <= maxBytes {
             return XauXatStickerMessage(png: saved.png ?? stored, preview: saved.preview)
         }
         let fits = Self.isStickerFile(stored, maxBytes: maxBytes)
@@ -240,7 +248,7 @@ final class XauXatExpressionLibrary: ObservableObject {
         guard let image = UIImage(data: png), let preview = await preview(image) else { throw XauXatExpressionError.unavailable }
         // The sticker may have been removed while its preview was made.
         if items.contains(where: { $0.id == item.id }),
-           let data = try? JSONEncoder().encode(SavedStickerMessage(preview: preview, png: fits ? nil : png)) {
+           let data = try? JSONEncoder().encode(SavedStickerMessage(preview: preview, png: fits ? nil : png, source: source)) {
             try? write(data, to: messageURL(item), context: context)
         }
         return XauXatStickerMessage(png: png, preview: preview)
@@ -298,8 +306,13 @@ final class XauXatExpressionLibrary: ObservableObject {
         let updated = items.filter { $0.id != item.id }
         try persist(updated)
         items = updated
-        try? FileManager.default.removeItem(at: messageURL(item))
+        // Most stickers have no saved message; any other failure to delete one is reported.
+        var failure: Error?
+        do { try FileManager.default.removeItem(at: messageURL(item)) }
+        catch CocoaError.fileNoSuchFile {}
+        catch { failure = error }
         try FileManager.default.removeItem(at: assetURL(item))
+        if let failure { throw failure }
     }
 
     private func append(_ data: Data, kind: XauXatExpressionKind, title: String, builtin: Bool = false, duration: Int = 0, sourceHash: String? = nil) throws {

@@ -24,8 +24,8 @@ later file fails. Animated images are imported as a static frame.
 ## The sticker file
 
 A sticker is stored as the file that is sent: a PNG of at most 512 pixels on
-its longer edge, 8 bits a channel in sRGB, at most 255 KB (the size of a
-message image), with an alpha channel only if a pixel is clear. It is made
+its longer edge, 8 bits a channel in sRGB, at most 261,120 bytes (255 KiB, the
+size of a message image), with an alpha channel only if a pixel is clear. It is made
 once, when the sticker is created. 512 pixels is kept because a sticker is
 shown 180 points wide, which is 540 pixels on a 3x screen; 384 would be
 enlarged there.
@@ -55,7 +55,9 @@ image is sent as it is. One that does not is fitted with the new 8-bit path at
 its first send, and that fitted file is sealed beside the original for later
 sends. Favorites, recents and the order of the pack are untouched.
 
-Measured on the iOS 26.3 simulator on an Apple Silicon Mac (a phone is slower):
+Measured once on the iOS 26.3 simulator on an Apple Silicon Mac (a phone is
+slower) with a harness that is not part of the repository. Sizes are in units
+of 1,000 bytes, so a file at the 261,120-byte limit reads as 261 KB:
 
 | Sticker | Stored, Build 377 | Stored now | Sent, Build 377 | Sent now | Image work per send |
 | --- | --- | --- | --- | --- | --- |
