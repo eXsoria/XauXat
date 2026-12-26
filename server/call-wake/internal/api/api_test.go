@@ -674,18 +674,25 @@ func TestRingPerRegistrationLimit(t *testing.T) {
 	h.expect(h.ringWith(keys[2], 11), 202, "")
 }
 
-func TestRingGlobalLimit(t *testing.T) {
-	h := newHarness(t)
-	// Seven devices with three ring keys each, rung nine times per device.
+// ringKeysOfSevenDevices registers seven devices with three ring keys each, so
+// that nine rings per device reach the global push limit and no other.
+func (h *harness) ringKeysOfSevenDevices() [][]ed25519.PrivateKey {
+	h.t.Helper()
 	var keys [][]ed25519.PrivateKey
 	for device := range 7 {
 		_, pub := publicKey(deviceKey(1000 + device))
 		reg := store.Registration{ID: wire.ID(pub), Key: pub, Token: testToken(device), Env: "sandbox", Updated: time.Unix(h.now, 0)}
 		if _, err := h.store.PutRegistration(reg, 100); err != nil {
-			t.Fatal(err)
+			h.t.Fatal(err)
 		}
 		keys = append(keys, h.addRingKeys(reg.ID, 3*device, 3))
 	}
+	return keys
+}
+
+func TestRingGlobalLimit(t *testing.T) {
+	h := newHarness(t)
+	keys := h.ringKeysOfSevenDevices()
 	for i := range 60 {
 		h.expect(h.ringWith(keys[i/9][i%3], i), 202, "")
 	}
@@ -760,4 +767,57 @@ func TestPushSurvivesCallerDisconnect(t *testing.T) {
 	close(release)
 	<-done
 	h.expect(res, 202, "")
+}
+
+func TestRingRefusedPerRegistrationCanBeRetried(t *testing.T) {
+	h := newHarness(t)
+	h.expect(h.post("/v1/register", h.vectorRegister()), 201, "")
+	keys := h.addRingKeys(h.v.Reg.ID, 0, 4)
+	for i := range 10 {
+		h.expect(h.ringWith(keys[i%4], i), 202, "")
+	}
+	h.expect(h.ringWith(keys[2], 10), 429, "rate_limited")
+
+	h.now += 61
+	h.expect(h.ringWith(keys[2], 10), 202, "")
+	h.expectPushes(11)
+}
+
+func TestRingRefusedGloballyCanBeRetried(t *testing.T) {
+	h := newHarness(t)
+	keys := h.ringKeysOfSevenDevices()
+	for i := range 60 {
+		h.expect(h.ringWith(keys[i/9][i%3], i), 202, "")
+	}
+	h.expect(h.ringWith(keys[6][0], 60), 429, "rate_limited")
+
+	h.now += 61
+	h.expect(h.ringWith(keys[6][0], 60), 202, "")
+	h.expectPushes(61)
+}
+
+func TestFailedPushCanBeRetried(t *testing.T) {
+	h := newHarness(t)
+	h.setUp()
+	h.pusher.err = errors.New("apns: push failed")
+	h.expect(h.post("/v1/ring", h.vectorRing()), 502, "push_failed")
+
+	h.pusher.err = nil
+	h.expect(h.post("/v1/ring", h.vectorRing()), 202, "")
+	h.expectPushes(2)
+	// Once delivered, a repeat is a duplicate again.
+	h.expect(h.post("/v1/ring", h.vectorRing()), 202, "")
+	h.expectPushes(2)
+}
+
+func TestFailedPushesSpendTheRegistrationBudget(t *testing.T) {
+	h := newHarness(t)
+	h.setUp()
+	h.pusher.err = errors.New("apns: push failed")
+	// One ring key: its own limit of 3 a minute does not count failures.
+	for i := range 10 {
+		h.expect(h.ringWith(h.ringKey, i), 502, "push_failed")
+	}
+	h.expect(h.ringWith(h.ringKey, 10), 429, "rate_limited")
+	h.expectPushes(10)
 }

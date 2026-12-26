@@ -96,6 +96,28 @@ func (r *Ring) Check(cap, call string) Verdict {
 	return Allow
 }
 
+// Forget takes back the latest allowed ring of call on cap, if there is one, so
+// that it is no longer a Duplicate and no longer counts against the budget of
+// cap. It is for a ring that was allowed but could not be delivered.
+func (r *Ring) Forget(cap, call string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	rings := r.caps[cap]
+	// Entries are in the order they were allowed.
+	for i := len(rings) - 1; i >= 0; i-- {
+		if rings[i].call != call {
+			continue
+		}
+		if rings = slices.Delete(rings, i, i+1); len(rings) == 0 {
+			delete(r.caps, cap)
+		} else {
+			r.caps[cap] = rings
+		}
+		return
+	}
+}
+
 // prune drops the rings of cap that are older than retention, forgets cap when
 // none are left and returns the rest. The caller must hold r.mu.
 func (r *Ring) prune(cap string, now time.Time) []allowedRing {

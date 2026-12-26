@@ -376,6 +376,15 @@ func (s *server) ring(ctx context.Context, body []byte) reply {
 	case limit.Limited:
 		return rateLimited
 	}
+	// The ring is now recorded as a duplicate to come, and 202 promises that a
+	// push reached APNs: take the record back unless one does. The budgets
+	// below are never refunded, as they bound what may be sent to Apple.
+	delivered := false
+	defer func() {
+		if !delivered {
+			s.limiter.Forget(req.Cap, req.Call)
+		}
+	}()
 	// Only new calls reach these, so duplicates cost nothing.
 	if !s.spend(s.devicePushes, reg.ID) || !s.spend(s.allPushes, "") {
 		return rateLimited
@@ -385,8 +394,8 @@ func (s *server) ring(ctx context.Context, body []byte) reply {
 	if err != nil {
 		return internalErr
 	}
-	// The caller's Tor circuit may drop while APNs answers. The ring is already
-	// recorded, so a retry would be a duplicate: the push has to go through.
+	// The caller's Tor circuit may drop while APNs answers. The push must still
+	// go through: a retry meanwhile is answered as a duplicate.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), pushTimeout)
 	defer cancel()
 	err = s.pusher.Ring(ctx, reg.Token, reg.Env, payload, time.Unix(*req.TS+pushLifetime, 0))
@@ -401,6 +410,7 @@ func (s *server) ring(ctx context.Context, body []byte) reply {
 	case err != nil:
 		return reply{http.StatusBadGateway, codePushFailed}
 	}
+	delivered = true
 	return accepted
 }
 

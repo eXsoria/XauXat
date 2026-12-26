@@ -154,3 +154,70 @@ func TestConcurrentChecksRespectTheLimit(t *testing.T) {
 		t.Fatalf("allowed = %d, want 3", got)
 	}
 }
+
+func TestForgetMakesTheCallNewAgain(t *testing.T) {
+	r, _ := newTestRing()
+	expect(t, r, "cap", "a", Allow)
+	r.Forget("cap", "a")
+	if len(r.caps) != 0 {
+		t.Fatalf("tracked caps = %d, want 0", len(r.caps))
+	}
+	expect(t, r, "cap", "a", Allow)
+	expect(t, r, "cap", "a", Duplicate)
+}
+
+func TestForgetFreesBudget(t *testing.T) {
+	r, _ := newTestRing()
+	for _, call := range []string{"a", "b", "c"} {
+		expect(t, r, "cap", call, Allow)
+	}
+	r.Forget("cap", "b")
+	expect(t, r, "cap", "d", Allow)
+	expect(t, r, "cap", "e", Limited)
+	expect(t, r, "cap", "a", Duplicate)
+	expect(t, r, "cap", "c", Duplicate)
+}
+
+// A call allowed again after its replay window has two entries. Only the one
+// being taken back goes: the earlier ring still counts.
+func TestForgetTakesBackOnlyTheLatestEntry(t *testing.T) {
+	r, clock := newTestRing()
+	expect(t, r, "cap", "a", Allow)
+	clock.advance(301 * time.Second)
+	expect(t, r, "cap", "a", Allow)
+	r.Forget("cap", "a")
+	if got := len(r.caps["cap"]); got != 1 {
+		t.Fatalf("entries = %d, want 1", got)
+	}
+}
+
+func TestForgetUnknownChangesNothing(t *testing.T) {
+	r, _ := newTestRing()
+	for _, call := range []string{"a", "b", "c"} {
+		expect(t, r, "cap", call, Allow)
+	}
+	r.Forget("cap", "z")
+	r.Forget("other", "a")
+	expect(t, r, "cap", "d", Limited)
+	expect(t, r, "cap", "a", Duplicate)
+	if len(r.caps) != 1 {
+		t.Fatalf("tracked caps = %d, want 1", len(r.caps))
+	}
+}
+
+func TestConcurrentForgetAndCheck(t *testing.T) {
+	r, _ := newTestRing()
+	var wg sync.WaitGroup
+	for i := range 50 {
+		wg.Go(func() {
+			call := fmt.Sprint(i)
+			if r.Check("cap", call) == Allow {
+				r.Forget("cap", call)
+			}
+		})
+	}
+	wg.Wait()
+	if len(r.caps) != 0 {
+		t.Fatalf("tracked caps = %d, want 0", len(r.caps))
+	}
+}
