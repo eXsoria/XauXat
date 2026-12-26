@@ -49,6 +49,10 @@ logs/
 server/ntf/.env
 server/ntf/secrets/
 
+# XauXat call wake service runtime secrets
+server/call-wake/.env
+server/call-wake/secrets/
+
 *.devcontainer
 # for website
 website/node_modules/
