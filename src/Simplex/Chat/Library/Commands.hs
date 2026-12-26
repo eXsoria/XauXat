@@ -1455,7 +1455,7 @@ processChatCommand cxt nm = \case
             pure (cReq, ct_)
         withAgent (`rejectContact` invId)
         pure $ CRContactRequestRejected user cReq ct_
-  APISendCallInvitation contactId callType -> withUser $ \user -> do
+  APISendCallInvitation contactId callUUID_ callType -> withUser $ \user -> do
     -- party initiating call
     ct <- withFastStore $ \db -> getContact db cxt user contactId
     assertDirectAllowed user MDSnd ct XCallInv_
@@ -1464,7 +1464,7 @@ processChatCommand cxt nm = \case
         calls <- asks currentCalls
         withContactLock "sendCallInvitation" contactId $ do
           g <- asks random
-          callId <- atomically $ CallId <$> C.randomBytes 16 g
+          callId <- atomically $ maybe (CallId <$> C.randomBytes 16 g) (pure . callIdFromUUID) callUUID_
           callUUID <- UUID.toText <$> liftIO V4.nextRandom
           dhKeyPair <- atomically $ if encryptedCall callType then Just <$> C.generateKeyPair g else pure Nothing
           let invitation = CallInvitation {callType, callDhPubKey = fst <$> dhKeyPair}
@@ -1479,7 +1479,7 @@ processChatCommand cxt nm = \case
       else throwCmdError $ "feature not allowed " <> T.unpack (chatFeatureNameText CFCalls)
   SendCallInvitation cName callType -> withUser $ \user -> do
     contactId <- withFastStore $ \db -> getContactIdByName db user cName
-    processChatCommand cxt nm $ APISendCallInvitation contactId callType
+    processChatCommand cxt nm $ APISendCallInvitation contactId Nothing callType
   APIRejectCall contactId ->
     -- party accepting call
     withCurrentCall contactId $ \user ct Call {callId, chatItemId, callState} -> case callState of
@@ -5552,7 +5552,7 @@ chatCommandP =
       "/_clear chat " *> (APIClearChat <$> chatRefP),
       "/_accept" *> (APIAcceptContact <$> incognitoOnOffP <* A.space <*> A.decimal),
       "/_reject " *> (APIRejectContact <$> A.decimal),
-      "/_call invite @" *> (APISendCallInvitation <$> A.decimal <* A.space <*> jsonP),
+      "/_call invite @" *> (APISendCallInvitation <$> A.decimal <* A.space <*> optional ("id=" *> uuidP <* A.space) <*> jsonP),
       "/call " *> char_ '@' *> (SendCallInvitation <$> displayNameP <*> pure defaultCallType),
       "/_call reject @" *> (APIRejectCall <$> A.decimal),
       "/_call offer @" *> (APISendCallOffer <$> A.decimal <* A.space <*> jsonP),
@@ -5958,6 +5958,7 @@ chatCommandP =
       pure NewUser {profile, pastTimestamp = False, userChatRelay = BoolDef False, clientService = BoolDef service}
     jsonP :: J.FromJSON a => Parser a
     jsonP = J.eitherDecodeStrict' <$?> A.takeByteString
+    uuidP = maybe (fail "invalid UUID") pure . UUID.fromText . safeDecodeUtf8 =<< A.takeTill (== ' ')
     groupProfile = do
       (gName, shortDescr) <- profileNameDescr
       let groupPreferences =

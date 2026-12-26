@@ -99,6 +99,8 @@ chatDirectTests = do
     it "connect, fully asynchronous (when clients are never simultaneously online)" $ testFullAsyncFast
   describe "webrtc calls api" $ do
     it "negotiate call" testNegotiateCall
+    it "call invitation with caller id" testCallInvitationId
+    it "reject call invitation with invalid caller id" testCallInvitationInvalidId
     it "notify caller when an invitation is rejected" testRejectCall
 #if !defined(dbPostgres)
   describe "maintenance mode" $ do
@@ -1352,6 +1354,35 @@ testNegotiateCall =
     bob #$> ("/_get chat @2 count=100", chat, chatFeatures <> [(0, "incoming call: ended (00:00)")])
     alice <## "call with bob ended"
     alice #$> ("/_get chat @2 count=100", chat, chatFeatures <> [(1, "outgoing call: ended (00:00)")])
+
+testCallInvitationId :: HasCallStack => TestParams -> IO ()
+testCallInvitationId =
+  withTestOutput $ testChat2 aliceProfile bobProfile $ \alice bob -> do
+    connectUsers alice bob
+    alice ##> ("/_call invite @2 id=0f8fad5b-d9cb-469f-a165-70867728950e " <> serialize testCallType)
+    alice <## "ok"
+    alice #$> ("/_get chat @2 count=100", chat, chatFeatures <> [(1, "outgoing call: calling...")])
+    bob <## "alice wants to connect with you via WebRTC video call (e2e encrypted)"
+    repeatM_ 3 $ getTermLine bob
+    bob #$> ("/_get chat @2 count=100", chat, chatFeatures <> [(0, "incoming call: calling...")])
+    -- the callee's UUID is the one chosen by the caller
+    callUUIDs <- withCCTransaction bob $ \db ->
+      DB.query_ db "SELECT call_uuid FROM calls" :: IO [[T.Text]]
+    callUUIDs `shouldBe` [["0f8fad5b-d9cb-469f-a165-70867728950e"]]
+
+testCallInvitationInvalidId :: HasCallStack => TestParams -> IO ()
+testCallInvitationInvalidId =
+  withTestOutput $ testChat2 aliceProfile bobProfile $ \alice bob -> do
+    connectUsers alice bob
+    alice ##> ("/_call invite @2 id=not-a-uuid " <> serialize testCallType)
+    alice <## "bad chat command: Failed reading: empty"
+    -- valid UUID followed by anything other than one space
+    alice ##> ("/_call invite @2 id=0f8fad5b-d9cb-469f-a165-70867728950e0 " <> serialize testCallType)
+    alice <## "bad chat command: Failed reading: empty"
+    alice ##> ("/_call invite @2 id=0f8fad5b-d9cb-469f-a165-70867728950e" <> serialize testCallType)
+    alice <## "bad chat command: Failed reading: empty"
+    alice #$> ("/_get chat @2 count=100", chat, chatFeatures)
+    (bob </)
 
 testRejectCall :: HasCallStack => TestParams -> IO ()
 testRejectCall =

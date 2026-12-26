@@ -10,6 +10,7 @@ module ProtocolTests where
 import qualified Data.Aeson as J
 import Data.ByteString.Char8 (ByteString)
 import Data.Time.Clock.System (SystemTime (..), systemToUTCTime)
+import Simplex.Chat.Call (CallId (..), callIdFromUUID, callUUIDFromCallId)
 import Simplex.Chat.Library.Internal (decodeLinkUserData, encodeShortLinkData)
 import Simplex.Chat.Protocol
 import Simplex.Chat.Types
@@ -27,6 +28,7 @@ protocolTests :: Spec
 protocolTests = do
   decodeChatMessageTest
   shortLinkDataTests
+  callIdTests
   describe "Group posting permissions" $ do
     it "keeps legacy groups writable without enabling private messages" $ do
       let legacy = J.decode "{}" :: Maybe GroupPreferences
@@ -54,6 +56,16 @@ protocolTests = do
         FullGroupPreferences {membersCanSend = canSend, directMessages = dm} -> do
           canSend `shouldBe` Just False
           dm `shouldBe` DirectMessagesGroupPreference FEOff Nothing
+
+callIdTests :: Spec
+callIdTests = describe "call ids" $ do
+  it "derives the same UUID on both sides" $
+    callUUIDFromCallId (callIdFromUUID $ read "0f8fad5b-d9cb-469f-a165-70867728950e") `shouldBe` Just "0f8fad5b-d9cb-469f-a165-70867728950e"
+  it "uses the UUID bytes in network order" $
+    callIdFromUUID (read "00010203-0405-0607-0809-0a0b0c0d0e0f") `shouldBe` CallId "\0\1\2\3\4\5\6\7\8\9\10\11\12\13\14\15"
+  it "ignores call ids that are not 16 bytes" $ do
+    callUUIDFromCallId (CallId "short") `shouldBe` Nothing
+    callUUIDFromCallId (CallId "seventeen bytes..") `shouldBe` Nothing
 
 srv :: SMPServer
 srv = SMPServer "smp.simplex.im" "5223" (C.KeyHash "\215m\248\251")
