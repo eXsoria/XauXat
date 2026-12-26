@@ -46,14 +46,16 @@ xauxat-call-wake/v1/ring\n{cap}\n{call}\n{ts}
 
 | Pedido | Corpo | Assina | Sucesso | Erros (`{"error":"<código>"}`) |
 |---|---|---|---|---|
-| `POST /v1/register` | `reg_key, token, env, ts, sig` | chave de registo | 201 se o registo foi criado, 204 se já existia com a mesma chave | 400 `invalid`, 400 `stale`, 403 `bad_signature`, 503 `full` |
+| `POST /v1/register` | `reg_key, token, env, ts, sig` | chave de registo | 201 se o registo foi criado, 204 se já existia com a mesma chave | 400 `invalid`, 400 `stale`, 403 `bad_signature`, 503 `full` (serviço cheio ou limite global de registos novos) |
 | `POST /v1/forget` | `token` | ninguém (o token é o segredo) | 204 sempre | 400 `invalid` |
-| `POST /v1/cap/add` | `reg, ring_key, ts, sig` | chave de registo | 204 | 404 `unknown_registration`, 409 `cap_limit`, 400, 403 |
+| `POST /v1/cap/add` | `reg, ring_key, ts, sig` | chave de registo | 204 | 404 `unknown_registration`, 409 `cap_limit`, 429 `rate_limited`, 400, 403 |
 | `POST /v1/cap/remove` | `reg, cap, ts, sig` | chave de registo | 204 | 400, 403 |
 | `POST /v1/ring` | `cap, call, ts, sig` | chave de toque | 202 | 404 `unknown_cap`, 403 `bad_signature`, 400 `stale`, 429 `rate_limited`, 502 `push_failed` |
 | `GET /healthz` | — | — | 200 `ok` | — |
 
 Valores fixos: tolerância de `ts` de 300 s nos pedidos de registo e de 120 s no toque; repetição do mesmo par (`cap`, `call`) em 300 s devolve 202 sem novo push; no máximo 3 toques por minuto e 30 por hora por `cap`; no máximo 512 `cap` por registo; no máximo 200 000 registos; um registo sem renovação expira ao fim de 45 dias; a app renova uma vez em cada arranque e ao fim de 7 dias. A resposta 201 diz à app que o serviço não tinha o registo e que todos os `cap` têm de ser reenviados. Registar um token que pertencia a outra chave substitui o registo anterior e apaga os `cap` dele.
+
+Limites agregados, acrescentados durante a execução (a revisão da tarefa 5 mostrou que um chamador anónimo podia encher o serviço ou usar a chave APNs partilhada com o `ntf`): no máximo 20 registos novos por minuto e 300 por hora em todo o serviço (503 `full`); no máximo 10 pushes por minuto e 60 por hora por registo, e 60 por minuto e 1200 por hora em todo o serviço (429 `rate_limited`); no máximo 100 `cap/add` por minuto e 6000 por hora em todo o serviço (429 `rate_limited`; a app volta a tentar na passagem seguinte); renovar um registo igual com menos de 1 hora devolve 204 sem escrever. Um 202 no toque significa que um push dessa chamada foi entregue à Apple agora ou dentro da janela de 300 s: quando o push falha ou um limite agregado recusa, a entrada de repetição do `cap` é retirada. Os orçamentos por registo e globais não são devolvidos. Quando a Apple rejeita um token, o serviço esquece esse token (não o registo que entretanto tenha mudado de token). Outros caminhos e métodos devolvem 404 `not_found` e 405 `method_not_allowed`; corpos maiores devolvem 413 `too_large`; erros internos devolvem 500 `internal`.
 
 Push enviado: `POST /3/device/{token}` com `apns-push-type: voip`, `apns-topic: pt.exsoria.xauxat.voip`, `apns-priority: 10`, `apns-expiration: ts + 60`. Corpo: `{"v":1,"cap":"…","call":"…","ts":…,"sig":"…"}`.
 
