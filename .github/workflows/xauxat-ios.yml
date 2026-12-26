@@ -171,6 +171,14 @@ jobs:
       - run: python3 scripts/ios/test-vault-file-alerts.py
       - run: bash scripts/ios/test-device-architectures.sh
 
+  call-wake:
+    name: Call wake protocol, state and client
+    runs-on: macos-26-intel
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - run: bash scripts/ios/test-call-wake.sh
+
   kill-switch:
     name: Kill switch promotion and interruption recovery
     runs-on: ubuntu-24.04
