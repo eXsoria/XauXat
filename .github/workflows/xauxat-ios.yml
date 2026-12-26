@@ -12,6 +12,7 @@ on:
       - scripts/nix/**
       - scripts/ios/**
       - scripts/xauxat/**
+      - server/call-wake/testdata/**
       - .github/workflows/xauxat-ios.yml
       - .github/workflows/xauxat-testflight.yml
   push:
@@ -27,6 +28,7 @@ on:
       - scripts/nix/**
       - scripts/ios/**
       - scripts/xauxat/**
+      - server/call-wake/testdata/**
       - .github/workflows/xauxat-ios.yml
       - .github/workflows/xauxat-testflight.yml
   workflow_dispatch:

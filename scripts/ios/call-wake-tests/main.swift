@@ -250,8 +250,133 @@ func payloadChecks(_ vectors: Vectors) {
     check(XauXatCallWakeRing(payload: [:]) == nil, "empty payload")
 }
 
+func stateChecks() throws {
+    try planStateChecks()
+    peerKeyChecks()
+    removalChecks()
+    keyCreationChecks()
+    try decodingChecks()
+}
+
+private let t0 = Date(timeIntervalSince1970: 1_700_000_000)
+private let peerA = XauXatCallWake.publicKey(privateKey: XauXatCallWake.newPrivateKey())!
+private let peerB = XauXatCallWake.publicKey(privateKey: XauXatCallWake.newPrivateKey())!
+private let capA = XauXatCallWake.id(publicKey: peerA)
+private let capB = XauXatCallWake.id(publicKey: peerB)
+
+func planStateChecks() throws {
+    var s = XauXatCallWakeState()
+    let k1 = s.outgoingKey(chatId: "@1")
+    check(s.outgoingKey(chatId: "@1") == k1, "outgoing key must be stable")
+    check(s.shouldAnnounce(chatId: "@1", now: t0), "new key must be announced")
+    s.outgoing["@1"]!.announcedAt = t0
+    check(!s.shouldAnnounce(chatId: "@1", now: t0.addingTimeInterval(90_000)), "announced key stays quiet")
+    s.outgoing["@1"]!.unknownAt = t0.addingTimeInterval(60)
+    check(!s.shouldAnnounce(chatId: "@1", now: t0.addingTimeInterval(3_600)), "re-announce waits 24 hours")
+    check(s.shouldAnnounce(chatId: "@1", now: t0.addingTimeInterval(86_401)), "re-announce after 24 hours")
+    check(!s.shouldAnnounce(chatId: "@1", now: t0.addingTimeInterval(86_400)), "24 hours exactly is not yet enough")
+    s.outgoing["@1"]!.announcedAt = t0.addingTimeInterval(120)
+    check(!s.shouldAnnounce(chatId: "@1", now: t0.addingTimeInterval(200_000)), "an announcement after the failure stays quiet")
+    check(s.shouldAnnounce(chatId: "@9", now: t0), "a contact without a key has not been announced to")
+
+    check(s.acceptPeerKey(chatId: "@2", ringKey: peerA), "first peer key is a change")
+    check(!s.acceptPeerKey(chatId: "@2", ringKey: peerA), "same key is not a change")
+    check(s.incoming[capA] == XauXatCallWakeState.Incoming(chatId: "@2", ringKey: peerA, registered: false), "the peer key is stored under its cap")
+    s.incoming[capA]!.registered = true
+    check(!s.acceptPeerKey(chatId: "@2", ringKey: peerA) && s.incoming[capA]?.registered == true, "a repeated key keeps its registration")
+    check(s.acceptPeerKey(chatId: "@2", ringKey: peerB), "rotated key is a change")
+    check(s.incoming[capA] == nil && s.pendingRemovals == [capA] && s.incoming[capB]?.registered == false, "rotation queues the old cap")
+
+    s.registered(token: "aa", environment: "sandbox", at: t0, created: true)
+    check(s.incoming[capB]?.registered == false, "a created registration re-sends every cap")
+    check(s.pendingRemovals.isEmpty, "a created registration has no caps to remove")
+    check(s.registration == XauXatCallWakeState.Registration(token: "aa", environment: "sandbox", at: t0), "the registration is kept")
+    s.incoming[capB]!.registered = true
+    s.pendingRemovals = [capA]
+    s.registered(token: "aa", environment: "sandbox", at: t0.addingTimeInterval(60), created: false)
+    check(s.incoming[capB]?.registered == true && s.registration?.at == t0.addingTimeInterval(60), "a refresh keeps caps")
+    check(s.pendingRemovals == [capA], "a refresh keeps the pending removals")
+    s.registrationLost()
+    check(s.registration == nil && s.incoming[capB]?.registered == false, "lost registration re-sends every cap")
+
+    s.removeContact(chatId: "@2")
+    check(s.incoming.isEmpty && s.pendingRemovals.contains(capB), "removed contact revokes its cap")
+    check(try JSONDecoder().decode(XauXatCallWakeState.self, from: JSONEncoder().encode(s)) == s, "state must round-trip")
+}
+
+func peerKeyChecks() {
+    var s = XauXatCallWakeState()
+    for count in [0, 31, 33] {
+        check(!s.acceptPeerKey(chatId: "@1", ringKey: Data(repeating: 1, count: count)), "a \(count) byte key is refused")
+    }
+    check(s == XauXatCallWakeState(), "a refused key changes nothing")
+
+    check(s.acceptPeerKey(chatId: "@1", ringKey: peerA), "first contact's key")
+    check(!s.acceptPeerKey(chatId: "@1", ringKey: Data(repeating: 1, count: 31)) && s.incoming[capA]?.chatId == "@1",
+          "a refused key keeps the previous one")
+    s.incoming[capA]!.registered = true
+    check(s.acceptPeerKey(chatId: "@2", ringKey: peerA), "another contact takes the cap over")
+    check(s.incoming == [capA: XauXatCallWakeState.Incoming(chatId: "@2", ringKey: peerA, registered: false)],
+          "the cap belongs to the new contact only")
+    check(s.pendingRemovals.isEmpty, "a cap taken over stays on the service")
+
+    check(s.acceptPeerKey(chatId: "@2", ringKey: peerB) && s.pendingRemovals == [capA], "rotation queues the old cap")
+    check(s.acceptPeerKey(chatId: "@2", ringKey: peerA), "the old key sent again is a change")
+    check(s.pendingRemovals == [capB] && Array(s.incoming.keys) == [capA], "a current cap is not pending removal")
+    check(s.acceptPeerKey(chatId: "@2", ringKey: peerB) && s.pendingRemovals == [capA], "rotating back and forth")
+
+    s.pendingRemovals = [capB, capA]
+    s.removeContact(chatId: "@2")
+    check(s.pendingRemovals == [capB, capA], "pending removals have no duplicates")
+}
+
+func removalChecks() {
+    var s = XauXatCallWakeState()
+    _ = s.outgoingKey(chatId: "@1")
+    _ = s.outgoingKey(chatId: "@2")
+    _ = s.acceptPeerKey(chatId: "@1", ringKey: peerA)
+    _ = s.acceptPeerKey(chatId: "@2", ringKey: peerB)
+    let before = s
+    s.removeContact(chatId: "@3")
+    check(s == before, "removing an unknown contact changes nothing")
+    s.removeContact(chatId: "@1")
+    check(s.outgoing["@1"] == nil && s.outgoing["@2"] != nil, "only the contact's outgoing key is deleted")
+    check(Array(s.incoming.keys) == [capB] && s.pendingRemovals == [capA], "only the contact's cap is revoked")
+}
+
+func keyCreationChecks() {
+    var s = XauXatCallWakeState()
+    let registration = s.ensureRegistrationKey()
+    check(registration.count == 32 && XauXatCallWake.publicKey(privateKey: registration) != nil, "registration key is a private key")
+    check(s.ensureRegistrationKey() == registration && s.registrationKey == registration, "registration key is stable")
+    let first = s.outgoingKey(chatId: "@1")
+    check(first.count == 32 && XauXatCallWake.publicKey(privateKey: first) != nil, "outgoing key is a private key")
+    check(s.outgoingKey(chatId: "@2") != first && first != registration, "every key is its own")
+}
+
+func decodingChecks() throws {
+    func decode(_ json: String) throws -> XauXatCallWakeState {
+        try JSONDecoder().decode(XauXatCallWakeState.self, from: Data(json.utf8))
+    }
+    check(try decode("{}") == XauXatCallWakeState(), "missing keys decode as empty")
+    let partial = try decode(#"{"pendingRemovals":["x"]}"#)
+    check(partial.pendingRemovals == ["x"] && partial.incoming.isEmpty && partial.outgoing.isEmpty, "present keys are kept")
+
+    var full = XauXatCallWakeState()
+    _ = full.ensureRegistrationKey()
+    _ = full.outgoingKey(chatId: "@1")
+    full.outgoing["@1"]!.announcedAt = t0
+    full.outgoing["@1"]!.unknownAt = t0.addingTimeInterval(1)
+    _ = full.acceptPeerKey(chatId: "@1", ringKey: peerA)
+    full.registered(token: "aa", environment: "production", at: t0, created: false)
+    full.pendingRemovals = [capB]
+    check(try JSONDecoder().decode(XauXatCallWakeState.self, from: JSONEncoder().encode(full)) == full, "a full state must round-trip")
+}
+
 guard CommandLine.arguments.count == 2 else { fatalError("usage: call-wake-tests <vectors.json>") }
 let vectors = try JSONDecoder().decode(Vectors.self, from: Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1])))
 protocolChecks(vectors)
+try stateChecks()
+storageChecks()
 print("Call wake checks: \(checks), failures: \(failures)")
 exit(failures == 0 ? 0 : 1)

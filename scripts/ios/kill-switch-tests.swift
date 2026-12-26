@@ -224,7 +224,7 @@ func populate(_ scope: XauXatStorageScope, name: String) throws {
     try write("wallpaper:" + name, to: getWallpaperDirectory().appendingPathComponent("wallpaper"))
     try write("invites:" + name, to: getAppDirectory(scope).appendingPathComponent("contact-invite-policies.recovery"))
     for base in ["vaultPINs.v1", "conversationLocks", "hiddenChats", "protectedProfiles", "protectedProfilePasswords",
-                 "contactInvitePolicies", "expiredContactInviteEnvelopes", "groupAccessPolicies", "oneTimeGroupInvites"] {
+                 "contactInvitePolicies", "expiredContactInviteEnvelopes", "groupAccessPolicies", "oneTimeGroupInvites", "callWake"] {
         expect(KeyChainItem(forKey: base + (scope == .decoy ? ".localProfile" : "")).set(name + ":" + base), "fixture policy")
     }
     for base in ["expressionLibrary", "codeLockedAttempts", "groupAccessAttempts", "groupAccessExpired"] {
@@ -258,7 +258,7 @@ func assertPreserved(_ oldDecoyPath: URL) {
     expect(read(getWallpaperDirectory().appendingPathComponent("wallpaper")) == "wallpaper:Decoy", "wallpapers follow promotion")
     expect(read(getAppDirectory().appendingPathComponent("contact-invite-policies.recovery")) == "invites:Decoy", "invite recovery stays with its database")
     for base in ["vaultPINs.v1", "conversationLocks", "hiddenChats", "protectedProfiles", "protectedProfilePasswords",
-                 "contactInvitePolicies", "expiredContactInviteEnvelopes", "groupAccessPolicies", "oneTimeGroupInvites"] {
+                 "contactInvitePolicies", "expiredContactInviteEnvelopes", "groupAccessPolicies", "oneTimeGroupInvites", "callWake"] {
         expect(KeyChainItem(forKey: base).get() == "Decoy:" + base, "promoted policy: " + base)
         expect(KeyChainItem(forKey: base + ".localProfile").get() == nil, "new decoy policy must be empty: " + base)
     }
@@ -675,8 +675,10 @@ func testPlusPrivacyTransitions() throws {
             expect(kcPrimaryDatabasePassword.get() == "NextDecoy-database-key", "second key follows role")
             expect(!hasDecoyDatabase(), "second replacement is empty")
             setXauXatStorageScope(.primary)
+            expect(KeyChainItem(forKey: "callWake.localProfile").set("decoy-call-wake"), "fixture decoy call wake keys")
             deleteDecoyStorage()
             expect(read(secondDecoy) != nil, "removing the empty decoy preserves promoted main")
+            expect(KeyChainItem(forKey: "callWake.localProfile").get() == nil, "removing the decoy erases its call wake keys")
         }
 
         try newFixture()

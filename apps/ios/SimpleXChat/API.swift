@@ -57,8 +57,9 @@ public func chatMigrateInit(_ useKey: String? = nil, confirmMigrations: Migratio
     chatControllerDatabasePath = dbPath
     // Keychain items survive reinstalls and database deletion. Numeric native
     // connection IDs belong to this database, not to the installation/account.
+    // The same holds for the chat IDs in the call wake state.
     if !FileManager.default.fileExists(atPath: dbPath + CHAT_DB),
-       !xauXatRemoveContactInvitePolicies(xauXatStorageScope()) {
+       !(xauXatRemoveContactInvitePolicies(xauXatStorageScope()) && xauXatRemoveCallWakeState(xauXatStorageScope())) {
         return (false, .errorKeychain)
     }
     var dbKey = ""
