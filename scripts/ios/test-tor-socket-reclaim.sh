@@ -11,7 +11,10 @@ tests="$root/scripts/ios/tor-reclaim-tests"
 adapters="$root/scripts/ios/tor-recovery-tests"
 engine=${XAUXAT_TOR_ENGINE:-$root/apps/ios/Pods/Tor/tor-nolzma.xcframework}
 slice="$engine/macos-arm64_x86_64"
-if [ ! -f "$slice/tor-nolzma.a" ]; then
+# pod install renames the archive so that -ltor-nolzma finds it; upstream ships it without "lib".
+archive="$slice/libtor-nolzma.a"
+if [ ! -f "$archive" ]; then archive="$slice/tor-nolzma.a"; fi
+if [ ! -f "$archive" ]; then
   echo "Run pod install in apps/ios, or set XAUXAT_TOR_ENGINE to the pinned tor-nolzma.xcframework." >&2
   exit 2
 fi
@@ -56,7 +59,7 @@ swiftc -swift-version 5 -parse-as-library -I "$temp" -I "$temp/wrapper" -L "$tem
   "$root/apps/ios/Shared/Model/EmbeddedTorManager.swift" \
   "$root/apps/ios/Shared/Model/XauXatOutboundDeliveryPolicy.swift" \
   "$root/apps/ios/Shared/Model/XauXatConnectionRecoveryManager.swift" \
-  "$tests/Harness.swift" "$temp/libTorWrapper.a" "$slice/tor-nolzma.a" -lz -framework CFNetwork \
+  "$tests/Harness.swift" "$temp/libTorWrapper.a" "$archive" -lz -framework CFNetwork \
   -o "$temp/reclaim" >"$temp/build.log" 2>&1 || { cat "$temp/build.log" >&2; exit 1; }
 
 # Each run keeps Tor's state in its own empty home, never in the user's.
