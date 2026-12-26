@@ -31,6 +31,10 @@ struct ChatItem {
     let content: Content
     let meta: (itemId: Int64, createdAt: Date, itemStatus: CIStatus)
 }
+@MainActor final class CallController {
+    static let shared = CallController()
+    func endCallAfterSetupExpired(_ call: Call, _ expiry: XauXatCallSetupDeadline.Expiry) {}
+}
 final class CallSoundsPlayer {
     static let shared = CallSoundsPlayer()
     var tones = 0
@@ -44,6 +48,9 @@ swift += """
 @MainActor final class Call {
     let contact = Contact(id: "@2")
     var failures = 0
+    // No session: delivery is observed without the setup limit running.
+    var webRTCClient: AnyObject?
+    var didConnectWebRTC = false
     func showSignalingError(for call: Call) { failures += 1 }
     init() {
         setupTimeline = XauXatCallSetupTimeline(direction: .outgoing, state: .waitCapabilities)

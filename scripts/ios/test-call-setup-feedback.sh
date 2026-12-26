@@ -23,7 +23,11 @@ import AppKit
 struct Contact { let apiId: Int64 }
 struct WebRTCCommandProcessor {}
 final class WebRTCClient {}
-enum CallController { static func useCallKit() -> Bool { false } }
+final class CallController {
+    static let shared = CallController()
+    static func useCallKit() -> Bool { false }
+    @MainActor func endCallAfterSetupExpired(_ call: Call, _ expiry: XauXatCallSetupDeadline.Expiry) {}
+}
 enum CallMediaType { case audio, video }
 struct CallCapabilities { let encryption: Bool }
 struct ConnectionInfo { var text: LocalizedStringKey { "relay" } }

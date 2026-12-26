@@ -133,6 +133,7 @@ extension Call {
         let client = WebRTCClient({ [weak self] message in await self?.processRtcMessage(msg: message) }, aspect, usesCallKitAudio: usesCallKit)
         client.setCaptureAllowed(microphoneRequested)
         webRTCClient = client
+        armSetupDeadline()
         Task { await callCommand.setClient(client) }
     }
 
@@ -186,6 +187,9 @@ extension Call {
                     }
                     guard m.activeCall === call, call.webRTCClient === client else {
                         monitor.cancel()
+                        // The user hung up while the invitation was being
+                        // sent. It went out after that end, so cancel it.
+                        CallManager.endAbandonedCall(call.contact)
                         return
                     }
                     if call.callState == .waitCapabilities { call.callState = .invitationSent }
@@ -311,11 +315,26 @@ extension Call {
             case let .error(message):
                 XauXatCallTiming.mark("webrtc.command_failed")
                 logger.debug("ActiveCallView: command error: \(message)")
-                AlertManager.shared.showAlert(Alert(title: Text("Error"), message: Text(message)))
+                if Call.endsSetup(failed: msg.command) {
+                    // Neither device can continue without this step, and
+                    // the other one is still ringing or connecting.
+                    showSignalingError(for: call)
+                } else {
+                    AlertManager.shared.showAlert(Alert(title: Text("Error"), message: Text(message)))
+                }
             case let .invalid(type):
                 logger.debug("ActiveCallView: invalid response: \(type)")
                 AlertManager.shared.showAlert(Alert(title: Text("Invalid response"), message: Text(type)))
             }
+        }
+    }
+
+    /// The commands that create the local session, accept the offer and
+    /// apply the answer. A call whose step failed can never connect.
+    static func endsSetup(failed command: WCallCommand?) -> Bool {
+        switch command {
+        case .start, .offer, .answer: return true
+        default: return false
         }
     }
 
@@ -337,9 +356,13 @@ extension Call {
         case .sndError, .sndErrorAuth: next = .failed
         default: return
         }
+        let unsent = invitationDelivery?.phase == .queued
         guard invitationDelivery?.advance(userId: userId, itemId: item.meta.itemId,
                                           created: item.meta.createdAt, to: next) == true else { return }
         setupTimeline.recordDelivery(next)
+        // The other device counts the invitation's lifetime from the relay,
+        // which a slow connection reaches later than the send.
+        if unsent, next == .relayed || next == .delivered { armSetupDeadline() }
         switch next {
         case .delivered:
             invitationMonitor?.cancel()

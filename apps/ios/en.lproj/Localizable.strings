@@ -68,6 +68,11 @@
 "Connecting for %lld seconds" = "Connecting for %lld seconds";
 "The call has been answered. Connecting both devices." = "The call has been answered. Connecting both devices.";
 "Still connecting. You can wait or end the call." = "Still connecting. You can wait or end the call.";
+
+/* Call setup that ended without connecting. */
+"No answer" = "No answer";
+"The call was not answered." = "The call was not answered.";
+"The call could not be established. Please try again." = "The call could not be established. Please try again.";
 "Unlock chat" = "Unlock";
 "Hide chat" = "Hide";
 "Hidden groups PIN" = "Hidden groups PIN";

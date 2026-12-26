@@ -187,6 +187,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - run: python3 scripts/ios/test-call-ice-recovery.py
       - run: python3 scripts/ios/test-invitation-delivery.py
+      - run: python3 scripts/ios/test-call-setup-convergence.py
 
   notification-configuration:
     name: Notification configuration and signing guards

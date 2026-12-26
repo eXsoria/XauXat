@@ -2834,6 +2834,11 @@
 "The call has been answered. Connecting both devices." = "A chamada foi atendida. A estabelecer ligação entre os dois dispositivos.";
 "Still connecting. You can wait or end the call." = "Ainda a estabelecer ligação. Podes aguardar ou terminar a chamada.";
 
+/* Call setup that ended without connecting. */
+"No answer" = "Sem resposta";
+"The call was not answered." = "A chamada não foi atendida.";
+"The call could not be established. Please try again." = "Não foi possível estabelecer a chamada. Tenta novamente.";
+
 /* Failed app PIN attempts. */
 "Enable automatic erasure" = "Ativar eliminação automática";
 "After 3 incorrect app PINs" = "Após 3 tentativas erradas do PIN da app";
