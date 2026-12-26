@@ -1,0 +1,7 @@
+module Tor {
+    header "TORController.h"
+    header "TORThread.h"
+    header "TORConfiguration.h"
+    header "Reclaim.h"
+    export *
+}
