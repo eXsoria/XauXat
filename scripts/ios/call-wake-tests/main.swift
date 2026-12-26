@@ -373,10 +373,91 @@ func decodingChecks() throws {
     check(try JSONDecoder().decode(XauXatCallWakeState.self, from: JSONEncoder().encode(full)) == full, "a full state must round-trip")
 }
 
+func httpChecks() {
+    onionChecks()
+    requestChecks()
+    responseChecks()
+}
+
+func onionChecks() {
+    let onion = String(repeating: "a", count: 56) + ".onion"
+    check(xauXatCallWakeOnion(onion) == onion, "valid onion")
+    let alphabet = "abcdefghijklmnopqrstuvwxyz234567" + String(repeating: "2", count: 24) + ".onion"
+    check(xauXatCallWakeOnion(alphabet) == alphabet, "every base32 character is accepted")
+    let short = String(repeating: "a", count: 55)
+    let invalid: [Any?] = [
+        nil, "", "$(XAUXAT_CALL_WAKE_ONION)", "example.com", short + ".onion", onion.uppercased(), onion + ":80",
+        "a" + onion, short + "1.onion", short + "8.onion", short + "\u{e9}.onion", String(repeating: "a", count: 62),
+        onion + "\n", " " + onion, "http://" + onion, 62, Data(onion.utf8), [onion],
+    ]
+    for bad in invalid {
+        check(xauXatCallWakeOnion(bad) == nil, "invalid onion must disable the feature")
+    }
+}
+
+func requestChecks() {
+    let onion = String(repeating: "a", count: 56) + ".onion"
+    let request = String(decoding: XauXatCallWakeHTTP.request(host: onion, path: "/v1/ring", json: Data("{}".utf8)), as: UTF8.self)
+    check(request == "POST /v1/ring HTTP/1.1\r\nHost: \(onion)\r\nContent-Type: application/json\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}", "request framing")
+    let accented = Data("{\"a\":\"\u{e9}\"}".utf8)
+    let framed = XauXatCallWakeHTTP.request(host: onion, path: "/v1/ring", json: accented)
+    check(framed.range(of: Data("Content-Length: 10\r\n".utf8)) != nil && framed.suffix(10) == accented, "length counts bytes, not characters")
+}
+
+func responseChecks() {
+    func parse(_ text: String) -> (status: Int, error: String?)? { XauXatCallWakeHTTP.response(Data(text.utf8)) }
+    func code(_ body: String) -> String? { parse("HTTP/1.1 400 Bad Request\r\n\r\n" + body)?.error }
+
+    check(parse("HTTP/1.1 204 No Content\r\n\r\n")?.status == 204, "empty success")
+    let unknown = parse("HTTP/1.1 404 Not Found\r\nContent-Type: application/json\r\n\r\n{\"error\":\"unknown_cap\"}")
+    check(unknown?.status == 404 && unknown?.error == "unknown_cap", "error code is parsed")
+    check(parse("HTTP/1.0 201 Created\r\n\r\n")?.status == 201, "HTTP/1.0 is accepted")
+    check(parse("HTTP/1.1 202\r\n\r\n")?.status == 202, "the reason phrase is optional")
+
+    let malformed = [
+        "", "garbage", "HTTP/1.1 20", "HTTP/1.1 204", "HTTP/1.1 204 No Content", "HTTP/1.1 204 No Content\r\n",
+        "HTTP/1.1 204 No Content\r\nA: b\r\n", "HTTP/1.1 204 No Content\n\n", "HTTP/1.1 99 Low\r\n\r\n",
+        "HTTP/1.1 1000 High\r\n\r\n", "HTTP/1.1 2x4 No\r\n\r\n", "HTTP/1.1 -20 No\r\n\r\n", "HTTP/1.1 204\tNo\r\n\r\n",
+        "HTTP/1.1  204 No\r\n\r\n", "HTTP/2 204 No Content\r\n\r\n", "http/1.1 204 No Content\r\n\r\n",
+        " HTTP/1.1 204 No Content\r\n\r\n",
+    ]
+    for text in malformed {
+        check(parse(text) == nil, "malformed response must be refused: \(text.debugDescription)")
+    }
+
+    check(code("{\"error\":\"\(String(repeating: "a", count: 64))\"}")?.count == 64, "longest error code")
+    let ignored = [
+        "", "not json", "{", "[\"error\"]", "[{\"error\":\"stale\"}]", "\"stale\"", "null", "{\"error\":7}", "{\"error\":null}",
+        "{\"error\":{\"error\":\"stale\"}}", "{\"other\":\"stale\"}", "{\"error\":\"Stale\"}", "{\"error\":\"bad code\"}",
+        "{\"error\":\"st\u{e4}le\"}", "{\"error\":\"\(String(repeating: "a", count: 65))\"}", String(repeating: "[", count: 4000),
+    ]
+    for body in ignored {
+        let response = parse("HTTP/1.1 400 Bad Request\r\n\r\n" + body)
+        check(response?.status == 400 && response?.error == nil, "unusable error body keeps the status only")
+    }
+
+    let junk = Data([0xff, 0xfe, 0x00, 0xc3])
+    let head = Data("HTTP/1.1 502 ".utf8) + junk + Data("\r\nX: ".utf8) + junk + Data("\r\n\r\n".utf8)
+    let binary = XauXatCallWakeHTTP.response(head + junk)
+    check(binary?.status == 502 && binary?.error == nil, "bytes that are not UTF-8 do not break parsing")
+    check(XauXatCallWakeHTTP.response(head + Data("{\"error\":\"push_failed\"}".utf8))?.error == "push_failed", "undecodable headers do not hide the body")
+    check(XauXatCallWakeHTTP.response(junk) == nil && XauXatCallWakeHTTP.response(Data("HTTP/1.1 ".utf8) + junk) == nil, "binary data is not a response")
+
+    let whole = Data("HTTP/1.1 404 Not Found\r\nA: b\r\n\r\n{\"error\":\"unknown_cap\"}".utf8)
+    let sliced = (Data(repeating: 0x20, count: 5) + whole).dropFirst(5)
+    check(XauXatCallWakeHTTP.response(sliced)?.error == "unknown_cap", "a data slice parses like a copy")
+    let headLength = whole.count - 23
+    for count in 0..<whole.count {
+        let response = XauXatCallWakeHTTP.response(whole.prefix(count))
+        check(count < headLength ? response == nil : response?.status == 404 && response?.error == nil, "truncated at \(count) bytes")
+    }
+}
+
 guard CommandLine.arguments.count == 2 else { fatalError("usage: call-wake-tests <vectors.json>") }
 let vectors = try JSONDecoder().decode(Vectors.self, from: Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1])))
 protocolChecks(vectors)
 try stateChecks()
 storageChecks()
+httpChecks()
 print("Call wake checks: \(checks), failures: \(failures)")
 exit(failures == 0 ? 0 : 1)

@@ -73,5 +73,7 @@
 	<string>$(AppIdentifierPrefix)pt.exsoria.xauxat</string>
 	<key>XauXatNotificationServerBase64</key>
 	<string>$(XAUXAT_NTF_SERVER_B64)</string>
+	<key>XauXatCallWakeOnion</key>
+	<string>$(XAUXAT_CALL_WAKE_ONION)</string>
 </dict>
 </plist>
