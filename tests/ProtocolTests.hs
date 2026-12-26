@@ -51,8 +51,8 @@ protocolTests = do
           changed = setGroupPreference SGFReactions FEOff (Just locked)
       J.decode (J.encode locked) `shouldBe` Just locked
       case mergeGroupPreferences (Just changed) of
-        FullGroupPreferences {membersCanSend = enabled, directMessages = dm} -> do
-          enabled `shouldBe` Just False
+        FullGroupPreferences {membersCanSend = canSend, directMessages = dm} -> do
+          canSend `shouldBe` Just False
           dm `shouldBe` DirectMessagesGroupPreference FEOff Nothing
 
 srv :: SMPServer
