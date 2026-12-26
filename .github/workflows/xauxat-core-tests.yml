@@ -1,0 +1,103 @@
+name: XauXat core tests
+
+on:
+  pull_request:
+    paths:
+      - src/**
+      - tests/**
+      - simplex-chat.cabal
+      - cabal.project
+      - scripts/nix/simplexmq-*.patch
+      - scripts/xauxat/core-test-project.sh
+      - .github/workflows/xauxat-core-tests.yml
+  push:
+    branches:
+      - xauxat/main
+    paths:
+      - src/**
+      - tests/**
+      - simplex-chat.cabal
+      - cabal.project
+      - scripts/nix/simplexmq-*.patch
+      - scripts/xauxat/core-test-project.sh
+      - .github/workflows/xauxat-core-tests.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: xauxat-core-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  call-tests:
+    name: Core call tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Install build dependencies
+        run: sudo apt-get update && sudo apt-get install -y build-essential libgmp-dev zlib1g-dev libffi-dev libnuma-dev libssl-dev
+      - uses: haskell-actions/setup@0f8e8c99d88aeb3fbfd523f1ef2c6f762d10d64d
+        id: haskell
+        with:
+          ghc-version: '9.6.3'
+          cabal-version: '3.10.2.0'
+          cabal-update: false
+      - name: Prepare the pinned messaging engine
+        run: |
+          set -euo pipefail
+          ref=$(awk '/location: https:\/\/github.com\/simplex-chat\/simplexmq.git/ {getline; print $2; exit}' cabal.project)
+          test "${#ref}" -eq 40
+          git clone --filter=blob:none --no-checkout https://github.com/simplex-chat/simplexmq.git "$RUNNER_TEMP/simplexmq"
+          git -C "$RUNNER_TEMP/simplexmq" checkout --detach "$ref"
+          git -C "$RUNNER_TEMP/simplexmq" submodule update --init --recursive
+          git -C "$RUNNER_TEMP/simplexmq" apply \
+            "$GITHUB_WORKSPACE/scripts/nix/simplexmq-smp-proxy-failover.patch" \
+            "$GITHUB_WORKSPACE/scripts/nix/simplexmq-smp-proxy-setup-result.patch" \
+            "$GITHUB_WORKSPACE/scripts/nix/simplexmq-redundant-contact-relays.patch" \
+            "$GITHUB_WORKSPACE/scripts/nix/simplexmq-ntf-onion.patch"
+      # The project file must stay at the checkout root: cabal resolves
+      # "packages: ." against the directory that holds the project file.
+      - name: Generate the test project
+        run: |
+          set -euo pipefail
+          scripts/xauxat/core-test-project.sh "$RUNNER_TEMP/simplexmq" cabal.project.ci
+          # Same Linux settings as the Dockerfile (SQLCipher over OpenSSL).
+          cp scripts/cabal.project.local.linux cabal.project.ci.local
+      - name: Restore Cabal dependencies and build output
+        id: cabal-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |
+            ${{ steps.haskell.outputs.cabal-store }}
+            dist-newstyle
+          key: xauxat-core-tests-${{ runner.os }}-ghc963-${{ hashFiles('cabal.project', 'simplex-chat.cabal', 'scripts/nix/simplexmq-*.patch') }}
+          restore-keys: xauxat-core-tests-${{ runner.os }}-ghc963-
+      - name: Update Hackage index
+        working-directory: ${{ runner.temp }}
+        run: cabal update
+      # -O0 is deliberate: these are functional tests, and an optimised build of
+      # the library does not fit a reasonable job time.
+      - name: Build the test suite
+        run: cabal --project-file=cabal.project.ci build simplex-chat-test --jobs=4 --ghc-options=-O0
+      # Saved before the tests run, so a failing test does not discard the build.
+      - name: Save Cabal dependencies and build output
+        if: steps.cabal-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        continue-on-error: true
+        with:
+          path: |
+            ${{ steps.haskell.outputs.cabal-store }}
+            dist-newstyle
+          key: ${{ steps.cabal-cache.outputs.cache-primary-key }}
+      - name: Run the call tests
+        run: >-
+          cabal --project-file=cabal.project.ci test simplex-chat-test
+          --jobs=4 --ghc-options=-O0 --test-show-details=direct
+          --test-option=--match --test-option="call ids"
+          --test-option=--match --test-option="x.call.ring.key"
+          --test-option=--match --test-option="negotiate call"
+          --test-option=--match --test-option="call invitation"
+          --test-option=--match --test-option="call wake key"
