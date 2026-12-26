@@ -112,7 +112,13 @@ for seconds in [1, 5, 30, 120] {
     AudioPlayer.removeContainerPadding(at: url)
     check(try Data(contentsOf: url) == again, "\(seconds) s: a compact recording is left as it is")
 }
-check(try FileManager.default.contentsOfDirectory(atPath: work.path).allSatisfy { !$0.hasPrefix(".") }, "no temporary copy is left behind")
+/// The copy that is checked before a replacement is written to the temporary directory.
+func noCopyLeft() throws -> Bool {
+    let files = FileManager.default
+    return try files.contentsOfDirectory(atPath: work.path).allSatisfy { !$0.hasPrefix(".") }
+        && files.contentsOfDirectory(atPath: files.temporaryDirectory.path).allSatisfy { !$0.hasSuffix("-compact.m4a") }
+}
+check(try noCopyLeft(), "no temporary copy is left behind")
 
 // The size a recipient downloads, against the Build 377 configuration.
 do {
@@ -286,7 +292,7 @@ do {
     AudioPlayer.removeContainerPadding(at: unreadable)
     check(try Data(contentsOf: unreadable) == valid, "a file that does not play is left as it is")
     AudioPlayer.removeContainerPadding(at: work.appendingPathComponent("missing.m4a"))
-    check(try FileManager.default.contentsOfDirectory(atPath: work.path).allSatisfy { !$0.hasPrefix(".") }, "no temporary copy is left behind after replacement")
+    check(try noCopyLeft(), "no temporary copy is left behind after replacement")
 }
 
 print(failures == 0 ? "Voice container checks passed." : "\(failures) voice container checks failed.")
