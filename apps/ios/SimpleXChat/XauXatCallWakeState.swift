@@ -39,6 +39,9 @@ public struct XauXatCallWakeState: Codable, Equatable {
     /// Private key that identifies this device to the service.
     public var registrationKey: Data?
     public var registration: Registration?
+    /// Whether a register request may have reached the service without its answer
+    /// being stored here. The service may then hold a new registration without caps.
+    public var registrationOutcomeUnknown = false
     /// By chat ID.
     public var outgoing: [String: Outgoing] = [:]
     /// By cap, at most one per chat ID.
@@ -52,6 +55,7 @@ public struct XauXatCallWakeState: Codable, Equatable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         registrationKey = try container.decodeIfPresent(Data.self, forKey: .registrationKey)
         registration = try container.decodeIfPresent(Registration.self, forKey: .registration)
+        registrationOutcomeUnknown = try container.decodeIfPresent(Bool.self, forKey: .registrationOutcomeUnknown) ?? false
         outgoing = try container.decodeIfPresent([String: Outgoing].self, forKey: .outgoing) ?? [:]
         incoming = try container.decodeIfPresent([String: Incoming].self, forKey: .incoming) ?? [:]
         pendingRemovals = try container.decodeIfPresent([String].self, forKey: .pendingRemovals) ?? []
@@ -62,6 +66,15 @@ public struct XauXatCallWakeState: Codable, Equatable {
         let key = XauXatCallWake.newPrivateKey()
         registrationKey = key
         return key
+    }
+
+    /// Marks the outcome of a register request as unknown until `registered` stores
+    /// it. To be saved before the request is sent. Returns the key to sign with and
+    /// whether the outcome of an earlier request was still unknown.
+    public mutating func beginRegistration() -> (privateKey: Data, afterUnknownOutcome: Bool) {
+        let afterUnknownOutcome = registrationOutcomeUnknown
+        registrationOutcomeUnknown = true
+        return (ensureRegistrationKey(), afterUnknownOutcome)
     }
 
     /// The private key that rings this contact, created if missing.
@@ -90,13 +103,14 @@ public struct XauXatCallWakeState: Codable, Equatable {
     }
 
     /// Records what the service confirmed. A registration it has just `created`
-    /// holds no caps: all have to be sent and none removed.
-    public mutating func registered(token: String, environment: String, at: Date, created: Bool) {
+    /// holds no caps: all have to be sent and none removed. After an unknown
+    /// outcome an existing registration may be one that the earlier request created,
+    /// so all caps are sent again, which is harmless if the service has them.
+    public mutating func registered(token: String, environment: String, at: Date, created: Bool, afterUnknownOutcome: Bool) {
         registration = Registration(token: token, environment: environment, at: at)
-        if created {
-            unregisterIncoming()
-            pendingRemovals = []
-        }
+        registrationOutcomeUnknown = false
+        if created || afterUnknownOutcome { unregisterIncoming() }
+        if created { pendingRemovals = [] }
     }
 
     public mutating func registrationLost() {

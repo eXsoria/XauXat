@@ -30,6 +30,8 @@ import XauXatCore
     private var generation = 0
     private var operation: Task<Void, Never>?
     private var needsAnotherPass = false
+    /// Set in the background, so that each return to the foreground tries once.
+    private var foregroundPassDue = false
 
     func pushTokenUpdated(_ token: Data?) {
         self.token = token.map { $0.map { String(format: "%02x", $0) }.joined() }
@@ -59,6 +61,17 @@ import XauXatCore
     /// request may outlive it. Starting the chat reconciles again.
     func chatStopped() {
         operation?.cancel()
+    }
+
+    func enteredBackground() {
+        foregroundPassDue = true
+    }
+
+    /// Tries again what failed earlier. Several callers may report the same return.
+    func returnedToForeground() {
+        guard foregroundPassDue else { return }
+        foregroundPassDue = false
+        reconcile()
     }
 
     /// Brings the service in line with the current profile, token and settings.
@@ -113,10 +126,12 @@ import XauXatCore
     }
 
     private func register(_ target: Target, _ environment: String) async -> Bool {
-        let privateKey = xauXatCallWakeUpdate { $0.ensureRegistrationKey() }
+        let (privateKey, afterUnknownOutcome) = xauXatCallWakeUpdate { $0.beginRegistration() }
+        let saved = xauXatCallWakeState()
         let ts = Int64(Date().timeIntervalSince1970)
-        // A key that could not be saved would be lost with the registration.
-        guard xauXatCallWakeState().registrationKey == privateKey,
+        // Without the saved key the registration would be lost, and without the
+        // mark a lost answer would go unnoticed.
+        guard saved.registrationKey == privateKey, saved.registrationOutcomeUnknown,
               let publicKey = XauXatCallWake.publicKey(privateKey: privateKey),
               let signature = XauXatCallWake.sign(
                   XauXatCallWake.registerMessage(
@@ -131,12 +146,16 @@ import XauXatCore
             "sig": XauXatCallWake.b64url(signature),
         ]
         guard let status = await send("/v1/register", body, for: target) else { return false }
-        return xauXatCallWakeUpdate { state in
+        xauXatCallWakeUpdate { state in
             // The state may have been removed together with its database.
-            guard state.registrationKey == privateKey else { return false }
-            state.registered(token: target.token, environment: environment, at: Date(), created: status == 201)
-            return true
+            guard state.registrationKey == privateKey else { return }
+            state.registered(token: target.token, environment: environment, at: Date(),
+                             created: status == 201, afterUnknownOutcome: afterUnknownOutcome)
         }
+        // The mark was saved before sending, so only a saved result clears it.
+        let result = xauXatCallWakeState()
+        return result.registrationKey == privateKey && !result.registrationOutcomeUnknown
+            && result.registration?.token == target.token && result.registration?.environment == environment
     }
 
     private func forget(_ target: Target) async -> Bool {

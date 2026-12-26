@@ -255,6 +255,7 @@ func stateChecks() throws {
     peerKeyChecks()
     removalChecks()
     keyCreationChecks()
+    registrationOutcomeChecks()
     try decodingChecks()
 }
 
@@ -287,13 +288,13 @@ func planStateChecks() throws {
     check(s.acceptPeerKey(chatId: "@2", ringKey: peerB), "rotated key is a change")
     check(s.incoming[capA] == nil && s.pendingRemovals == [capA] && s.incoming[capB]?.registered == false, "rotation queues the old cap")
 
-    s.registered(token: "aa", environment: "sandbox", at: t0, created: true)
+    s.registered(token: "aa", environment: "sandbox", at: t0, created: true, afterUnknownOutcome: false)
     check(s.incoming[capB]?.registered == false, "a created registration re-sends every cap")
     check(s.pendingRemovals.isEmpty, "a created registration has no caps to remove")
     check(s.registration == XauXatCallWakeState.Registration(token: "aa", environment: "sandbox", at: t0), "the registration is kept")
     s.incoming[capB]!.registered = true
     s.pendingRemovals = [capA]
-    s.registered(token: "aa", environment: "sandbox", at: t0.addingTimeInterval(60), created: false)
+    s.registered(token: "aa", environment: "sandbox", at: t0.addingTimeInterval(60), created: false, afterUnknownOutcome: false)
     check(s.incoming[capB]?.registered == true && s.registration?.at == t0.addingTimeInterval(60), "a refresh keeps caps")
     check(s.pendingRemovals == [capA], "a refresh keeps the pending removals")
     s.registrationLost()
@@ -354,6 +355,30 @@ func keyCreationChecks() {
     check(s.outgoingKey(chatId: "@2") != first && first != registration, "every key is its own")
 }
 
+func registrationOutcomeChecks() {
+    var start = XauXatCallWakeState()
+    _ = start.acceptPeerKey(chatId: "@1", ringKey: peerA)
+    start.incoming[capA]!.registered = true
+    start.pendingRemovals = [capB]
+    let first = start.beginRegistration()
+    check(start.registrationKey == first.privateKey && start.registrationOutcomeUnknown, "a register attempt is marked with its key")
+    check(!first.afterUnknownOutcome, "the first attempt follows no unknown outcome")
+    var repeated = start
+    let second = repeated.beginRegistration()
+    check(second.privateKey == first.privateKey && second.afterUnknownOutcome, "the next attempt knows the last outcome is unknown")
+    check(repeated == start, "a repeated attempt changes nothing")
+    for (created, unknown, registered, removals) in [
+        (false, false, true, [capB]), (false, true, false, [capB]), (true, false, false, []), (true, true, false, []),
+    ] {
+        var s = start
+        s.registered(token: "aa", environment: "production", at: t0, created: created, afterUnknownOutcome: unknown)
+        let name = "created \(created), after an unknown outcome \(unknown)"
+        check(s.incoming[capA]?.registered == registered, "caps: " + name)
+        check(s.pendingRemovals == removals, "pending removals: " + name)
+        check(!s.registrationOutcomeUnknown && s.registration?.token == "aa", "the outcome is known: " + name)
+    }
+}
+
 func decodingChecks() throws {
     func decode(_ json: String) throws -> XauXatCallWakeState {
         try JSONDecoder().decode(XauXatCallWakeState.self, from: Data(json.utf8))
@@ -362,14 +387,19 @@ func decodingChecks() throws {
     let partial = try decode(#"{"pendingRemovals":["x"]}"#)
     check(partial.pendingRemovals == ["x"] && partial.incoming.isEmpty && partial.outgoing.isEmpty, "present keys are kept")
 
+    // A state saved before the mark existed.
+    let earlier = try decode(#"{"registrationKey":"AAAA","outgoing":{},"incoming":{},"pendingRemovals":[]}"#)
+    check(earlier.registrationKey == Data(count: 3) && !earlier.registrationOutcomeUnknown, "a state without the mark still loads")
+
     var full = XauXatCallWakeState()
-    _ = full.ensureRegistrationKey()
+    _ = full.beginRegistration()
     _ = full.outgoingKey(chatId: "@1")
     full.outgoing["@1"]!.announcedAt = t0
     full.outgoing["@1"]!.unknownAt = t0.addingTimeInterval(1)
     _ = full.acceptPeerKey(chatId: "@1", ringKey: peerA)
-    full.registered(token: "aa", environment: "production", at: t0, created: false)
+    full.registered(token: "aa", environment: "production", at: t0, created: false, afterUnknownOutcome: false)
     full.pendingRemovals = [capB]
+    _ = full.beginRegistration()
     check(try JSONDecoder().decode(XauXatCallWakeState.self, from: JSONEncoder().encode(full)) == full, "a full state must round-trip")
 }
 

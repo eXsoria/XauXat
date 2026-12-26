@@ -32,10 +32,14 @@ let maxXauXatNotificationRegistrationRetries = 2
     static let shared = XauXatCallWakeManager()
     var reconciliations = 0
     func reconcile() { reconciliations += 1 }
+    var returns = 0
+    func returnedToForeground() { returns += 1 }
 }
 
 @MainActor enum Core {
     static var foreground = true
+    static var session = SessionState.running
+    static var torReady = true
     static var scope = 1
     static var nextRead: (() async -> Void)?
     static var reads = 0
@@ -57,10 +61,11 @@ let maxXauXatNotificationRegistrationRetries = 2
     }
 }
 @MainActor func xauXatNotificationModeIntent() -> NotificationsMode? { Core.intent }
-enum SessionState { case running }
+enum SessionState { case running, unlockRequired }
+@MainActor func isXauXatTorReady() -> Bool { Core.torReady }
 @MainActor func xauXatStorageScope() -> Int { Core.scope }
 @MainActor func xauXatAppIsForeground() -> Bool { Core.foreground }
-func xauXatRecoverySessionState() -> SessionState { .running }
+@MainActor func xauXatRecoverySessionState() -> SessionState { Core.session }
 @MainActor func readNotificationToken() async -> (DeviceToken?, NtfTknStatus?, NotificationsMode, String?)? {
     Core.reads += 1
     let hook = Core.nextRead
@@ -187,6 +192,18 @@ func xauXatRecoverySessionState() -> SessionState { .running }
         await drain()
         expect(Core.reads == beforePause + 1 && !m.notificationRegistrationPending, "resume deferred registration once")
         expectCallWake(1, "deferred pass")
+        let callWake = XauXatCallWakeManager.shared
+        expect(callWake.returns == 0, "a deferred pass reaches call wake by itself")
+        for block in [{ Core.session = .unlockRequired }, { Core.torReady = false }, { Core.foreground = false }] {
+            block()
+            resumePendingNotificationRegistration()
+            Core.session = .running; Core.torReady = true; Core.foreground = true
+        }
+        expect(callWake.returns == 0, "call wake waits for the unlocked session and Tor")
+        resumePendingNotificationRegistration()
+        await drain()
+        expect(callWake.returns == 1 && Core.reads == beforePause + 1, "a resumed session reaches call wake without a deferred pass")
+        expectCallWake(0, "nothing was deferred")
         Core.nextRead = {
             reconcileXauXatNotificationRegistration()
             await drain()
@@ -280,6 +297,6 @@ func xauXatRecoverySessionState() -> SessionState { .running }
             for failure in failures { print("FAILED: \(failure)") }
             exit(1)
         }
-        print("20 production notification reconciliation scenarios passed.")
+        print("22 production notification reconciliation scenarios passed.")
     }
 }

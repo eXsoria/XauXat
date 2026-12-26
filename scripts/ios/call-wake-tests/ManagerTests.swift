@@ -97,6 +97,8 @@ func managerChecks() {
         await coalescingChecks()
         await staleResultChecks()
         await stoppedChecks()
+        await lostResponseChecks()
+        await foregroundChecks()
         check(!XauXatCallWakeClient.overlapped, "requests never overlap")
     }
 }
@@ -231,11 +233,14 @@ func managerChecks() {
     manager.reconcile()
     await settle()
     check(xauXatCallWakeState() == registered, "a failed forget leaves the state untouched")
+    manager.reconcile()
+    await settle()
+    check(paths == [register, forget, forget], "a failed forget is sent again by the next event")
     modeIntent = .instant
     XauXatCallWakeClient.answer = .success(201)
     manager.reconcile()
     await settle()
-    check(paths == [register, forget, register], "after a forget that may have arrived, the registration is confirmed again")
+    check(paths == [register, forget, forget, register], "after a forget that may have arrived, the registration is confirmed again")
 
     manager = launch()
     storageRefusesWrites = true
@@ -342,4 +347,122 @@ func managerChecks() {
     manager.reconcile()
     await settle()
     check(paths == [register, register] && xauXatCallWakeState().registration != nil, "the registration is confirmed after a restart")
+}
+
+private let peer = XauXatCallWake.publicKey(privateKey: XauXatCallWake.newPrivateKey())!
+private let peerCap = XauXatCallWake.id(publicKey: peer)
+@MainActor private var peerRegistered: Bool? { xauXatCallWakeState().incoming[peerCap]?.registered }
+
+/// A launch whose registration is confirmed and whose service holds one cap.
+@MainActor private func launchRegistered() async -> XauXatCallWakeManager {
+    let manager = launch()
+    XauXatCallWakeClient.answer = .success(201)
+    manager.pushTokenUpdated(token)
+    await settle()
+    xauXatCallWakeUpdate {
+        _ = $0.acceptPeerKey(chatId: "@1", ringKey: peer)
+        $0.incoming[peerCap]!.registered = true
+        $0.pendingRemovals = ["old"]
+    }
+    XauXatCallWakeClient.answer = .success(204)
+    XauXatCallWakeClient.requests = []
+    return manager
+}
+
+@MainActor private func visitDecoy(_ manager: XauXatCallWakeManager) async {
+    setXauXatStorageScope(.decoy)
+    manager.scopeChanged()
+    await settle()
+    setXauXatStorageScope(.primary)
+}
+
+@MainActor private func lostResponseChecks() async {
+    // The decoy's forget deleted the registration, so the next register creates
+    // one. Its answer is lost and the service says 204 from then on.
+    var manager = await launchRegistered()
+    await visitDecoy(manager)
+    XauXatCallWakeClient.answer = .failure(.transport)
+    manager.scopeChanged()
+    await settle()
+    check(peerRegistered == true, "a lost answer changes no cap yet")
+    XauXatCallWakeClient.answer = .success(204)
+    manager.reconcile()
+    await settle()
+    check(paths == [forget, register, register] && peerRegistered == false, "response lost: every cap is sent again")
+    manager.reconcile()
+    await settle()
+    check(paths.count == 3, "the repaired registration is confirmed")
+
+    manager = await launchRegistered()
+    await visitDecoy(manager)
+    XauXatCallWakeClient.answer = .success(201)
+    XauXatCallWakeClient.inFlight = {
+        ChatModel.shared.chatRunning = false
+        manager.chatStopped()
+    }
+    manager.scopeChanged()
+    await settle()
+    ChatModel.shared.chatRunning = true
+    XauXatCallWakeClient.answer = .success(204)
+    manager.reconcile()
+    await settle()
+    check(paths == [forget, register, register] && peerRegistered == false, "chat stopped: every cap is sent again")
+
+    manager = await launchRegistered()
+    manager.scopeChanged()
+    await settle()
+    check(paths == [register] && peerRegistered == true, "a normal refresh keeps the caps")
+    XauXatCallWakeClient.answer = .failure(.transport)
+    manager.scopeChanged()
+    await settle()
+    XauXatCallWakeClient.answer = .success(204)
+    manager.reconcile()
+    await settle()
+    check(peerRegistered == false && xauXatCallWakeState().pendingRemovals == ["old"], "a lost 204 keeps the pending removals")
+
+    manager = await launchRegistered()
+    XauXatCallWakeClient.answer = .success(201)
+    XauXatCallWakeClient.inFlight = { storageRefusesWrites = true }
+    manager.scopeChanged()
+    await settle()
+    check(paths == [register] && peerRegistered == true, "the result of a 201 could not be saved")
+    storageRefusesWrites = false
+    XauXatCallWakeClient.answer = .success(204)
+    manager.reconcile()
+    await settle()
+    check(paths == [register, register] && peerRegistered == false, "the next pass repairs a 201 that was not saved")
+
+    manager = await launchRegistered()
+    storageRefusesWrites = true
+    manager.scopeChanged()
+    await settle()
+    check(paths.isEmpty, "nothing is sent if the attempt cannot be marked")
+    storageRefusesWrites = false
+}
+
+@MainActor private func foregroundChecks() async {
+    let manager = launch()
+    XauXatCallWakeClient.answer = .failure(.transport)
+    manager.pushTokenUpdated(token)
+    await settle()
+    manager.returnedToForeground()
+    await settle()
+    check(paths.count == 1, "becoming active without leaving the foreground sends nothing")
+    manager.enteredBackground()
+    await settle()
+    check(paths.count == 1, "entering the background sends nothing")
+    for _ in 0..<3 {
+        manager.returnedToForeground()
+        await settle()
+    }
+    check(paths == [register, register], "each return to the foreground tries once")
+    XauXatCallWakeClient.answer = .success(204)
+    manager.enteredBackground()
+    manager.returnedToForeground()
+    await settle()
+    check(paths.count == 3 && xauXatCallWakeState().registration != nil, "the next return tries again")
+    manager.enteredBackground()
+    manager.returnedToForeground()
+    await settle()
+    check(paths.count == 3, "a confirmed registration is not repeated on return")
 }

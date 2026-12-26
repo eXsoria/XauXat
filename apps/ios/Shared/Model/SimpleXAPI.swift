@@ -1378,10 +1378,16 @@ func refreshNotificationSettings() async {
     (m.savedToken, m.tokenStatus, m.notificationMode, m.notificationServer) = result
 }
 
+/// Every path that makes the session usable again after a return to the
+/// foreground ends here: the scene callback, or unlocking if a PIN selects the
+/// profile. Call wake retries here what failed earlier; a deferred notification
+/// pass reaches it by itself.
 @MainActor
 func resumePendingNotificationRegistration() {
     if ChatModel.shared.notificationRegistrationPending {
         reconcileXauXatNotificationRegistration()
+    } else if xauXatAppIsForeground(), xauXatRecoverySessionState() == .running, isXauXatTorReady() {
+        XauXatCallWakeManager.shared.returnedToForeground()
     }
 }
 

@@ -31,6 +31,12 @@ assert "sessionUnavailable()" in configuration_failure, "Foreground configuratio
 assert "guard xauXatRecoverySessionState() == .running else" in resume, "Foreground activation must confirm the store-backed session"
 activation_failure = resume.split("guard xauXatRecoverySessionState() == .running else", 1)[1].split("guard isXauXatTorReady()", 1)[0]
 assert "sessionUnavailable()" in activation_failure, "Foreground activation failure cannot rely on an outbox to retry"
+completion = resume.split("startChatAndActivate(ifAllowed:", 1)[1]
+assert completion.index("guard isXauXatTorReady()") < completion.index("resumePendingNotificationRegistration()"), "Every foreground activation must resume registrations"
+recovery_resume = api.split("resumeChat: { isCurrent in", 1)[1].split("refreshChatList:", 1)[0]
+assert "resumePendingNotificationRegistration()" in recovery_resume, "Recovery after unlocking a suspended session must resume registrations"
+background = app.split("case .background:", 1)[1].split("case .inactive:", 1)[0]
+assert "XauXatCallWakeManager.shared.enteredBackground()" in background, "Call wake tries once per return to the foreground"
 assert "NetworkObserver.shared.updateCoreNetworkInfo()" in api, "New core must receive cached availability without restarting the monitor"
 observer = (root / "apps/ios/Shared/Model/NetworkObserver.swift").read_text(encoding="utf-8")
 assert "guard monitor == nil" in observer and "restartMonitor" not in api, "Opening the core must not synthesize another path change"
