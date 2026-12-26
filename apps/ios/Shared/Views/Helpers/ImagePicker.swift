@@ -96,6 +96,9 @@ struct LibraryMediaListPicker: UIViewControllerRepresentable {
     var addMedia: (_ content: UploadContent) async -> Void
     var selectionLimit: Int
     var filter: PHPickerFilter = .any(of: [.images, .videos])
+    /// True where the pictures will be sent in a message. A wallpaper or a
+    /// profile picture is loaded whole.
+    var forMessage: Bool = false
     var finishedPreprocessing: () -> Void = {}
     var didFinishPicking: (_ didSelectItems: Bool) async -> Void
 
@@ -142,7 +145,7 @@ struct LibraryMediaListPicker: UIViewControllerRepresentable {
             await withCheckedContinuation { cont in
                 loadFileURL(p, type: UTType.data) { url in
                     if let url = url {
-                        let img = UploadContent.loadFromURL(url: url)
+                        let img = UploadContent.loadFromURL(url: url, forMessage: self.parent.forMessage)
                         cont.resume(returning: img)
                     } else {
                         cont.resume(returning: nil)
