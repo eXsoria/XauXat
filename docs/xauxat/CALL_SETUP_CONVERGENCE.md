@@ -45,13 +45,16 @@ ringing tone. Neither was meant to end a call.
 
    | State | Limit | Result |
    | --- | --- | --- |
-   | `invitationSent` | 180 s | "No answer", CallKit `unanswered` |
+   | `invitationSent` | 180 s | "No answer", CallKit `unanswered`. If the invitation never reached the relay: "Call failed", CallKit `failed` |
    | `waitCapabilities`, `invitationAccepted`, `offerSent`, `offerReceived`, `answerReceived`, `negotiated` | 90 s without a change | "Call failed", CallKit `failed` |
    | `connected`, `ended` | none | |
 
-   180 seconds is how long the callee presents an invitation. It counts from
-   the relay's timestamp, so the caller's limit restarts once, when the relay
-   accepts the invitation. 90 seconds is three times the 30 seconds that the
+   180 seconds is the age past which the callee no longer starts presenting
+   an invitation. It counts from the relay's timestamp, so the caller's limit
+   restarts once, when the relay accepts the invitation. An invitation that
+   is already ringing on the callee stays up past that age, so an answer in
+   the last seconds can lose to the caller's limit; the call then ends on
+   both devices. 90 seconds is three times the 30 seconds that the
    slowest single step is given (starting the chat for an answer, ICE without
    a working pair), so those still decide first.
 
@@ -62,8 +65,9 @@ ringing tone. Neither was meant to end a call.
    `x.call.offer` or `x.call.answer` arrives for a contact with no call here,
    the core still holds that call and the other device is waiting. The app
    sends `x.call.end` for it. The same happens to an invitation that left
-   while the user was hanging up. A newer call with the same contact is never
-   ended this way.
+   while the user was hanging up. The core ends whichever call it holds for
+   the contact, so nothing is sent while a newer call with that contact is
+   active here or still ringing as an invitation.
 
 The core accepts call messages only for the current call identifier, so a late
 event from an earlier call cannot reach a newer one. The limits follow the

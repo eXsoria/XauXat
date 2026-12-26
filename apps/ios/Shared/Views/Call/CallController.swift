@@ -457,12 +457,12 @@ class CallController: NSObject, CXProviderDelegate, PKPushRegistryDelegate, Obse
     /// A setup state outlasted its limit in XauXatCallSetupDeadline.
     @MainActor
     func endCallAfterSetupExpired(_ call: Call, _ expiry: XauXatCallSetupDeadline.Expiry) {
-        switch expiry {
-        case .unanswered:
-            guard endCallAfterSignalingFailure(call, reason: .unanswered) else { return }
+        // An invitation that never reached the relay did not ring anywhere.
+        let rang = expiry == .unanswered && call.invitationDelivery?.phase != .queued
+        guard endCallAfterSignalingFailure(call, reason: rang ? .unanswered : .failed) else { return }
+        if rang {
             AlertManager.shared.showAlertMsg(title: "No answer", message: "The call was not answered.")
-        case .stalled:
-            guard endCallAfterSignalingFailure(call) else { return }
+        } else {
             AlertManager.shared.showAlertMsg(title: "Call failed", message: "The call could not be established. Please try again.")
         }
     }

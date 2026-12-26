@@ -66,6 +66,41 @@ struct ChatItem {
 final class CallSoundsPlayer {
   static let shared = CallSoundsPlayer()
   func startInCallSound() {}
+  func startConnectingCallSound() {}
+}
+struct CallType { var media = 0; var capabilities = 0 }
+struct Session { let rtcSession = "session"; let rtcIceCandidates = "candidates" }
+enum ChatEvent {
+  case callOffer(Int, Contact, CallType, Session, String?, Bool)
+  case callAnswer(Int, Contact, Session)
+  case callExtraInfo(Int, Contact, Session)
+  case callEnded(Int, Contact)
+  var responseType: String { "event" }
+}
+/// What a call event hands to WebRTC.
+enum Passed: Equatable {
+  case offer(offer: String, iceCandidates: String, media: Int, aesKey: String?, iceServers: [String]?, relay: Bool)
+  case answer(answer: String, iceCandidates: String)
+  case ice(iceCandidates: String)
+}
+final class Commands {
+  var passed: [Passed] = []
+  func processCommand(_ command: Passed) async { passed.append(command) }
+}
+let DEFAULT_WEBRTC_POLICY_RELAY = "test.relay"
+func getIceServers() -> [String]? { nil }
+enum RtcResponse { case capabilities(Int) }
+struct User { let userId: Int64 }
+final class XauXatConnectionRecoveryManager {
+  static let shared = XauXatConnectionRecoveryManager()
+  func monitorCallInvitation(whilePending: @escaping @MainActor () -> Bool) -> Task<Void, Never> { Task {} }
+}
+final class AVAudioSession {
+  enum Category { case playback }
+  enum Option { case allowBluetooth, allowAirPlay, allowBluetoothA2DP }
+  static func sharedInstance() -> AVAudioSession { AVAudioSession() }
+  func hasExternalAudioDevice() -> Bool { true }
+  func setCategory(_ category: Category, options: [Option]) throws {}
 }
 /* CALL_STATES */
 /* SETUP_DEADLINE */
@@ -88,6 +123,11 @@ final class Call {
   var webRTCClient: WebRTCClient?
   var didConnectWebRTC = false
   var finishes = 0
+  var sharedKey: String?
+  var localCapabilities: Int?
+  let callCommand = Commands()
+  let initialCallType = 0
+  let hasVideo = false
 /* CALL_STATE */
   init(_ contact: Int64, _ state: CallState) {
     self.contact = Contact(apiId: contact)
@@ -105,6 +145,14 @@ final class Call {
     webRTCClient = nil
   }
 /* CALL_VIEW */
+  /// WebRTC reported what this device can do: the call's invitation goes out.
+  @MainActor func capabilities(_ client: WebRTCClient) {
+    let m = ChatModel.shared
+    let call = self
+    switch RtcResponse.capabilities(1) {
+/* CAPABILITIES */
+    }
+  }
   @MainActor func deliver(_ response: Response, to command: WCallCommand?) {
     let msg = (resp: response, command: command)
     let call = self
@@ -117,12 +165,21 @@ final class Call {
 final class ChatModel {
   static let shared = ChatModel()
   var activeCall: Call?
+  var callInvitations: [String: Bool] = [:]
+  var currentUser: User? = User(userId: 1)
   var showCallView = true
   var activeCallViewIsCollapsed = false
 }
 enum Signals {
   static var ended: [Int64] = []
   static var fail = false
+  static var invited: [Int64] = []
+  /// Runs while an invitation is on its way to the core.
+  @MainActor static var whileInviting: (() -> Void)?
+}
+func apiSendCallInvitation(_ contact: Contact, _ type: CallType) async throws {
+  Signals.invited.append(contact.apiId)
+  await MainActor.run { Signals.whileInviting?() }
 }
 struct Unreachable: Error {}
 func apiEndCall(_ contact: Contact) async throws {
@@ -151,9 +208,13 @@ final class CXProvider {
   func suspendOnEndCall() {}
 /* CALL_CONTROLLER */
 }
-@MainActor struct Events {
+/// The call cases of processReceivedMsg, with the function they share.
+@MainActor func receive(_ res: ChatEvent) async {
   let m = ChatModel.shared
-  let res = (responseType: "event", unused: 0)
+  switch res {
+/* CALL_EVENTS */
+  case .callEnded: ()
+  }
 /* WITH_CALL */
 }
 
@@ -171,8 +232,11 @@ final class CXProvider {
     func reset() async {
       await clock.settle()
       model.activeCall = nil
+      model.callInvitations = [:]
       Signals.ended = []
       Signals.fail = false
+      Signals.invited = []
+      Signals.whileInviting = nil
       alerts.titles = []
       controller.provider.ended = []
       controller.provider.reasons = []
@@ -225,6 +289,7 @@ final class CXProvider {
     await reset()
     let ringing = start(1, .waitCapabilities)
     ringing.callState = .invitationSent
+    ringing.invitation(.sndSent(sndProgress: .complete))
     await clock.advance(179)
     check(untouched(ringing), "ringing continues for the whole invitation lifetime")
     await clock.advance(1)
@@ -264,6 +329,8 @@ final class CXProvider {
     check(untouched(offline), "an invitation that is still queued keeps its first limit")
     await clock.advance(1)
     check(model.activeCall == nil && Signals.ended == [13], "an invitation that never leaves the device expires")
+    check(alerts.titles == ["Call failed"] && controller.provider.reasons == [.failed],
+      "an invitation that never rang is a failed call, not an unanswered one")
     await reset()
     let undeliverable = start(14, .waitCapabilities)
     undeliverable.callState = .invitationSent
@@ -375,26 +442,69 @@ final class CXProvider {
     }
 
     // The other device continues a call that this one already left.
+    let session = Session()
+    for (name, event) in [("an offer", ChatEvent.callOffer(0, Contact(apiId: 10), CallType(), session, "key", false)),
+                          ("an answer", .callAnswer(0, Contact(apiId: 10), session))] {
+      await reset()
+      await receive(event)
+      await clock.settle()
+      check(Signals.ended == [10], "\(name) for a call this device left ends it for the other device")
+      await reset()
+      model.callInvitations["@10"] = true
+      await receive(event)
+      await clock.settle()
+      check(Signals.ended.isEmpty, "\(name) for a call this device left keeps a newer invitation that is ringing")
+      await reset()
+      let other = start(11, .connected)
+      await receive(event)
+      await clock.settle()
+      check(Signals.ended == [10] && model.activeCall === other && other.callCommand.passed.isEmpty,
+        "\(name) for a call this device left leaves the call with another contact alone")
+    }
     await reset()
-    let events = Events()
-    var handled = 0
-    await events.withCall(Contact(apiId: 10), endAbandoned: true) { _ in handled += 1 }
+    await receive(.callExtraInfo(0, Contact(apiId: 10), session))
     await clock.settle()
-    check(handled == 0 && Signals.ended == [10], "an answer to a call this device left ends it for the other device")
+    check(Signals.ended.isEmpty, "other late call events are only ignored")
+
+    // The same events for the current call are passed to WebRTC.
     await reset()
-    await events.withCall(Contact(apiId: 10)) { _ in handled += 1 }
-    await clock.settle()
-    check(handled == 0 && Signals.ended.isEmpty, "other late call events are only ignored")
-    let other = start(11, .connected)
-    await events.withCall(Contact(apiId: 10), endAbandoned: true) { _ in handled += 1 }
-    await clock.settle()
-    check(handled == 0 && Signals.ended == [10] && model.activeCall === other, "the call with another contact continues")
+    let offered = start(10, .invitationAccepted)
+    await receive(.callOffer(0, Contact(apiId: 10), CallType(media: 7), session, "key", false))
+    check(offered.callState == .offerReceived && offered.sharedKey == "key" && Signals.ended.isEmpty
+      && offered.callCommand.passed == [.offer(offer: "session", iceCandidates: "candidates", media: 7, aesKey: "key", iceServers: nil, relay: false)],
+      "an offer for the current call is accepted")
     await reset()
     let live = start(10, .invitationSent)
-    await events.withCall(Contact(apiId: 10), endAbandoned: true) { call in if call === live { handled += 1 } }
+    await receive(.callAnswer(0, Contact(apiId: 10), session))
+    await receive(.callExtraInfo(0, Contact(apiId: 10), session))
     CallManager.endAbandonedCall(Contact(apiId: 10))
     await clock.settle()
-    check(handled == 1 && Signals.ended.isEmpty && model.activeCall === live, "the current call with the contact is never ended as abandoned")
+    check(live.callState == .answerReceived && Signals.ended.isEmpty && model.activeCall === live
+      && live.callCommand.passed == [.answer(answer: "session", iceCandidates: "candidates"), .ice(iceCandidates: "candidates")],
+      "the current call with the contact is never ended as abandoned")
+
+    // The invitation is sent once WebRTC reports what this device can do.
+    await reset()
+    let calling = start(20, .waitCapabilities)
+    calling.invitationDelivery = nil
+    calling.capabilities(calling.webRTCClient!)
+    await clock.settle()
+    check(Signals.invited == [20] && calling.callState == .invitationSent && Signals.ended.isEmpty && model.activeCall === calling,
+      "a call that is still wanted rings after its invitation is sent")
+    // The user hangs up while the invitation is on its way.
+    for (name, invitation) in [("is cancelled", false), ("keeps a newer invitation from the contact", true)] {
+      await reset()
+      let leaving = start(21, .waitCapabilities)
+      leaving.invitationDelivery = nil
+      Signals.whileInviting = {
+        _ = CallManager.clearActiveCall(leaving)
+        if invitation { model.callInvitations["@21"] = true }
+      }
+      leaving.capabilities(leaving.webRTCClient!)
+      await clock.settle()
+      check(Signals.invited == [21] && model.activeCall == nil && Signals.ended == (invitation ? [] : [21]),
+        "an invitation that left while the user hung up \(name)")
+    }
 
     if failures > 0 { exit(1) }
     print("Call setup convergence passed: limits, expiry, failure signalling, repeated and stale events")

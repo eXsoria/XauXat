@@ -40,6 +40,9 @@ parts = {
     + "    @MainActor\n" + method(view, "private func showSignalingError(").replace("private func", "func")
     + "    @MainActor\n" + method(view, "func observeInvitationStatus("),
     "/* RTC_ERROR */": section(view, "            case let .error(message):", "            case let .invalid(type):"),
+    # The handlers themselves, so that what they pass on is the app's.
+    "/* CAPABILITIES */": section(view, "            case let .capabilities(capabilities):", "            case let .offer(offer, iceCandidates, capabilities):"),
+    "/* CALL_EVENTS */": section(api, "    case let .callOffer(_, contact, callType, offer, sharedKey, _):", "    case let .callEnded(_, contact):"),
     "/* CALL_MANAGER */": "".join(method(manager, signature) for signature in [
         "func endCall(call:", "static func endAbandonedCall(", "static func clearActiveCall("]),
     "/* CALL_CONTROLLER */": "".join(method(controller, signature) for signature in [

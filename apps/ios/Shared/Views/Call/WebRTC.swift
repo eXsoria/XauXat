@@ -110,6 +110,8 @@ class Call: ObservableObject, Equatable {
     /// nothing is timed until the client exists. Setup is over once audio
     /// connected, whatever a late event does to the state after that.
     func armSetupDeadline() {
+        // The limit has no lock of its own: the call's state changes on the main thread.
+        assert(Thread.isMainThread)
         guard webRTCClient != nil, !didConnectWebRTC else {
             setupDeadline.cancel()
             return
@@ -219,9 +221,10 @@ enum CallState: String {
 final class XauXatCallSetupDeadline {
     enum Expiry: Equatable { case unanswered, stalled }
 
-    /// The other device stops presenting an invitation after this long (the
-    /// 180 seconds checked wherever an incoming call is reported), so ringing
-    /// longer cannot be answered.
+    /// The other device does not start presenting an invitation older than
+    /// this (the 180 seconds checked wherever an incoming call is reported).
+    /// One that is already ringing there stays up, so an answer in the last
+    /// seconds can lose to this limit; both devices then end the call.
     static let invitationLifetime: TimeInterval = 180
     /// Three times the 30 seconds given to the slowest single step (starting
     /// the chat for an answer, ICE without a working pair), so each of them

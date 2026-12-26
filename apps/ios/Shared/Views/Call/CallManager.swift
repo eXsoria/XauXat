@@ -138,11 +138,13 @@ class CallManager {
 
     /// The core can hold a call this device already left: an invitation that
     /// went out while the user hung up, or the other device's answer to a
-    /// call that ended only here. Nothing else ends it for that device. A
-    /// newer call with the same contact owns the core's call and is kept.
+    /// call that ended only here. Nothing else ends it for that device. The
+    /// core ends whichever call it holds for the contact, so a newer one,
+    /// active here or still ringing as an invitation, is kept.
     @MainActor
     static func endAbandonedCall(_ contact: Contact) {
-        guard ChatModel.shared.activeCall?.contact.apiId != contact.apiId else { return }
+        let m = ChatModel.shared
+        guard m.activeCall?.contact.apiId != contact.apiId, m.callInvitations[contact.id] == nil else { return }
         Task {
             XauXatCallTiming.mark("end.abandoned")
             do {
