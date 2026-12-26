@@ -1,0 +1,28 @@
+{
+  "reg": {
+    "seed": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+    "key": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+    "id": "NHUPmL1Z_PyUbaRaqr6TOw"
+  },
+  "ring": {
+    "seed": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
+    "key": "gTl3Dqh9F19Wo1Rmw0x-zMuNipG07jeiXfYPW4_Js5Q",
+    "id": "ajgD1fBZkCocba-8m6Rykg"
+  },
+  "token": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "env": "sandbox",
+  "call": "0f8fad5b-d9cb-469f-a165-70867728950e",
+  "ts": 1798300000,
+  "messages": {
+    "register": "xauxat-call-wake/v1/register\nNHUPmL1Z_PyUbaRaqr6TOw\naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\nsandbox\n1798300000",
+    "cap_add": "xauxat-call-wake/v1/cap-add\nNHUPmL1Z_PyUbaRaqr6TOw\najgD1fBZkCocba-8m6Rykg\ngTl3Dqh9F19Wo1Rmw0x-zMuNipG07jeiXfYPW4_Js5Q\n1798300000",
+    "cap_remove": "xauxat-call-wake/v1/cap-remove\nNHUPmL1Z_PyUbaRaqr6TOw\najgD1fBZkCocba-8m6Rykg\n1798300000",
+    "ring": "xauxat-call-wake/v1/ring\najgD1fBZkCocba-8m6Rykg\n0f8fad5b-d9cb-469f-a165-70867728950e\n1798300000"
+  },
+  "signatures": {
+    "register": "IHuwSXG66l2GzHotorrrtD50py9f37HgFUu7QPAiiBNFkgYXZ43Pv2Qpteq4yu8-vSN7JkTzAj4Xxii9T_SmAg",
+    "cap_add": "VsVqd-T-UahcOrFdS9HCwfLN6ijYDpuuh6UAB6WKsVWn4qHYjKCVxxTwal2uUy9BQ1RI8PW34F6fnUIViSlDCQ",
+    "cap_remove": "S8ryfQpMZJJAnLtE9sfhdXso1b0hStt4B0oQR-8WQODLw0ajHdwqbPQt6GiGob5PQal2zVE2PYpTAWMmFFBQBg",
+    "ring": "CBFYCM2cDbCN2pZal9mklui_gcL-nTwp7KVGqho9ixZgDhhdLcwqg6KtzSzpX433p1rB7K5jm1EzeAuAbUw6AQ"
+  }
+}
