@@ -449,10 +449,13 @@ struct DatabaseView: View {
             do {
                 _ = try apiStartChat()
                 runChat.wrappedValue = true
+                let started = m.chatRunning != true
                 m.chatRunning = true
                 ChatReceiver.shared.start()
                 chatLastStartGroupDefault.set(Date.now)
                 AppChatState.shared.set(.active)
+                // Setting runChat can call this again for a chat that already runs.
+                if started { XauXatCallWakeManager.shared.reconcile() }
             } catch let error {
                 runChat.wrappedValue = false
                 showAlert(NSLocalizedString("Error starting chat", comment: ""), message: responseError(error))
