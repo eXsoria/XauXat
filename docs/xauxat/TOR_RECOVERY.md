@@ -110,11 +110,20 @@ Limits and safeguards:
 - One reload per attempt. If Tor has not moved the listener after 20 more
   polls, the attempt fails with the same `control_socket_refused` as before and
   the recovery coordinator backs off; a later attempt uses the replaced
-  listener or asks again.
+  listener or asks again. The repair of the SOCKS listener stays owed across
+  that failure and runs once the replaced listener authenticates. An attempt
+  that replaces a waiting one (a Retry tap) names its own port and signals
+  again; Tor acts on the file as it is then.
 - The signal is raised only while a handler is installed. Its default action
   terminates the process, so a runtime that is not handling it is never
-  signalled. Under a debugger LLDB may stop on SIGHUP; continue, or run
-  `process handle SIGHUP -s false`.
+  signalled. Tor's event loop puts back the disposition it found when it
+  tears down, so the manager sets the signal to ignored before it starts
+  Tor, unless something already handles it. A teardown between the check and
+  the signal then finds it ignored, never at its default. Under a debugger
+  LLDB may stop on SIGHUP; continue, or run `process handle SIGHUP -s false`.
+  If a device journal shows `controlRebuild unavailable` while Tor is
+  running, its event loop is not installing a handler there, and this guard
+  is what to look at.
 - If the chosen port is taken before Tor binds it, Tor rejects the reload and
   stops. That reaches the existing reopen-app error, which is where the old
   behaviour ended anyway.
@@ -137,8 +146,10 @@ the second restart aborted in Tor's worker-thread startup.
 
 `ControlListenerRebuildTests.swift` covers the manager's side with the
 adapters: one rebuild per suspension on the same runtime, a reclaim before the
-first authentication, an unanswered and an unavailable reload, the address
-families and the signal guard. `control-contract.py` checks the reload itself
+first authentication, an unanswered and an unavailable reload, the repair
+that stays owed after an unanswered one, a retry while a reload is unanswered,
+the address families, the signal guard and the signal's disposition after
+start. `control-contract.py` checks the reload itself
 against a real Tor without Internet access: an unchanged reload keeps the
 listener, a changed one moves it, the cookie and the command-line options
 survive, and both listeners stay on loopback. Neither can reclaim sockets the

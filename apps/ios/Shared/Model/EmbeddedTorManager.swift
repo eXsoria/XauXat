@@ -163,6 +163,10 @@ final class EmbeddedTorManager: ObservableObject {
     private var requestingPort = false
     private var recoveryAttempted = false
     private var refreshNetworkRequested = false
+    // A replaced control listener means the SOCKS listener and the guard
+    // connections went with it. Unlike the request above this outlives an
+    // attempt that gave up before Tor acted on the reload.
+    private var repairOwedAfterRebuild = false
     // Tor's client default is IPv4-only guard and directory connections. It
     // dials relay addresses as IPv4 literals, which iOS does not translate on
     // an IPv6-only (DNS64/NAT64) network, so bootstrap never completes there.
@@ -692,6 +696,8 @@ final class EmbeddedTorManager: ObservableObject {
                 controlTorrc = torrc
                 let torThread = TorThread(configuration: config)
                 thread = torThread
+                repairOwedAfterRebuild = false
+                Self.ignoreReloadSignalByDefault()
                 torThread.start()
             }
 
@@ -818,7 +824,7 @@ final class EmbeddedTorManager: ObservableObject {
         // that took the control listener also took the SOCKS listener and
         // the guard connections, so rebuild networking once authenticated.
         appliedIPv6OnlyPath = startupIPv6OnlyPath
-        refreshNetworkRequested = true
+        repairOwedAfterRebuild = true
         return port
     }
 
@@ -853,15 +859,27 @@ final class EmbeddedTorManager: ObservableObject {
         return bound && port != 0 ? port : nil
     }
 
-    /// Tor reloads its configuration on SIGHUP and handles the signal for as
-    /// long as its runtime is alive. Never raise it otherwise: the default
-    /// action terminates the app.
-    nonisolated static func signalTorReload() -> Bool {
+    /// 0 is SIG_DFL and 1 is SIG_IGN; nil if the disposition cannot be read.
+    private nonisolated static func reloadSignalHandler() -> Int? {
         var current = sigaction()
-        guard sigaction(SIGHUP, nil, &current) == 0 else { return false }
-        // 0 is SIG_DFL and 1 is SIG_IGN.
-        let handler = unsafeBitCast(current.__sigaction_u.__sa_handler, to: Int.self)
-        guard handler != 0, handler != 1 else { return false }
+        guard sigaction(SIGHUP, nil, &current) == 0 else { return nil }
+        return unsafeBitCast(current.__sigaction_u.__sa_handler, to: Int.self)
+    }
+
+    /// Tor's event loop puts back the disposition it found when it stops
+    /// handling SIGHUP, which happens when it tears down. If that lands
+    /// between the check in signalTorReload and its kill, the default action
+    /// would terminate the app; ignored, the signal does nothing. A handler
+    /// someone else installed is left in place.
+    nonisolated static func ignoreReloadSignalByDefault() {
+        if reloadSignalHandler() == 0 { signal(SIGHUP, SIG_IGN) }
+    }
+
+    /// Tor reloads its configuration on SIGHUP and handles the signal for as
+    /// long as its runtime is alive. Never raise it otherwise: nothing would
+    /// act on it, and under the default action it terminates the app.
+    nonisolated static func signalTorReload() -> Bool {
+        guard let handler = reloadSignalHandler(), handler != 0, handler != 1 else { return false }
         return kill(getpid(), SIGHUP) == 0
     }
 
@@ -901,7 +919,7 @@ final class EmbeddedTorManager: ObservableObject {
 
     private func checkOrRefreshNetwork(_ control: TorController, id: UUID) async {
         guard attempt == id else { return }
-        if refreshNetworkRequested {
+        if refreshNetworkRequested || repairOwedAfterRebuild {
             refreshNetworkRequested = false
             recoveryAttempted = true
             bootstrapWatch?.cancel()
@@ -1200,6 +1218,7 @@ final class EmbeddedTorManager: ObservableObject {
                 try await command(control, "SETCONF", arguments)
             }
             guard attempt == id else { return }
+            repairOwedAfterRebuild = false
             requestingPort = false
             observeCircuit(control, id: id)
         } catch {

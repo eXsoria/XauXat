@@ -62,7 +62,9 @@ extension Tests {
         try await reclaimBeforeFirstAuthenticationIsRebuilt()
         try await rebuildRestoresThePathAddressFamilies()
         try await unansweredReloadFailsBoundedAndRecoversLater()
+        try await retryDuringAnUnansweredReloadConverges()
         try await unavailableReloadKeepsTheBoundedFailure()
+        try await startedRuntimeNeverLeavesTheReloadSignalAtItsDefault()
         reloadSignalNeedsAnInstalledHandler()
         freeLoopbackPortCanBeBound()
     }
@@ -159,7 +161,7 @@ extension Tests {
     static func unansweredReloadFailsBoundedAndRecoversLater() async throws {
         reset()
         let probe = ScriptedProbe(), reload = ScriptedReload(), manager = reload.manager(probe)
-        _ = try await manager.ensureReady()
+        let firstPort = try await manager.ensureReady()
         manager.invalidateReadiness()
         reclaimSockets()
         reload.torActs = false
@@ -170,9 +172,44 @@ extension Tests {
                 "An unanswered reload stays closed and never probes the reclaimed SOCKS port")
         // Tor acts on the signal after the attempt gave up.
         TorTestState.moveControlListener(to: reload.requestedPorts[0])
-        _ = try await manager.ensureReady()
+        let earlier = TorTestState.commands.count
+        let port = try await manager.ensureReady()
         require(reload.requests == 1 && TorTestState.threadStarts == 1 && manager.hasCurrentRoute,
                 "The next attempt uses the replaced listener without another reload")
+        // The reclaim that took the control listener also took the SOCKS one.
+        let later = Array(TorTestState.commands[earlier...])
+        guard let reauthenticated = later.firstIndex(of: "AUTHENTICATE"),
+              let disabled = later.firstIndex(of: "SETCONF DisableNetwork=1"),
+              let reopened = later.firstIndex(of: "SETCONF SocksPort=\"127.0.0.1:auto\" DisableNetwork=0") else {
+            fatalError("The repair a rebuild owes must survive the attempt that gave up")
+        }
+        require(reauthenticated < disabled && disabled < reopened && port != firstPort && publishedTorPort == port,
+                "Networking is rebuilt on the replaced control channel before a route is published")
+        manager.invalidateReadiness()
+        let settled = TorTestState.commands.count
+        _ = try await manager.ensureReady()
+        require(!TorTestState.commands[settled...].contains("SETCONF DisableNetwork=1"), "The owed repair runs once")
+    }
+
+    /// The user retries while Tor has not acted on the first reload yet.
+    static func retryDuringAnUnansweredReloadConverges() async throws {
+        reset()
+        let probe = ScriptedProbe(), reload = ScriptedReload(), manager = reload.manager(probe)
+        _ = try await manager.ensureReady()
+        manager.invalidateReadiness()
+        reclaimSockets()
+        reload.torActs = false
+        let waiting = Task { try await manager.ensureReady() }
+        for _ in 0..<5_000 where reload.requests == 0 { try await Task.sleep(nanoseconds: 200_000) }
+        require(reload.requests == 1, "The first attempt must have asked for a reload")
+        // Tor reads the file as it is when it finally acts.
+        reload.torActs = true
+        let port = try await manager.refreshConnection()
+        let joined = try await waiting.value
+        require(reload.requests == 2 && Set(reload.requestedPorts).count == 2 && TorTestState.threadStarts == 1,
+                "The retry names its own port and asks again, on the same runtime")
+        require(TorTestState.controlPort == reload.requestedPorts[1] && port == joined && publishedTorPort == port
+                && manager.hasCurrentRoute, "Both callers get the route verified on the listener Tor ended up with")
     }
 
     static func unavailableReloadKeepsTheBoundedFailure() async throws {
@@ -191,15 +228,37 @@ extension Tests {
                 "No repair is attempted without a control channel")
     }
 
+    private static func reloadSignalDisposition() -> Int {
+        var current = sigaction()
+        require(sigaction(SIGHUP, nil, &current) == 0, "The signal disposition must be readable")
+        return unsafeBitCast(current.__sigaction_u.__sa_handler, to: Int.self)
+    }
+
+    /// Tor's event loop puts back the disposition it found when it stops
+    /// handling the signal. Had that been the default, a reload raised just as
+    /// Tor tore down would terminate the app.
+    static func startedRuntimeNeverLeavesTheReloadSignalAtItsDefault() async throws {
+        reset()
+        let previous = signal(SIGHUP, SIG_DFL)
+        let probe = ScriptedProbe(), reload = ScriptedReload(), manager = reload.manager(probe)
+        _ = try await manager.ensureReady()
+        require(reloadSignalDisposition() == 1, "Starting the runtime must leave the reload signal ignored, not at its default")
+        require(!EmbeddedTorManager.signalTorReload(), "With nothing handling it the signal is still not raised")
+        _ = signal(SIGHUP) { _ in receivedReloadSignals += 1 }
+        let handled = reloadSignalDisposition()
+        _ = try await reload.manager(ScriptedProbe()).ensureReady()
+        require(reloadSignalDisposition() == handled, "A handler that is already installed is left in place")
+        _ = signal(SIGHUP, previous)
+    }
+
     /// The default action of the reload signal terminates the process, so it
     /// is only raised while something handles it.
     static func reloadSignalNeedsAnInstalledHandler() {
-        var current = sigaction()
-        require(sigaction(SIGHUP, nil, &current) == 0, "The signal disposition must be readable")
         let previous = signal(SIGHUP, SIG_DFL)
         require(!EmbeddedTorManager.signalTorReload(), "Without a handler the signal must not be raised")
         _ = signal(SIGHUP, SIG_IGN)
         require(!EmbeddedTorManager.signalTorReload(), "An ignored signal cannot reload Tor")
+        receivedReloadSignals = 0
         _ = signal(SIGHUP) { _ in receivedReloadSignals += 1 }
         require(EmbeddedTorManager.signalTorReload(), "A handled signal is raised")
         for _ in 0..<200 where receivedReloadSignals == 0 { usleep(1_000) }
