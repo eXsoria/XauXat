@@ -15,7 +15,8 @@ enum StatusChecks {
         }
     }
 
-    static func main() {
+    @MainActor
+    static func main() async {
         typealias Status = XauXatConnectionStatus
         let routes: [Status.Route] = [.idle, .attempting, .failed]
         let flags = [false, true]
@@ -46,6 +47,20 @@ enum StatusChecks {
         check(shown(.failed, retrying: true) == .connecting(attempting: true), "a manual retry is shown as a running attempt")
         check(shown(.idle, retrying: true) == .connecting(attempting: true), "a manual retry from idle is shown as a running attempt")
 
+        // What the Tor manager reports, as the home screen reads it.
+        for refreshing in flags {
+            check(Status.route(engine: .failed, refreshing: refreshing) == .failed, "a failed engine is a failed route (refreshing \(refreshing))")
+            check(Status.route(engine: .working, refreshing: refreshing) == .attempting, "a starting engine is a running attempt (refreshing \(refreshing))")
+        }
+        check(Status.route(engine: .ready, refreshing: false) == .idle, "a ready engine without a route is not a running attempt")
+        check(Status.route(engine: .ready, refreshing: true) == .attempting, "a ready engine being refreshed is a running attempt")
+        check(Status.route(engine: .stopped, refreshing: false) == .idle, "a stopped engine is not a running attempt")
+        check(Status.route(engine: .stopped, refreshing: true) == .attempting, "a stopped engine being refreshed is a running attempt")
+        check(shown(Status.route(engine: .ready, refreshing: false)) == .connecting(attempting: false),
+              "ready without a route is shown as connecting with a still border")
+        check(!Status.connecting(attempting: false).animatesBorder(onScreen: true, sceneActive: true, reduceMotion: false),
+              "and its border does not move")
+
         let all: [Status] = [.offline, .relaunchRequired, .unavailable, .connecting(attempting: false), .connecting(attempting: true)]
         for status in all {
             let moving = status == .connecting(attempting: true)
@@ -73,6 +88,43 @@ enum StatusChecks {
         }
         check(Status.presentationDelay(from: .connecting(attempting: true), to: nil) == 0, "connecting clears at once")
         check(Status.presentationDelay(from: nil, to: nil) == 0, "nothing to show, nothing to wait for")
+
+        // The step that shows a status: it waits as long as the delay says, and a wait
+        // that is cancelled shows nothing.
+        struct Cancelled: Error {}
+        var waits: [TimeInterval] = []
+        var shownRows: [Status?] = []
+        await Status.present(.connecting(attempting: true), over: nil, wait: { waits.append($0) }, show: { shownRows.append($0) })
+        check(waits == [wait] && shownRows == [.connecting(attempting: true)], "a new connecting row is shown after its wait")
+        waits = []; shownRows = []
+        await Status.present(.connecting(attempting: true), over: nil, wait: { waits.append($0); throw Cancelled() }, show: { shownRows.append($0) })
+        check(waits == [wait] && shownRows.isEmpty, "a wait cancelled by a newer status shows nothing")
+        waits = []; shownRows = []
+        await Status.present(.unavailable, over: nil, wait: { waits.append($0); throw Cancelled() }, show: { shownRows.append($0) })
+        check(waits.isEmpty && shownRows == [.unavailable], "a problem is shown without waiting")
+        waits = []; shownRows = []
+        await Status.present(nil, over: .unavailable, wait: { waits.append($0); throw Cancelled() }, show: { shownRows.append($0) })
+        check(waits.isEmpty && shownRows.count == 1 && shownRows[0] == nil, "a connection clears the row without waiting")
+        waits = []; shownRows = []
+        await Status.present(.connecting(attempting: true), over: .unavailable, wait: { waits.append($0); throw Cancelled() }, show: { shownRows.append($0) })
+        check(waits.isEmpty && shownRows == [.connecting(attempting: true)], "a visible row changes without waiting")
+
+        // The home screen mounted again, as after unlocking.
+        for status in all {
+            check(Status.remounted(shown: nil, current: status) == nil, "nothing appears early when the screen returns (\(status))")
+            check(Status.remounted(shown: status, current: nil) == nil, "a row left over from before is dropped once connected (\(status))")
+            check(Status.remounted(shown: .unavailable, current: status) == status, "a row that was showing is brought up to date (\(status))")
+        }
+        check(Status.remounted(shown: nil, current: nil) == nil, "nothing to show when the screen returns connected")
+
+        // What VoiceOver is told.
+        check(Status.unavailable.isAnnounced(after: nil), "a failure is announced when it appears")
+        check(!Status.unavailable.isAnnounced(after: .unavailable), "a retry that fails again is not announced again")
+        check(Status.offline.isAnnounced(after: .unavailable) && Status.relaunchRequired.isAnnounced(after: .offline), "a different problem is announced")
+        for last: Status? in [nil, .unavailable, .offline] {
+            check(!Status.connecting(attempting: true).isAnnounced(after: last) && !Status.connecting(attempting: false).isAnnounced(after: last),
+                  "connecting is never announced")
+        }
 
         if failures > 0 {
             print("\(failures) of \(count) connection status checks failed.")

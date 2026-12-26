@@ -340,6 +340,7 @@ struct ContentView: View {
             XauXatConnectionStatusLayout(
                 status: shownConnectionStatus,
                 retrying: retryingPrivateConnection,
+                covered: homeScreenCovered,
                 retry: retryPrivateConnection
             ) {
                 XauXatHomeView(activeUserPickerSheet: $chatListUserPickerSheet)
@@ -370,6 +371,9 @@ struct ContentView: View {
                             )
                     )
                     .redacted(reason: appSheetState.redactionReasons(protectScreen))
+            }
+            .onAppear {
+                shownConnectionStatus = XauXatConnectionStatus.remounted(shown: shownConnectionStatus, current: connectionStatus)
             }
             .task(id: connectionStatus) { await presentConnectionStatus(connectionStatus) }
             .onAppear { prepareOnlineFeatures() }
@@ -445,29 +449,41 @@ struct ContentView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var connectionStatus: XauXatConnectionStatus? {
-        let route: XauXatConnectionStatus.Route
+        let engine: XauXatConnectionStatus.Engine
         switch tor.state {
-        case .failed: route = .failed
-        case .stopped: route = .idle
-        default: route = .attempting
+        case .stopped: engine = .stopped
+        case .starting, .bootstrapping, .verifying: engine = .working
+        case .ready: engine = .ready
+        case .failed: engine = .failed
         }
         return XauXatConnectionStatus.current(
             connected: chatModel.chatRunning == true && tor.hasCurrentRoute,
             online: chatModel.networkInfo.online,
             requiresRelaunch: tor.requiresRelaunch,
-            route: route,
+            route: XauXatConnectionStatus.route(engine: engine, refreshing: tor.refreshingConnection),
             retrying: retryingPrivateConnection
         )
     }
 
+    // A full-screen view of this screen's own is drawn over the home screen: the row is
+    // mounted but cannot be seen. Sheets presented by other views are not tracked.
+    private var homeScreenCovered: Bool {
+        showsInitializationView
+            || (chatModel.showCallView && chatModel.activeCall != nil)
+            || (chatListUserPickerSheet == nil && chatModel.laRequest != nil)
+            || (chatModel.vaultPINRequest?.ready == true && (!prefPerformLA || accessAuthenticated))
+            || showSetPasscode
+    }
+
     @MainActor
     private func presentConnectionStatus(_ status: XauXatConnectionStatus?) async {
-        let delay = XauXatConnectionStatus.presentationDelay(from: shownConnectionStatus, to: status)
-        if delay > 0 {
-            try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
-            if Task.isCancelled { return }
+        await XauXatConnectionStatus.present(
+            status,
+            over: shownConnectionStatus,
+            wait: { try await Task.sleep(nanoseconds: UInt64($0 * 1_000_000_000)) }
+        ) { status in
+            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) { shownConnectionStatus = status }
         }
-        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) { shownConnectionStatus = status }
     }
 
     private func retryPrivateConnection() {
@@ -741,6 +757,19 @@ enum XauXatConnectionStatus: Equatable {
 
     enum Route { case idle, attempting, failed }
 
+    // What the Tor manager reports, without its details.
+    enum Engine { case stopped, working, ready, failed }
+
+    // Only an attempt that is running counts as one. An engine that is ready without a
+    // usable route, or stopped, is waiting for the next attempt unless a refresh is under way.
+    static func route(engine: Engine, refreshing: Bool) -> Route {
+        switch engine {
+        case .failed: return .failed
+        case .working: return .attempting
+        case .stopped, .ready: return refreshing ? .attempting : .idle
+        }
+    }
+
     static func current(connected: Bool, online: Bool, requiresRelaunch: Bool, route: Route, retrying: Bool) -> XauXatConnectionStatus? {
         if !online { return .offline }
         if connected { return nil }
@@ -758,6 +787,34 @@ enum XauXatConnectionStatus: Equatable {
     static func presentationDelay(from shown: XauXatConnectionStatus?, to next: XauXatConnectionStatus?) -> TimeInterval {
         if shown == nil, case .connecting = next { return 0.4 }
         return 0
+    }
+
+    // Shows `next` once the delay it calls for has passed. A wait that is cancelled,
+    // because the status changed again, shows nothing.
+    @MainActor
+    static func present(
+        _ next: XauXatConnectionStatus?,
+        over shown: XauXatConnectionStatus?,
+        wait: (TimeInterval) async throws -> Void,
+        show: (XauXatConnectionStatus?) -> Void
+    ) async {
+        let delay = presentationDelay(from: shown, to: next)
+        if delay > 0 {
+            do { try await wait(delay) } catch { return }
+        }
+        show(next)
+    }
+
+    // The row to start from when the home screen is mounted again, as after unlocking.
+    // A row that was showing is brought up to date at once; nothing else appears early.
+    static func remounted(shown: XauXatConnectionStatus?, current: XauXatConnectionStatus?) -> XauXatConnectionStatus? {
+        shown == nil ? nil : current
+    }
+
+    // A problem is spoken when it appears, not each time a retry fails into it again.
+    func isAnnounced(after last: XauXatConnectionStatus?) -> Bool {
+        if case .connecting = self { return false }
+        return self != last
     }
 
     // The border moves only for a connection attempt that is running and can be seen.
@@ -788,13 +845,14 @@ enum XauXatConnectionStatus: Equatable {
 struct XauXatConnectionStatusLayout<Content: View>: View {
     let status: XauXatConnectionStatus?
     let retrying: Bool
+    var covered = false
     let retry: () -> Void
     @ViewBuilder let content: () -> Content
 
     var body: some View {
         VStack(spacing: 0) {
             if let status {
-                XauXatConnectionBanner(status: status, retrying: retrying, retry: retry)
+                XauXatConnectionBanner(status: status, retrying: retrying, covered: covered, retry: retry)
                     .transition(.opacity)
             }
             content()
@@ -805,6 +863,7 @@ struct XauXatConnectionStatusLayout<Content: View>: View {
 struct XauXatConnectionBanner: View {
     let status: XauXatConnectionStatus
     let retrying: Bool
+    var covered = false
     let retry: () -> Void
 
     @Environment(\.colorScheme) private var colorScheme
@@ -814,6 +873,7 @@ struct XauXatConnectionBanner: View {
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var onScreen = false
+    @State private var announced: XauXatConnectionStatus?
 
     var body: some View {
         let palette = XauXatPalette(colorScheme)
@@ -849,7 +909,7 @@ struct XauXatConnectionBanner: View {
                 .allowsHitTesting(false)
         }
         .overlay {
-            if status.animatesBorder(onScreen: onScreen, sceneActive: scenePhase == .active, reduceMotion: reduceMotion) {
+            if status.animatesBorder(onScreen: onScreen && !covered, sceneActive: scenePhase == .active, reduceMotion: reduceMotion) {
                 XauXatBorderHighlight(color: accent, shape: shape)
             }
         }
@@ -857,7 +917,7 @@ struct XauXatConnectionBanner: View {
         .padding(.top, 4)
         .padding(.bottom, 8)
         .frame(maxWidth: .infinity)
-        .background(palette.background.ignoresSafeArea(edges: .top))
+        .background(palette.background.ignoresSafeArea(edges: [.top, .horizontal]))
         .onAppear {
             onScreen = true
             announce(status)
@@ -901,7 +961,8 @@ struct XauXatConnectionBanner: View {
 
     // The row appears without the user asking; say so when it reports a problem.
     private func announce(_ status: XauXatConnectionStatus) {
-        if case .connecting = status { return }
+        guard status.isAnnounced(after: announced) else { return }
+        announced = status
         UIAccessibility.post(notification: .announcement, argument: status.message)
     }
 }

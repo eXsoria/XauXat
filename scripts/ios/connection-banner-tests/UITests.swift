@@ -15,8 +15,8 @@ final class ConnectionBannerTests: XCTestCase {
     private var next: XCUIElement { app.buttons["fixture.next"] }
 
     /// The header paints its background up to the top of the screen when nothing is above it,
-    /// and its frame includes that. Its bottom edge and its 48 pt height give where it starts.
-    private var headerTop: CGFloat { header.frame.maxY - 48 }
+    /// and its frame includes that. Its bottom edge and the height it lays out give where it starts.
+    private var headerTop: CGFloat { header.frame.maxY - CGFloat(number("headerHeight")) }
 
     /// The system tab bar exposes its items by position; the earlier floating bar by identifier.
     private func tab(_ name: String, _ index: Int) -> XCUIElement {
@@ -31,6 +31,8 @@ final class ConnectionBannerTests: XCTestCase {
         app.launch()
         XCTAssertTrue(header.waitForExistence(timeout: 20), "The home header must be on screen")
         XCTAssertGreaterThanOrEqual(number("safeTop"), 20, "The fixture must know where the status bar ends")
+        XCTAssertGreaterThanOrEqual(number("headerHeight"), 44, "The fixture must know how tall the header is")
+        XCTAssertLessThan(number("headerHeight"), 80, "The header's height must not include the status bar")
     }
 
     private func snapshot(_ name: String) {
@@ -113,8 +115,9 @@ final class ConnectionBannerTests: XCTestCase {
         }, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [restored], timeout: 5), .completed,
                        "Without a row the header sits at the top of the safe area, found \(headerTop)")
-        // The 44 pt buttons are centred in the 48 pt header.
-        XCTAssertEqual(header.buttons.element(boundBy: 0).frame.minY, CGFloat(number("safeTop")) + 2, accuracy: 0.5)
+        // The buttons are centred in the header.
+        let button = header.buttons.element(boundBy: 0).frame
+        XCTAssertEqual(button.minY, CGFloat(number("safeTop")) + (CGFloat(number("headerHeight")) - button.height) / 2, accuracy: 0.5)
         XCTAssertTrue(header.buttons.element(boundBy: 0).isHittable)
 
         // And it comes back to the same place as the first time.
@@ -128,8 +131,9 @@ final class ConnectionBannerTests: XCTestCase {
     }
 
     func testRetryCannotBeRepeatedWhileOneIsRunning() {
+        // A retry of a failed route is shown as an attempt, as the app shows it.
         launch(["failed", "retrying"])
-        waitForStatus("Private connection unavailable")
+        waitForStatus("Connecting to Tor")
         XCTAssertTrue(retry.exists)
         XCTAssertFalse(retry.isEnabled, "A second retry must not start while one is running")
         retry.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()

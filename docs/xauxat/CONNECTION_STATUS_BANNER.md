@@ -44,9 +44,12 @@ below the 4.5:1 needed for text of that size.
 
 ## States
 
-`XauXatConnectionStatus.current` derives the row from the same values the old
-banner read: `chatModel.chatRunning`, `tor.hasCurrentRoute`,
-`chatModel.networkInfo.online`, `tor.requiresRelaunch` and `tor.state`.
+`XauXatConnectionStatus.current` derives the row from the values the old
+banner read (`chatModel.chatRunning`, `tor.hasCurrentRoute`,
+`chatModel.networkInfo.online`, `tor.requiresRelaunch` and `tor.state`) and
+from `tor.refreshingConnection`. `XauXatConnectionStatus.route` decides whether
+an attempt is running. `ContentView` only names the Tor state for it, in a
+`switch` with no default.
 
 | Condition, in order | Row | Border | Retry |
 | --- | --- | --- | --- |
@@ -55,14 +58,23 @@ banner read: `chatModel.chatRunning`, `tor.hasCurrentRoute`,
 | `tor.requiresRelaunch` | The embedded Tor process stopped. Close XauXat completely and reopen it. | static | no |
 | Retry in progress | Connecting to Tor | moving | disabled |
 | `tor.state` is `.failed` | Private connection unavailable | static | yes |
-| `tor.state` is starting, bootstrapping, verifying or ready | Connecting to Tor | moving | yes |
-| `tor.state` is `.stopped` | Connecting to Tor | static | yes |
+| `tor.state` is starting, bootstrapping or verifying | Connecting to Tor | moving | yes |
+| `tor.state` is `.ready` or `.stopped`, a refresh is running | Connecting to Tor | moving | yes |
+| `tor.state` is `.ready` or `.stopped`, no refresh is running | Connecting to Tor | static | yes |
+
+`.ready` reaches this table only when the route is not current, for example
+after it was invalidated and before the next refresh starts. Nothing is being
+attempted then, so the border does not move.
 
 The texts are the existing localized strings. No string was added.
 
 `Retry` calls `allowStartupAuthentication()`, `retryStartupAuthenticationNow()`
-and the `refreshConnection` closure, which is `EmbeddedTorManager.refreshConnection()`.
-While that call is pending the button is disabled and a second tap does nothing.
+and the `refreshConnection` closure that `SimpleXApp` passes to `ContentView`.
+That closure does nothing unless the app is in the foreground with a network;
+if there is no current route it calls `EmbeddedTorManager.refreshConnection()`,
+tells the recovery manager when that fails, and resumes the chat once a route
+exists. While it is pending the button is disabled and a second tap does
+nothing.
 
 ## Border highlight
 
@@ -74,6 +86,9 @@ dimension is animated and no timer runs.
 
 The band exists only while `animatesBorder` is true: the status is an active
 attempt, the row is on screen, the scene is active and Reduce Motion is off.
+The row does not count as on screen while `ContentView` draws one of its own
+full-screen views over the home screen: the opening cover, the call view, the
+unlock screen, the vault PIN or the passcode setup.
 When any of those changes the band view is removed, which ends the animation.
 It is not an indicator of progress and has no state of its own.
 
@@ -91,21 +106,35 @@ connection is still not ready after 0.4 s the row appears with the real state.
 
 The row fades in and out over 0.25 s, or without animation under Reduce Motion.
 VoiceOver announces the offline, unavailable and relaunch texts when they
-appear.
+appear. A text is announced once while the row stays up: a retry that fails
+into "Private connection unavailable" again is not announced again, and a
+different problem is.
+
+The home screen is removed while the app is locked. When it is mounted again, a
+row that was showing before is brought up to date without animation or delay,
+and one left over from before a connection is dropped. A row that was not
+showing follows the rules above.
+
+The row's background extends under the side safe areas, so a phone in landscape
+shows no strip of another colour beside it.
 
 ## Checks
 
 `bash scripts/ios/test-connection-banner.sh` slices the production declarations
 out of `ContentView.swift`, `XauXatHomeView.swift` and the style files and runs:
 
-- 91 host checks of `XauXatConnectionStatus` (status for each input, retry
-  availability, when the border moves, the presentation delay);
+- 128 host checks of `XauXatConnectionStatus`: the status for each input, what
+  each Tor state counts as, retry availability, when the border moves, the
+  presentation delay, the step that waits and shows a row (with the wait
+  injected, including a cancelled one), the row to start from when the screen
+  is mounted again, and what is announced;
 - five UI tests on an iPhone 14 Pro and an iPhone SE (3rd generation) simulator
   in a fixture that nests the header inside a navigation stack and tab view as
   the home screen does. They check that the row ends above the header and above
   both header buttons, that both buttons still receive taps, that the row and
   its text sit below the status bar and inside the screen, that `Retry` is at
-  least 44 pt and inside the row, that it is disabled during a retry, that the
+  least 44 pt and inside the row, that it is disabled during a retry (a failed
+  route with a retry running, which the app shows as connecting), that the
   header returns to the safe area when the row leaves and to the same place when
   it comes back, that scrolling and changing tab do not move the row or header,
   that an open conversation's navigation bar stays below the row, and the same
@@ -121,6 +150,13 @@ uploaded by the `connection-banner` CI job.
 - `.stopped` is shown as "Connecting to Tor" with a static border, as the old
   banner's text did. Whether that state can last long enough to be seen in
   normal use was not measured.
-- "On screen" is the row's `onAppear` and `onDisappear` plus `scenePhase`. A row
-  covered by a full-screen sheet still counts as on screen.
+- "On screen" is the row's `onAppear` and `onDisappear`, `scenePhase` and the
+  full-screen views `ContentView` itself draws. A row under a sheet that another
+  view presents still counts as on screen.
+- The fixture turns named app states into rows with the app's own rules, and
+  the header's height is read from its layout. `ContentView`'s own lines (the
+  `switch` over the Tor state, the list of covers, the retry guard) are compiled
+  with the app but not run by a check.
+- Landscape, the covers and the remount after unlocking were not rendered in a
+  simulator.
 - Languages other than English and Portuguese were not rendered.
