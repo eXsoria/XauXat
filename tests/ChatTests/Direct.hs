@@ -17,6 +17,8 @@ import ChatTests.Utils
 import Control.Concurrent (threadDelay)
 import Control.Concurrent.Async (concurrently_)
 import Control.Monad (forM_, void)
+import Control.Monad.Except (runExceptT)
+import Control.Monad.Reader (runReaderT)
 import Data.Aeson (ToJSON)
 import qualified Data.Aeson as J
 import qualified Data.ByteString.Char8 as B
@@ -27,9 +29,10 @@ import Simplex.Chat.AppSettings (defaultAppSettings)
 import qualified Simplex.Chat.AppSettings as AS
 import Simplex.Chat.Call
 import Simplex.Chat.Controller (ChatConfig (..), PresetServers (..))
+import Simplex.Chat.Library.Internal (sendDirectContactMessage)
 import Simplex.Chat.Messages (ChatItemId)
 import Simplex.Chat.Options
-import Simplex.Chat.Protocol (supportedChatVRange)
+import Simplex.Chat.Protocol (ChatMsgEvent (..), supportedChatVRange)
 import Simplex.Chat.Types (VersionRangeChat, authErrDisableCount, sameVerificationCode, verificationCode, pattern VersionChat)
 import Simplex.Messaging.Agent.Env.SQLite
 import Simplex.Messaging.Agent.RetryInterval
@@ -102,6 +105,9 @@ chatDirectTests = do
     it "call invitation with caller id" testCallInvitationId
     it "reject call invitation with invalid caller id" testCallInvitationInvalidId
     it "notify caller when an invitation is rejected" testRejectCall
+    it "share call wake key" testCallRingKey
+    it "reject invalid call wake key" testCallRingKeyInvalid
+    it "ignore invalid call wake key from contact" testCallRingKeyInvalidReceived
 #if !defined(dbPostgres)
   describe "maintenance mode" $ do
     it "start/stop/export/import chat" testMaintenanceMode
@@ -1395,6 +1401,46 @@ testRejectCall =
     bob ##> "/_call reject @2"
     bob <## "ok"
     alice <## "call with bob ended"
+
+testCallRingKey :: HasCallStack => TestParams -> IO ()
+testCallRingKey =
+  withTestOutput $ testChat2 aliceProfile bobProfile $ \alice bob -> do
+    connectUsers alice bob
+    -- no call is active
+    alice ##> ("/_call ring_key @2 " <> replicate 43 'A')
+    alice <## "ok"
+    bob <## "alice shared a call wake key"
+    -- neither side has a new chat item
+    alice #$> ("/_get chat @2 count=100", chat, chatFeatures)
+    bob #$> ("/_get chat @2 count=100", chat, chatFeatures)
+    (alice </)
+    (bob </)
+
+testCallRingKeyInvalid :: HasCallStack => TestParams -> IO ()
+testCallRingKeyInvalid =
+  withTestOutput $ testChat2 aliceProfile bobProfile $ \alice bob -> do
+    connectUsers alice bob
+    let key = replicate 42 'A'
+    forM_ ["tooshort", key <> "AA", key <> "+", key <> "="] $ \badKey -> do
+      alice ##> ("/_call ring_key @2 " <> badKey)
+      alice <## "bad chat command: Failed reading: empty"
+    alice ##> ("/_call ring_key @99 " <> key <> "A")
+    alice <## "chat db error: SEContactNotFound {contactId = 99}"
+    alice #$> ("/_get chat @2 count=100", chat, chatFeatures)
+    (bob </)
+
+testCallRingKeyInvalidReceived :: HasCallStack => TestParams -> IO ()
+testCallRingKeyInvalidReceived =
+  withTestOutput $ testChat2 aliceProfile bobProfile $ \alice bob -> do
+    connectUsers alice bob
+    -- the command rejects an invalid key, so the event is sent directly
+    ct <- getTestCCContact alice 2
+    withCCUser alice $ \user ->
+      runReaderT (runExceptT $ sendDirectContactMessage user ct $ XCallRingKey "tooshort") (chatController alice)
+        >>= either (fail . show) (\_ -> pure ())
+    bob <## "error: x.call.ring.key: invalid key"
+    (bob </)
+    bob #$> ("/_get chat @2 count=100", chat, chatFeatures)
 
 testMaintenanceMode :: HasCallStack => TestParams -> IO ()
 testMaintenanceMode ps = do

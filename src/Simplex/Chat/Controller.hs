@@ -418,6 +418,7 @@ data ChatCommand
   | APISendCallAnswer ContactId WebRTCSession
   | APISendCallExtraInfo ContactId WebRTCExtraInfo
   | APIEndCall ContactId
+  | APISendCallRingKey ContactId Text
   | APIGetCallInvitations
   | APICallStatus ContactId WebRTCCallStatus
   | APIUpdateProfile {userId :: UserId, profile :: Profile}
@@ -1014,6 +1015,7 @@ data ChatEvent
   | CEvtCallAnswer {user :: User, contact :: Contact, answer :: WebRTCSession}
   | CEvtCallExtraInfo {user :: User, contact :: Contact, extraInfo :: WebRTCExtraInfo}
   | CEvtCallEnded {user :: User, contact :: Contact}
+  | CEvtCallRingKey {user :: User, contact :: Contact, ringKey :: Text}
   | CEvtNtfMessage {user :: User, connEntity :: ConnectionEntity, ntfMessage :: NtfMsgAckInfo}
   | CEvtRemoteHostSessionCode {remoteHost_ :: Maybe RemoteHostInfo, sessionCode :: Text}
   | CEvtNewRemoteHost {remoteHost :: RemoteHostInfo}

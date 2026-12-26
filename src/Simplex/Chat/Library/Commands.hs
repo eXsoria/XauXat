@@ -1536,6 +1536,13 @@ processChatCommand cxt nm = \case
       (SndMessage {msgId}, _) <- sendDirectContactMessage user ct (XCallEnd callId)
       updateCallItemStatus user ct call WCSDisconnected $ Just msgId
       pure Nothing
+  APISendCallRingKey contactId ringKey -> withUser $ \user -> do
+    -- does not require a current call
+    ct <- withFastStore $ \db -> getContact db cxt user contactId
+    assertDirectAllowed user MDSnd ct XCallRingKey_
+    withContactLock "sendCallRingKey" contactId $
+      void $ sendDirectContactMessage user ct (XCallRingKey ringKey)
+    ok user
   APIGetCallInvitations -> withUser' $ \_ -> lift $ do
     calls <- asks currentCalls >>= readTVarIO
     let invs = mapMaybe callInvitation $ M.elems calls
@@ -5559,6 +5566,7 @@ chatCommandP =
       "/_call answer @" *> (APISendCallAnswer <$> A.decimal <* A.space <*> jsonP),
       "/_call extra @" *> (APISendCallExtraInfo <$> A.decimal <* A.space <*> jsonP),
       "/_call end @" *> (APIEndCall <$> A.decimal),
+      "/_call ring_key @" *> (APISendCallRingKey <$> A.decimal <* A.space <*> callRingKeyP),
       "/_call status @" *> (APICallStatus <$> A.decimal <* A.space <*> strP),
       "/_call get" $> APIGetCallInvitations,
       "/_profile " *> (APIUpdateProfile <$> A.decimal <* A.space <*> jsonP),
@@ -5959,6 +5967,9 @@ chatCommandP =
     jsonP :: J.FromJSON a => Parser a
     jsonP = J.eitherDecodeStrict' <$?> A.takeByteString
     uuidP = maybe (fail "invalid UUID") pure . UUID.fromText . safeDecodeUtf8 =<< A.takeTill (== ' ')
+    callRingKeyP = do
+      k <- safeDecodeUtf8 <$> A.takeByteString
+      if validCallRingKey k then pure k else fail "invalid call wake key"
     groupProfile = do
       (gName, shortDescr) <- profileNameDescr
       let groupPreferences =

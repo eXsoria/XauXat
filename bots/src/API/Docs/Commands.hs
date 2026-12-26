@@ -397,6 +397,7 @@ undocumentedCommands =
     "APISendCallExtraInfo",
     "APISendCallInvitation",
     "APISendCallOffer",
+    "APISendCallRingKey",
     "APISetAppFilePaths",
     "APISetChatItemTTL",
     "APISetChatSettings",

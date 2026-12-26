@@ -521,6 +521,7 @@ chatEventToView hu ChatConfig {logLevel, showReactions, showReceipts, testView} 
   CEvtCallAnswer {user = u, contact, answer} -> ttyUser u $ viewCallAnswer contact answer
   CEvtCallExtraInfo {user = u, contact} -> ttyUser u ["call extra info from " <> ttyContact' contact]
   CEvtCallEnded {user = u, contact} -> ttyUser u ["call with " <> ttyContact' contact <> " ended"]
+  CEvtCallRingKey {user = u, contact} -> ttyUser u [ttyContact' contact <> " shared a call wake key"]
   CEvtNtfMessage {} -> []
   CEvtRemoteHostSessionCode {remoteHost_, sessionCode} ->
     [ maybe "new remote host connecting" (\RemoteHostInfo {remoteHostId = rhId} -> "remote host " <> sShow rhId <> " connecting") remoteHost_,

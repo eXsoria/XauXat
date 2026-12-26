@@ -9,6 +9,7 @@ module ProtocolTests where
 
 import qualified Data.Aeson as J
 import Data.ByteString.Char8 (ByteString)
+import qualified Data.Text as T
 import Data.Time.Clock.System (SystemTime (..), systemToUTCTime)
 import Simplex.Chat.Call (CallId (..), callIdFromUUID, callUUIDFromCallId)
 import Simplex.Chat.Library.Internal (decodeLinkUserData, encodeShortLinkData)
@@ -29,6 +30,7 @@ protocolTests = do
   decodeChatMessageTest
   shortLinkDataTests
   callIdTests
+  callRingKeyTests
   describe "Group posting permissions" $ do
     it "keeps legacy groups writable without enabling private messages" $ do
       let legacy = J.decode "{}" :: Maybe GroupPreferences
@@ -66,6 +68,19 @@ callIdTests = describe "call ids" $ do
   it "ignores call ids that are not 16 bytes" $ do
     callUUIDFromCallId (CallId "short") `shouldBe` Nothing
     callUUIDFromCallId (CallId "seventeen bytes..") `shouldBe` Nothing
+
+callRingKeyTests :: Spec
+callRingKeyTests = describe "x.call.ring.key flags and validation" $ do
+  it "has no notification or delivery receipt" $ do
+    hasNotification XCallRingKey_ `shouldBe` False
+    hasDeliveryReceipt XCallRingKey_ `shouldBe` False
+  it "accepts only 43 base64url characters" $ do
+    validCallRingKey "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnop_" `shouldBe` True
+    validCallRingKey "0123456789-_0123456789-_0123456789-_qrstuvw" `shouldBe` True
+    validCallRingKey "" `shouldBe` False
+    validCallRingKey (T.replicate 42 "A") `shouldBe` False
+    validCallRingKey (T.replicate 44 "A") `shouldBe` False
+    mapM_ (\c -> validCallRingKey (T.replicate 42 "A" <> c) `shouldBe` False) (["+", "/", "=", " ", "\n", "\233", "\321"] :: [T.Text])
 
 srv :: SMPServer
 srv = SMPServer "smp.simplex.im" "5223" (C.KeyHash "\215m\248\251")
@@ -371,6 +386,9 @@ decodeChatMessageTest = describe "Chat message encoding/decoding" $ do
   it "x.info.probe.ok" $
     "{\"v\":\"1\",\"event\":\"x.info.probe.ok\",\"params\":{\"probe\":\"AQIDBA==\"}}"
       #==# XInfoProbeOk (Probe "\1\2\3\4")
+  it "x.call.ring.key" $
+    "{\"v\":\"1\",\"event\":\"x.call.ring.key\",\"params\":{\"ringKey\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"}}"
+      #==# XCallRingKey "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
   it "x.ok" $
     "{\"v\":\"1\",\"event\":\"x.ok\",\"params\":{}}"
       ==# XOk

@@ -562,6 +562,7 @@ processAgentMessageConn cxt user@User {userId} corrId agentConnId agentMessage =
                 XCallAnswer callId answer -> xCallAnswer ct'' callId answer msg
                 XCallExtra callId extraInfo -> xCallExtra ct'' callId extraInfo msg
                 XCallEnd callId -> xCallEnd ct'' callId msg
+                XCallRingKey ringKey -> xCallRingKey ct'' ringKey
                 BFileChunk sharedMsgId chunk -> bFileChunk ct'' sharedMsgId chunk msgMeta
                 _ -> messageError $ "unsupported message: " <> T.pack (show event)
             checkSendRcpt :: Contact -> [AParsedMsg] -> CM Bool
@@ -3038,6 +3039,12 @@ processAgentMessageConn cxt user@User {userId} corrId agentConnId agentMessage =
       msgCurrentCall ct callId "x.call.end" msg $ \Call {chatItemId} -> do
         toView $ CEvtCallEnded user ct
         (Nothing,) <$> callStatusItemContent user ct chatItemId WCSDisconnected
+
+    -- the contact shares the key that will sign its ring requests, no call or chat item is created
+    xCallRingKey :: Contact -> Text -> CM ()
+    xCallRingKey ct ringKey
+      | validCallRingKey ringKey = toView $ CEvtCallRingKey user ct ringKey
+      | otherwise = messageError "x.call.ring.key: invalid key"
 
     msgCurrentCall :: Contact -> CallId -> Text -> RcvMessage -> (Call -> CM (Maybe Call, Maybe ACIContent)) -> CM ()
     msgCurrentCall ct@Contact {contactId = ctId'} callId' eventName RcvMessage {msgId} action = do
