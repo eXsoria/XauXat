@@ -337,39 +337,45 @@ struct ContentView: View {
 
     private func mainView() -> some View {
         ZStack(alignment: .top) {
-            XauXatHomeView(activeUserPickerSheet: $chatListUserPickerSheet)
-                .tint(
-                    colorScheme == .dark
-                        ? Color(
-                            red: 222 / 255,
-                            green: 206 / 255,
-                            blue: 175 / 255
-                        )
-                        : Color(
-                            red: 23 / 255,
-                            green: 19 / 255,
-                            blue: 14 / 255
-                        )
-                )
-                .accentColor(
-                    colorScheme == .dark
-                        ? Color(
-                            red: 222 / 255,
-                            green: 206 / 255,
-                            blue: 175 / 255
-                        )
-                        : Color(
-                            red: 23 / 255,
-                            green: 19 / 255,
-                            blue: 14 / 255
-                        )
-                )
-                .redacted(reason: appSheetState.redactionReasons(protectScreen))
-            .safeAreaInset(edge: .top, spacing: 0) {
-                if chatModel.chatRunning != true || !chatModel.networkInfo.online || !tor.hasCurrentRoute {
-                    localConnectionStatus
-                }
+            XauXatConnectionStatusLayout(
+                status: shownConnectionStatus,
+                retrying: retryingPrivateConnection,
+                covered: homeScreenCovered,
+                retry: retryPrivateConnection
+            ) {
+                XauXatHomeView(activeUserPickerSheet: $chatListUserPickerSheet)
+                    .tint(
+                        colorScheme == .dark
+                            ? Color(
+                                red: 222 / 255,
+                                green: 206 / 255,
+                                blue: 175 / 255
+                            )
+                            : Color(
+                                red: 23 / 255,
+                                green: 19 / 255,
+                                blue: 14 / 255
+                            )
+                    )
+                    .accentColor(
+                        colorScheme == .dark
+                            ? Color(
+                                red: 222 / 255,
+                                green: 206 / 255,
+                                blue: 175 / 255
+                            )
+                            : Color(
+                                red: 23 / 255,
+                                green: 19 / 255,
+                                blue: 14 / 255
+                            )
+                    )
+                    .redacted(reason: appSheetState.redactionReasons(protectScreen))
             }
+            .onAppear {
+                shownConnectionStatus = XauXatConnectionStatus.remounted(shown: shownConnectionStatus, current: connectionStatus)
+            }
+            .task(id: connectionStatus) { await presentConnectionStatus(connectionStatus) }
             .onAppear { prepareOnlineFeatures() }
             .onChange(of: chatModel.chatRunning) { running in
                 if running == true { prepareOnlineFeatures() }
@@ -439,38 +445,56 @@ struct ContentView: View {
     }
 
     @State private var retryingPrivateConnection = false
+    @State private var shownConnectionStatus: XauXatConnectionStatus?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var localConnectionStatus: some View {
-        HStack(spacing: 8) {
-            Image(systemName: chatModel.networkInfo.online ? "lock.shield" : "wifi.slash")
-            if !chatModel.networkInfo.online {
-                Text("Offline")
-            } else if tor.requiresRelaunch {
-                Text("The embedded Tor process stopped. Close XauXat completely and reopen it.")
-            } else {
-                if case .failed = tor.state {
-                    Text("Private connection unavailable")
-                } else {
-                    Text("Connecting to Tor")
-                }
-                Spacer()
-                Button("Retry") {
-                    retryingPrivateConnection = true
-                    Task { @MainActor in
-                        defer { retryingPrivateConnection = false }
-                        tor.allowStartupAuthentication()
-                        tor.retryStartupAuthenticationNow()
-                        try? await refreshConnection()
-                    }
-                }
-                .disabled(retryingPrivateConnection)
-            }
+    private var connectionStatus: XauXatConnectionStatus? {
+        let engine: XauXatConnectionStatus.Engine
+        switch tor.state {
+        case .stopped: engine = .stopped
+        case .starting, .bootstrapping, .verifying: engine = .working
+        case .ready: engine = .ready
+        case .failed: engine = .failed
         }
-        .font(.footnote)
-        .padding(.horizontal)
-        .padding(.vertical, 6)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.thinMaterial)
+        return XauXatConnectionStatus.current(
+            connected: chatModel.chatRunning == true && tor.hasCurrentRoute,
+            online: chatModel.networkInfo.online,
+            requiresRelaunch: tor.requiresRelaunch,
+            route: XauXatConnectionStatus.route(engine: engine, refreshing: tor.refreshingConnection),
+            retrying: retryingPrivateConnection
+        )
+    }
+
+    // A full-screen view of this screen's own is drawn over the home screen: the row is
+    // mounted but cannot be seen. Sheets presented by other views are not tracked.
+    private var homeScreenCovered: Bool {
+        showsInitializationView
+            || (chatModel.showCallView && chatModel.activeCall != nil)
+            || (chatListUserPickerSheet == nil && chatModel.laRequest != nil)
+            || (chatModel.vaultPINRequest?.ready == true && (!prefPerformLA || accessAuthenticated))
+            || showSetPasscode
+    }
+
+    @MainActor
+    private func presentConnectionStatus(_ status: XauXatConnectionStatus?) async {
+        await XauXatConnectionStatus.present(
+            status,
+            over: shownConnectionStatus,
+            wait: { try await Task.sleep(nanoseconds: UInt64($0 * 1_000_000_000)) }
+        ) { status in
+            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) { shownConnectionStatus = status }
+        }
+    }
+
+    private func retryPrivateConnection() {
+        guard !retryingPrivateConnection else { return }
+        retryingPrivateConnection = true
+        Task { @MainActor in
+            defer { retryingPrivateConnection = false }
+            tor.allowStartupAuthentication()
+            tor.retryStartupAuthenticationNow()
+            try? await refreshConnection()
+        }
     }
 
     private func setConditionsNotified_() async {
@@ -722,6 +746,259 @@ func mkAlert(title: LocalizedStringKey, message: LocalizedStringKey? = nil) -> A
 //        ContentView(text: "Hello!")
 //    }
 //}
+
+// What the home screen says about the private connection. It is derived from the
+// app's network, chat and Tor state; nothing here starts or times a connection.
+enum XauXatConnectionStatus: Equatable {
+    case offline
+    case relaunchRequired
+    case unavailable
+    case connecting(attempting: Bool)
+
+    enum Route { case idle, attempting, failed }
+
+    // What the Tor manager reports, without its details.
+    enum Engine { case stopped, working, ready, failed }
+
+    // Only an attempt that is running counts as one. An engine that is ready without a
+    // usable route, or stopped, is waiting for the next attempt unless a refresh is under way.
+    static func route(engine: Engine, refreshing: Bool) -> Route {
+        switch engine {
+        case .failed: return .failed
+        case .working: return .attempting
+        case .stopped, .ready: return refreshing ? .attempting : .idle
+        }
+    }
+
+    static func current(connected: Bool, online: Bool, requiresRelaunch: Bool, route: Route, retrying: Bool) -> XauXatConnectionStatus? {
+        if !online { return .offline }
+        if connected { return nil }
+        if requiresRelaunch { return .relaunchRequired }
+        if retrying { return .connecting(attempting: true) }
+        switch route {
+        case .failed: return .unavailable
+        case .attempting: return .connecting(attempting: true)
+        case .idle: return .connecting(attempting: false)
+        }
+    }
+
+    // A reconnection that completes at once should not flash a row in and out. Only a
+    // "connecting" row that would appear from nothing waits; a failure never does.
+    static func presentationDelay(from shown: XauXatConnectionStatus?, to next: XauXatConnectionStatus?) -> TimeInterval {
+        if shown == nil, case .connecting = next { return 0.4 }
+        return 0
+    }
+
+    // Shows `next` once the delay it calls for has passed. A wait that is cancelled,
+    // because the status changed again, shows nothing.
+    @MainActor
+    static func present(
+        _ next: XauXatConnectionStatus?,
+        over shown: XauXatConnectionStatus?,
+        wait: (TimeInterval) async throws -> Void,
+        show: (XauXatConnectionStatus?) -> Void
+    ) async {
+        let delay = presentationDelay(from: shown, to: next)
+        if delay > 0 {
+            do { try await wait(delay) } catch { return }
+        }
+        show(next)
+    }
+
+    // The row to start from when the home screen is mounted again, as after unlocking.
+    // A row that was showing is brought up to date at once; nothing else appears early.
+    static func remounted(shown: XauXatConnectionStatus?, current: XauXatConnectionStatus?) -> XauXatConnectionStatus? {
+        shown == nil ? nil : current
+    }
+
+    // A problem is spoken when it appears, not each time a retry fails into it again.
+    func isAnnounced(after last: XauXatConnectionStatus?) -> Bool {
+        if case .connecting = self { return false }
+        return self != last
+    }
+
+    // The border moves only for a connection attempt that is running and can be seen.
+    func animatesBorder(onScreen: Bool, sceneActive: Bool, reduceMotion: Bool) -> Bool {
+        self == .connecting(attempting: true) && onScreen && sceneActive && !reduceMotion
+    }
+
+    var canRetry: Bool {
+        switch self {
+        case .connecting, .unavailable: return true
+        case .offline, .relaunchRequired: return false
+        }
+    }
+
+    var message: String {
+        switch self {
+        case .offline: return NSLocalizedString("Offline", comment: "connection status")
+        case .relaunchRequired: return NSLocalizedString("The embedded Tor process stopped. Close XauXat completely and reopen it.", comment: "connection status")
+        case .unavailable: return NSLocalizedString("Private connection unavailable", comment: "connection status")
+        case .connecting: return NSLocalizedString("Connecting to Tor", comment: "connection status")
+        }
+    }
+}
+
+// The status is a row of its own above the home screen. A top safe-area inset added
+// outside the navigation stack does not move the header inside it, so the row used
+// to be drawn over the logo and the header buttons.
+struct XauXatConnectionStatusLayout<Content: View>: View {
+    let status: XauXatConnectionStatus?
+    let retrying: Bool
+    var covered = false
+    let retry: () -> Void
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if let status {
+                XauXatConnectionBanner(status: status, retrying: retrying, covered: covered, retry: retry)
+                    .transition(.opacity)
+            }
+            content()
+        }
+    }
+}
+
+struct XauXatConnectionBanner: View {
+    let status: XauXatConnectionStatus
+    let retrying: Bool
+    var covered = false
+    let retry: () -> Void
+
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var onScreen = false
+    @State private var announced: XauXatConnectionStatus?
+
+    var body: some View {
+        let palette = XauXatPalette(colorScheme)
+        let accent = xauXatChampagne(colorScheme)
+        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        let solid = reduceTransparency || contrast == .increased
+        Group {
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 0) {
+                    message(palette, accent).padding(.trailing, 14)
+                    if status.canRetry { retryButton(palette).padding(.leading, -14) }
+                }
+                .padding(.bottom, status.canRetry ? 4 : 0)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                HStack(spacing: 4) {
+                    message(palette, accent)
+                    Spacer(minLength: 0)
+                    if status.canRetry { retryButton(palette) } else { Color.clear.frame(width: 12, height: 1) }
+                }
+            }
+        }
+        .frame(minHeight: 44)
+        .padding(.leading, 16)
+        .padding(.trailing, 2)
+        .background {
+            if solid { shape.fill(palette.surface) } else { shape.fill(.thinMaterial) }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("xauxat.connection.banner")
+        .overlay {
+            shape.strokeBorder(accent.opacity(solid ? 0.8 : 0.34), lineWidth: 1)
+                .allowsHitTesting(false)
+        }
+        .overlay {
+            if status.animatesBorder(onScreen: onScreen && !covered, sceneActive: scenePhase == .active, reduceMotion: reduceMotion) {
+                XauXatBorderHighlight(color: accent, shape: shape)
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.top, 4)
+        .padding(.bottom, 8)
+        .frame(maxWidth: .infinity)
+        .background(palette.background.ignoresSafeArea(edges: [.top, .horizontal]))
+        .onAppear {
+            onScreen = true
+            announce(status)
+        }
+        .onDisappear { onScreen = false }
+        .onChange(of: status) { announce($0) }
+    }
+
+    private func message(_ palette: XauXatPalette, _ accent: Color) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemName: status == .offline ? "wifi.slash" : "lock.shield")
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(accent)
+                .accessibilityHidden(true)
+            Text(verbatim: status.message)
+                .font(.footnote)
+                .foregroundStyle(palette.ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("xauxat.connection.status")
+        }
+        .padding(.vertical, 12)
+    }
+
+    private func retryButton(_ palette: XauXatPalette) -> some View {
+        Button(action: retry) {
+            Text("Retry")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(palette.ivory)
+                .lineLimit(1)
+                .fixedSize()
+                .padding(.horizontal, 14)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .opacity(retrying ? 0.45 : 1)
+        .disabled(retrying)
+        .layoutPriority(1)
+        .accessibilityIdentifier("xauxat.connection.retry")
+    }
+
+    // The row appears without the user asking; say so when it reports a problem.
+    private func announce(_ status: XauXatConnectionStatus) {
+        guard status.isAnnounced(after: announced) else { return }
+        announced = status
+        UIAccessibility.post(notification: .announcement, argument: status.message)
+    }
+}
+
+// A soft band of the accent colour that crosses the border from left to right.
+// Only its offset is animated, and it exists only while its owner shows it.
+private struct XauXatBorderHighlight<S: InsettableShape>: View {
+    let color: Color
+    let shape: S
+    @State private var crossed = false
+
+    var body: some View {
+        GeometryReader { proxy in
+            let band = min(max(proxy.size.width * 0.45, 110), 240)
+            LinearGradient(
+                stops: [
+                    .init(color: color.opacity(0), location: 0),
+                    .init(color: color.opacity(0.22), location: 0.28),
+                    .init(color: color.opacity(0.95), location: 0.5),
+                    .init(color: color.opacity(0.22), location: 0.72),
+                    .init(color: color.opacity(0), location: 1)
+                ],
+                startPoint: UnitPoint(x: 0, y: 0.5),
+                endPoint: UnitPoint(x: 1, y: 0.5)
+            )
+            .frame(width: band, height: proxy.size.height)
+            .offset(x: crossed ? proxy.size.width : -band)
+            .animation(.linear(duration: 1.9).repeatForever(autoreverses: false), value: crossed)
+        }
+        .mask { shape.strokeBorder(lineWidth: 1) }
+        .environment(\.layoutDirection, .leftToRight)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .onAppear { crossed = true }
+    }
+}
 
 
 struct XauXatOpeningView: View {
