@@ -27,6 +27,12 @@ services:
       retries: 3
       start_period: 10s
     stop_grace_period: 15s
+    # One line per request from anonymous callers, on a disk shared with others.
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
 secrets:
   apns_key:

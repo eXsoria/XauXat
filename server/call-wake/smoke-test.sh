@@ -25,7 +25,7 @@ trap 'exit 1' HUP INT TERM
 
 fail() {
   echo "FAIL: $*" >&2
-  docker logs "$container" >&2 2>/dev/null || true
+  docker logs "$container" >&2 || true
   exit 1
 }
 

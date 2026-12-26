@@ -121,38 +121,73 @@ docker compose up -d --force-recreate call-wake
 
 ## Backup and recovery
 
-Two things are worth keeping.
+Two things are worth keeping:
 
-`/var/lib/tor/xauxat-call-wake/` holds the onion private key. Losing it changes the address, and the app then needs an update. Back it up encrypted:
+- `/var/lib/tor/xauxat-call-wake/` holds the onion private key. Losing it changes the address, and the app then needs an update.
+- The `call-wake-state` volume holds the registrations, including PushKit tokens. Losing it only means that devices have to register again: rings answer `unknown_cap` until they do, and calls arrive through the notification path meanwhile.
+
+The commands below pipe each archive straight into `gpg`, so no unencrypted copy reaches the disk, and write it to `/root/xauxat-backups/`, outside the checkout. `gpg` asks for a passphrase. Keep it away from this server, and copy the `.gpg` files elsewhere.
+
+Run them from `server/call-wake` in a root shell started with `sudo -H bash`, after this preparation:
 
 ```bash
-sudo tar -C /var/lib/tor -czf xauxat-call-wake-onion.tar.gz xauxat-call-wake
+umask 077
+set -o pipefail
+export GPG_TTY=$(tty)
+install -d -m 0700 /root/xauxat-backups
 ```
 
-Restore it with the same owner as the other Tor state (`debian-tor` on Debian and Ubuntu) and mode `0700`, then reload Tor.
+`pipefail` makes a failed `tar` or `docker compose cp` show as a failed command. Do not keep an archive from a command that failed.
 
-The `call-wake-state` volume holds the registrations. Losing it only means that devices have to register again: rings answer `unknown_cap` until they do, and calls arrive through the notification path meanwhile. To copy it, stop the service so that the database is not being written. The archive contains PushKit tokens, so encrypt it.
+### Back up
+
+```bash
+tar -C /var/lib/tor -czf - xauxat-call-wake |
+  gpg --symmetric --cipher-algo AES256 -o /root/xauxat-backups/call-wake-onion-$(date +%F).tar.gz.gpg
+```
+
+Stop the service while copying the state, so that the database is not being written:
 
 ```bash
 docker compose stop
-docker compose cp call-wake:/var/lib/xauxat-call-wake/call-wake.db - > call-wake-state.tar
+docker compose cp call-wake:/var/lib/xauxat-call-wake/call-wake.db - |
+  gpg --symmetric --cipher-algo AES256 -o /root/xauxat-backups/call-wake-state-$(date +%F).tar.gpg
 docker compose start
 ```
 
-To restore, keep the ownership recorded in the archive with `-a`:
+### Restore
+
+Replace `DATE` with the date in the file name.
+
+The onion directory has to be restored with Tor stopped, which also interrupts the other onion services on the host. Tor refuses a `HiddenServiceDir` that belongs to another user or that others can read. The owner is `debian-tor` on Debian and Ubuntu.
+
+```bash
+systemctl stop tor
+gpg --decrypt /root/xauxat-backups/call-wake-onion-DATE.tar.gz.gpg | tar -C /var/lib/tor -xzf -
+chown -R debian-tor:debian-tor /var/lib/tor/xauxat-call-wake
+chmod -R u=rwX,go= /var/lib/tor/xauxat-call-wake
+systemctl start tor
+```
+
+For the state, `-a` keeps the ownership recorded in the archive, which the service needs to open the database:
 
 ```bash
 docker compose create
 docker compose stop
-docker compose cp -a - call-wake:/var/lib/xauxat-call-wake < call-wake-state.tar
+gpg --decrypt /root/xauxat-backups/call-wake-state-DATE.tar.gpg |
+  docker compose cp -a - call-wake:/var/lib/xauxat-call-wake
 docker compose start
 ```
 
 ## Logs
 
-The service writes one line per request with the date, time, method, route and status, for example `POST /v1/ring 202`. The route is one of the fixed paths above, or `other`. It also logs its start, how many registrations expired, and failures. It never logs tokens, identifiers or request bodies. The health check adds a `GET /healthz 200` line every 30 seconds.
+The service writes one line per request with the date, time, method, route and status, for example `POST /v1/ring 202`. The route is one of the fixed paths above, or `other`. It also logs its start, how many registrations expired, and failures. It never logs tokens, identifiers or request bodies. The health check adds a `GET /healthz 200` line every 30 seconds. Read them with:
 
-The times of the ring lines show when calls were attempted, so treat the logs as metadata. Docker's default log driver does not rotate them; set a size limit on the host.
+```bash
+docker compose logs call-wake
+```
+
+The times of the ring lines show when calls were attempted, so the logs are timing metadata. `docker-compose.yml` keeps at most about 30 MB of them: three files of 10 MB, the oldest dropped first. That bounds the size, not the age, so with little traffic old lines stay for a long time. Recreating the container discards them.
 
 ## Privacy boundary
 
