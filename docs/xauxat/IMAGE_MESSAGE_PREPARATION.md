@@ -32,10 +32,22 @@ page was sent at 741 × 989.
 
 **Nothing works on more pixels than a message image can carry.** A 255 KB JPEG
 holds about 4.2 megapixels at any quality used here (16 pixels per byte). A
-picked file with more than that is decoded by ImageIO at no more than twice
-that size on each edge, upright, and reduced once to the budget. A picture that
-is already in memory, such as a photo taken in the app, is reduced once before
-anything else looks at it.
+file picked or pasted for a message with more than that is decoded by ImageIO
+at no more than twice that size on each edge, upright, and reduced once to the
+budget. A picture that is already in memory, such as a photo taken in the app,
+is reduced once before anything else looks at it.
+
+**Only a picture for a message is decoded to that budget.** The same picker
+serves wallpapers and profile pictures, which have their own limits. They are
+loaded whole, as in Build 377: `UploadContent.loadFromURL` and
+`LibraryMediaListPicker` take `forMessage`, false unless the composer asks.
+
+**A picked picture waits in the composer at 8 bits a channel.** Up to ten wait
+there until they are sent. The reduced bitmap is drawn in sRGB, or in Display
+P3 if the file is wide-gamut, which is what a sent file holds anyway. Through
+the renderer a wide-gamut file, which is what a phone camera writes, became a
+64-bit bitmap of 33 MB; it is now 32-bit and 16 MB. The file's own colour
+profile is not kept.
 
 **A picture without an alpha channel is not scanned for transparency.** One
 with an alpha channel still is, after the reduction, so a picture with a single
@@ -43,8 +55,10 @@ clear pixel is still sent as a PNG.
 
 **A message image gives up quality before pixels.** If the picture does not fit
 at quality 0.85, it is encoded at 0.6. If that still does not fit, it is
-reduced, directly to the size the last encoding calls for. Then the quality is
-raised again as far as the limit allows. The result is between 0.6 and 0.85 and
+reduced, directly to the size the last encoding calls for. If that reduction
+gave up more than it had to and the result is under nine tenths of the limit,
+the larger picture is reduced once more, aimed from the size that did fit. Then
+the quality is raised again as far as the limit allows. The result is between 0.6 and 0.85 and
 never lower. At 255 KB, more pixels at 0.6 keep more of a detailed picture than
 fewer pixels at 0.85; the measurements are below.
 
@@ -62,7 +76,10 @@ path used to repeat the same two calls.
 iOS 26.3 simulator on an Apple Silicon Mac, production functions, one run per
 picture. The pictures are generated or taken from the system's desktop
 pictures; none is a user's. Time is from the picked file to the prepared file
-and preview. A device will be slower in both columns.
+and preview. A device will be slower in both columns. The table was measured at
+commit `17a35f5e4`, before the second reduction and the 8-bit bitmap described
+above; it was not measured again in the simulator. What those two changed is
+under the table.
 
 | Picture | Build 377 | Now | Time, ms | Peak memory, MB |
 | --- | --- | --- | --- | --- |
@@ -85,6 +102,20 @@ about what it was: the file is still decoded at full size once, because
 ImageIO's own reduction of a HEIC photo to the target size measurably lost
 detail (see below). Memory falls where the old path held several full-size
 bitmaps at once.
+
+After `17a35f5e4`, measured on the host with the generated pictures of the
+check below (one run each, Mac Catalyst):
+
+| Picture | At `17a35f5e4` | Now |
+| --- | --- | --- |
+| Page of text, 12 MP, as a message | 610 × 813, 97 % of the limit | 642 × 855, 95 % |
+| Page of text, 12 MP, quality 0.85 only | 479 × 639, 82 % | 516 × 688, 96 % |
+| Text screenshot, 1179 × 2556, quality 0.85 only | 374 × 811, 87 % | 392 × 851, 96 % |
+| Detailed photo, 3 MP, as a message | 896 × 672, 98 % | 935 × 701, 95 % |
+| Detailed photo, 12 MP, as a message | 906 × 679, 90 % | unchanged |
+| Preview of the text screenshot | 10,914 characters | 13,866 of 14,000 |
+| Wide-gamut 12 MP JPEG held in the composer | 64 bits a pixel, 33 MB, 246 ms | 32 bits, 16 MB, 113 ms |
+| sRGB 12 MP JPEG held in the composer | 32 bits a pixel, 16 MB | unchanged |
 
 A photo taken in the app arrives as a bitmap, not a file. Preparing it took
 237 → 141 ms at 12 megapixels and 910 → 167 ms at 48.
@@ -143,8 +174,14 @@ small, so the floor is 0.6. The files were not compared on a phone screen.
 - The file formats, `MAX_IMAGE_SIZE`, the preview size and its `data:` prefixes.
 - Metadata: the sent file is still written from pixels, so location, camera,
   capture time and every other tag are left behind.
-- Videos, animated GIFs, files and documents sent as files, stickers, the
-  share extension's own downsampling, and received images.
+- Videos, animated GIFs, files and documents sent as files, the share
+  extension's own downsampling, and received images.
+- Wallpapers and profile pictures: picked whole and fitted to their own limits
+  at quality 0.85.
+- A sticker is not picked from a file, but its PNG is fitted by the same
+  function as any picture with transparency. One too large for the limit can
+  come out a few pixels smaller on each edge than in Build 377, because a
+  reduction now aims at the limit instead of halving towards it.
 - View-once, press-to-view and code-locked photos, cancellation, progress and
   the rest of the attachment lifecycle. They receive the same bytes they would
   have, prepared by the same function as an ordinary photo.
@@ -154,7 +191,18 @@ small, so the floor is 0.6. The files were not compared on a phone screen.
 - An opaque picture with more than 4.2 megapixels that would have fit 255 KB at
   full size and quality 0.85, such as a nearly empty tablet screenshot, used to
   be sent at full size and is now reduced to 4.2 megapixels.
+- The pixel budget is what a JPEG can carry. A PNG of flat colour with more
+  than 4.2 megapixels might have fit at full size and is reduced to the budget
+  all the same: finding out would mean encoding it at full size first, and
+  full-size encodings are what made the 3000 × 3000 picture above take 5.8
+  seconds in Build 377.
 - A 12-megapixel file is still decoded at full size once.
+- Each picked picture waits in the composer as a bitmap of up to 16 MB, so ten
+  of them hold about 168 MB until they are sent. Build 377 held the compressed
+  files and decoded each one at full size when it was shown or sent. Holding
+  the file and decoding at send time would bring that back down, but it changes
+  what `UploadContent` carries and every place that reads it. It is not part of
+  this change.
 - The timings are from a simulator on a Mac. Nothing here was timed on a phone,
   and delivery time over Tor was not measured: the transfer is the same single
   chunk it was.
@@ -162,8 +210,11 @@ small, so the floor is 0.6. The files were not compared on a phone screen.
 ## Verification
 
 `bash scripts/ios/test-image-preparation.sh` compiles the production functions
-as a Mac Catalyst binary and runs 137 checks on generated pictures: size limit,
+as a Mac Catalyst binary and runs 161 checks on generated pictures: size limit,
 pixel budget, proportions, quality never below the floor, pixels kept where
 quality suffices, transparency kept or correctly absent, all eight EXIF
 orientations for large and small files, no location, camera or capture time in
 the sent file, preview size, prefix and quality, and wallpapers left uncapped.
+It also runs the production loader on files: a picture picked for a wallpaper
+or a profile picture keeps every pixel and one picked for a message does not,
+and a wide-gamut, a 16-bit and a grayscale file are held as described above.

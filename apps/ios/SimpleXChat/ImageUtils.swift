@@ -228,6 +228,13 @@ public func saveXauXatOneTimeImage(_ image: UIImage, allowSave: Bool, pressToVie
     return saveXauXatProtectedPhotoData(sanitizedData, allowSave: allowSave, pressToView: pressToView)
 }
 
+/// A picked still image file. For a message it is decoded no larger than it
+/// can be sent. Anything else, such as a wallpaper or a profile picture, has
+/// its own size limit and keeps every pixel here.
+public func pickedImage(from data: Data, forMessage: Bool) -> UIImage? {
+    forMessage ? messageImage(from: data) : UIImage(data: data)
+}
+
 /// A picked image file decoded for sending in a message, upright and with no
 /// more pixels than a message image can carry. A larger file is decoded at
 /// no more than twice that size on each edge and then reduced with the same
@@ -252,7 +259,34 @@ public func messageImage(from data: Data) -> UIImage? {
     guard let decoded = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return UIImage(data: data) }
     // Drawing it also detaches the result from the file, which would
     // otherwise be decoded again for the preview and for every encoding.
-    return withinPixelBudget(UIImage(cgImage: decoded), maxDataSize: MAX_IMAGE_SIZE)
+    return reducedToPixelBudget(decoded, maxDataSize: MAX_IMAGE_SIZE)
+}
+
+/// The decoded picture reduced to the pixel budget. It waits in the composer
+/// until it is sent, up to ten at a time, so a colour picture is kept at 8
+/// bits a channel, which is all a sent file has: Display P3 if the picture
+/// is wide-gamut, sRGB otherwise. That is half of what the renderer's wide
+/// format holds for a camera photo. The colour space is one of those two
+/// and never the file's own profile. A picture that is not RGB goes through
+/// the renderer as before.
+private func reducedToPixelBudget(_ image: CGImage, maxDataSize: Int64) -> UIImage {
+    let pixels = CGFloat(image.width) * CGFloat(image.height), budget = pixelBudget(maxDataSize: maxDataSize)
+    guard pixels > budget else { return UIImage(cgImage: image) }
+    let ratio = sqrt(pixels / budget)
+    let width = max(1, Int(floor(CGFloat(image.width) / ratio))), height = max(1, Int(floor(CGFloat(image.height) / ratio)))
+    let opaque: Bool
+    switch image.alphaInfo {
+    case .none, .noneSkipFirst, .noneSkipLast: opaque = true
+    default: opaque = false
+    }
+    if let source = image.colorSpace, source.model == .rgb,
+       let space = CGColorSpace(name: source.isWideGamutRGB ? CGColorSpace.displayP3 : CGColorSpace.sRGB),
+       let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: space,
+                               bitmapInfo: (opaque ? CGImageAlphaInfo.noneSkipLast : .premultipliedLast).rawValue) {
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        if let reduced = context.makeImage() { return UIImage(cgImage: reduced) }
+    }
+    return withinPixelBudget(UIImage(cgImage: image), maxDataSize: maxDataSize)
 }
 
 /// A still image as it is sent in a message: a PNG if it has transparency,
@@ -303,8 +337,10 @@ public func cropToSquare(_ image: UIImage) -> UIImage {
 private let preferredJPEGQuality: CGFloat = 0.85
 private let lowestJPEGQuality: CGFloat = 0.6
 
-/// More pixels than this cannot be kept in `maxDataSize` bytes at any quality
-/// used here: 16 pixels per byte, about 4.2 megapixels for a message image.
+/// A JPEG cannot keep more pixels than this in `maxDataSize` bytes at any
+/// quality used here: 16 pixels per byte, about 4.2 megapixels for a message
+/// image. A PNG of flat colour could, and is reduced to it all the same, so
+/// that no picture is encoded at a size that almost never fits.
 private func pixelBudget(maxDataSize: Int64) -> CGFloat { CGFloat(maxDataSize) * 16 }
 
 private func pixelSize(_ image: UIImage) -> CGSize {
@@ -356,25 +392,58 @@ private func fitImage(_ image: UIImage, maxDataSize: Int64, hasAlpha: Bool, lowe
         return true
     }
 
-    guard var data = encode(preferredJPEGQuality), !data.isEmpty else { return nil }
-    if fits(data) { return data }
-    if hasAlpha || lowestQuality >= preferredJPEGQuality {
+    /// The last picture that was too large at the quality being fitted, with
+    /// its encoded size where one was measured.
+    var larger: (image: UIImage, bytes: Int?)?
+    /// Gives up pixels until the encoding at `quality` fits.
+    func settle(_ first: Data, _ quality: CGFloat) -> Data? {
+        var data = first
         while !fits(data) {
-            guard reduce(Double(data.count) / Double(maxDataSize)), let next = encode(preferredJPEGQuality), !next.isEmpty else { return nil }
+            larger = (img, data.count)
+            guard reduce(Double(data.count) / Double(maxDataSize)), let next = encode(quality), !next.isEmpty else { return nil }
             data = next
         }
-        return data
+        return regained(data, quality)
     }
+    /// A reduction aims from one measurement and can give up more than it had
+    /// to. If the result is under nine tenths of the limit, one more reduction
+    /// of the larger picture aims again, now from the size that did fit.
+    func regained(_ data: Data, _ quality: CGFloat) -> Data {
+        guard let from = larger, Double(data.count) < 0.9 * Double(maxDataSize) else { return data }
+        let big = pixelSize(from.image), small = pixelSize(img)
+        let bigPixels = Double(big.width * big.height), smallPixels = Double(small.width * small.height)
+        guard smallPixels > 0, bigPixels > smallPixels else { return data }
+        // Between two measured sizes the size follows a power of the pixel
+        // count. With one, assume it grows as fast as the pixels do, which
+        // never asks for more than fits.
+        var power = 1.0
+        if let bytes = from.bytes, bytes > data.count {
+            power = min(1, log(Double(bytes) / Double(data.count)) / log(bigPixels / smallPixels))
+        }
+        guard power > 0 else { return data }
+        let target = smallPixels * pow(0.96 * Double(maxDataSize) / Double(data.count), 1 / power)
+        guard target > smallPixels * 1.04, target < bigPixels else { return data }
+        let kept = img
+        img = reduceSize(from.image, ratio: CGFloat(sqrt(bigPixels / target)), hasAlpha: hasAlpha)
+        guard let encoded = encode(quality), !encoded.isEmpty, fits(encoded) else {
+            img = kept
+            return data
+        }
+        return encoded
+    }
+
+    guard let data = encode(preferredJPEGQuality), !data.isEmpty else { return nil }
+    if fits(data) { return data }
+    if hasAlpha || lowestQuality >= preferredJPEGQuality { return settle(data, preferredJPEGQuality) }
 
     // The lowest quality is a little under half the size of the preferred
     // one. If even that cannot fit, give up pixels before encoding again.
     let expected = Double(data.count) * 0.45 / Double(maxDataSize)
-    if expected > 1, !reduce(expected) { return nil }
-    guard var smallest = encode(lowestQuality), !smallest.isEmpty else { return nil }
-    while !fits(smallest) {
-        guard reduce(Double(smallest.count) / Double(maxDataSize)), let next = encode(lowestQuality), !next.isEmpty else { return nil }
-        smallest = next
+    if expected > 1 {
+        larger = (img, nil)
+        guard reduce(expected) else { return nil }
     }
+    guard let first = encode(lowestQuality), !first.isEmpty, var smallest = settle(first, lowestQuality) else { return nil }
     // The pixels are settled. Spend what is left of the limit on quality.
     var low = lowestQuality, high = preferredJPEGQuality
     for _ in 0..<3 {

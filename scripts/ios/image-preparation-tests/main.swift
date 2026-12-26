@@ -3,7 +3,8 @@ import ImageIO
 import UniformTypeIdentifiers
 
 // Message images, previews and picked image files, prepared by the production
-// functions from pictures generated here. Nothing is read from disk.
+// functions from pictures generated here. Only the loader checks touch the
+// disk: they write their pictures to a temporary folder and remove it.
 
 setvbuf(stdout, nil, _IOLBF, 0)
 var failures = 0
@@ -15,6 +16,24 @@ func check(_ condition: Bool, _ name: String) {
 // MARK: Pictures
 
 let sRGB = CGColorSpace(name: CGColorSpace.sRGB)!
+let displayP3 = CGColorSpace(name: CGColorSpace.displayP3)!
+
+/// The picture stored in another colour space, at 8 or 16 bits a channel.
+func stored(_ image: CGImage, in space: CGColorSpace, bits: Int = 8) -> CGImage {
+    let info = CGImageAlphaInfo.noneSkipLast.rawValue | (bits == 16 ? CGBitmapInfo.byteOrder16Little.rawValue : 0)
+    let context = CGContext(data: nil, width: image.width, height: image.height, bitsPerComponent: bits, bytesPerRow: 0, space: space, bitmapInfo: info)!
+    context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+    return context.makeImage()!
+}
+
+/// The app's GIF decoder is not compiled here. Like it, this refuses
+/// anything that is not a GIF, which is all the loader asks of it.
+extension UIImage {
+    func setGifFromData(_ data: Data, levelOfIntegrity: Float) throws {
+        struct NotAGIF: Error {}
+        guard data.prefix(4) == Data("GIF8".utf8) else { throw NotAGIF() }
+    }
+}
 
 func bitmap(_ width: Int, _ height: Int, alpha: CGImageAlphaInfo = .noneSkipLast, _ draw: (CGContext) -> Void) -> CGImage {
     let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: sRGB, bitmapInfo: alpha.rawValue)!
@@ -102,6 +121,16 @@ func quadrants(_ width: Int, _ height: Int) -> CGImage {
         fill(blue, 0, 0)
         fill(yellow, width / 2, 0)
     }
+}
+
+/// A grayscale gradient, stored with one channel.
+func bitmapGray(_ width: Int, _ height: Int) -> CGImage {
+    let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)!
+    for band in 0..<64 {
+        context.setFillColor(gray: CGFloat(band) / 63, alpha: 1)
+        context.fill(CGRect(x: width * band / 64, y: 0, width: width / 64 + 1, height: height))
+    }
+    return context.makeImage()!
 }
 
 /// A disc on a clear background.
@@ -242,6 +271,19 @@ do {
     let data = resizeImageToDataSize(photo, maxDataSize: MAX_IMAGE_SIZE, hasAlpha: false)
     check(data != nil && data!.count <= limit, "pixels only: within the limit")
     check(data.map(coarseness) == preferred, "pixels only: encoded at the preferred quality")
+}
+
+do {
+    // Pictures whose encoding shrinks more slowly than their pixel count. A
+    // reduction aimed from one measurement gives up more than it has to.
+    for (name, picture) in [("text screenshot", textLike(1179, 2556)), ("page of text", textLike(3024, 4032))] {
+        let data = resizeImageToDataSize(jpegImage(picture), maxDataSize: MAX_IMAGE_SIZE, hasAlpha: false)
+        check(data != nil && data!.count <= limit, "\(name), pixels only: within the limit")
+        check(data != nil && data!.count > limit * 9 / 10, "\(name), pixels only: uses the limit it is given")
+        check(data.map(coarseness) == preferred, "\(name), pixels only: still at the preferred quality")
+    }
+    let page = messageImageData(jpegImage(textLike(3024, 4032)))
+    check(page != nil && page!.data.count <= limit && page!.data.count > limit * 9 / 10, "page of text: uses the limit it is given")
 }
 
 do {
@@ -407,6 +449,71 @@ do {
     let huge = messageImage(from: file(smooth(8064, 6048)))
     let size = huge.map(pixels)
     check(size != nil && Double(size!.width * size!.height) / 1_000_000 <= budget && size!.width > 2300, "48 megapixel file: decoded within the pixel budget")
+}
+
+do {
+    // What the composer holds for each picked picture until it is sent.
+    func held(_ data: Data) -> CGImage? { messageImage(from: data)?.cgImage }
+    func megabytes(_ image: CGImage?) -> Int { image.map { $0.bytesPerRow * $0.height / 1_000_000 } ?? -1 }
+    let plain = held(file(detailed(4032, 3024, seed: 29)))
+    check(plain?.bitsPerPixel == 32 && plain?.colorSpace?.name == CGColorSpace.sRGB, "large sRGB file: held at 8 bits a channel in sRGB")
+    let wideFile = file(stored(quadrants(4032, 3024), in: displayP3))
+    let wide = held(wideFile)
+    check(wide?.bitsPerPixel == 32 && wide?.colorSpace?.name == CGColorSpace.displayP3, "large wide-gamut file: held at 8 bits a channel in Display P3")
+    check(megabytes(wide) > 0 && megabytes(wide) <= 17, "large wide-gamut file: held in no more than 17 MB")
+    let other = held(file(stored(quadrants(4032, 3024), in: CGColorSpace(name: CGColorSpace.adobeRGB1998)!)))
+    check(other?.colorSpace?.name == CGColorSpace.displayP3, "large file in another colour space: held in a standard one")
+    let deep = held(file(stored(smooth(4032, 3024), in: displayP3, bits: 16), type: .png))
+    check(deep?.bitsPerPixel == 32, "large 16-bit file: held at 8 bits a channel")
+    let gray = bitmapGray(4032, 3024)
+    let grayHeld = messageImage(from: file(gray))
+    check(grayHeld.map { Double(pixels($0).width * pixels($0).height) / 1_000_000 <= budget } == true, "large grayscale file: decoded within the pixel budget")
+    check(grayHeld.flatMap { messageImageData($0) }.map { $0.data.count <= limit } == true, "large grayscale file: prepared within the limit")
+
+    // The colours of a wide-gamut file are converted, not reinterpreted.
+    let expected = Decoded(wideFile)!
+    let sent = messageImage(from: wideFile).flatMap { messageImageData($0) }.flatMap { Decoded($0.data) }
+    let corners: [(Double, Double)] = [(0.1, 0.1), (0.9, 0.1), (0.1, 0.9), (0.9, 0.9)]
+    let same = sent.map { sent in corners.allSatisfy { corner in
+        let want = expected.pixel(corner.0, corner.1)
+        return sent.shows((want.r, want.g, want.b), corner.0, corner.1)
+    } }
+    check(same == true, "large wide-gamut file: shows as a viewer shows it")
+}
+
+do {
+    // The loader behind every picker and paste. Only a picture that will be
+    // sent in a message is decoded to the message budget.
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try! FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    func loaded(_ data: Data, forMessage: Bool?) -> UploadContent? {
+        let url = folder.appendingPathComponent(UUID().uuidString)
+        try! data.write(to: url)
+        return forMessage.map { UploadContent.loadFromURL(url: url, forMessage: $0) } ?? UploadContent.loadFromURL(url: url)
+    }
+    func size(_ content: UploadContent?) -> (width: Int, height: Int)? {
+        if case let .simpleImage(image) = content { return pixels(image) }
+        return nil
+    }
+    let photo = file(smooth(4032, 3024))
+    let whole = size(loaded(photo, forMessage: nil))
+    check(whole?.width == 4032 && whole?.height == 3024, "picked for a wallpaper or a profile picture: keeps every pixel")
+    let asked = size(loaded(photo, forMessage: false))
+    check(asked?.width == 4032 && asked?.height == 3024, "picked for anything but a message: keeps every pixel")
+    let message = size(loaded(photo, forMessage: true))
+    check(message != nil && Double(message!.width * message!.height) / 1_000_000 <= budget && message!.width > 2300, "picked for a message: decoded within the pixel budget")
+    let small = size(loaded(file(smooth(800, 600)), forMessage: true))
+    check(small?.width == 800 && small?.height == 600, "small file picked for a message: not resampled")
+    for forMessage in [false, true] {
+        if case .animatedImage = loaded(file(smooth(320, 240), type: .gif), forMessage: forMessage) {
+            check(true, "GIF picked\(forMessage ? " for a message" : ""): left to the animated path")
+        } else {
+            check(false, "GIF picked\(forMessage ? " for a message" : ""): left to the animated path")
+        }
+        check(loaded(Data("not an image".utf8), forMessage: forMessage) == nil, "file that is not an image\(forMessage ? ", for a message" : ""): refused")
+    }
+    check(UploadContent.loadFromURL(url: folder.appendingPathComponent("missing"), forMessage: true) == nil, "missing file: refused")
 }
 
 // MARK: Metadata

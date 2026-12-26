@@ -14,15 +14,16 @@ import sys
 root, out = map(Path, sys.argv[1:])
 images = (root / "apps/ios/SimpleXChat/ImageUtils.swift").read_text(encoding="utf-8")
 files = (root / "apps/ios/SimpleXChat/FileUtils.swift").read_text(encoding="utf-8")
+compose = (root / "apps/ios/Shared/Views/Chat/ComposeMessage/ComposeView.swift").read_text(encoding="utf-8")
 
-def declaration(marker):
-    start = images.index(marker)
-    brace = images.index("{", start)
+def declaration(marker, source=images):
+    start = source.index(marker)
+    brace = source.index("{", start)
     depth, end = 1, brace + 1
     while depth:
-        depth += (images[end] == "{") - (images[end] == "}")
+        depth += (source[end] == "{") - (source[end] == "}")
         end += 1
-    return images[start:end]
+    return source[start:end]
 
 def line(source, marker):
     return next(text for text in source.splitlines() if text.startswith(marker))
@@ -36,8 +37,16 @@ def line(source, marker):
     line(images, "private let preferredJPEGQuality"),
     line(images, "private let lowestJPEGQuality"),
     line(images, "private func pixelBudget("),
+    # The loader every picker and paste goes through, in the enum it belongs to.
+    "enum UploadContent {",
+    "    case simpleImage(image: UIImage)",
+    "    case animatedImage(image: UIImage)",
+    declaration("    static func loadFromURL(", compose),
+    "}",
 ] + [declaration(marker) for marker in (
+    "public func pickedImage(from data: Data, forMessage: Bool)",
     "public func messageImage(from data: Data)",
+    "private func reducedToPixelBudget(",
     "public func messageImageData(",
     "private func pixelSize(",
     "private func reduceSize(",

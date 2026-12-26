@@ -223,7 +223,7 @@ class CustomUITextField: UITextView, UITextViewDelegate {
                                 totalImages += 1
                                 p.loadFileRepresentation(forTypeIdentifier: UTType.data.identifier) { url, error in
                                     processed += 1
-                                    if let url = url, let image = UploadContent.loadFromURL(url: url) {
+                                    if let url = url, let image = UploadContent.loadFromURL(url: url, forMessage: true) {
                                         images.append(image)
                                         DispatchQueue.main.sync {
                                             self.onTextChanged(textView.text, images)
