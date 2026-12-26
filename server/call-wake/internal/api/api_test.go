@@ -60,8 +60,9 @@ type pushed struct {
 }
 
 type fakePusher struct {
-	calls []pushed
-	err   error
+	calls  []pushed
+	err    error
+	during func() // runs while the push is in flight
 }
 
 func (p *fakePusher) Ring(ctx context.Context, token, env string, payload []byte, expires time.Time) error {
@@ -70,6 +71,9 @@ func (p *fakePusher) Ring(ctx context.Context, token, env string, payload []byte
 		call.deadline = time.Until(deadline)
 	}
 	p.calls = append(p.calls, call)
+	if p.during != nil {
+		p.during()
+	}
 	return p.err
 }
 
@@ -284,6 +288,26 @@ func TestRingTokenGoneDropsRegistration(t *testing.T) {
 	h.pusher.err = fmt.Errorf("%w: status 410", apns.ErrTokenGone)
 	h.expect(h.post("/v1/ring", h.vectorRing()), 404, "unknown_cap")
 	h.expect(h.post("/v1/register", h.vectorRegister()), 201, "")
+}
+
+func TestRingTokenGoneKeepsRefreshedRegistration(t *testing.T) {
+	h := newHarness(t)
+	h.setUp()
+	fresh := "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+	h.pusher.err = fmt.Errorf("%w: status 410", apns.ErrTokenGone)
+	// The device renews its token after the ring has read the old one.
+	h.pusher.during = func() {
+		h.expect(h.post("/v1/register", h.registerRequest(h.regKey, fresh, testNow)), 204, "")
+	}
+	h.expect(h.post("/v1/ring", h.vectorRing()), 404, "unknown_cap")
+
+	_, reg, ok, err := h.store.Capability(h.v.Ring.ID)
+	if err != nil || !ok {
+		t.Fatalf("capability lost with its registration: ok = %v, err = %v", ok, err)
+	}
+	if reg.ID != h.v.Reg.ID || reg.Token != fresh {
+		t.Errorf("registration %s holds token %s, want %s with the new token", reg.ID, reg.Token, h.v.Reg.ID)
+	}
 }
 
 func TestRegisterRefreshIs204AndKeepsCaps(t *testing.T) {

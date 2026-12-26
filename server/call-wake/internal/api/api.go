@@ -330,7 +330,9 @@ func (s *server) ring(ctx context.Context, body []byte) reply {
 	err = s.pusher.Ring(ctx, reg.Token, reg.Env, payload, time.Unix(*req.TS+pushLifetime, 0))
 	switch {
 	case errors.Is(err, apns.ErrTokenGone):
-		if s.store.DeleteRegistration(reg.ID) != nil {
+		// APNs rejected this token, not the device's key: a registration that
+		// took a new token while the push was in flight must survive.
+		if s.store.ForgetToken(reg.Token) != nil {
 			return internalErr
 		}
 		return unknownCap
