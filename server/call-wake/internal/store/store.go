@@ -164,16 +164,25 @@ func (s *Store) DeleteRegistration(id string) error {
 }
 
 // ForgetToken removes the registration holding token, if there is one, and its
-// capabilities.
+// capabilities. An unknown token costs no disk write, because anyone may ask to
+// forget one.
 func (s *Store) ForgetToken(token string) error {
-	err := s.db.Update(func(tx *bolt.Tx) error {
-		id := tx.Bucket(tokBucket).Get([]byte(token))
-		if id == nil {
-			return nil
-		}
-		_, err := deleteRegistration(tx, string(id))
-		return err
+	var known bool
+	err := s.db.View(func(tx *bolt.Tx) error {
+		known = tx.Bucket(tokBucket).Get([]byte(token)) != nil
+		return nil
 	})
+	if err == nil && known {
+		err = s.db.Update(func(tx *bolt.Tx) error {
+			// The holder may have changed since the read transaction.
+			id := tx.Bucket(tokBucket).Get([]byte(token))
+			if id == nil {
+				return nil
+			}
+			_, err := deleteRegistration(tx, string(id))
+			return err
+		})
+	}
 	if err != nil {
 		return fmt.Errorf("store: forget token: %w", err)
 	}

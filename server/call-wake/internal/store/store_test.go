@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	bolt "go.etcd.io/bbolt"
+
 	"github.com/eXsoria/XauXat/server/call-wake/internal/wire"
 )
 
@@ -275,6 +277,35 @@ func TestForgetTokenDeletesItsRegistration(t *testing.T) {
 		t.Error("unrelated registration was deleted")
 	}
 	assertTokenReleased(t, s, a, tokenC)
+}
+
+// lastWriteTx returns the id of the newest committed write transaction, which
+// every commit advances, even one that changes no key.
+func lastWriteTx(t *testing.T, s *Store) (id int) {
+	t.Helper()
+	if err := s.db.View(func(tx *bolt.Tx) error {
+		id = tx.ID()
+		return nil
+	}); err != nil {
+		t.Fatalf("View: %v", err)
+	}
+	return id
+}
+
+func TestForgetUnknownTokenDoesNotWrite(t *testing.T) {
+	s := newStore(t)
+	put(t, s, registration(1, tokenA))
+	before := lastWriteTx(t, s)
+
+	forget(t, s, tokenB)
+
+	if after := lastWriteTx(t, s); after != before {
+		t.Errorf("unknown token committed a write transaction: id %d, want %d", after, before)
+	}
+	forget(t, s, tokenA)
+	if after := lastWriteTx(t, s); after == before {
+		t.Error("forgetting a known token committed no write transaction")
+	}
 }
 
 func TestRemoveCapabilityOnlyForOwner(t *testing.T) {
