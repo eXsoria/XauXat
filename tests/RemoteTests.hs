@@ -55,6 +55,7 @@ runRemoteTests = do
     it "refuses invalid client cert" remoteHandshakeRejectTest
     it "connects with stored server bindings" storedBindingsTest
   it "sends messages" remoteMessageTest
+  it "delivers call wake key to mobile, not to desktop" remoteCallRingKeyTest
   describe "remote files" $ do
     it "store/get/send/receive files" remoteStoreFileTest
     it "should send files from CLI without /store" remoteCLIFileTest
@@ -221,6 +222,26 @@ remoteMessageTest = testRemote3 $ \compress mobile desktop bob -> do
 
   threadDelay 1000000
   logNote "done"
+
+remoteCallRingKeyTest :: HasCallStack => ((Bool, Bool), TestParams) -> IO ()
+remoteCallRingKeyTest = testRemote3 $ \compress mobile desktop bob -> do
+  startRemote compress mobile desktop
+  contactBob desktop bob
+
+  logNote "call invitation is forwarded to desktop"
+  bob ##> "/call @alice"
+  bob <## "ok"
+  desktop <## "bob wants to connect with you via WebRTC video call (e2e encrypted)"
+  replicateM_ 3 $ getTermLine desktop
+  mobile <// 500000
+
+  logNote "call wake key stays on mobile"
+  bob ##> ("/_call ring_key @2 " <> replicate 43 'A')
+  bob <## "ok"
+  mobile <## "bob shared a call wake key"
+  desktop <// 500000
+
+  stopMobile mobile desktop
 
 remoteStoreFileTest :: HasCallStack => ((Bool, Bool), TestParams) -> IO ()
 remoteStoreFileTest =

@@ -1058,6 +1058,7 @@ data DeletedRcvQueue = DeletedRcvQueue
 allowRemoteEvent :: ChatEvent -> Bool
 allowRemoteEvent = \case
   CEvtChatSuspended -> False
+  CEvtCallRingKey {} -> False -- the key is for push registration of this device
   CEvtRemoteHostSessionCode {} -> False
   CEvtNewRemoteHost _ -> False
   CEvtRemoteHostConnected {} -> False
