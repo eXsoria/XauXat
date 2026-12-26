@@ -1427,7 +1427,13 @@ func reconcileXauXatNotificationRegistration(token: DeviceToken? = nil, retryAtt
         }
 
         m.notificationRegistrationInFlight = true
-        defer { m.notificationRegistrationInFlight = false }
+        defer {
+            m.notificationRegistrationInFlight = false
+            // A profile opened during this pass had its own pass refused.
+            if scope != xauXatStorageScope(), m.chatRunning == true {
+                reconcileXauXatNotificationRegistration()
+            }
+        }
         if mode != .off, m.tokenRegistered, !tokenChanged, let currentToken {
             let result = await readNotificationToken()
             guard available() else { return }

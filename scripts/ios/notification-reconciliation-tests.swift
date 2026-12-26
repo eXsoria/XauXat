@@ -36,6 +36,7 @@ let maxXauXatNotificationRegistrationRetries = 2
 
 @MainActor enum Core {
     static var foreground = true
+    static var scope = 1
     static var nextRead: (() async -> Void)?
     static var reads = 0
     static var intent: NotificationsMode? = .off
@@ -57,7 +58,7 @@ let maxXauXatNotificationRegistrationRetries = 2
 }
 @MainActor func xauXatNotificationModeIntent() -> NotificationsMode? { Core.intent }
 enum SessionState { case running }
-func xauXatStorageScope() -> Int { 1 }
+@MainActor func xauXatStorageScope() -> Int { Core.scope }
 @MainActor func xauXatAppIsForeground() -> Bool { Core.foreground }
 func xauXatRecoverySessionState() -> SessionState { .running }
 @MainActor func readNotificationToken() async -> (DeviceToken?, NtfTknStatus?, NotificationsMode, String?)? {
@@ -208,6 +209,51 @@ func xauXatRecoverySessionState() -> SessionState { .running }
         expect(Core.mode == .periodic && m.tokenRegistered, "changed preference during preflight is reconciled")
         expectCallWake(1, "preflight superseded by a new mode")
 
+        // Each registration below is held in flight while another call arrives.
+        func registerDuring(_ event: @escaping () async throws -> Void) async -> (calls: Int, reads: Int) {
+            Core.nextRegistration = event
+            m.tokenRegistered = false
+            XauXatCallWakeManager.shared.reconciliations = 0
+            let before = (Core.calls.count, Core.reads)
+            reconcileXauXatNotificationRegistration()
+            for _ in 0..<3 { await drain() }
+            expect(!m.notificationRegistrationInFlight, "a finished pass releases the flag")
+            return (Core.calls.count - before.0, Core.reads - before.1)
+        }
+        let sameProfile = await registerDuring {
+            reconcileXauXatNotificationRegistration()
+            await drain()
+        }
+        expect(sameProfile == (1, 1), "a call refused in the same profile causes no extra pass")
+        expectCallWake(1, "a call refused in the same profile")
+        let switched = await registerDuring {
+            m.chatRunning = false
+            Core.scope = 2
+            m.tokenRegistered = false
+            m.chatRunning = true
+            reconcileXauXatNotificationRegistration()
+            await drain()
+            expect(XauXatCallWakeManager.shared.reconciliations == 0, "the new profile's pass is refused while one is in flight")
+        }
+        expect(switched == (2, 1), "a profile switch during a pass causes exactly one pass for the new profile")
+        expectCallWake(1, "a profile switch during a pass")
+        let switchedAndFailed = await registerDuring {
+            Core.scope = 1
+            throw CancellationError()
+        }
+        expect(switchedAndFailed == (2, 1) && Core.retries.isEmpty, "a failed pass is not retried for the profile that was left")
+        expectCallWake(1, "a profile switch during a failed pass")
+        let stopped = await registerDuring {
+            m.chatRunning = false
+            Core.scope = 2
+        }
+        expect(stopped == (1, 0), "no pass starts while the chat is stopped")
+        expectCallWake(0, "a profile switch that has not started the chat yet")
+        m.chatRunning = true
+        reconcileXauXatNotificationRegistration()
+        await drain()
+        expectCallWake(1, "the chat start after a profile switch")
+
         Core.nextRegistration = { throw CancellationError() }
         m.deviceToken = Core.tokenA
         reconcileXauXatNotificationRegistration()
@@ -234,6 +280,6 @@ func xauXatRecoverySessionState() -> SessionState { .running }
             for failure in failures { print("FAILED: \(failure)") }
             exit(1)
         }
-        print("16 production notification reconciliation scenarios passed.")
+        print("20 production notification reconciliation scenarios passed.")
     }
 }
