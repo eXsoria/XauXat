@@ -1385,6 +1385,8 @@ func resumePendingNotificationRegistration() {
     }
 }
 
+/// Call wake depends on the notification mode. It reconciles at the end of every
+/// pass that settles the mode, not of one that is deferred, superseded or retried.
 func reconcileXauXatNotificationRegistration(token: DeviceToken? = nil, retryAttempt: Int = 0) {
     Task { @MainActor in
         let m = ChatModel.shared
@@ -1413,12 +1415,14 @@ func reconcileXauXatNotificationRegistration(token: DeviceToken? = nil, retryAtt
         if mode != .off && currentToken == nil {
             m.notificationMode = mode
             m.notificationRegistrationError = nil
+            XauXatCallWakeManager.shared.reconcile()
             return
         }
         if mode == .off && m.savedToken == nil {
             m.notificationMode = .off
             m.tokenRegistered = false
             m.notificationRegistrationError = nil
+            XauXatCallWakeManager.shared.reconcile()
             return
         }
 
@@ -1437,7 +1441,10 @@ func reconcileXauXatNotificationRegistration(token: DeviceToken? = nil, retryAtt
                 return
             }
             if registeredMode == mode, status?.workingToken == true,
-               registeredToken?.cmdString == currentToken.cmdString { return }
+               registeredToken?.cmdString == currentToken.cmdString {
+                XauXatCallWakeManager.shared.reconcile()
+                return
+            }
         }
         m.notificationRegistrationError = nil
         logger.debug("reconcileXauXatNotificationRegistration \(mode.rawValue), attempt \(retryAttempt + 1)")
@@ -1482,6 +1489,8 @@ func reconcileXauXatNotificationRegistration(token: DeviceToken? = nil, retryAtt
                       m.tokenRegistered == false,
                       retryAttempt < maxXauXatNotificationRegistrationRetries {
                 scheduleXauXatNotificationRegistrationRetry(retryAttempt: retryAttempt + 1)
+            } else {
+                XauXatCallWakeManager.shared.reconcile()
             }
         } catch {
             guard available() else { return }
@@ -1494,6 +1503,8 @@ func reconcileXauXatNotificationRegistration(token: DeviceToken? = nil, retryAtt
                 reconcileXauXatNotificationRegistration()
             } else if retryAttempt < maxXauXatNotificationRegistrationRetries {
                 scheduleXauXatNotificationRegistrationRetry(retryAttempt: retryAttempt + 1)
+            } else {
+                XauXatCallWakeManager.shared.reconcile()
             }
         }
     }

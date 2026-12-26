@@ -44,6 +44,9 @@ struct CallSettings: View {
                 if !CallController.isInChina {
                     Section {
                         Toggle("Use iOS call interface", isOn: $callKitEnabled)
+                        .onChange(of: callKitEnabled) { _ in
+                            XauXatCallWakeManager.shared.callKitChanged()
+                        }
                         Toggle("Show calls in phone history", isOn: $callKitCallsInRecents)
                         .disabled(!callKitEnabled)
                         .onChange(of: callKitCallsInRecents) { value in

@@ -353,6 +353,11 @@ final class XauXatPINAttemptStore {
     static let shared = XauXatPINAttemptStore()
     func reset() {}
 }
+@MainActor final class XauXatCallWakeManager {
+    static let shared = XauXatCallWakeManager()
+    var scopes: [XauXatStorageScope] = []
+    func scopeChanged() { scopes.append(xauXatStorageScope()) }
+}
 final class NtfManager {
     static let shared = NtfManager()
     func removeAllNotifications() async {}
@@ -738,6 +743,7 @@ func testPlusPrivacyTransitions() throws {
             storeOpen = true
             nseStateGroupDefault.set(.active)
             UserDefaults.standard.set(true, forKey: DEFAULT_LA_SELF_DESTRUCT)
+            XauXatCallWakeManager.shared.scopes = []
             var completions = 0
             let result = await withCheckedContinuation { continuation in
                 PromotionHarness().promoteDecoyAndRestart("333333") { result in
@@ -754,6 +760,7 @@ func testPlusPrivacyTransitions() throws {
             expect(!unlock.configuredPasscodes.contains("111111"), "erased main PIN no longer unlocks either environment")
             expect(!ChatModel.shared.chatDbChanged, "UI change indicator cleared")
             expect(xauXatStorageScope() == .primary, "success and failure return to primary role")
+            expect(XauXatCallWakeManager.shared.scopes == [.decoy, .decoy, .primary], "call wake is told about every profile change")
             expect(read(source) == "user:Decoy", "native flow preserves existing decoy")
             if injectedFailure {
                 if case .success = result { fatalError("native creation failure cannot authenticate") }

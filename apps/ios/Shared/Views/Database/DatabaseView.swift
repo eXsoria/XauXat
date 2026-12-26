@@ -500,6 +500,7 @@ struct DatabaseView: View {
             }
             do {
                 try await apiDeleteStorage()
+                XauXatCallWakeManager.shared.databaseReplaced()
                 try? FileManager.default.createDirectory(at: getWallpaperDirectory(), withIntermediateDirectories: true)
                 do {
                     let config = ArchiveConfig(archivePath: archivePath.path)
@@ -648,7 +649,10 @@ func archiveErrorsText(_ errs: [ArchiveError]) -> String {
 func stopChatAsync() async throws {
     try await apiStopChat()
     ChatReceiver.shared.stop()
-    await MainActor.run { ChatModel.shared.chatRunning = false }
+    await MainActor.run {
+        ChatModel.shared.chatRunning = false
+        XauXatCallWakeManager.shared.chatStopped()
+    }
     AppChatState.shared.set(.stopped)
 }
 
@@ -657,6 +661,7 @@ func deleteChatAsync() async throws {
     _ = kcDatabasePassword.remove()
     storeDBPassphraseGroupDefault.set(true)
     deleteAppDatabaseAndFiles()
+    await XauXatCallWakeManager.shared.databaseReplaced()
     // Clean state so when creating new user the app will start chat automatically (see CreateProfile:createProfile())
     DispatchQueue.main.async {
         ChatModel.shared.users = []

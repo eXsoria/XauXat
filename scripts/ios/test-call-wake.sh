@@ -10,6 +10,12 @@ sources=(
   "$root/apps/ios/SimpleXChat/XauXatCallWakeState.swift"
   "$root/apps/ios/Shared/Model/XauXatCallWakeHTTP.swift"
 )
+# These import the shared framework, whose sources are part of the test binary.
+for name in XauXatCallWakeIntent XauXatCallWakeManager; do
+  sed '/^import XauXatCore$/d' "$root/apps/ios/Shared/Model/$name.swift" > "$temp/$name.swift"
+  sources+=("$temp/$name.swift")
+done
 swiftc -swift-version 5 "${sources[@]}" "$root/scripts/ios/call-wake-tests/Storage.swift" \
+  "$root/scripts/ios/call-wake-tests/ManagerTests.swift" \
   "$root/scripts/ios/call-wake-tests/main.swift" -o "$temp/call-wake-tests"
 "$temp/call-wake-tests" "$root/server/call-wake/testdata/vectors.json"

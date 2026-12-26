@@ -240,6 +240,8 @@
 		A11E000233D1000100000002 /* EmbeddedTorManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11E000133D1000100000001 /* EmbeddedTorManager.swift */; };
 		C9EFF250FAE46E344F3F4A7B /* XauXatCallWakeHTTP.swift in Sources */ = {isa = PBXBuildFile; fileRef = 033039243F2E9087010503C6 /* XauXatCallWakeHTTP.swift */; };
 		93A61941E44DC4AFE2196ECB /* XauXatCallWakeClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE21E9C43AE7354133CA60DA /* XauXatCallWakeClient.swift */; };
+		E6683985B1B666370E9CFE85 /* XauXatCallWakeIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0DD96510229E9B57398A016B /* XauXatCallWakeIntent.swift */; };
+		CD4BC7895D7C928D2279E552 /* XauXatCallWakeManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 742B56605AFF3731130EC089 /* XauXatCallWakeManager.swift */; };
 		A11E020233D1000100000002 /* XauXatDirectCallTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11E020133D1000100000001 /* XauXatDirectCallTest.swift */; };
 		A11E000433D2000100000004 /* XauXatHomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11E000333D2000100000003 /* XauXatHomeView.swift */; };
 		F481DD03CF304558B5C9B384 /* XauXatSettingsStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E75F74085804BA2BD6CE144 /* XauXatSettingsStyle.swift */; };
@@ -663,6 +665,8 @@
 		A11E000133D1000100000001 /* EmbeddedTorManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmbeddedTorManager.swift; sourceTree = "<group>"; };
 		033039243F2E9087010503C6 /* XauXatCallWakeHTTP.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XauXatCallWakeHTTP.swift; sourceTree = "<group>"; };
 		DE21E9C43AE7354133CA60DA /* XauXatCallWakeClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XauXatCallWakeClient.swift; sourceTree = "<group>"; };
+		0DD96510229E9B57398A016B /* XauXatCallWakeIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XauXatCallWakeIntent.swift; sourceTree = "<group>"; };
+		742B56605AFF3731130EC089 /* XauXatCallWakeManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XauXatCallWakeManager.swift; sourceTree = "<group>"; };
 		A11E020133D1000100000001 /* XauXatDirectCallTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XauXatDirectCallTest.swift; sourceTree = "<group>"; };
 		A11E000333D2000100000003 /* XauXatHomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XauXatHomeView.swift; sourceTree = "<group>"; };
 		0E75F74085804BA2BD6CE144 /* XauXatSettingsStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XauXatSettingsStyle.swift; sourceTree = "<group>"; };
@@ -940,6 +944,8 @@
 				A11E000133D1000100000001 /* EmbeddedTorManager.swift */,
 				033039243F2E9087010503C6 /* XauXatCallWakeHTTP.swift */,
 				DE21E9C43AE7354133CA60DA /* XauXatCallWakeClient.swift */,
+				0DD96510229E9B57398A016B /* XauXatCallWakeIntent.swift */,
+				742B56605AFF3731130EC089 /* XauXatCallWakeManager.swift */,
 				A11E005133D7000100000051 /* XauXatConnectionRecoveryManager.swift */,
 				A11E000533D3000100000005 /* XauXatCodeLockedContent.swift */,
 				A11E002133D4000100000021 /* XauXatGroupAccessRules.swift */,
@@ -1728,6 +1734,8 @@
 				A11E000233D1000100000002 /* EmbeddedTorManager.swift in Sources */,
 				C9EFF250FAE46E344F3F4A7B /* XauXatCallWakeHTTP.swift in Sources */,
 				93A61941E44DC4AFE2196ECB /* XauXatCallWakeClient.swift in Sources */,
+				E6683985B1B666370E9CFE85 /* XauXatCallWakeIntent.swift in Sources */,
+				CD4BC7895D7C928D2279E552 /* XauXatCallWakeManager.swift in Sources */,
 			A11E020233D1000100000002 /* XauXatDirectCallTest.swift in Sources */,
 				A11E005233D7000100000052 /* XauXatConnectionRecoveryManager.swift in Sources */,
 				A11E000633D3000100000006 /* XauXatCodeLockedContent.swift in Sources */,

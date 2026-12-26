@@ -221,6 +221,14 @@ class CallController: NSObject, CXProviderDelegate, PKPushRegistryDelegate, Obse
     @objc(pushRegistry:didUpdatePushCredentials:forType:)
     func pushRegistry(_ registry: PKPushRegistry, didUpdate pushCredentials: PKPushCredentials, for type: PKPushType) {
         logger.debug("CallController: didUpdate push credentials for type \(type.rawValue)")
+        guard type == .voIP else { return }
+        let token = pushCredentials.token
+        Task { @MainActor in XauXatCallWakeManager.shared.pushTokenUpdated(token) }
+    }
+
+    func pushRegistry(_ registry: PKPushRegistry, didInvalidatePushTokenFor type: PKPushType) {
+        guard type == .voIP else { return }
+        Task { @MainActor in XauXatCallWakeManager.shared.pushTokenUpdated(nil) }
     }
 
     // Spec: spec/services/calls.md#pushRegistryDidReceive

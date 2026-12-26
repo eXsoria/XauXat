@@ -248,6 +248,7 @@ struct LocalAuthView: View {
 
                 clearVisibleChatData()
                 setXauXatStorageScope(scope)
+                XauXatCallWakeManager.shared.scopeChanged()
                 try prepareXauXatStorageScope()
                 m.chatDbChanged = true
                 m.chatInitialized = false
@@ -336,6 +337,7 @@ struct LocalAuthView: View {
                 if kcSelfDestructPassword.get() == nil { xauXatClearDuressSettings() }
                 closeLocalProfile()
                 setXauXatStorageScope(.primary)
+                XauXatCallWakeManager.shared.scopeChanged()
                 m.chatDbChanged = false
                 completed(.failed(authError: NSLocalizedString("Unable to open local profile. Please try again.", comment: "Local profile promotion failed")))
             }
@@ -354,6 +356,7 @@ struct LocalAuthView: View {
     @MainActor
     private func initializeLocalProfile(_ scope: XauXatStorageScope, createIfEmpty: Bool) throws {
         setXauXatStorageScope(scope)
+        XauXatCallWakeManager.shared.scopeChanged()
         try prepareXauXatStorageScope()
         try initializeChat(start: false)
         guard m.chatInitialized, m.chatDbStatus == .ok else {
@@ -413,6 +416,7 @@ struct LocalAuthView: View {
                 // Clear sensitive data on screen just in case app fails to hide its views while new database is created
                 clearVisibleChatData()
                 setXauXatStorageScope(replacementScope)
+                XauXatCallWakeManager.shared.scopeChanged()
                 try prepareXauXatStorageScope()
 
                 if replacementScope == .decoy {

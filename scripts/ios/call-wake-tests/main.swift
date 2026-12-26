@@ -453,11 +453,40 @@ func responseChecks() {
     }
 }
 
+func intentChecks() {
+    let t0 = Date(timeIntervalSince1970: 1_800_000_000)
+    let reg = XauXatCallWakeState.Registration(token: "aa", environment: "production", at: t0)
+    func intent(configured: Bool = true, primary: Bool = true, instant: Bool = true, callKit: Bool = true,
+                token: String? = "aa", env: String = "production",
+                reg: XauXatCallWakeState.Registration? = nil, confirmed: Bool = true, now: Date = t0) -> XauXatCallWakeIntent {
+        xauXatCallWakeIntent(configured: configured, primaryScope: primary, instant: instant, callKit: callKit,
+                             token: token, environment: env, registration: reg, confirmed: confirmed, now: now)
+    }
+    check(intent() == .register, "first registration")
+    check(intent(reg: reg, confirmed: false) == .register, "every launch confirms the registration once")
+    check(intent(reg: reg) == .none, "confirmed registration is kept")
+    check(intent(reg: reg, now: t0.addingTimeInterval(7 * 86_400)) == .none, "a registration exactly 7 days old is kept")
+    check(intent(reg: reg, now: t0.addingTimeInterval(7 * 86_400 + 1)) == .register, "refresh after 7 days")
+    check(intent(token: "bb", reg: reg) == .register, "token change")
+    check(intent(env: "sandbox", reg: reg) == .register, "environment change")
+    check(intent(instant: false, reg: reg, confirmed: false) == .forget, "notifications off or periodic")
+    check(intent(callKit: false, reg: reg, confirmed: false) == .forget, "CallKit off")
+    check(intent(primary: false, confirmed: false) == .forget, "decoy profile forgets the shared token")
+    check(intent(instant: false, confirmed: false) == .forget, "a reinstalled app clears what the service may still hold")
+    check(intent(instant: false) == .none && intent(primary: false) == .none, "forget once per launch and profile")
+    check(intent(configured: false, confirmed: false) == .none && intent(configured: false, reg: reg) == .none, "unconfigured build does nothing")
+    check(intent(token: nil, confirmed: false) == .none, "no token yet")
+    check(intent(token: "", confirmed: false) == .none && intent(instant: false, token: "", confirmed: false) == .none,
+          "an empty token is no token")
+}
+
 guard CommandLine.arguments.count == 2 else { fatalError("usage: call-wake-tests <vectors.json>") }
 let vectors = try JSONDecoder().decode(Vectors.self, from: Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1])))
 protocolChecks(vectors)
 try stateChecks()
 storageChecks()
 httpChecks()
+intentChecks()
+managerChecks()
 print("Call wake checks: \(checks), failures: \(failures)")
 exit(failures == 0 ? 0 : 1)

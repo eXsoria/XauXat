@@ -59,6 +59,7 @@ struct XauXatApp: App {
         // The real store is the neutral launch default. When a decoy PIN is
         // configured, neither store is opened until the user enters a PIN.
         setXauXatStorageScope(.primary)
+        XauXatCallWakeManager.shared.scopeChanged()
         // A SOCKS port persisted by a previous process is never trusted.
         // Every launch remains offline until this process boots embedded Tor.
         setXauXatTorSocksPort(nil)

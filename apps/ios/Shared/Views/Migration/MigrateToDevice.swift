@@ -148,6 +148,7 @@ struct MigrateToDevice: View {
                 if case .archiveImportFailed = migrationState {
                     // Original database is not exist, nothing is setup correctly for showing to a user yet. Return to clean state
                     deleteAppDatabaseAndFiles()
+                    XauXatCallWakeManager.shared.databaseReplaced()
                     initChatAndMigrate()
                 } else if case let .downloadProgress(_, _, fileId, _, _, ctrl) = migrationState, let ctrl {
                     await stopArchiveDownloading(fileId, ctrl)
@@ -500,6 +501,7 @@ struct MigrateToDevice: View {
                     try await stopChatAsync()
                 }
                 try await apiDeleteStorage()
+                XauXatCallWakeManager.shared.databaseReplaced()
                 try? FileManager.default.createDirectory(at: getWallpaperDirectory(), withIntermediateDirectories: true)
                 do {
                     let config = ArchiveConfig(archivePath: archivePath)

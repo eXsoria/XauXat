@@ -3,9 +3,27 @@
 
 import Foundation
 
+enum XauXatStorageScope { case primary, decoy }
+
 private let lock = NSLock()
-private var stored: XauXatCallWakeState?
+private var scope = XauXatStorageScope.primary
+private var states: [XauXatStorageScope: XauXatCallWakeState] = [:]
+private var stored: XauXatCallWakeState? {
+    get { states[scope] }
+    set { states[scope] = newValue }
+}
 private var writes = 0
+/// Makes updates run without being saved, like a Keychain that refuses writes.
+var storageRefusesWrites = false
+
+func xauXatStorageScope() -> XauXatStorageScope { scope }
+func setXauXatStorageScope(_ newScope: XauXatStorageScope) { scope = newScope }
+
+@discardableResult
+func xauXatRemoveCallWakeState(_ scope: XauXatStorageScope) -> Bool {
+    states[scope] = nil
+    return true
+}
 
 public func xauXatCallWakeState() -> XauXatCallWakeState {
     lock.lock()
@@ -19,7 +37,7 @@ public func xauXatCallWakeUpdate<T>(_ body: (inout XauXatCallWakeState) -> T) ->
     let previous = stored ?? XauXatCallWakeState()
     var state = previous
     let result = body(&state)
-    if state != previous {
+    if state != previous, !storageRefusesWrites {
         stored = state == XauXatCallWakeState() ? nil : state
         writes += 1
     }
