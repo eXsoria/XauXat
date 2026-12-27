@@ -2964,7 +2964,9 @@ processAgentMessageConn cxt user@User {userId} corrId agentConnId agentMessage =
           g <- asks random
           dhKeyPair <- atomically $ if encryptedCall callType then Just <$> C.generateKeyPair g else pure Nothing
           (ci, cInfo) <- saveCallItem CISCallPending
-          callUUID <- maybe (UUID.toText <$> liftIO V4.nextRandom) pure $ callUUIDFromCallId callId
+          -- The wire ID is peer-controlled. CallKit routes by UUID alone,
+          -- so always allocate a separate native ID, even on a replay.
+          callUUID <- UUID.toText <$> liftIO V4.nextRandom
           let sharedKey = C.Key . C.dhBytes' <$> (C.dh' <$> callDhPubKey <*> (snd <$> dhKeyPair))
               callState = CallInvitationReceived {peerCallType = callType, localDhPubKey = fst <$> dhKeyPair, sharedKey}
               call' = Call {contactId, callId, callUUID, chatItemId = chatItemId' ci, callState, callTs = chatItemTs' ci}
