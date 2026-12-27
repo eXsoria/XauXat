@@ -3983,10 +3983,14 @@ func processReceivedMsg(_ res: ChatEvent) async {
     case let .callOffer(_, contact, callType, offer, sharedKey, _):
         XauXatCallTiming.mark("offer.received")
         await withCall(contact) { call in
-            await MainActor.run {
+            let accepted = await MainActor.run {
+                guard m.activeCall === call,
+                      call.callState == .waitCapabilities || call.callState == .invitationSent else { return false }
                 call.callState = .offerReceived
                 call.sharedKey = sharedKey
+                return true
             }
+            guard accepted else { return }
             let useRelay = UserDefaults.standard.bool(forKey: DEFAULT_WEBRTC_POLICY_RELAY)
             let iceServers = getIceServers()
             logger.debug(".callOffer useRelay \(useRelay)")
@@ -4002,9 +4006,13 @@ func processReceivedMsg(_ res: ChatEvent) async {
     case let .callAnswer(_, contact, answer):
         XauXatCallTiming.mark("answer.received")
         await withCall(contact) { call in
-            await MainActor.run {
+            let accepted = await MainActor.run {
+                guard m.activeCall === call,
+                      call.callState == .invitationAccepted || call.callState == .offerSent else { return false }
                 call.callState = .answerReceived
+                return true
             }
+            guard accepted else { return }
             await call.callCommand.processCommand(.answer(answer: answer.rtcSession, iceCandidates: answer.rtcIceCandidates))
         }
     case let .callExtraInfo(_, contact, extraInfo):

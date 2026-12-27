@@ -471,15 +471,26 @@ final class CXProvider {
     await clock.settle()
     check(Signals.ended.isEmpty, "other late call events are only ignored")
 
+    for state in [CallState.waitCapabilities, .invitationSent, .connected] {
+      await reset()
+      let replacement = start(10, state)
+      await receive(.callAnswer(0, Contact(apiId: 10), session))
+      check(replacement.callState == state && replacement.callCommand.passed.isEmpty, "old answer after replacement")
+    }
+    await reset()
+    let answeredHere = start(10, .invitationAccepted)
+    await receive(.callOffer(0, Contact(apiId: 10), CallType(), session, "old", false))
+    check(answeredHere.callState == .invitationAccepted && answeredHere.callCommand.passed.isEmpty, "old offer after replacement")
+
     // The same events for the current call are passed to WebRTC.
     await reset()
-    let offered = start(10, .invitationAccepted)
+    let offered = start(10, .invitationSent)
     await receive(.callOffer(0, Contact(apiId: 10), CallType(media: 7), session, "key", false))
     check(offered.callState == .offerReceived && offered.sharedKey == "key" && Signals.ended.isEmpty
       && offered.callCommand.passed == [.offer(offer: "session", iceCandidates: "candidates", media: 7, aesKey: "key", iceServers: nil, relay: false)],
       "an offer for the current call is accepted")
     await reset()
-    let live = start(10, .invitationSent)
+    let live = start(10, .offerSent)
     await receive(.callAnswer(0, Contact(apiId: 10), session))
     await receive(.callExtraInfo(0, Contact(apiId: 10), session))
     await clock.settle()
