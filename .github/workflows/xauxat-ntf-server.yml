@@ -29,5 +29,11 @@ jobs:
           APNS_KEY_ID: CI_PLACEHOLDER
           APNS_TEAM_ID: CI_PLACEHOLDER
         run: docker compose -f server/ntf/docker-compose.yml config --quiet
+      - name: Check the entrypoint writes the SOCKS proxy setting
+        run: sh server/ntf/test-entrypoint.sh
+      - name: Build the Tor client and check its options
+        run: |
+          docker build -t xauxat-ntf-tor:test server/ntf/tor
+          docker run --rm -e TOR_SOCKS_ALLOW=172.30.250.0/29 xauxat-ntf-tor:test --verify-config
       - name: Build pinned XauXat notification server
         run: docker build -f server/ntf/Dockerfile -t xauxat-ntf-server:test .
