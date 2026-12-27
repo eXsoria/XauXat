@@ -1,0 +1,42 @@
+services:
+  call-wake:
+    build: .
+    restart: unless-stopped
+    environment:
+      CALL_WAKE_LISTEN: ":8080"
+      APNS_KEY_FILE: /run/secrets/apns_key
+      APNS_KEY_ID: ${APNS_KEY_ID:?set APNS_KEY_ID in server/call-wake/.env}
+      APNS_TEAM_ID: ${APNS_TEAM_ID:?set APNS_TEAM_ID in server/call-wake/.env}
+      APNS_VOIP_TOPIC: pt.exsoria.xauxat.voip
+    secrets:
+      - apns_key
+    volumes:
+      - call-wake-state:/var/lib/xauxat-call-wake
+    # Loopback only: the onion service on the host is the sole public entry.
+    ports:
+      - "127.0.0.1:8081:8080"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - "no-new-privileges:true"
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/xauxat-call-wake", "healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    stop_grace_period: 15s
+    # One line per request from anonymous callers, on a disk shared with others.
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+secrets:
+  apns_key:
+    file: ${APNS_KEY_FILE:?set APNS_KEY_FILE in server/call-wake/.env}
+
+volumes:
+  call-wake-state:

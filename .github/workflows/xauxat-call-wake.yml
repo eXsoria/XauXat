@@ -1,0 +1,49 @@
+name: XauXat call wake service
+
+on:
+  pull_request:
+    paths:
+      - server/call-wake/**
+      - .github/workflows/xauxat-call-wake.yml
+  push:
+    branches:
+      - xauxat/main
+    paths:
+      - server/call-wake/**
+      - .github/workflows/xauxat-call-wake.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Check formatting, vet and test
+        env:
+          # The build image of server/call-wake/Dockerfile.
+          GO_IMAGE: golang:1.27.5@sha256:3e9fdd830830e9c6005d172aefd8a14aa1fd193c9975c6cb244b7810173f6d1a
+        run: |
+          docker run --rm -v "$PWD/server/call-wake:/src" -w /src "$GO_IMAGE" sh -c '
+            set -eu
+            unformatted=$(gofmt -l .)
+            if [ -n "$unformatted" ]; then
+              echo "gofmt is needed on: $unformatted" >&2
+              exit 1
+            fi
+            go vet ./...
+            go test -race ./...
+          '
+      - name: Validate deployment configuration
+        env:
+          APNS_KEY_FILE: ./.env.example
+          APNS_KEY_ID: CI_PLACEHOLDER
+          APNS_TEAM_ID: CI_PLACEHOLDER
+        run: docker compose -f server/call-wake/docker-compose.yml config --quiet
+      - name: Build the call wake image
+        run: docker build -t xauxat-call-wake:test server/call-wake
+      - name: Smoke test the image
+        run: sh server/call-wake/smoke-test.sh xauxat-call-wake:test
