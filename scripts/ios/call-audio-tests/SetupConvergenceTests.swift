@@ -478,6 +478,11 @@ final class CXProvider {
       check(replacement.callState == state && replacement.callCommand.passed.isEmpty, "old answer after replacement")
     }
     await reset()
+    let unsent = start(10, .waitCapabilities)
+    unsent.invitationDelivery = nil
+    await receive(.callOffer(0, Contact(apiId: 10), CallType(), session, "old", false))
+    check(unsent.callState == .waitCapabilities && unsent.callCommand.passed.isEmpty, "no offer before invite starts")
+    await reset()
     let answeredHere = start(10, .invitationAccepted)
     await receive(.callOffer(0, Contact(apiId: 10), CallType(), session, "old", false))
     check(answeredHere.callState == .invitationAccepted && answeredHere.callCommand.passed.isEmpty, "old offer after replacement")

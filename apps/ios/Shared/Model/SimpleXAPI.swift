@@ -3985,7 +3985,7 @@ func processReceivedMsg(_ res: ChatEvent) async {
         await withCall(contact) { call in
             let accepted = await MainActor.run {
                 guard m.activeCall === call,
-                      call.callState == .waitCapabilities || call.callState == .invitationSent else { return false }
+                      (call.callState == .waitCapabilities && call.invitationDelivery != nil) || call.callState == .invitationSent else { return false }
                 call.callState = .offerReceived
                 call.sharedKey = sharedKey
                 return true
