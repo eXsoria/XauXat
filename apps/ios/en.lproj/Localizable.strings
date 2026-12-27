@@ -96,3 +96,13 @@
 "%lld of %lld member spots used" = "%lld of %lld member spots used";
 "This shared vault is no longer available." = "This shared vault is no longer available.";
 "Photo send pending" = "Photo send pending";
+
+"Minimize call" = "Minimize call";
+
+"Effects" = "Effects";
+
+"Speaker" = "Speaker";
+
+"Audio" = "Audio";
+
+"End call" = "End call";

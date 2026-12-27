@@ -12,6 +12,17 @@ root, output = Path(sys.argv[1]), Path(sys.argv[2])
 model = (root/'apps/ios/Shared/Views/Call/WebRTC.swift').read_text(encoding='utf-8')
 model = model.split('class Call: ObservableObject, Equatable {', 1)[1].split('\nstruct WVAPICall:', 1)[0]
 view = (root/'apps/ios/Shared/Views/Call/ActiveCallView.swift').read_text(encoding='utf-8')
+# Keep the layout, information, timer and control styling from the app.
+# Replace iOS-only actions with inert controls for the macOS screenshot host.
+overlay = view.split("struct ActiveCallOverlay: View {", 1)[1]
+layout = overlay.split("            } else {\n                GeometryReader { proxy in", 1)[1].split("        .onAppear {", 1)[0]
+layout = "GeometryReader { proxy in" + layout.rsplit("            }", 1)[0]
+layout = layout.replace("Image(uiImage:", "Image(nsImage:")
+details = overlay[overlay.index("    private func callerDetails"):overlay.index("    private func videoCallInfoView")]
+details = details.replace('deviceManager.availableInputs.allSatisfy { $0.portType == .builtInMic }', 'true')
+buttons = overlay[overlay.index("    private func controlFill"):overlay.index("struct XauXatCallSetupStatusView")]
+adapter = (root / "scripts/ios/call-audio-tests/OverlayFixture.swift").read_text()
+overlay = adapter + layout + "}\n" + details + buttons
 view = view.split('struct XauXatCallSetupStatusView: View {', 1)[1].split('\nprivate struct XauXatRealtimeVoiceMaskingView:', 1)[0]
 output.write_text('''import Foundation
 import SwiftUI
@@ -20,7 +31,7 @@ import AppKit
 
 // Only external model boundaries are adapted; Call, its state observer,
 // timeline and the feedback view below are extracted unchanged from the app.
-struct Contact { let apiId: Int64 }
+struct Contact { let apiId: Int64; var chatViewName = "Ana Silva"; var profile: Self { self }; var image: String? { nil } }
 struct WebRTCCommandProcessor {}
 final class WebRTCClient {}
 final class CallController {
@@ -36,7 +47,7 @@ struct CallMediaSources {
     var camera = false
     var hasVideo: Bool { camera }
 }
-class Call: ObservableObject, Equatable {''' + model + '\nstruct XauXatCallSetupStatusView: View {' + view + '''
+class Call: ObservableObject, Equatable {''' + model + '\nstruct XauXatCallSetupStatusView: View {' + view + overlay + '''
 
 func expect(_ condition: @autoclosure () -> Bool, _ message: String) {
     guard condition() else { fatalError(message) }
@@ -78,14 +89,22 @@ expect(call.setupTimeline.diagnosticText.contains("offerSent"), "Exercise the ac
 expect(!XauXatCallSetupTimeline.latestDiagnosticText.contains("987654321") && !XauXatCallSetupTimeline.latestDiagnosticText.contains("private-test-call-id"), "No contact/call identifiers in copied diagnostics")
 
 @MainActor func render(_ call: Call, _ name: String, _ size: DynamicTypeSize = .large) {
-    let content = XauXatCallSetupStatusView(call: call)
+    let full = name.hasPrefix("overlay-")
+    let width: CGFloat = name == "overlay-landscape" ? 740 : name == "overlay-small" ? 320 : 390
+    let height: CGFloat = full ? (name == "overlay-landscape" ? 320 : name == "overlay-small" ? 548 : 770) : 330
+    let content = Group {
+        if full {
+            OverlayFixture(call: call)
+        } else {
+            XauXatCallSetupStatusView(call: call).foregroundColor(.white).font(.subheadline).padding(24)
+        }
+    }
         .environment(\\.dynamicTypeSize, size)
-        .foregroundColor(.white).font(.subheadline).padding(24)
-        .frame(width: 390, height: 330).background(.black)
+        .frame(width: width, height: height).background(.black)
     // A live host is required for TimelineView and the native activity indicator.
     // ImageRenderer can substitute an unsupported-view symbol or an empty frame.
     let host = NSHostingView(rootView: content)
-    let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 390, height: 330),
+    let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: height),
                           styleMask: .borderless, backing: .buffered, defer: false)
     window.isReleasedWhenClosed = false
     window.contentView = host
@@ -123,6 +142,15 @@ MainActor.assumeIsolated {
     render(previewCall, "delayed-large-text", .accessibility3)
     previewCall.callState = .connected
     render(previewCall, "connected")
+    previewCall.connectedAt = Date().addingTimeInterval(-74)
+    previewCall.localCapabilities = CallCapabilities(encryption: true)
+    previewCall.sharedKey = "fixture"
+    previewCall.localMediaSources.mic = true
+    render(previewCall, "overlay-connected")
+    previewCall.localMediaSources.mic = false
+    render(previewCall, "overlay-landscape")
+    previewCall.reconnecting = true
+    render(previewCall, "overlay-small", .accessibility2)
     previewCall.reconnecting = true
     render(previewCall, "reconnecting")
 }
