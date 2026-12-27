@@ -33,3 +33,6 @@ private struct OverlayFixture: View {
         callButton(Image(systemName: "phone.down.fill"), .red, padding: 18, diameter: 76) {}
     }
     var body: some View {
+        EmptyView() // The render harness supplies the app layout here.
+    }
+}

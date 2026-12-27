@@ -10,6 +10,7 @@ on:
       - apps/ios/en.lproj/Localizable.strings
       - apps/ios/pt.lproj/Localizable.strings
       - scripts/ios/test-call-setup-feedback.sh
+      - scripts/ios/call-audio-tests/OverlayFixture.swift
       - .github/workflows/xauxat-call-setup-feedback.yml
 
 permissions:

@@ -415,6 +415,7 @@ struct ActiveCallOverlay: View {
                                 .frame(width: 44, height: 44)
                                 .background(.white.opacity(0.14), in: Circle())
                         }
+                        .buttonStyle(.plain)
                         .accessibilityLabel("Minimize call")
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.leading, 18)

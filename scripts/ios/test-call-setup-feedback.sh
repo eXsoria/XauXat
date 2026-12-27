@@ -22,7 +22,7 @@ details = overlay[overlay.index("    private func callerDetails"):overlay.index(
 details = details.replace('deviceManager.availableInputs.allSatisfy { $0.portType == .builtInMic }', 'true')
 buttons = overlay[overlay.index("    private func controlFill"):overlay.index("struct XauXatCallSetupStatusView")]
 adapter = (root / "scripts/ios/call-audio-tests/OverlayFixture.swift").read_text()
-overlay = adapter + layout + "}\n" + details + buttons
+overlay = adapter.split("        EmptyView()", 1)[0] + layout + "}\n" + details + buttons
 view = view.split('struct XauXatCallSetupStatusView: View {', 1)[1].split('\nprivate struct XauXatRealtimeVoiceMaskingView:', 1)[0]
 output.write_text('''import Foundation
 import SwiftUI
