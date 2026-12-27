@@ -29,6 +29,11 @@ public enum TorTestState {
     public static var bytesRead: UInt64 = 0
     public static var trafficReply: String?
     public static var failTrafficQuery = false
+    // Control listeners that iOS reclaimed: a connection to them is refused.
+    public static var reclaimedControlPorts: Set<UInt16> = []
+    public static var controlPort: UInt16 = 19051
+    public static var controlPortFile: URL?
+    public static var lastAutoControlPort = false
     public static func reset() {
         reusePortOnRepair = false
         commands = []; completedCommands = []; threadStarts = 0; lastArguments = []; controllers = 0; port = 19050
@@ -38,6 +43,13 @@ public enum TorTestState {
         lastController = nil; closedControllers = 0; refuseConnections = false
         holdAuthentication = false; pendingAuthentication = nil; dropCommandContaining = nil
         bytesRead = 0; trafficReply = nil; failTrafficQuery = false
+        reclaimedControlPorts = []; controlPort = 19051; controlPortFile = nil; lastAutoControlPort = false
+    }
+    /// What the pinned Tor does on a reload that names another control port:
+    /// open it, close the old listener and rewrite the port file.
+    public static func moveControlListener(to port: UInt16) {
+        controlPort = port
+        try! "PORT=127.0.0.1:\(port)".write(to: controlPortFile!, atomically: true, encoding: .utf8)
     }
     public static func emitProgress(_ progress: Int) {
         for observer in Array(statusObservers.values) { _ = observer("STATUS_CLIENT", "NOTICE", "BOOTSTRAP", ["PROGRESS": String(progress)]) }
@@ -74,6 +86,8 @@ public final class TorThread {
     public var isFinished = false
     public init(configuration: TorConfiguration) {
         TorTestState.lastArguments = configuration.arguments.compactMap { $0 as? String }
+        TorTestState.lastAutoControlPort = configuration.autoControlPort
+        TorTestState.controlPortFile = configuration.controlPortFile
         try! "PORT=127.0.0.1:19051".write(to: configuration.controlPortFile!, atomically: true, encoding: .utf8)
     }
     public func start() { TorTestState.threadStarts += 1; TorTestState.lastThread = self }
@@ -83,7 +97,8 @@ public final class TorController {
     public var xauxatLastSocketError: Int { isConnected ? 0 : 61 } // Darwin ECONNREFUSED
     public init(socketHost: String, port: UInt16) {
         TorTestState.controllers += 1
-        isConnected = !TorTestState.refuseConnections
+        isConnected = !TorTestState.refuseConnections && port == TorTestState.controlPort
+            && !TorTestState.reclaimedControlPorts.contains(port)
         TorTestState.lastController = self
     }
     private var closed = false

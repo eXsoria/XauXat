@@ -79,7 +79,7 @@ Plain HTTP/1.1 over the onion service, which authenticates and encrypts the conn
 | `POST /v1/forget` | `token` | nobody; knowing the token is the authority | 204, also for an unknown token | 400 `invalid` |
 | `POST /v1/cap/add` | `reg`, `ring_key`, `ts`, `sig` | registration key | 204 | 400 `invalid`, 400 `stale`, 403 `bad_signature`, 404 `unknown_registration`, 409 `cap_limit`, 429 `rate_limited` |
 | `POST /v1/cap/remove` | `reg`, `cap`, `ts`, `sig` | registration key | 204 | 400 `invalid`, 400 `stale`, 403 `bad_signature` (also for an unknown registration) |
-| `POST /v1/ring` | `cap`, `call`, `ts`, `sig` | ring key | 202 | 400 `invalid`, 400 `stale`, 403 `bad_signature`, 404 `unknown_cap`, 429 `rate_limited`, 502 `push_failed` |
+| `POST /v1/ring` | `cap`, `call`, `ts`, `sig` | ring key | 202 | 400 `invalid`, 400 `stale`, 403 `bad_signature`, 404 `unknown_cap`, 429 `rate_limited`, 502 `push_failed`, 503 `in_progress` (retry the same call after backoff) |
 | `GET /healthz` | none | nobody | 200 `ok` | |
 
 Any request may also answer 404 `not_found` (unknown path), 405 `method_not_allowed`, 413 `too_large` or 500 `internal`.
@@ -91,7 +91,7 @@ The values are constants in `internal/api/api.go` and `cmd/xauxat-call-wake/main
 | Limit | Value | When exceeded |
 |---|---|---|
 | Rings per capability (one contact) | 3 per minute, 30 per hour | 429 `rate_limited` |
-| Repeat of the same capability and call | 300 s replay window | 202, no second push |
+| Repeat of the same capability and call | 300 s replay window | 503 while pending, 202 after success, no second push |
 | Pushes to one registration | 10 per minute, 60 per hour | 429 `rate_limited` |
 | Pushes, all registrations together | 60 per minute, 1200 per hour | 429 `rate_limited` |
 | New registrations, all callers | 20 per minute, 300 per hour | 503 `full` |
@@ -102,7 +102,7 @@ The values are constants in `internal/api/api.go` and `cmd/xauxat-call-wake/main
 | Unchanged registration | rewritten at most once an hour | 204, nothing written |
 | Request body | 2048 bytes | 413 `too_large` |
 | `ts` tolerance, registry requests | 300 s either way | 400 `stale` |
-| `ts` tolerance, ring | 120 s either way | 400 `stale` |
+| `ts` tolerance, ring | less than 60 s old, at most 120 s ahead | 400 `stale` |
 | APNs expiry of a push | `ts` + 60 s | Apple drops the push |
 
 A ring that was not delivered can be retried: it leaves the replay window and does not count against the capability, but it does count against the two push limits.

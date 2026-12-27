@@ -13,6 +13,7 @@ import (
 	"log"
 	"net/http"
 	"strconv"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -73,6 +74,7 @@ type Pusher interface {
 }
 
 type server struct {
+	pending          sync.Map // [capability, call] pairs awaiting the APNs result
 	store            *store.Store
 	limiter          *limit.Ring
 	pusher           Pusher
@@ -367,9 +369,17 @@ func (s *server) ring(ctx context.Context, body []byte) reply {
 	if !ed25519.Verify(capability.RingKey, wire.RingMsg(req.Cap, req.Call, *req.TS), sig) {
 		return forbidden
 	}
-	if s.skewed(*req.TS, ringSkew) {
+	now := s.now().Unix()
+	if *req.TS <= now-pushLifetime || *req.TS > now+ringSkew {
 		return stale
 	}
+	// Do not acknowledge a replay until its first push has succeeded.
+	// Keep the reservation through rollback on every failure path.
+	key := [2]string{req.Cap, req.Call}
+	if _, busy := s.pending.LoadOrStore(key, struct{}{}); busy {
+		return reply{http.StatusServiceUnavailable, "in_progress"}
+	}
+	defer s.pending.Delete(key)
 	switch s.limiter.Check(req.Cap, req.Call) {
 	case limit.Duplicate:
 		return accepted
@@ -395,10 +405,14 @@ func (s *server) ring(ctx context.Context, body []byte) reply {
 		return internalErr
 	}
 	// The caller's Tor circuit may drop while APNs answers. The push must still
-	// go through: a retry meanwhile is answered as a duplicate.
+	// go through: a concurrent retry is told to try again.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), pushTimeout)
 	defer cancel()
-	err = s.pusher.Ring(ctx, reg.Token, reg.Env, payload, time.Unix(*req.TS+pushLifetime, 0))
+	expires := time.Unix(*req.TS+pushLifetime, 0)
+	if !s.now().Before(expires) {
+		return stale
+	}
+	err = s.pusher.Ring(ctx, reg.Token, reg.Env, payload, expires)
 	switch {
 	case errors.Is(err, apns.ErrTokenGone):
 		// APNs rejected this token, not the device's key: a registration that

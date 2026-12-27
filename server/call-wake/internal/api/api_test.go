@@ -256,13 +256,29 @@ func TestRingBadSignature(t *testing.T) {
 func TestRingStale(t *testing.T) {
 	h := newHarness(t)
 	h.setUp()
-	for _, ts := range []int64{testNow - 121, testNow + 121} {
+	for _, ts := range []int64{testNow - 121, testNow - 90, testNow - 60, testNow + 121} {
 		h.expect(h.post("/v1/ring", h.ringRequest(h.v.Call, ts)), 400, "stale")
 	}
 	h.expectPushes(0)
 	// The limit of the tolerance is still accepted.
-	h.expect(h.post("/v1/ring", h.ringRequest(h.v.Call, testNow-120)), 202, "")
+	h.expect(h.post("/v1/ring", h.ringRequest(h.v.Call, testNow-59)), 202, "")
 	h.expect(h.post("/v1/ring", h.ringRequest("11111111-1111-1111-1111-111111111111", testNow+120)), 202, "")
+}
+
+func TestRingRetryDuringFailedPush(t *testing.T) {
+	h := newHarness(t)
+	h.setUp()
+	h.pusher.err = errors.New("temporary failure")
+	h.pusher.during = func() {
+		h.pusher.during = nil
+		h.expect(h.post("/v1/ring", h.vectorRing()), 503, "in_progress")
+	}
+	h.expect(h.post("/v1/ring", h.vectorRing()), 502, "push_failed")
+	h.expectPushes(1)
+	h.pusher.err = nil
+	h.expect(h.post("/v1/ring", h.vectorRing()), 202, "")
+	h.expect(h.post("/v1/ring", h.vectorRing()), 202, "")
+	h.expectPushes(2)
 }
 
 func TestRingDuplicateDoesNotPushTwice(t *testing.T) {

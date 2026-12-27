@@ -12,6 +12,16 @@ final class VoiceRecordingTests: XCTestCase {
         app.launch()
         XCTAssertTrue(mic.waitForExistence(timeout: 20), "The composer must be ready before sending a gesture")
     }
+    /// The recording's audio must follow its index directly, without the
+    /// space AVFoundation reserves ahead of it in every M4A it writes.
+    private func assertNoContainerPadding(_ stage: String) {
+        let label = app.staticTexts["voice.audioOffset"].label
+        guard let offset = Int(label.split(separator: " ").last ?? "") else {
+            return XCTFail("\(stage): unreadable audio position '\(label)'")
+        }
+        XCTAssertGreaterThan(offset, 0, "\(stage): the recording must be a readable M4A")
+        XCTAssertLessThan(offset, 8192, "\(stage): the recording still carries reserved container space")
+    }
     private func snapshot(_ name: String) {
         let proof = XCTAttachment(screenshot: app.screenshot())
         proof.name = name
@@ -94,6 +104,7 @@ final class VoiceRecordingTests: XCTestCase {
         snapshot("released-recording-preview")
         let firstFileDuration = Double(app.staticTexts["voice.playable"].label.split(separator: " ").last!)!
         XCTAssertGreaterThan(firstFileDuration, 0.5, "The first hold must capture playable audio before testing resume")
+        assertNoContainerPadding("released recording")
         app.buttons["voice.play"].tap()
         let first = app.staticTexts["voice.duration"].label
         app.buttons["voice.resume"].tap()
@@ -104,6 +115,7 @@ final class VoiceRecordingTests: XCTestCase {
         XCTAssertNotEqual(first, app.staticTexts["voice.duration"].label, "Resume must extend the same recording")
         let resumedFileDuration = Double(app.staticTexts["voice.playable"].label.split(separator: " ").last!)!
         XCTAssertGreaterThan(resumedFileDuration, firstFileDuration + 0.5, "Resume must append audio to the same AAC file")
+        assertNoContainerPadding("resumed recording")
         app.buttons["voice.send"].tap()
         XCTAssertTrue(app.staticTexts["Sent 1"].waitForExistence(timeout: 3))
         XCTAssertFalse(app.staticTexts["Playable 0.00"].exists, "Finalized AAC must be playable")

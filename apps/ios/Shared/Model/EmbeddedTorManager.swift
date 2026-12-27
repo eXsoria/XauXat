@@ -44,7 +44,7 @@ final class EmbeddedTorManager: ObservableObject {
     private enum DiagnosticStage: String {
         case start, joined, invalidated, superseded, waiterCancelled, startupRetry, controlReopened, authenticated, bootstrap
         case bootstrapStalled, runtimeActivated, circuitDemand, controlAuthBackoff
-        case controlPortWait, controlCookieWait, controlSocketWait, authenticating
+        case controlPortWait, controlCookieWait, controlSocketWait, controlRebuild, authenticating
         case circuitCheck, probe, probeFailed, repair, failed, ready, manualProbe, manualProbeFailed, manualVerified, manualRefresh
         case addressFamily
         case routeSilent, routeLive
@@ -163,12 +163,21 @@ final class EmbeddedTorManager: ObservableObject {
     private var requestingPort = false
     private var recoveryAttempted = false
     private var refreshNetworkRequested = false
+    // A replaced control listener means the SOCKS listener and the guard
+    // connections went with it. Unlike the request above this outlives an
+    // attempt that gave up before Tor acted on the reload.
+    private var repairOwedAfterRebuild = false
     // Tor's client default is IPv4-only guard and directory connections. It
     // dials relay addresses as IPv4 literals, which iOS does not translate on
     // an IPv6-only (DNS64/NAT64) network, so bootstrap never completes there.
     // The applied value tracks the live runtime; nil means no runtime yet.
     private var ipv6OnlyPath = false
     private var appliedIPv6OnlyPath: Bool?
+    // A configuration reload returns Tor to the options it was started with.
+    private var startupIPv6OnlyPath = false
+    // The live runtime reads its control listener from this app-owned file,
+    // so a reload can replace a listener that iOS reclaimed. nil before start.
+    private var controlTorrc: URL?
     private var readinessGeneration = UUID()
     // The listener can survive another route check or be rebuilt on the same port.
     private struct VerifiedListener: Equatable {
@@ -201,6 +210,7 @@ final class EmbeddedTorManager: ObservableObject {
     private let controlReplyTimeout: TimeInterval
     private let initialAuthenticationTimeout: TimeInterval
     private let controlPollDelay: UInt64
+    private let reloadTorConfiguration: @MainActor () -> Bool
 
     // Production owns exactly one instance. Dependencies make lifecycle races
     // testable without starting a second C-Tor runtime in the test process.
@@ -219,7 +229,8 @@ final class EmbeddedTorManager: ObservableObject {
         initialAuthenticationTimeout: TimeInterval = 22,
         controlPollDelay: UInt64 = 100_000_000,
         authenticationSleep: @escaping @MainActor (UInt64) async throws -> Void = { try await Task.sleep(nanoseconds: $0) },
-        startupSleep: @escaping @MainActor (UInt64) async throws -> Void = { try await Task.sleep(nanoseconds: $0) }
+        startupSleep: @escaping @MainActor (UInt64) async throws -> Void = { try await Task.sleep(nanoseconds: $0) },
+        reloadTorConfiguration: @escaping @MainActor () -> Bool = EmbeddedTorManager.signalTorReload
     ) {
         self.routeProbe = routeProbe
         self.retryDelay = retryDelay
@@ -236,6 +247,7 @@ final class EmbeddedTorManager: ObservableObject {
         self.initialAuthenticationTimeout = initialAuthenticationTimeout
         self.controlPollDelay = controlPollDelay
         self.authenticationSleep = authenticationSleep
+        self.reloadTorConfiguration = reloadTorConfiguration
         // The shared manager lives as long as the process, so the observer
         // is never removed.
         _ = NotificationCenter.default.addObserver(forName: .NSSystemClockDidChange, object: nil, queue: .main) { [weak self] _ in
@@ -641,14 +653,25 @@ final class EmbeddedTorManager: ObservableObject {
                 config.ignoreMissingTorrc = true
                 config.cookieAuthentication = true
                 config.dataDirectory = directory
-                config.autoControlPort = true
                 config.clientOnly = true
                 // Keep Tor's directory and guard state in the existing
                 // backup-excluded data directory across force quits.
                 config.avoidDiskWrites = false
+                // iOS can reclaim Tor's loopback listeners while the app is
+                // suspended. Tor keeps tracking the dead sockets, so only a
+                // reload that names another port replaces the control
+                // listener. A ControlPort given on the command line would
+                // override the file on every reload, so it is declared here.
+                guard let portFile = config.controlPortFile else {
+                    throw EmbeddedTorError.missingControlPort
+                }
+                let torrc = directory.appendingPathComponent("xauxat-torrc")
+                try Self.writeControlTorrc(torrc, port: nil)
                 // The framework's copy setter turns an assigned array into
                 // an immutable NSArray. Append to its fresh mutable getter.
                 config.arguments.addObjects(from: [
+                    "-f", torrc.path,
+                    "--ControlPortWriteToFile", portFile.path,
                     "--SocksPort", "127.0.0.1:auto",
                     "--Log", "notice stdout"
                 ])
@@ -658,6 +681,7 @@ final class EmbeddedTorManager: ObservableObject {
                 }
                 config.arguments.addObjects(from: Self.dormancyArguments)
                 appliedIPv6OnlyPath = ipv6OnlyPath
+                startupIPv6OnlyPath = ipv6OnlyPath
 
                 // Both files belong to the old process. A new port can be
                 // written before the new cookie and must never use the old one.
@@ -669,8 +693,11 @@ final class EmbeddedTorManager: ObservableObject {
                 }
 
                 configuration = config
+                controlTorrc = torrc
                 let torThread = TorThread(configuration: config)
                 thread = torThread
+                repairOwedAfterRebuild = false
+                Self.ignoreReloadSignalByDefault()
                 torThread.start()
             }
 
@@ -712,9 +739,11 @@ final class EmbeddedTorManager: ObservableObject {
             var waitingFor: EmbeddedTorError = .controlTimeout
             var waitStage: DiagnosticStage?
             // After a successful authentication the listener already existed.
-            // Give a transient refusal a short grace period, then let foreground
-            // recovery back off instead of polling a dead socket for 20s.
-            var warmRefusals = 0
+            // A refusal then means iOS reclaimed it: ask Tor once to replace
+            // it. If that cannot help, let foreground recovery back off
+            // instead of polling a dead socket for 20s.
+            var refusals = 0
+            var rebuiltPort: UInt16?
             for _ in 0..<200 {
                 guard attempt == id else { return }
                 guard !thread.isFinished else { throw EmbeddedTorError.processStopped }
@@ -723,21 +752,33 @@ final class EmbeddedTorManager: ObservableObject {
                    let port = Self.loopbackPort(contents.replacingOccurrences(of: "PORT=", with: "")) {
                     if let cookie = config.cookie, cookie.count == 32 {
                         if waitStage != .controlSocketWait { record(.controlSocketWait); waitStage = .controlSocketWait }
-                        let control = TorController(socketHost: "127.0.0.1", port: port)
-                        if control.isConnected {
-                            controller = control
-                            try await authenticate(control, cookie: cookie, id: id)
-                            return
+                        if let rebuiltPort, port != rebuiltPort {
+                            // Tor has not acted on the reload yet. The file
+                            // still names the listener that refused.
+                            waitingFor = .controlSocketRefused
+                        } else {
+                            let control = TorController(socketHost: "127.0.0.1", port: port)
+                            if control.isConnected {
+                                controller = control
+                                try await authenticate(control, cookie: cookie, id: id)
+                                return
+                            }
+                            switch control.xauxatLastSocketError {
+                            case Int(ECONNREFUSED): waitingFor = .controlSocketRefused
+                            case Int(EMFILE), Int(ENFILE): waitingFor = .controlDescriptorLimit
+                            default: waitingFor = .controlSocketTimeout
+                            }
+                            control.xauxatCloseControlSocket()
                         }
-                        switch control.xauxatLastSocketError {
-                        case Int(ECONNREFUSED): waitingFor = .controlSocketRefused
-                        case Int(EMFILE), Int(ENFILE): waitingFor = .controlDescriptorLimit
-                        default: waitingFor = .controlSocketTimeout
-                        }
-                        control.xauxatCloseControlSocket()
-                        if hasAuthenticatedRuntime && waitingFor == .controlSocketRefused {
-                            warmRefusals += 1
-                            if warmRefusals >= 20 { throw waitingFor }
+                        if waitingFor == .controlSocketRefused {
+                            refusals += 1
+                            if refusals == Self.controlRebuildRefusals, rebuiltPort == nil,
+                               let port = rebuildControlListener(thread) {
+                                rebuiltPort = port
+                                refusals = 0
+                            } else if refusals >= 20, hasAuthenticatedRuntime || rebuiltPort != nil {
+                                throw waitingFor
+                            }
                         }
                     } else {
                         waitingFor = .controlCookieTimeout
@@ -753,6 +794,93 @@ final class EmbeddedTorManager: ObservableObject {
         } catch {
             finish(.failure(error), id: id)
         }
+    }
+
+    /// A port file only exists once its listener accepts connections, so a
+    /// refusal means the listener is gone. Three polls rule out a single
+    /// spurious result before the runtime is asked to reload.
+    private static let controlRebuildRefusals = 3
+
+    /// Replace a control listener that iOS reclaimed while the app was
+    /// suspended. Tor still tracks the dead socket, so neither its periodic
+    /// listener retry nor a reload of an unchanged configuration reopens it.
+    /// A reload that names another loopback port does. Returns that port
+    /// once the reload was requested; Tor then rewrites the port file.
+    private func rebuildControlListener(_ thread: TorThread) -> UInt16? {
+        guard !thread.isFinished, let controlTorrc, let port = Self.freeLoopbackPort() else { return nil }
+        do {
+            try Self.writeControlTorrc(controlTorrc, port: port)
+        } catch {
+            record(.controlRebuild, detail: "unwritable")
+            return nil
+        }
+        guard reloadTorConfiguration() else {
+            record(.controlRebuild, detail: "unavailable")
+            return nil
+        }
+        record(.controlRebuild)
+        logger.notice("XauXat Tor: asked the runtime to replace its control listener")
+        // The reload restores the options Tor was started with. The reclaim
+        // that took the control listener also took the SOCKS listener and
+        // the guard connections, so rebuild networking once authenticated.
+        appliedIPv6OnlyPath = startupIPv6OnlyPath
+        repairOwedAfterRebuild = true
+        return port
+    }
+
+    /// The only setting in the app-owned torrc. Everything else stays on
+    /// the command line, which Tor applies again on every reload.
+    static func controlTorrc(port: UInt16?) -> String {
+        "ControlPort " + (port.map { "127.0.0.1:\($0)" } ?? "auto") + "\n"
+    }
+
+    private static func writeControlTorrc(_ file: URL, port: UInt16?) throws {
+        try Data(controlTorrc(port: port).utf8).write(to: file, options: .atomic)
+    }
+
+    /// A loopback port nothing listens on right now. Tor binds it within
+    /// the same reload, and a lost race fails that reload instead of
+    /// exposing the control port: cookie authentication is unchanged.
+    static func freeLoopbackPort() -> UInt16? {
+        let descriptor = socket(AF_INET, SOCK_STREAM, 0)
+        guard descriptor >= 0 else { return nil }
+        defer { close(descriptor) }
+        var address = sockaddr_in()
+        address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+        address.sin_family = sa_family_t(AF_INET)
+        address.sin_addr.s_addr = inet_addr("127.0.0.1")
+        var length = socklen_t(MemoryLayout<sockaddr_in>.size)
+        let bound = withUnsafeMutablePointer(to: &address) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                bind(descriptor, $0, length) == 0 && getsockname(descriptor, $0, &length) == 0
+            }
+        }
+        let port = UInt16(bigEndian: address.sin_port)
+        return bound && port != 0 ? port : nil
+    }
+
+    /// 0 is SIG_DFL and 1 is SIG_IGN; nil if the disposition cannot be read.
+    private nonisolated static func reloadSignalHandler() -> Int? {
+        var current = sigaction()
+        guard sigaction(SIGHUP, nil, &current) == 0 else { return nil }
+        return unsafeBitCast(current.__sigaction_u.__sa_handler, to: Int.self)
+    }
+
+    /// Tor's event loop puts back the disposition it found when it stops
+    /// handling SIGHUP, which happens when it tears down. If that lands
+    /// between the check in signalTorReload and its kill, the default action
+    /// would terminate the app; ignored, the signal does nothing. A handler
+    /// someone else installed is left in place.
+    nonisolated static func ignoreReloadSignalByDefault() {
+        if reloadSignalHandler() == 0 { signal(SIGHUP, SIG_IGN) }
+    }
+
+    /// Tor reloads its configuration on SIGHUP and handles the signal for as
+    /// long as its runtime is alive. Never raise it otherwise: nothing would
+    /// act on it, and under the default action it terminates the app.
+    nonisolated static func signalTorReload() -> Bool {
+        guard let handler = reloadSignalHandler(), handler != 0, handler != 1 else { return false }
+        return kill(getpid(), SIGHUP) == 0
     }
 
     private func authenticate(_ control: TorController, cookie: Data, id: UUID) async throws {
@@ -791,7 +919,7 @@ final class EmbeddedTorManager: ObservableObject {
 
     private func checkOrRefreshNetwork(_ control: TorController, id: UUID) async {
         guard attempt == id else { return }
-        if refreshNetworkRequested {
+        if refreshNetworkRequested || repairOwedAfterRebuild {
             refreshNetworkRequested = false
             recoveryAttempted = true
             bootstrapWatch?.cancel()
@@ -1083,12 +1211,14 @@ final class EmbeddedTorManager: ObservableObject {
         do {
             logger.notice("XauXat Tor: rebuilding private connection after failed route check")
             // Reset only the live client's networking and loopback listener.
-            // Never reload a torrc or construct another concurrent TorThread.
+            // Never construct another concurrent TorThread. Only a reclaimed
+            // control listener is replaced by a reload, before this runs.
             for arguments in [["DisableNetwork=1"], ["SocksPort=0"], ["SocksPort=\"127.0.0.1:auto\"", "DisableNetwork=0"]] {
                 guard attempt == id else { return }
                 try await command(control, "SETCONF", arguments)
             }
             guard attempt == id else { return }
+            repairOwedAfterRebuild = false
             requestingPort = false
             observeCircuit(control, id: id)
         } catch {
