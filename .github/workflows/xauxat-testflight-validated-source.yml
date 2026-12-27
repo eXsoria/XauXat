@@ -82,6 +82,26 @@ jobs:
               allowed.update({'.github/workflows/xauxat-next-testflight.yml', 'docs/xauxat/NEXT_TESTFLIGHT.txt',
                               'scripts/next/next-archive.sh', 'scripts/next/next-package.py',
                               'scripts/next/next-status.py', 'scripts/next/test-next-status.py'})
+          # For this release only, pin every independent Next packaging change.
+          # The original archive still comes from the exact fully tested tree.
+          if pushed and source == "9f5c3a2cf1ad2e8d6b974bff90511fff9bfc8e23":
+              packaging = {
+                      '.github/workflows/xauxat-next-testflight.yml': '7e24076c8e5c970c1976cae1612cd03c5dec637c',
+                      'docs/xauxat/NEXT_RELEASE_PIPELINE.md': '8a959b83e25f52656ec738aa8b7281682559cdf5',
+                      'docs/xauxat/NEXT_TESTFLIGHT.txt': '92271c995a2404bd8aa41587e82034038540aa10',
+                      'scripts/next/next-archive.sh': '01a6fb07daa53d4c97199dab9a4cda64027aec9e',
+                      'scripts/next/next-package.py': '23bb8a586a91036e200cc9aad77d4982fd6614c9',
+                      'scripts/next/next-spm.py': 'ebca91ca12a9022a2e01df56a89d613573329b70',
+                      'scripts/next/sign-next.py': '21bc7cc3a2e2572578eb883361c2b875659b3440',
+                      'scripts/next/test-next-package.py': '3def2e19f2cf1132e3d9ef7fe633538db7ff3726',
+                      'scripts/next/test-next-spm.py': '313320b1f1ff921f2170bf4732d3b6476a10f868',
+              }
+              allowed = {'.github/workflows/xauxat-testflight-validated-source.yml'}
+              for change in changes['files']:
+                  path = change['filename']
+                  if path in packaging:
+                      assert change['status'] == 'modified' and change['sha'] == packaging[path]
+                      allowed.add(path)
           assert changes['status'] in ('identical', 'ahead')
           assert len(changes['files']) < 300, 'Cannot check a truncated comparison'
           assert all(f['filename'] in allowed and 'previous_filename' not in f for f in changes['files']), 'Application or test code changed after validation'
@@ -245,6 +265,12 @@ jobs:
           module = runpy.run_path('scripts/ios/testflight-status.py')
           notes = Path('docs/xauxat/TESTFLIGHT_NOTES.txt').read_text().strip()
           notes = re.sub(r'^XauXat 0\.0\.1 \(\d+\)', 'XauXat 0.0.1 (' + os.environ['XAUXAT_BUILD_NUMBER'] + ')', notes)
+          if os.environ['SOURCE_SHA'] == "9f5c3a2cf1ad2e8d6b974bff90511fff9bfc8e23":
+              notes = ("XauXat 0.0.1 (" + os.environ['XAUXAT_BUILD_NUMBER'] + ") - Internal test\n\n"
+                       "Test calling, answering, declining, timeouts and calling the same contact again. "
+                       "Check notifications after locking the phone, reconnection over Tor, photos, stickers and scrolling.\n\n"
+                       "This build replaces XauXat 2.0 on the same device. Use test accounts and keep histories separate. "
+                       "Do not include private messages, invitations or PINs in reports.")
           assert 0 < len(notes) <= 4000
           api = module['Apple']()
           result = module['publish_internal'](api, module['wait_ready'](api, int(os.environ['XAUXAT_BUILD_NUMBER']), timeout=2400), notes)

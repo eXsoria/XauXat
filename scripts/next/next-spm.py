@@ -1,4 +1,4 @@
-"""Permit only verified, generated SwiftPM metadata in the pinned Next checkout."""
+"""Verify the committed SwiftPM lock and generated workspace in the pinned Next checkout."""
 import json
 import os
 from pathlib import Path
@@ -10,7 +10,7 @@ import xml.etree.ElementTree as ET
 WORKSPACE = "ios/XauXatNext.xcodeproj/project.xcworkspace"
 LOCK = WORKSPACE + "/xcshareddata/swiftpm/Package.resolved"
 LAYOUT = WORKSPACE + "/contents.xcworkspacedata"
-ALLOWED = {LOCK, LAYOUT}
+ALLOWED = {LAYOUT}
 PINS = {
     "webrtc": ("https://github.com/simplex-chat/WebRTC.git",
                "34bedc50f9c58dccf4967ea59c7e6a47d620803b"),
@@ -69,6 +69,11 @@ def untracked(root, *args):
     return {os.fsdecode(p) for p in git(root, "ls-files", "-z", "--others", *args).split(b"\0") if p}
 
 
+def verified_lock(root):
+    require(git(root, "ls-files", "--", LOCK).strip() == LOCK.encode(), "Missing committed Package.resolved")
+    verify_lock(regular(root, LOCK))
+
+
 def verify(root):
     require(git(root, "diff", "--quiet", "HEAD") == b"", "Tracked source changed")
     require(not untracked(root, "--exclude-standard"), "Unexpected untracked source")
@@ -77,7 +82,7 @@ def verify(root):
     # These are generated only and never allowed to hide a tracked project file.
     for name in ALLOWED:
         require(not git(root, "ls-files", "--", name), "Metadata unexpectedly tracked")
-    verify_lock(regular(root, LOCK))
+    verified_lock(root)
     if os.path.lexists(root / LAYOUT):
         verify_layout(regular(root, LAYOUT))
     print("Verified pinned SwiftPM metadata and clean source tree")
@@ -90,13 +95,14 @@ def prepare(root):
             "Unexpected ignored app input before resolution")
     require(not any(os.path.lexists(root / name) for name in ALLOWED),
             "Expected no preexisting generated SwiftPM metadata")
-    subprocess.run(["xcodebuild", "-resolvePackageDependencies", "-project", "XauXatNext.xcodeproj",
+    verified_lock(root)
+    subprocess.run(["xcodebuild", "-resolvePackageDependencies", "-onlyUsePackageVersionsFromResolvedFile", "-project", "XauXatNext.xcodeproj",
                     "-scheme", "XauXatNext"], cwd=root / "ios", check=True)
     require(not git(root, "diff", "--quiet", "HEAD"), "Tracked source changed during resolution")
     generated = untracked(root, "--exclude-standard")
-    require(LOCK in generated and generated <= ALLOWED,
+    require(generated <= ALLOWED,
             "Unexpected generated Xcode files; inspect git status")
-    verify_lock(regular(root, LOCK))
+    verified_lock(root)
     if LAYOUT in generated:
         verify_layout(regular(root, LAYOUT))
     # Exact paths only; never ignore directories, Swift source or resources.

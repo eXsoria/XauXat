@@ -40,6 +40,11 @@ class Configuration(unittest.TestCase):
                 target.mkdir(parents=True, exist_ok=True)
                 (target / "Info.plist").write_bytes(plistlib.dumps({"example": True}))
             configure = package["configure"]
+            for modes in ([], ["audio"], ["voip", "audio"], ["voip", "voip"]):
+                (app / "Info.plist").write_bytes(plistlib.dumps({"UIBackgroundModes": modes}))
+                with self.assertRaises(RuntimeError):
+                    configure(app, False)
+            (app / "Info.plist").write_bytes(plistlib.dumps({"UIBackgroundModes": ["voip"]}))
             configure(app, False)
             with patch.dict(configure.__globals__, notification_address=lambda: "public-fixture"):
                 configure(app, True)
@@ -47,7 +52,7 @@ class Configuration(unittest.TestCase):
                                       for b in (app, share, nse))
             self.assertEqual(main["XauPushEnvironment"], "production")
             self.assertEqual(main["XauShareAppGroup"], GROUP)
-            self.assertEqual(main["UIBackgroundModes"], ["remote-notification"])
+            self.assertEqual(main["UIBackgroundModes"], ["voip", "remote-notification"])
             self.assertEqual(sharing, {"example": True, "XauShareAppGroup": GROUP})
             self.assertEqual(service, {"example": True})
             with self.assertRaises(RuntimeError):

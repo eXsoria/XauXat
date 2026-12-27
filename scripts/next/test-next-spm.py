@@ -48,14 +48,13 @@ class Metadata(unittest.TestCase):
         (self.root / ".gitignore").write_text("/ios/XauXatNext/*.json\n")
         source = self.root / "source.swift"
         source.write_text("import Foundation\n")
-        git("add", ".gitignore", "source.swift")
+        git("add", ".gitignore", "source.swift", spm["LOCK"])
         git("-c", "user.name=Test", "-c", "user.email=test@example.invalid",
             "commit", "--quiet", "--no-gpg-sign", "-m", "fixture")
-        self.lock.unlink()
         self.layout.unlink()
 
         def resolve(*args, **kwargs):
-            self.lock.write_text(json.dumps(self.data))
+            self.assertIn("-onlyUsePackageVersionsFromResolvedFile", args[0])
             self.layout.write_text('<Workspace version="1.0"><FileRef location="self:"/></Workspace>')
 
         with patch.dict(spm["prepare"].__globals__, subprocess=type("Shim", (), {
@@ -72,6 +71,14 @@ class Metadata(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             spm["verify"](self.root)
         (app / "unexpected.json").unlink()
+        self.lock.write_bytes(b"{}")
+        with self.assertRaises((RuntimeError, subprocess.CalledProcessError)):
+            spm["verify"](self.root)
+        git("restore", "--", spm["LOCK"])
+        git("rm", "--cached", spm["LOCK"])
+        with self.assertRaises(RuntimeError):
+            spm["verified_lock"](self.root)
+        git("add", spm["LOCK"])
         source.write_text("changed")
         with self.assertRaises((RuntimeError, subprocess.CalledProcessError)):
             spm["verify"](self.root)

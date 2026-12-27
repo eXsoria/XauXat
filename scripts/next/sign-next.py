@@ -112,7 +112,7 @@ def main():
     push = "XauXatNotificationServerBase64"
     require(app_info.get("XauShareAppGroup") == share_info.get("XauShareAppGroup") == group
             and app_info.get("XauPushEnvironment") == "production" and app_info.get(push)
-            and app_info.get("UIBackgroundModes", []).count("remote-notification") == 1,
+            and app_info.get("UIBackgroundModes") == ["voip", "remote-notification"],
             "Missing Share or APNs configuration")
     require(not set(share_info).intersection({push, "XauPushEnvironment", "XauXatCallRelaysBase64"})
             and not set(service_info).intersection({push, "XauPushEnvironment", "XauShareAppGroup",
