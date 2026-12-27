@@ -318,23 +318,21 @@ enum UploadContent: Equatable {
         }
     }
 
-    static func loadFromURL(url: URL) -> UploadContent? {
+    /// `forMessage` is for a picture that will be sent in a message, which
+    /// can only carry so many pixels. A wallpaper or a profile picture has
+    /// its own limit and is loaded whole.
+    static func loadFromURL(url: URL, forMessage: Bool = false) -> UploadContent? {
+        guard let data = try? Data(contentsOf: url), let animated = UIImage(data: data) else { return nil }
         do {
-            let data = try Data(contentsOf: url)
-            if let image = UIImage(data: data) {
-                try image.setGifFromData(data, levelOfIntegrity: 1.0)
-                logger.log("UploadContent: added animated image")
-                return .animatedImage(image: image)
-            } else { return nil }
+            try animated.setGifFromData(data, levelOfIntegrity: 1.0)
+            logger.log("UploadContent: added animated image")
+            return .animatedImage(image: animated)
         } catch {
-            do {
-                if let image = try UIImage(data: Data(contentsOf: url)) {
-                    logger.log("UploadContent: added simple image")
-                    return .simpleImage(image: image)
-                }
-            } catch {}
+            // A still image. For a message, decode it once, no larger than it can be sent.
+            guard let image = pickedImage(from: data, forMessage: forMessage) else { return nil }
+            logger.log("UploadContent: added simple image")
+            return .simpleImage(image: image)
         }
-        return nil
     }
 
     static func loadVideoFromURL(url: URL) -> UploadContent? {
@@ -494,8 +492,9 @@ private func saveXauXatCodeLockedPhoto(
         fileName = "photo.gif"
         mimeType = "image/gif"
     } else {
-        let hasAlpha = imageHasAlpha(image)
-        imageData = resizeImageToDataSize(image, maxDataSize: MAX_IMAGE_SIZE, hasAlpha: hasAlpha)
+        let prepared = messageImageData(image)
+        let hasAlpha = prepared?.hasAlpha == true
+        imageData = prepared?.data
         fileName = hasAlpha ? "photo.png" : "photo.jpg"
         mimeType = hasAlpha ? "image/png" : "image/jpeg"
     }
@@ -1002,7 +1001,7 @@ struct ComposeView: View {
                     UIPasteboard.general.itemProviders.forEach { p in
                         if p.hasItemConformingToTypeIdentifier(UTType.data.identifier) {
                             p.loadFileRepresentation(forTypeIdentifier: UTType.data.identifier) { url, error in
-                                if let url = url, let image = UploadContent.loadFromURL(url: url) {
+                                if let url = url, let image = UploadContent.loadFromURL(url: url, forMessage: true) {
                                     chosenMedia.append(image)
                                 }
                             }
@@ -1021,7 +1020,7 @@ struct ComposeView: View {
             }
         }
         .sheet(isPresented: $showMediaPicker) {
-            LibraryMediaListPicker(addMedia: addMediaContent, selectionLimit: 10, finishedPreprocessing: finishedPreprocessingMediaContent) { itemsSelected in
+            LibraryMediaListPicker(addMedia: addMediaContent, selectionLimit: 10, forMessage: true, finishedPreprocessing: finishedPreprocessingMediaContent) { itemsSelected in
                 await MainActor.run {
                     showMediaPicker = false
                     if itemsSelected {
