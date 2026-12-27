@@ -123,6 +123,10 @@ func (s *Sender) Ring(ctx context.Context, token, env string, payload []byte, ex
 		if jwt, err = s.providerToken(jwt); err != nil {
 			return err
 		}
+		// The first request or token refresh may have used the remaining lifetime.
+		if !s.now().Before(expires) {
+			return ErrTemporary
+		}
 		status, reason, err = s.post(ctx, endpoint, jwt, payload, expires)
 	}
 	if err != nil {
