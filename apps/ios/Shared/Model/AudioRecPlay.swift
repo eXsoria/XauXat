@@ -83,6 +83,161 @@ func xauXatBoostMaskedVoice(_ sample: Float) -> Float {
     return amplified < 0 ? -limited : limited
 }
 
+/// The AAC configuration of a voice message as it is recorded, and of a masked
+/// one as it is rendered. A recording resumed after a pause is joined by
+/// AVFoundation, which re-encodes it with its own M4A preset when it refuses
+/// a packet copy.
+enum XauXatVoiceEncoding {
+    /// 28 kbps is the lowest target at which the system encoder keeps the
+    /// whole 8 kHz band of a 16 kHz mono recording. Below it the band narrows:
+    /// about 7.1 kHz at 24 kbps and 6 kHz at 20 kbps. The encoder refuses that
+    /// target for other formats, which keep the earlier 32 kbps.
+    static func bitRate(sampleRate: Double, channels: AVAudioChannelCount) -> Int {
+        sampleRate == 16000 && channels == 1 ? 28_000 : 32_000
+    }
+
+    static func settings(sampleRate: Double, channels: AVAudioChannelCount) -> [String: Any] {
+        [
+            AVFormatIDKey: kAudioFormatMPEG4AAC,
+            AVSampleRateKey: sampleRate,
+            AVEncoderBitRateKey: bitRate(sampleRate: sampleRate, channels: channels),
+            AVEncoderBitRateStrategyKey: AVAudioBitRateStrategy_VariableConstrained,
+            AVNumberOfChannelsKey: channels
+        ]
+    }
+}
+
+/// AVFoundation reserves about 24 KB between the index and the audio of every
+/// M4A it writes, whatever the length of the recording. This removes that
+/// space. No sample is decoded, encoded or moved relative to the others.
+enum XauXatM4APadding {
+    private struct Box {
+        let type: String
+        let start: Int
+        let size: Int
+        var end: Int { start + size }
+    }
+
+    /// The file without its top-level `free` and `skip` boxes ahead of the
+    /// audio, with every chunk offset moved back by what was removed. Nil
+    /// when there is nothing to remove, or when the layout is not the plain
+    /// one written for a recording (fragments, 64-bit box sizes, metadata
+    /// with offsets of its own): such a file is left as it is.
+    static func removing(from file: Data) -> Data? {
+        var bytes = [UInt8](file)
+        guard let top = boxes(bytes, from: 0, to: bytes.count), top.first?.type == "ftyp",
+              top.allSatisfy({ ["ftyp", "moov", "free", "skip", "wide", "mdat"].contains($0.type) }) else { return nil }
+        let index = top.filter { $0.type == "moov" }, audio = top.filter { $0.type == "mdat" }
+        guard index.count == 1, audio.count == 1, let moov = index.first, let mdat = audio.first else { return nil }
+        let padding = top.filter { ($0.type == "free" || $0.type == "skip") && $0.start < mdat.start }
+        let removed = padding.reduce(0) { $0 + $1.size }
+        guard removed > 0, let tables = offsetTables(bytes, in: moov), tables.contains(where: { $0.count > 0 }) else { return nil }
+        for table in tables {
+            for entry in 0..<table.count {
+                let position = table.start + entry * table.width
+                let offset = read(bytes, at: position, width: table.width)
+                // Every chunk is audio data, and all of the padding precedes it.
+                guard offset >= mdat.start + 8, offset < mdat.end else { return nil }
+                write(offset - removed, to: &bytes, at: position, width: table.width)
+            }
+        }
+        var result = Data(capacity: bytes.count - removed)
+        var position = 0
+        for box in padding {
+            result.append(contentsOf: bytes[position..<box.start])
+            position = box.end
+        }
+        result.append(contentsOf: bytes[position...])
+        return result
+    }
+
+    /// Replaces the file with its smaller copy if `accept` approves that copy.
+    /// The copy keeps the file's protection class. Returns the number of
+    /// bytes saved; zero leaves the file untouched.
+    @discardableResult
+    static func strip(_ url: URL, accept: (URL) -> Bool) -> Int {
+        guard let original = try? Data(contentsOf: url), let compact = removing(from: original) else { return 0 }
+        let protection = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.protectionKey] as? FileProtectionType
+        // Only read back by `accept`. In the temporary directory the system reclaims it
+        // if the process ends before the `defer` below runs.
+        let candidate = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString)-compact.m4a")
+        defer { try? FileManager.default.removeItem(at: candidate) }
+        do {
+            try compact.write(to: candidate, options: writingOptions(protection))
+            keep(protection, on: candidate)
+            guard accept(candidate) else { return 0 }
+            // An atomic write keeps the original if the replacement fails.
+            try compact.write(to: url, options: writingOptions(protection).union(.atomic))
+            keep(protection, on: url)
+            return original.count - compact.count
+        } catch {
+            return 0
+        }
+    }
+
+    /// Covers a protection class that has no writing option.
+    private static func keep(_ protection: FileProtectionType?, on url: URL) {
+        guard let protection else { return }
+        try? FileManager.default.setAttributes([.protectionKey: protection], ofItemAtPath: url.path)
+    }
+
+    private static func writingOptions(_ protection: FileProtectionType?) -> Data.WritingOptions {
+        switch protection {
+        case FileProtectionType.complete: return .completeFileProtection
+        case FileProtectionType.completeUnlessOpen: return .completeFileProtectionUnlessOpen
+        case FileProtectionType.completeUntilFirstUserAuthentication: return .completeFileProtectionUntilFirstUserAuthentication
+        case FileProtectionType.none: return .noFileProtection
+        default: return []
+        }
+    }
+
+    private static func boxes(_ bytes: [UInt8], from start: Int, to end: Int) -> [Box]? {
+        var result: [Box] = []
+        var position = start
+        while position < end {
+            guard position + 8 <= end else { return nil }
+            let size = read(bytes, at: position, width: 4)
+            // Sizes 0 (to the end of the file) and 1 (64-bit) are not written for a recording.
+            guard size >= 8, position + size <= end else { return nil }
+            let type = String(decoding: bytes[(position + 4)..<(position + 8)], as: UTF8.self)
+            result.append(Box(type: type, start: position, size: size))
+            position += size
+        }
+        return result
+    }
+
+    private static func offsetTables(_ bytes: [UInt8], in moov: Box) -> [(start: Int, count: Int, width: Int)]? {
+        var tables: [(start: Int, count: Int, width: Int)] = []
+        func children(_ box: Box, _ type: String) -> [Box]? {
+            boxes(bytes, from: box.start + 8, to: box.end)?.filter { $0.type == type }
+        }
+        guard let tracks = children(moov, "trak") else { return nil }
+        for track in tracks {
+            guard let media = children(track, "mdia")?.first, let information = children(media, "minf")?.first,
+                  let samples = children(information, "stbl")?.first,
+                  let entries = boxes(bytes, from: samples.start + 8, to: samples.end) else { return nil }
+            for box in entries where box.type == "stco" || box.type == "co64" {
+                let width = box.type == "stco" ? 4 : 8
+                guard box.size >= 16 else { return nil }
+                let count = read(bytes, at: box.start + 12, width: 4)
+                guard 16 + count * width <= box.size else { return nil }
+                tables.append((box.start + 16, count, width))
+            }
+        }
+        return tables
+    }
+
+    private static func read(_ bytes: [UInt8], at position: Int, width: Int) -> Int {
+        bytes[position..<(position + width)].reduce(0) { $0 << 8 | Int($1) }
+    }
+
+    private static func write(_ value: Int, to bytes: inout [UInt8], at position: Int, width: Int) {
+        for index in 0..<width {
+            bytes[position + index] = UInt8(truncatingIfNeeded: value >> (8 * (width - 1 - index)))
+        }
+    }
+}
+
 struct XauXatVoiceMask {
     private static let renderBufferSize: AVAudioFrameCount = 4096
 
@@ -91,6 +246,7 @@ struct XauXatVoiceMask {
             .appendingPathComponent(".\(UUID().uuidString)-masked.m4a")
         defer { try? FileManager.default.removeItem(at: maskedURL) }
         try render(from: recordingURL, to: maskedURL, preset: preset, ambience: ambience)
+        AudioPlayer.removeContainerPadding(at: maskedURL)
 
         guard AudioPlayer.hasPlayableVoiceMessage(at: maskedURL, declaredDuration: declaredDuration) else {
             throw XauXatVoiceMaskError.renderingFailed
@@ -113,16 +269,9 @@ struct XauXatVoiceMask {
         guard sourceFile.length > 0 else { throw XauXatVoiceMaskError.emptyRecording }
 
         let renderFormat = sourceFile.processingFormat
-        let outputSettings: [String: Any] = [
-            AVFormatIDKey: kAudioFormatMPEG4AAC,
-            AVSampleRateKey: renderFormat.sampleRate,
-            AVEncoderBitRateKey: 32000,
-            AVEncoderBitRateStrategyKey: AVAudioBitRateStrategy_VariableConstrained,
-            AVNumberOfChannelsKey: renderFormat.channelCount
-        ]
         var maskedFile: AVAudioFile? = try AVAudioFile(
             forWriting: outputURL,
-            settings: outputSettings,
+            settings: XauXatVoiceEncoding.settings(sampleRate: renderFormat.sampleRate, channels: renderFormat.channelCount),
             commonFormat: renderFormat.commonFormat,
             interleaved: renderFormat.isInterleaved
         )
@@ -283,16 +432,9 @@ class AudioRecorder: NSObject, AVAudioRecorderDelegate {
         try av.setCategory(.playAndRecord, options: .defaultToSpeaker)
         ownsAudioSession = true
         try av.setActive(true)
-        let settings: [String: Any] = [
-            AVFormatIDKey: kAudioFormatMPEG4AAC,
-            AVSampleRateKey: 16000,
-            AVEncoderBitRateKey: 32000,
-            AVEncoderBitRateStrategyKey: AVAudioBitRateStrategy_VariableConstrained,
-            AVNumberOfChannelsKey: 1
-        ]
         segmentFileName = fileName
         segmentOffset = duration
-        let recorder = try AVAudioRecorder(url: getAppFilePath(fileName), settings: settings)
+        let recorder = try AVAudioRecorder(url: getAppFilePath(fileName), settings: XauXatVoiceEncoding.settings(sampleRate: 16000, channels: 1))
         audioRecorder = recorder
         recorder.delegate = self
         recorder.isMeteringEnabled = true
@@ -316,6 +458,7 @@ class AudioRecorder: NSObject, AVAudioRecorderDelegate {
             do {
                 try await joinSegments(fileName: fileName, request: request)
                 guard operation == request, !cancelled else { throw CancellationError() }
+                AudioPlayer.removeContainerPadding(at: getAppFilePath(fileName))
                 guard duration < VoiceRecordingInteraction.minimumRecordingDuration ||
                       AudioPlayer.hasPlayableVoiceMessage(at: getAppFilePath(fileName), declaredDuration: duration.rounded()) else {
                     throw RecordingError.incompleteCapture
@@ -556,6 +699,30 @@ class AudioPlayer: NSObject, AVAudioPlayerDelegate {
         }
         #endif
         return valid
+    }
+
+    /// Shrinks a finished recording to its audio and index. The smaller copy
+    /// replaces it only if it has the same length and decodes to the same
+    /// samples at both ends.
+    static func removeContainerPadding(at url: URL) {
+        guard let recording = decodedEnds(of: url) else { return }
+        let saved = XauXatM4APadding.strip(url) { decodedEnds(of: $0) == recording }
+        if saved > 0 { _ = excludeFromSystemBackup(url) }
+    }
+
+    /// The frame count of a recording followed by its first and last second.
+    private static func decodedEnds(of url: URL) -> [Float]? {
+        guard let file = try? AVAudioFile(forReading: url), file.length > 0 else { return nil }
+        let span = AVAudioFrameCount(min(file.length, AVAudioFramePosition(file.processingFormat.sampleRate)))
+        guard let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: span),
+              buffer.floatChannelData != nil else { return nil }
+        var samples = [Float(file.length)]
+        for start in [0, file.length - AVAudioFramePosition(span)] {
+            file.framePosition = start
+            guard (try? file.read(into: buffer, frameCount: span)) != nil, buffer.frameLength > 0 else { return nil }
+            samples.append(contentsOf: UnsafeBufferPointer(start: buffer.floatChannelData![0], count: Int(buffer.frameLength)))
+        }
+        return samples
     }
 
     var onTimer: ((TimeInterval) -> Void)?

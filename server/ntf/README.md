@@ -4,7 +4,7 @@ This deployment runs the SimpleX notification server pinned to the same protocol
 
 ## First deployment
 
-1. Point a dedicated DNS name at the host and allow inbound TCP 443 plus outbound TCP 443 to APNs and SimpleX relays.
+1. Point a dedicated DNS name at the host and allow inbound TCP 443 plus outbound TCP 443 to APNs and SimpleX relays. The bundled Tor client also needs outbound TCP to Tor relays, which listen on many ports (443 and 9001 are the common ones).
 2. Copy `.env.example` to `.env` and fill in the public host, APNs key ID and Apple Team ID.
 3. Put the Apple `.p8` provider key at the path named by `APNS_KEY_FILE`. The `secrets/` directory and `.env` are ignored by Git.
 4. Start the database and notification service:
@@ -45,6 +45,41 @@ This deployment runs the SimpleX notification server pinned to the same protocol
 
 The app deliberately configures no notification server when that setting is absent or invalid. It does not fall back to the SimpleX-operated notification servers.
 
+## Relays that only have an onion address
+
+A client can subscribe to notifications for a relay and give the server only that relay's `.onion` address. XauXat 2.0 always does. The notification server has to connect to the relay to learn that a message arrived, so the deployment runs a Tor client (the `tor` service) and the entrypoint writes it into `ntf-server.ini` on every start:
+
+```ini
+[SUBSCRIBER]
+socks_proxy = 172.30.250.2:9050
+socks_mode = onion
+```
+
+Without this the server accepts those subscriptions and never sends a push for them: the app shows instant notifications as active and nothing arrives.
+
+With `socks_mode = onion` only `.onion` relays go through Tor. Relays with a public address are reached directly, as before. The Tor client refuses any destination that is not an onion service and any client outside the private network it shares with the notification server. It is not published on the host.
+
+The pinned server accepts only an IP address for `socks_proxy`, not a service name, so the Tor client has a fixed address on that network. If `172.30.250.0/29` is already used on the host, set `NTF_SOCKS_SUBNET` and `NTF_SOCKS_ADDRESS` in `.env`. The entrypoint refuses to start with a value that is not an IPv4 address and port. `sh test-entrypoint.sh` checks how the entrypoint edits the file; it needs neither Docker nor the server binary.
+
+To add the Tor client to a deployment that is already running:
+
+```bash
+cd server/ntf
+docker compose up --build -d
+docker compose ps
+```
+
+This rebuilds the server image, because the entrypoint is part of it, and recreates the `ntf` container. Without the build cache the server build takes a long time. Token registrations and subscriptions are in PostgreSQL and survive the restart.
+
+Then check that Tor finished connecting and that the setting is in place:
+
+```bash
+docker compose logs tor | grep Bootstrapped
+docker compose exec ntf grep -A3 '^\[SUBSCRIBER\]' /etc/opt/simplex-notifications/ntf-server.ini
+```
+
+Finish with a real device: with instant notifications active on XauXat 2.0, close the app, send it a message from another device and confirm the notification arrives. If a device that registered before this change still gets nothing, turn instant notifications off and on again in the app so that it registers its conversations again.
+
 ## Credential rotation and revocation
 
 Create a second Apple APNs key before revoking the current key. Replace the mounted `.p8` file atomically, update `APNS_KEY_ID`, and recreate only the `ntf` container. Confirm successful production pushes before revoking the old key in Apple Developer. If the new key fails, restore the previous file and key ID, recreate the container, then investigate without rotating the notification server fingerprint.
@@ -53,7 +88,7 @@ Treat the APNs `.p8` as a production secret. Restrict it to the service host and
 
 ## Recovery
 
-Back up the `ntf-config` and `ntf-database` volumes using encrypted storage. The config volume contains the TLS identity whose fingerprint is embedded in the app endpoint. Losing it changes the server address and requires an app update. Restore both volumes together, mount a valid APNs key, and start PostgreSQL before the notification service.
+Back up the `ntf-config` and `ntf-database` volumes using encrypted storage. The config volume contains the TLS identity whose fingerprint is embedded in the app endpoint. Losing it changes the server address and requires an app update. Restore both volumes together, mount a valid APNs key, and start PostgreSQL before the notification service. The `ntf-tor` volume only holds the Tor client's own state and needs no backup.
 
 If the service is unavailable, XauXat exposes the registration error and retries through its normal token reconciliation lifecycle. It does not connect directly to messaging relays as a substitute for the notification service.
 

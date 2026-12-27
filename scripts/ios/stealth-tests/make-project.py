@@ -41,7 +41,7 @@ voice = (compose.parent / "ChatItem/CIVoiceView.swift").read_text(encoding="utf-
 sources += [declaration(audio, "class AudioPlayer:"), declaration(voice, "struct VoicePlaybackSpeedButton:")]
 sources += [declaration(audio, marker) for marker in (
     "enum XauXatVoiceMaskError:", "enum XauXatVoiceMaskPreset:",
-    "func xauXatBoostMaskedVoice(", "struct XauXatVoiceMask {")]
+    "func xauXatBoostMaskedVoice(", "enum XauXatVoiceEncoding", "enum XauXatM4APadding", "struct XauXatVoiceMask {")]
 sources += [declaration(device, marker) for marker in (
     "enum XauXatCallAmbience:", "@MainActor\nfinal class XauXatRealtimeVoiceMasking:",
     "final class XauXatCallAmbienceMixer {")]

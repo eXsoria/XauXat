@@ -247,5 +247,119 @@ func privacyChecks() async throws -> Int {
     try check(sourceHash == decryptedHash && restored.items.count == afterSave
         && restored.items.filter { $0.kind == .sound && $0.favorite }.count == 1,
         "audio favorites deduplicate and persist across reopening")
+
+    // Stickers as they are stored and sent. A camera photo is Display P3.
+    func described(_ data: Data) -> (type: String, width: Int, height: Int, depth: Int, alpha: Bool)? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil), let type = CGImageSourceGetType(source),
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = properties[kCGImagePropertyPixelWidth] as? Int, let height = properties[kCGImagePropertyPixelHeight] as? Int,
+              let depth = properties[kCGImagePropertyDepth] as? Int else { return nil }
+        return (type as String, width, height, depth, properties[kCGImagePropertyHasAlpha] as? Bool == true)
+    }
+    func cameraPhoto(_ side: Int, clearCorners: Bool = false, grain: Int? = nil) -> CGImage {
+        let space = CGColorSpace(name: CGColorSpace.displayP3)!
+        let context = CGContext(data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: 0, space: space,
+                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        if clearCorners { context.addEllipse(in: CGRect(x: 0, y: 0, width: side, height: side)); context.clip() }
+        var state: UInt64 = 77
+        let block = grain ?? max(2, side / 170)
+        for y in stride(from: 0, to: side, by: block) {
+            for x in stride(from: 0, to: side, by: block) {
+                state = state &* 6364136223846793005 &+ 1442695040888963407
+                let shade = CGFloat(state >> 40 & 0xFF) / 255
+                context.setFillColor(CGColor(colorSpace: space, components: [shade, 1 - shade * 0.6, CGFloat(x) / CGFloat(side), 1])!)
+                context.fill(CGRect(x: x, y: y, width: block, height: block))
+            }
+        }
+        return context.makeImage()!
+    }
+    let limit = XauXatExpressionLibrary.maxStickerBytes
+    try lib.importCroppedSticker(UIImage(cgImage: cameraPhoto(2000)))
+    let cropped = lib.items.last!
+    let croppedData = try lib.data(for: cropped)
+    let croppedFile = described(croppedData)
+    try check(croppedFile?.type == UTType.png.identifier, "cropped photo stored as PNG")
+    try check(croppedFile?.depth == 8, "cropped photo stored at 8 bits a channel")
+    try check(croppedFile?.alpha == false, "solid photo stored without an alpha channel")
+    try check(croppedData.count <= limit, "cropped photo stored within the size of a message image")
+    try check(croppedFile.map { $0.width == $0.height && $0.width <= 512 && $0.width >= 256 } == true, "cropped photo keeps its shape and a sticker's size")
+    let cutoutSource = UIImage(cgImage: cameraPhoto(1200, clearCorners: true)).pngData()!
+    let cutout = try XauXatExpressionLibrary.normalizeSticker(cutoutSource)
+    let cutoutFile = described(cutout)
+    try check(cutoutFile?.depth == 8 && cutoutFile?.alpha == true && cutout.count <= limit, "cut-out keeps transparency at 8 bits within the limit")
+    let small = try XauXatExpressionLibrary.normalizeSticker(pixels)
+    try check(described(small).map { $0.width == 256 && $0.height == 256 && $0.alpha } == true, "small sticker is not enlarged")
+    try check(XauXatExpressionLibrary.isStickerFile(croppedData, maxBytes: limit)
+              && !XauXatExpressionLibrary.isStickerFile(croppedData, maxBytes: croppedData.count - 1)
+              && !XauXatExpressionLibrary.isStickerFile(tagged as Data, maxBytes: limit), "only a PNG within the limit is sent as stored")
+
+    var previews = 0
+    let preview: (UIImage) async -> String? = { _ in previews += 1; return "data:image/png;base64,PREVIEW\(previews)" }
+    let firstSend = try await lib.stickerMessage(for: cropped, stored: croppedData, maxBytes: limit, preview: preview)
+    try check(firstSend.png == croppedData && previews == 1, "sticker sent as it is stored")
+    let secondSend = try await lib.stickerMessage(for: cropped, stored: croppedData, maxBytes: limit, preview: preview)
+    try check(secondSend.png == croppedData && secondSend.preview == firstSend.preview && previews == 1, "sending a sticker again does no image work")
+    let relaunched = try XauXatExpressionLibrary(directory: root, key: key)
+    let afterRelaunch = try await relaunched.stickerMessage(for: cropped, stored: croppedData, maxBytes: limit, preview: preview)
+    try check(afterRelaunch.preview == firstSend.preview && previews == 1, "sticker message survives relaunch")
+    let saved = root.appendingPathComponent(cropped.id.uuidString + ".message.sealed")
+    let savedBytes = try Data(contentsOf: saved)
+    try check(savedBytes.range(of: Data("PREVIEW".utf8)) == nil && savedBytes.count < 1024, "saved sticker message is sealed and holds no second copy")
+    var damaged = savedBytes
+    damaged[damaged.count / 2] ^= 0x80
+    try damaged.write(to: saved)
+    let rebuilt = try await lib.stickerMessage(for: cropped, stored: croppedData, maxBytes: limit, preview: preview)
+    try check(rebuilt.png == croppedData && previews == 2, "damaged sticker message is made again")
+    // Another sticker's saved message must not open for this one.
+    try lib.importCroppedSticker(UIImage(cgImage: cameraPhoto(600)))
+    let neighbour = lib.items.last!
+    let neighbourData = try lib.data(for: neighbour)
+    try Data(contentsOf: saved).write(to: root.appendingPathComponent(neighbour.id.uuidString + ".message.sealed"))
+    let unswapped = try await lib.stickerMessage(for: neighbour, stored: neighbourData, maxBytes: limit, preview: preview)
+    try check(unswapped.png == neighbourData && previews == 3, "swapped sticker message rejected")
+
+    // A sticker stored by an earlier build can be larger than a message image.
+    // Build 377 drew stickers with the renderer's extended range: 16 bits a channel.
+    let extended = UIGraphicsImageRendererFormat()
+    extended.scale = 1
+    extended.preferredRange = .extended
+    let earlier = UIGraphicsImageRenderer(size: CGSize(width: 512, height: 512), format: extended).image { _ in
+        UIImage(cgImage: cameraPhoto(512, grain: 1)).draw(in: CGRect(x: 0, y: 0, width: 512, height: 512))
+    }.pngData()!
+    try check(described(earlier)?.depth == 16 && earlier.count > limit, "earlier sticker fixture is 16 bits a channel and larger than a message image")
+    let fitted = try await lib.stickerMessage(for: neighbour, stored: earlier, maxBytes: limit, preview: preview)
+    try check(fitted.png.count <= limit && described(fitted.png)?.type == UTType.png.identifier && described(fitted.png)?.depth == 8,
+              "earlier sticker fitted when sent")
+    let fittedAgain = try await lib.stickerMessage(for: neighbour, stored: earlier, maxBytes: limit, preview: preview)
+    try check(fittedAgain.png == fitted.png && previews == 4, "earlier sticker fitted once")
+    try check(try lib.data(for: neighbour) == neighbourData, "stored sticker left as it is")
+    let tighter = try await lib.stickerMessage(for: cropped, stored: croppedData, maxBytes: 100_000, preview: preview)
+    try check(tighter.png.count <= 100_000 && previews == 5, "a smaller message limit is respected")
+    let usual = try await lib.stickerMessage(for: cropped, stored: croppedData, maxBytes: limit, preview: preview)
+    try check(usual.png == croppedData && previews == 6, "a message saved for another limit is not reused")
+    let own = try await lib.stickerMessage(for: neighbour, stored: neighbourData, maxBytes: limit, preview: preview)
+    try check(own.png == neighbourData && previews == 7, "a message saved from other data is not reused")
+
+    // A sticker removed while its preview is being made leaves nothing behind.
+    try lib.importCroppedSticker(UIImage(cgImage: cameraPhoto(700)))
+    let leaving = lib.items.last!
+    let leavingData = try lib.data(for: leaving)
+    _ = try await lib.stickerMessage(for: leaving, stored: leavingData, maxBytes: limit) { _ in
+        try? lib.remove(leaving)
+        return "data:image/png;base64,LEAVING"
+    }
+    try check(!lib.items.contains { $0.id == leaving.id }
+              && !FileManager.default.fileExists(atPath: root.appendingPathComponent(leaving.id.uuidString + ".message.sealed").path)
+              && !FileManager.default.fileExists(atPath: root.appendingPathComponent(leaving.id.uuidString + ".sealed").path),
+              "sticker removed during a send leaves no file")
+
+    try lib.remove(cropped)
+    try check(!FileManager.default.fileExists(atPath: saved.path), "removed sticker's message deleted")
+    var removedRejected = false
+    do { _ = try await lib.stickerMessage(for: cropped, stored: croppedData, maxBytes: limit, preview: preview) } catch { removedRejected = true }
+    try check(removedRejected && previews == 7, "removed sticker is not sent")
+    var soundRejected = false
+    do { _ = try await lib.stickerMessage(for: audio, stored: croppedData, maxBytes: limit, preview: preview) } catch { soundRejected = true }
+    try check(soundRejected, "a sound is not sent as a sticker")
     return checks
 }
