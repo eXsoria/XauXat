@@ -10,7 +10,7 @@ import runpy
 import sys
 import urllib.request
 
-SOURCE = "8192259449ec6c992b32ec52d52aeccc31774dde"
+SOURCE = "43c40959d5773f775b03064946d29d25ee3af6ce"
 DIRECTORY = "0cf84a405856c2dd57e4d8ac38b2d4d14c033dfa42cc6739c926e639f7a65345"
 UPSTREAM = ("https://raw.githubusercontent.com/simplex-chat/simplex-chat/"
             "3d1abbbb916dc742f3fec82fe2901d813be73a40/src/Simplex/Chat/Operators/Presets.hs")
@@ -81,7 +81,7 @@ def configure(app, restore):
         require(not set(info).intersection({PUSH, PROVIDER, GROUP_KEY,
                                            "XauXatCallRelaysBase64", "ITSAppUsesNonExemptEncryption"}))
         modes = info.get("UIBackgroundModes", [])
-        require(isinstance(modes, list) and "remote-notification" not in modes)
+        require(modes == (["voip"] if bundle == app else []))
         if restore:
             info.update(values)
             if bundle == app:
