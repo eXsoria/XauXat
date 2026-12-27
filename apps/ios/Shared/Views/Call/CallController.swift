@@ -439,16 +439,32 @@ class CallController: NSObject, CXProviderDelegate, PKPushRegistryDelegate, Obse
         }
     }
 
+    /// Ends a call that cannot be set up, on this device and for the other
+    /// one. Ending it only here leaves the caller ringing, or the callee
+    /// connecting, until someone hangs up.
     @MainActor
-    func endCallAfterSignalingFailure(_ call: Call) -> Bool {
+    func endCallAfterSignalingFailure(_ call: Call, reason: CXCallEndedReason = .failed) -> Bool {
         guard ChatModel.shared.activeCall === call else { return false }
         if CallController.useCallKit(), let callUUID = call.callUUID, let uuid = UUID(uuidString: callUUID) {
             finishAnswer(for: uuid, connected: false)
-            provider.reportCall(with: uuid, endedAt: nil, reason: .failed)
+            provider.reportCall(with: uuid, endedAt: nil, reason: reason)
         }
-        let cleared = CallManager.clearActiveCall(call)
+        callManager.endCall(call: call) {}
         suspendOnEndCall()
-        return cleared
+        return true
+    }
+
+    /// A setup state outlasted its limit in XauXatCallSetupDeadline.
+    @MainActor
+    func endCallAfterSetupExpired(_ call: Call, _ expiry: XauXatCallSetupDeadline.Expiry) {
+        // An invitation that never reached the relay did not ring anywhere.
+        let rang = expiry == .unanswered && call.invitationDelivery?.phase != .queued
+        guard endCallAfterSignalingFailure(call, reason: rang ? .unanswered : .failed) else { return }
+        if rang {
+            AlertManager.shared.showAlertMsg(title: "No answer", message: "The call was not answered.")
+        } else {
+            AlertManager.shared.showAlertMsg(title: "Call failed", message: "The call could not be established. Please try again.")
+        }
     }
 
     @MainActor

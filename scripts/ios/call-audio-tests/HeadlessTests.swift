@@ -134,6 +134,8 @@ func verifyHeadlessCalls() async throws {
     let starts = XauXatRealtimeVoiceMasking.shared.beginnings
     first.attachWebRTC()
     precondition(first.webRTCClient === client && starts == XauXatRealtimeVoiceMasking.shared.beginnings)
+    // The setup limit starts with the session. A remount does not restart it.
+    precondition(first.deadlines == 1)
     let track = client.createAudioTrack()
     let gate = Gate()
     client.blockMedia = { await gate.wait() }

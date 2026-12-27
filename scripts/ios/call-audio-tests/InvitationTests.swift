@@ -35,6 +35,8 @@ final class Active {
     var localRendererAspectRatio: CGFloat?
     var didConnectWebRTC = false
     var offers = 0
+    var deadlines = 0
+    func armSetupDeadline() { deadlines += 1 }
     init(contact: Contact, callUUID: String?) {
         self.contact = contact
         self.callUUID = callUUID
