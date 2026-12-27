@@ -448,7 +448,12 @@ final class CXProvider {
       await reset()
       await receive(event)
       await clock.settle()
-      check(Signals.ended == [10], "\(name) for a call this device left ends it for the other device")
+      check(Signals.ended.isEmpty, "\(name) without a session cannot end by contact")
+      await reset()
+      await receive(event)
+      let replacement = start(10, .connected)
+      await clock.settle()
+      check(untouched(replacement), "a late \(name) cannot hang up a replacement")
       await reset()
       model.callInvitations["@10"] = true
       await receive(event)
@@ -458,7 +463,7 @@ final class CXProvider {
       let other = start(11, .connected)
       await receive(event)
       await clock.settle()
-      check(Signals.ended == [10] && model.activeCall === other && other.callCommand.passed.isEmpty,
+      check(Signals.ended.isEmpty && model.activeCall === other && other.callCommand.passed.isEmpty,
         "\(name) for a call this device left leaves the call with another contact alone")
     }
     await reset()
@@ -477,11 +482,17 @@ final class CXProvider {
     let live = start(10, .invitationSent)
     await receive(.callAnswer(0, Contact(apiId: 10), session))
     await receive(.callExtraInfo(0, Contact(apiId: 10), session))
-    CallManager.endAbandonedCall(Contact(apiId: 10))
     await clock.settle()
     check(live.callState == .answerReceived && Signals.ended.isEmpty && model.activeCall === live
       && live.callCommand.passed == [.answer(answer: "session", iceCandidates: "candidates"), .ice(iceCandidates: "candidates")],
       "the current call with the contact is never ended as abandoned")
+
+    await reset()
+    let previousSetup = start(10, .offerSent)
+    _ = controller.endCallAfterSignalingFailure(previousSetup)
+    let next = start(10, .connected)
+    await clock.settle()
+    check(Signals.ended.isEmpty && model.activeCall === next, "queued failure cannot end a newer call")
 
     // The invitation is sent once WebRTC reports what this device can do.
     await reset()
@@ -492,7 +503,7 @@ final class CXProvider {
     check(Signals.invited == [20] && calling.callState == .invitationSent && Signals.ended.isEmpty && model.activeCall === calling,
       "a call that is still wanted rings after its invitation is sent")
     // The user hangs up while the invitation is on its way.
-    for (name, invitation) in [("is cancelled", false), ("keeps a newer invitation from the contact", true)] {
+    for (name, invitation) in [("cannot safely be cancelled by contact", false), ("keeps a newer invitation from the contact", true)] {
       await reset()
       let leaving = start(21, .waitCapabilities)
       leaving.invitationDelivery = nil
@@ -502,7 +513,7 @@ final class CXProvider {
       }
       leaving.capabilities(leaving.webRTCClient!)
       await clock.settle()
-      check(Signals.invited == [21] && model.activeCall == nil && Signals.ended == (invitation ? [] : [21]),
+      check(Signals.invited == [21] && model.activeCall == nil && Signals.ended.isEmpty,
         "an invitation that left while the user hung up \(name)")
     }
 

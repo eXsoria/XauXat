@@ -44,7 +44,7 @@ parts = {
     "/* CAPABILITIES */": section(view, "            case let .capabilities(capabilities):", "            case let .offer(offer, iceCandidates, capabilities):"),
     "/* CALL_EVENTS */": section(api, "    case let .callOffer(_, contact, callType, offer, sharedKey, _):", "    case let .callEnded(_, contact):"),
     "/* CALL_MANAGER */": "".join(method(manager, signature) for signature in [
-        "func endCall(call:", "static func endAbandonedCall(", "static func clearActiveCall("]),
+        "func endCall(call:", "static func clearActiveCall("]),
     "/* CALL_CONTROLLER */": "".join(method(controller, signature) for signature in [
         "func endCallAfterSignalingFailure(", "func endCallAfterSetupExpired("]),
     "/* WITH_CALL */": method(api, "func withCall("),

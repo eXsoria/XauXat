@@ -122,7 +122,12 @@ class CallManager {
     func endCall(call: Call, completed: @escaping () -> Void) {
         let shouldSignal = call.callState != .ended
         if Self.clearActiveCall(call), shouldSignal {
-            Task {
+            Task { @MainActor in
+                // The end command is contact-scoped. Do not send a queued
+                // end if the user has since started or received a replacement.
+                let model = ChatModel.shared
+                guard model.activeCall?.contact.apiId != call.contact.apiId,
+                      model.callInvitations[call.contact.id] == nil else { return }
                 XauXatCallTiming.mark("end.sending")
                 do {
                     try await apiEndCall(call.contact)
@@ -134,25 +139,6 @@ class CallManager {
             }
         }
         completed()
-    }
-
-    /// The core can hold a call this device already left: an invitation that
-    /// went out while the user hung up, or the other device's answer to a
-    /// call that ended only here. Nothing else ends it for that device. The
-    /// core ends whichever call it holds for the contact, so a newer one,
-    /// active here or still ringing as an invitation, is kept.
-    @MainActor
-    static func endAbandonedCall(_ contact: Contact) {
-        let m = ChatModel.shared
-        guard m.activeCall?.contact.apiId != contact.apiId, m.callInvitations[contact.id] == nil else { return }
-        Task {
-            XauXatCallTiming.mark("end.abandoned")
-            do {
-                try await apiEndCall(contact)
-            } catch {
-                logger.error("CallManager.endAbandonedCall apiEndCall error: \(responseError(error))")
-            }
-        }
     }
 
     @discardableResult

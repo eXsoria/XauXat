@@ -187,9 +187,8 @@ extension Call {
                     }
                     guard m.activeCall === call, call.webRTCClient === client else {
                         monitor.cancel()
-                        // The user hung up while the invitation was being
-                        // sent. It went out after that end, so cancel it.
-                        CallManager.endAbandonedCall(call.contact)
+                        // No session identity is available here. A late
+                        // contact-only end could disconnect a replacement.
                         return
                     }
                     if call.callState == .waitCapabilities { call.callState = .invitationSent }

@@ -61,18 +61,11 @@ ringing tone. Neither was meant to end a call.
    Expiry ends the call like a failure: locally, with `x.call.end`, and with
    the ringing tone stopped. Nothing is timed while an accepted call waits for
    the app to be unlocked, or after audio has connected.
-4. **A call this device already left is ended for the other one.** If
-   `x.call.offer` or `x.call.answer` arrives for a contact with no call here,
-   the core still holds that call and the other device is waiting. The app
-   sends `x.call.end` for it. The same happens to an invitation that left
-   while the user was hanging up. The core ends whichever call it holds for
-   the contact, so nothing is sent while a newer call with that contact is
-   active here or still ringing as an invitation.
-
-The core accepts call messages only for the current call identifier, so a late
-event from an earlier call cannot reach a newer one. The limits follow the
-same rule: a limit belongs to its call and ends nothing unless that call is
-still the active one.
+4. **Late events cannot initiate a contact-only hangup.** A delayed
+   offer, answer or invite completion without a matching active session
+   is ignored. The peer may have to wait for its own setup deadline.
+   A queued end also checks for a replacement before dispatch. The
+   legacy end command cannot compare session IDs inside the core.
 
 ## Unchanged
 
