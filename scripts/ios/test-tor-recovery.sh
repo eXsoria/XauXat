@@ -12,11 +12,15 @@ swiftc -swift-version 5 -parse-as-library -I "$temp" -L "$temp" -lTor -lXauXatCo
   -Xlinker -rpath -Xlinker "$temp" "$tests/AppAdapters.swift" \
   "$root/apps/ios/Shared/Model/EmbeddedTorManager.swift" \
   "$root/apps/ios/Shared/Model/XauXatOutboundDeliveryPolicy.swift" \
-  "$root/apps/ios/Shared/Model/XauXatConnectionRecoveryManager.swift" "$tests/Tests.swift" "$tests/ListenerRecoveryTests.swift" "$tests/EarlyCircuitDemandTests.swift" "$tests/StartupAuthenticationTests.swift" "$tests/TrafficLivenessTests.swift" "$tests/FailureDiagnosticsTests.swift" \
+  "$root/apps/ios/Shared/Model/XauXatConnectionRecoveryManager.swift" "$tests/Tests.swift" "$tests/ListenerRecoveryTests.swift" "$tests/ControlListenerRebuildTests.swift" "$tests/EarlyCircuitDemandTests.swift" "$tests/StartupAuthenticationTests.swift" "$tests/TrafficLivenessTests.swift" "$tests/FailureDiagnosticsTests.swift" \
   -o "$temp/tor-recovery-tests"
+# The suite runs the production start path, which writes the control torrc
+# under the home directory. Give it one of its own, so that two runs at once
+# do not share that file and nothing is left in the user's.
+mkdir "$temp/home"
 for run in {1..10}; do
   echo "Tor recovery repeat $run/10"
-  "$temp/tor-recovery-tests"
+  CFFIXED_USER_HOME="$temp/home" "$temp/tor-recovery-tests"
 done
 python3 "$root/scripts/ios/extract-lifecycle-tests.py" "$root" "$temp/Activation.swift"
 swiftc -swift-version 5 -parse-as-library \
