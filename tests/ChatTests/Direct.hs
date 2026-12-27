@@ -25,6 +25,7 @@ import qualified Data.ByteString.Char8 as B
 import qualified Data.ByteString.Lazy.Char8 as LB
 import Data.List (intercalate)
 import qualified Data.Text as T
+import GHC.Clock (getMonotonicTimeNSec)
 import Simplex.Chat.AppSettings (defaultAppSettings)
 import qualified Simplex.Chat.AppSettings as AS
 import Simplex.Chat.Call
@@ -32,7 +33,7 @@ import Simplex.Chat.Controller (ChatConfig (..), PresetServers (..))
 import Simplex.Chat.Library.Internal (sendDirectContactMessage)
 import Simplex.Chat.Messages (ChatItemId)
 import Simplex.Chat.Options
-import Simplex.Chat.Protocol (ChatMsgEvent (..), supportedChatVRange)
+import Simplex.Chat.Protocol (ChatMsgEvent (..), durationText, supportedChatVRange)
 import Simplex.Chat.Types (VersionRangeChat, authErrDisableCount, sameVerificationCode, verificationCode, pattern VersionChat)
 import Simplex.Messaging.Agent.Env.SQLite
 import Simplex.Messaging.Agent.RetryInterval
@@ -1344,6 +1345,16 @@ testNegotiateCall =
     repeatM_ 3 $ getTermLine bob
     threadDelay 100000
     bob #$> ("/_get chat @2 count=100", chat, chatFeatures <> [(0, "incoming call: connecting...")])
+    -- The remote end and database reads can cross a second on a busy runner.
+    -- Check the entire history and bound the duration by the measured interval.
+    beforeConnect <- getMonotonicTimeNSec
+    let expectEnded cc direction prefix = do
+          cc ##> "/_get chat @2 count=100"
+          history <- chat <$> getTermLine cc
+          afterRead <- getMonotonicTimeNSec
+          let elapsed = fromIntegral ((afterRead - beforeConnect) `div` 1000000000)
+              expected seconds = chatFeatures <> [(direction, prefix <> " call: ended " <> T.unpack (durationText seconds))]
+          history `shouldSatisfy` (\items -> any (\seconds -> items == expected seconds) [0 .. elapsed])
     -- participants can update calls as connected
     alice ##> "/_call status @2 connected"
     alice <## "ok"
@@ -1357,9 +1368,9 @@ testNegotiateCall =
     bob ##> "/_call end @2"
     bob <## "ok"
     threadDelay 100000
-    bob #$> ("/_get chat @2 count=100", chat, chatFeatures <> [(0, "incoming call: ended (00:00)")])
+    expectEnded bob 0 "incoming"
     alice <## "call with bob ended"
-    alice #$> ("/_get chat @2 count=100", chat, chatFeatures <> [(1, "outgoing call: ended (00:00)")])
+    expectEnded alice 1 "outgoing"
 
 testCallInvitationId :: HasCallStack => TestParams -> IO ()
 testCallInvitationId =
