@@ -1373,9 +1373,10 @@ testCallInvitationId =
     bob #$> ("/_get chat @2 count=100", chat, chatFeatures <> [(0, "incoming call: calling...")])
     -- The remote correlation ID must never become the local CallKit handle.
     callUUIDs <- withCCTransaction bob $ \db ->
-      DB.query_ db "SELECT call_uuid FROM calls" :: IO [[T.Text]]
+      DB.query_ db "SELECT call_uuid, shared_call_id FROM calls" :: IO [(T.Text, CallId)]
     case callUUIDs of
-      [[native]] -> do
+      [(native, wire)] -> do
+        callUUIDFromCallId wire `shouldBe` Just "0f8fad5b-d9cb-469f-a165-70867728950e"
         T.length native `shouldBe` 36
         (native /= "0f8fad5b-d9cb-469f-a165-70867728950e") `shouldBe` True
       _ -> expectationFailure "expected one local UUID"

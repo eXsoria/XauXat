@@ -1,5 +1,7 @@
 # Canal de chamadas VoIP (call wake) — Plano de implementação
 
+> Atualização do contrato (#308). O recetor cria sempre um `callUUID` local aleatório para o CallKit. O evento e `/_call get` expõem separadamente `wireCallUUID` opcional. Para associar o aviso ao convite, verificar também a conta, o contacto e a chave do aviso. Nunca usar o valor remoto sozinho como identidade nem como UUID do sistema. Esta regra substitui as instruções de reutilização abaixo.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Fazer o iPhone tocar de imediato numa chamada recebida, através de um push `voip` próprio, sem depender do arranque do Tor dentro da extensão de notificações.

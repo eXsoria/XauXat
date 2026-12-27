@@ -126,6 +126,8 @@ data RcvCallInvitation = RcvCallInvitation
     callType :: CallType,
     sharedKey :: Maybe C.Key,
     callUUID :: Text,
+    -- Untrusted correlation hint, scoped to this verified contact only.
+    wireCallUUID :: Maybe Text,
     callTs :: UTCTime
   }
   deriving (Show)
