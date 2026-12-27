@@ -346,6 +346,20 @@ func TestServerErrorIsTemporary(t *testing.T) {
 
 var expired = reply{403, `{"reason":"ExpiredProviderToken"}`}
 
+func TestExpiredProviderTokenDoesNotRetryExpiredWake(t *testing.T) {
+	f := newFakeAPNs(t, expired, reply{status: 200})
+	s, _, clk := newSender(t, f)
+	s.now = func() time.Time {
+		if len(f.received()) != 0 {
+			return clk.t.Add(time.Minute)
+		}
+		return clk.t
+	}
+	if err := ring(s); !errors.Is(err, ErrTemporary) || len(f.received()) != 1 {
+		t.Fatalf("expired wake: err = %v, requests = %d", err, len(f.received()))
+	}
+}
+
 func TestExpiredProviderTokenRetriesOnce(t *testing.T) {
 	cases := []struct {
 		name    string
