@@ -248,7 +248,9 @@ struct XauXatExpressionsView: View {
     }
 
     private func refreshThumbnails() {
+        // A sticker's picture never changes: open and decode only new ones.
         thumbnails = Dictionary(uniqueKeysWithValues: library.items.compactMap { item in
+            if let known = thumbnails[item.id] { return (item.id, known) }
             guard item.kind == .sticker, let data = try? library.data(for: item),
                   let source = CGImageSourceCreateWithData(data as CFData, nil),
                   let pixels = CGImageSourceCreateThumbnailAtIndex(source, 0, [

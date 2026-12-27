@@ -17,6 +17,29 @@ services:
     networks:
       - ntf-private
 
+  tor:
+    build:
+      context: tor
+    restart: unless-stopped
+    environment:
+      TOR_SOCKS_ALLOW: ${NTF_SOCKS_SUBNET:-172.30.250.0/29}
+    volumes:
+      - ntf-tor:/var/lib/tor
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 9050"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    networks:
+      ntf-socks:
+        ipv4_address: ${NTF_SOCKS_ADDRESS:-172.30.250.2}
+      tor-egress:
+
   ntf:
     build:
       context: ../..
@@ -27,9 +50,15 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      # Started, not healthy: a Tor fault must not stop notifications for
+      # relays that have a public address.
+      tor:
+        condition: service_started
     environment:
       NTF_PUBLIC_HOST: ${NTF_PUBLIC_HOST:?set NTF_PUBLIC_HOST in server/ntf/.env}
       NTF_DATABASE_URL: postgresql://ntf@postgres/ntf_server_store
+      # The server only accepts an IP address here, not a service name.
+      NTF_SOCKS_PROXY: ${NTF_SOCKS_ADDRESS:-172.30.250.2}:9050
       APNS_KEY_FILE: /run/secrets/apns_key
       APNS_KEY_ID: ${APNS_KEY_ID:?set APNS_KEY_ID in server/ntf/.env}
       APNS_TEAM_ID: ${APNS_TEAM_ID:?set APNS_TEAM_ID in server/ntf/.env}
@@ -51,6 +80,7 @@ services:
     networks:
       - ntf-private
       - ntf-egress
+      - ntf-socks
 
 secrets:
   apns_key:
@@ -60,8 +90,15 @@ volumes:
   ntf-config:
   ntf-logs:
   ntf-database:
+  ntf-tor:
 
 networks:
   ntf-private:
     internal: true
   ntf-egress:
+  ntf-socks:
+    internal: true
+    ipam:
+      config:
+        - subnet: ${NTF_SOCKS_SUBNET:-172.30.250.0/29}
+  tor-egress:

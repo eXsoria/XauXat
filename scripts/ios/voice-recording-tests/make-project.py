@@ -31,7 +31,8 @@ sources += [(compose / name).read_text(encoding="utf-8") for name in ("XauXatExp
 editor = (compose.parent.parent / "Helpers/XauXatAvatarEditor.swift").read_text(encoding="utf-8")
 sources += ["import SwiftUI\nimport UIKit\n" + editor[editor.index("struct XauXatAvatarEditor: View"):]]
 audio = (root / "apps/ios/Shared/Model/AudioRecPlay.swift").read_text(encoding="utf-8")
-sources += ["import AVFoundation\nimport OSLog\n", declaration(audio, "@MainActor\nclass AudioRecorder:"), declaration(audio, "class AudioPlayer:")]
+sources += ["import AVFoundation\nimport OSLog\n", declaration(audio, "enum XauXatVoiceEncoding"), declaration(audio, "enum XauXatM4APadding"),
+            declaration(audio, "@MainActor\nclass AudioRecorder:"), declaration(audio, "class AudioPlayer:")]
 preview = (compose / "ComposeVoiceView.swift").read_text(encoding="utf-8")
 sources += [preview[:preview.index("private struct XauXatVoiceMaskPickerView")].replace("import XauXatCore", "")]
 send = (compose / "SendMessageView.swift").read_text(encoding="utf-8")

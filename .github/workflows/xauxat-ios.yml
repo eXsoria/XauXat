@@ -97,6 +97,7 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - run: bash scripts/ios/test-voice-container.sh
       - run: bash scripts/ios/test-voice-recording.sh
         env:
           VOICE_TEST_OUTPUT: ${{ runner.temp }}/voice-recording-proof
@@ -141,6 +142,23 @@ jobs:
         with:
           name: XauXat-home-chats-${{ github.sha }}
           path: ${{ runner.temp }}/home-chat-proof
+          if-no-files-found: error
+          retention-days: 7
+
+  connection-banner:
+    name: Connection status row and home header
+    runs-on: macos-26-intel
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - run: bash scripts/ios/test-connection-banner.sh
+        env:
+          CONNECTION_BANNER_TEST_OUTPUT: ${{ runner.temp }}/connection-banner-proof
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: XauXat-connection-banner-${{ github.sha }}
+          path: ${{ runner.temp }}/connection-banner-proof
           if-no-files-found: error
           retention-days: 7
 
@@ -211,6 +229,15 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - run: bash scripts/ios/test-qr-images.sh
+
+  image-preparation:
+    name: Message image size, quality and orientation
+    # UIKit runs on the host as a Mac Catalyst binary; no simulator is used.
+    runs-on: macos-26-intel
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - run: bash scripts/ios/test-image-preparation.sh
 
   avatar-editor:
     name: Avatar camera and crop transitions
