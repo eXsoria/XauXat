@@ -47,6 +47,7 @@ import Data.Text (Text)
 import Data.Text.Encoding (decodeLatin1)
 import Data.Time (NominalDiffTime, UTCTime)
 import Data.Time.Clock.System (SystemTime (..), systemToUTCTime)
+import Data.UUID (UUID)
 import Data.Version (showVersion)
 import Data.Word (Word16)
 import Language.Haskell.TH (Exp, Q, runIO)
@@ -410,13 +411,14 @@ data ChatCommand
   | APIClearChat {chatRef :: ChatRef}
   | APIAcceptContact {incognito :: IncognitoEnabled, contactReqId :: Int64}
   | APIRejectContact {contactReqId :: Int64}
-  | APISendCallInvitation ContactId CallType
+  | APISendCallInvitation ContactId (Maybe UUID) CallType
   | SendCallInvitation ContactName CallType
   | APIRejectCall ContactId
   | APISendCallOffer ContactId WebRTCCallOffer
   | APISendCallAnswer ContactId WebRTCSession
   | APISendCallExtraInfo ContactId WebRTCExtraInfo
   | APIEndCall ContactId
+  | APISendCallRingKey ContactId Text
   | APIGetCallInvitations
   | APICallStatus ContactId WebRTCCallStatus
   | APIUpdateProfile {userId :: UserId, profile :: Profile}
@@ -1013,6 +1015,7 @@ data ChatEvent
   | CEvtCallAnswer {user :: User, contact :: Contact, answer :: WebRTCSession}
   | CEvtCallExtraInfo {user :: User, contact :: Contact, extraInfo :: WebRTCExtraInfo}
   | CEvtCallEnded {user :: User, contact :: Contact}
+  | CEvtCallRingKey {user :: User, contact :: Contact, ringKey :: Text}
   | CEvtNtfMessage {user :: User, connEntity :: ConnectionEntity, ntfMessage :: NtfMsgAckInfo}
   | CEvtRemoteHostSessionCode {remoteHost_ :: Maybe RemoteHostInfo, sessionCode :: Text}
   | CEvtNewRemoteHost {remoteHost :: RemoteHostInfo}
@@ -1055,6 +1058,7 @@ data DeletedRcvQueue = DeletedRcvQueue
 allowRemoteEvent :: ChatEvent -> Bool
 allowRemoteEvent = \case
   CEvtChatSuspended -> False
+  CEvtCallRingKey {} -> False -- the key is for push registration of this device
   CEvtRemoteHostSessionCode {} -> False
   CEvtNewRemoteHost _ -> False
   CEvtRemoteHostConnected {} -> False

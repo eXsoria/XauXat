@@ -18,9 +18,12 @@ import Data.Aeson (FromJSON (..), ToJSON (..))
 import qualified Data.Aeson.TH as J
 import qualified Data.Attoparsec.ByteString.Char8 as A
 import Data.ByteString.Char8 (ByteString)
+import qualified Data.ByteString.Lazy.Char8 as LB
 import Data.Int (Int64)
 import Data.Text (Text)
 import Data.Time.Clock (UTCTime)
+import Data.UUID (UUID)
+import qualified Data.UUID as UUID
 import Simplex.Chat.Options.DB (FromField (..), ToField (..))
 import Simplex.Chat.Types (Contact, ContactId, User)
 import Simplex.Messaging.Agent.Store.DB (Binary (..), fromTextField_)
@@ -109,12 +112,22 @@ instance ToJSON CallId where
   toJSON = strToJSON
   toEncoding = strToJEncoding
 
+-- | The caller can choose the call UUID, it is sent as the 16 bytes of the call ID.
+callIdFromUUID :: UUID -> CallId
+callIdFromUUID = CallId . LB.toStrict . UUID.toByteString
+
+-- | Decode the wire correlation ID. Never use a peer ID as a native CallKit handle.
+callUUIDFromCallId :: CallId -> Maybe Text
+callUUIDFromCallId (CallId s) = UUID.toText <$> UUID.fromByteString (LB.fromStrict s)
+
 data RcvCallInvitation = RcvCallInvitation
   { user :: User,
     contact :: Contact,
     callType :: CallType,
     sharedKey :: Maybe C.Key,
     callUUID :: Text,
+    -- Untrusted correlation hint, scoped to this verified contact only.
+    wireCallUUID :: Maybe Text,
     callTs :: UTCTime
   }
   deriving (Show)

@@ -172,6 +172,7 @@ undocumentedEvents =
     "CEvtCallExtraInfo",
     "CEvtCallInvitation",
     "CEvtCallOffer",
+    "CEvtCallRingKey",
     "CEvtChatInfoUpdated",
     "CEvtChatItemDeletedNotFound",
     "CEvtChatItemNotChanged",

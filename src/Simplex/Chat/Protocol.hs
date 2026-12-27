@@ -34,6 +34,7 @@ import Data.ByteString.Char8 (ByteString)
 import qualified Data.ByteString.Char8 as B
 import Data.ByteString.Internal (c2w, w2c)
 import qualified Data.ByteString.Lazy.Char8 as LB
+import Data.Char (isAsciiLower, isAsciiUpper, isDigit)
 import Data.Either (fromRight)
 import Data.Int (Int64)
 import qualified Data.List.NonEmpty as L
@@ -535,6 +536,7 @@ data ChatMsgEvent (e :: MsgEncoding) where
   XCallAnswer :: CallId -> CallAnswer -> ChatMsgEvent 'Json
   XCallExtra :: CallId -> CallExtraInfo -> ChatMsgEvent 'Json
   XCallEnd :: CallId -> ChatMsgEvent 'Json
+  XCallRingKey :: Text -> ChatMsgEvent 'Json
   XOk :: ChatMsgEvent 'Json
   XUnknown :: {event :: Text, params :: J.Object} -> ChatMsgEvent 'Json
   BFileChunk :: SharedMsgId -> FileChunk -> ChatMsgEvent 'Binary
@@ -1117,6 +1119,7 @@ data CMEventTag (e :: MsgEncoding) where
   XCallAnswer_ :: CMEventTag 'Json
   XCallExtra_ :: CMEventTag 'Json
   XCallEnd_ :: CMEventTag 'Json
+  XCallRingKey_ :: CMEventTag 'Json
   XOk_ :: CMEventTag 'Json
   XUnknown_ :: Text -> CMEventTag 'Json
   BFileChunk_ :: CMEventTag 'Binary
@@ -1180,6 +1183,7 @@ instance MsgEncodingI e => StrEncoding (CMEventTag e) where
     XCallAnswer_ -> "x.call.answer"
     XCallExtra_ -> "x.call.extra"
     XCallEnd_ -> "x.call.end"
+    XCallRingKey_ -> "x.call.ring.key"
     XOk_ -> "x.ok"
     XUnknown_ t -> encodeUtf8 t
     BFileChunk_ -> "F"
@@ -1244,6 +1248,7 @@ instance StrEncoding ACMEventTag where
         "x.call.answer" -> XCallAnswer_
         "x.call.extra" -> XCallExtra_
         "x.call.end" -> XCallEnd_
+        "x.call.ring.key" -> XCallRingKey_
         "x.ok" -> XOk_
         _ -> XUnknown_ $ safeDecodeUtf8 t
       (_, "F") -> pure $ ACMEventTag SBinary BFileChunk_
@@ -1304,6 +1309,7 @@ toCMEventTag msg = case msg of
   XCallAnswer _ _ -> XCallAnswer_
   XCallExtra _ _ -> XCallExtra_
   XCallEnd _ -> XCallEnd_
+  XCallRingKey _ -> XCallRingKey_
   XOk -> XOk_
   XUnknown t _ -> XUnknown_ t
   BFileChunk _ _ -> BFileChunk_
@@ -1341,6 +1347,12 @@ hasDeliveryReceipt = \case
   XGrpInv_ -> True
   XCallInv_ -> True
   _ -> False
+
+-- | Call wake key: 32-byte Ed25519 public key in unpadded base64url.
+validCallRingKey :: Text -> Bool
+validCallRingKey k = T.length k == 43 && T.all base64urlChar k
+  where
+    base64urlChar c = isAsciiUpper c || isAsciiLower c || isDigit c || c == '-' || c == '_'
 
 -- | Events that must have a valid signature in relay groups.
 requiresSignature :: CMEventTag e -> Bool
@@ -1479,6 +1491,7 @@ appJsonToCM AppMessageJson {v, msgId, event, params} = do
       XCallAnswer_ -> XCallAnswer <$> p "callId" <*> p "answer"
       XCallExtra_ -> XCallExtra <$> p "callId" <*> p "extra"
       XCallEnd_ -> XCallEnd <$> p "callId"
+      XCallRingKey_ -> XCallRingKey <$> p "ringKey"
       XOk_ -> pure XOk
       XUnknown_ t -> pure $ XUnknown t params
 
@@ -1553,6 +1566,7 @@ chatToAppMessage chatMsg@ChatMessage {chatVRange, msgId, chatMsgEvent} = case en
       XCallAnswer callId answer -> o ["callId" .= callId, "answer" .= answer]
       XCallExtra callId extra -> o ["callId" .= callId, "extra" .= extra]
       XCallEnd callId -> o ["callId" .= callId]
+      XCallRingKey ringKey -> o ["ringKey" .= ringKey]
       XOk -> JM.empty
       XUnknown _ ps -> ps
 

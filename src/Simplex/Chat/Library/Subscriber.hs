@@ -562,6 +562,7 @@ processAgentMessageConn cxt user@User {userId} corrId agentConnId agentMessage =
                 XCallAnswer callId answer -> xCallAnswer ct'' callId answer msg
                 XCallExtra callId extraInfo -> xCallExtra ct'' callId extraInfo msg
                 XCallEnd callId -> xCallEnd ct'' callId msg
+                XCallRingKey ringKey -> xCallRingKey ct'' ringKey
                 BFileChunk sharedMsgId chunk -> bFileChunk ct'' sharedMsgId chunk msgMeta
                 _ -> messageError $ "unsupported message: " <> T.pack (show event)
             checkSendRcpt :: Contact -> [AParsedMsg] -> CM Bool
@@ -2963,6 +2964,8 @@ processAgentMessageConn cxt user@User {userId} corrId agentConnId agentMessage =
           g <- asks random
           dhKeyPair <- atomically $ if encryptedCall callType then Just <$> C.generateKeyPair g else pure Nothing
           (ci, cInfo) <- saveCallItem CISCallPending
+          -- The wire ID is peer-controlled. CallKit routes by UUID alone,
+          -- so always allocate a separate native ID, even on a replay.
           callUUID <- UUID.toText <$> liftIO V4.nextRandom
           let sharedKey = C.Key . C.dhBytes' <$> (C.dh' <$> callDhPubKey <*> (snd <$> dhKeyPair))
               callState = CallInvitationReceived {peerCallType = callType, localDhPubKey = fst <$> dhKeyPair, sharedKey}
@@ -2974,7 +2977,7 @@ processAgentMessageConn cxt user@User {userId} corrId agentConnId agentMessage =
           withStore' $ \db -> createCall db user call' $ chatItemTs' ci
           call_ <- atomically (TM.lookupInsert contactId call' calls)
           forM_ call_ $ \call -> updateCallItemStatus user ct call WCSDisconnected Nothing
-          toView $ CEvtCallInvitation RcvCallInvitation {user, contact = ct, callType, sharedKey, callUUID, callTs = chatItemTs' ci}
+          toView $ CEvtCallInvitation RcvCallInvitation {user, contact = ct, callType, sharedKey, callUUID, wireCallUUID = callUUIDFromCallId callId, callTs = chatItemTs' ci}
           toView $ CEvtNewChatItems user [AChatItem SCTDirect SMDRcv cInfo ci]
         else featureRejected CFCalls
       where
@@ -3038,6 +3041,12 @@ processAgentMessageConn cxt user@User {userId} corrId agentConnId agentMessage =
       msgCurrentCall ct callId "x.call.end" msg $ \Call {chatItemId} -> do
         toView $ CEvtCallEnded user ct
         (Nothing,) <$> callStatusItemContent user ct chatItemId WCSDisconnected
+
+    -- the contact shares the key that will sign its ring requests, no call or chat item is created
+    xCallRingKey :: Contact -> Text -> CM ()
+    xCallRingKey ct ringKey
+      | validCallRingKey ringKey = toView $ CEvtCallRingKey user ct ringKey
+      | otherwise = messageError "x.call.ring.key: invalid key"
 
     msgCurrentCall :: Contact -> CallId -> Text -> RcvMessage -> (Call -> CM (Maybe Call, Maybe ACIContent)) -> CM ()
     msgCurrentCall ct@Contact {contactId = ctId'} callId' eventName RcvMessage {msgId} action = do
