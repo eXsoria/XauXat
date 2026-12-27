@@ -10,7 +10,7 @@ import runpy
 import sys
 import urllib.request
 
-SOURCE = "43c40959d5773f775b03064946d29d25ee3af6ce"
+SOURCE = "b8f4f92a768335d4b2ca4ea80c7125f05a766d9c"
 DIRECTORY = "0cf84a405856c2dd57e4d8ac38b2d4d14c033dfa42cc6739c926e639f7a65345"
 UPSTREAM = ("https://raw.githubusercontent.com/simplex-chat/simplex-chat/"
             "3d1abbbb916dc742f3fec82fe2901d813be73a40/src/Simplex/Chat/Operators/Presets.hs")
@@ -68,6 +68,26 @@ def notification_address():
     return base64.b64encode(address.encode("ascii")).decode("ascii")
 
 
+def call_relays():
+    # Use the reviewed 379 preset from this checkout, never from the
+    # unsigned payload. Do not copy its credentials to the public tree or logs.
+    source = Path(__file__).resolve().parents[2] / "apps/ios/Shared/Views/Call/WebRTCClient.swift"
+    url = "turns:turn.simplex.im:443?transport=tcp"
+    lines = [line.strip() for line in source.read_text(encoding="utf-8").splitlines() if url in line]
+    require(len(lines) == 1 and hashlib.sha256(lines[0].encode()).hexdigest() ==
+            "588f6d7564ec02cabbae8a4a14eedf1c81887af162fd4d64aec2628713826544")
+    match = re.fullmatch(r'WebRTC\.RTCIceServer\(urlStrings: \["' + re.escape(url)
+                         + r'"\], username: "([!-~]{1,512})", credential: "([!-~]{1,512})"\),', lines[0])
+    require(match is not None)
+    value = encode([dict(urls=[url], username=match[1], credential=match[2])])
+    return base64.b64encode(value).decode("ascii")
+
+
+def approved_exemption(build, revision):
+    # Build-specific declaration confirmed by the distributor for 2.0 (380).
+    return (build, revision) == ("380", "b8f4f92a768335d4b2ca4ea80c7125f05a766d9c")
+
+
 def configure(app, restore):
     targets = (
         (app, {PUSH: notification_address() if restore else None, PROVIDER: "production",
@@ -86,6 +106,9 @@ def configure(app, restore):
             info.update(values)
             if bundle == app:
                 info["UIBackgroundModes"] = [*modes, "remote-notification"]
+                info["XauXatCallRelaysBase64"] = call_relays()
+                if approved_exemption(info.get("CFBundleVersion"), SOURCE):
+                    info["ITSAppUsesNonExemptEncryption"] = False
             path.write_bytes(plistlib.dumps(info, fmt=plistlib.FMT_BINARY))
 
 

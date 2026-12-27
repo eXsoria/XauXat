@@ -2,6 +2,8 @@ XauXat 2.0 · Teste interno (Next)
 
 Nova versão experimental do motor Rust e da interface nativa Swift, com transporte Tor e servidores SMP/XFTP, chamadas de áudio WebRTC, partilha de outras aplicações e suporte a notificações APNs com prévias genéricas protegidas.
 
-Testar o atendimento e a recusa pelo CallKit, o silenciamento, o bloqueio durante a negociação e depois de ligar o áudio. Confirmar que trocar de perfil ou trancar manualmente termina a chamada.
+Chamadas de voz com o TURN do SimpleX por omissão e cifragem adicional compatível com a 0.0.1 (379). O operador do relay pode ver o IP e os horários da ligação. Uma lista TURN personalizada continua a ter prioridade.
 
-Usar dados de teste. A beta usa o identificador existente, substitui a instalação anterior e não migra o histórico do cliente 0.0.1. Não instalar sobre uma conta com dados importantes sem preparar recuperação. Confirmar convites nos dois sentidos, mensagens e recibos, anexos, reconexão, notificações após bloqueio, partilha e chamadas com servidores TURN configurados no perfil. Não incluir convites, mensagens, PINs ou identificadores privados nos relatórios.
+Em dois iPhones com as apps abertas e os contactos desbloqueados, ligar da 380 para a 379 e no sentido inverso. Confirmar som nos dois sentidos. Repetir entre duas 380 e com Wi-Fi de um lado e dados móveis do outro. Testar o atendimento e a recusa pelo CallKit, o silenciamento, o bloqueio durante a negociação e depois de ligar o áudio. Confirmar que trocar de perfil ou trancar manualmente termina a chamada.
+
+Usar dados de teste. A beta usa o identificador existente, substitui a instalação anterior e não migra o histórico do cliente 0.0.1. Não instalar sobre uma conta com dados importantes sem preparar recuperação. Confirmar convites nos dois sentidos, mensagens e recibos, anexos, reconexão, notificações após bloqueio, partilha e chamadas sem configurar servidores. Não incluir convites, mensagens, PINs ou identificadores privados nos relatórios.
