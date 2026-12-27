@@ -88,6 +88,7 @@ func audioOffset(_ data: Data) -> Int {
 func duration(_ url: URL) -> TimeInterval { (try? AVAudioPlayer(contentsOf: url))?.duration ?? 0 }
 
 let production = XauXatVoiceEncoding.settings(sampleRate: 16000, channels: 1)
+check(production[AVEncoderBitRateKey] as? Int == 20_000, "16 kHz mono speech uses compact AAC")
 var compactSizes: [Int: Int] = [:]
 for seconds in [1, 5, 30, 120] {
     let url = work.appendingPathComponent("voice-\(seconds).m4a")
@@ -129,6 +130,13 @@ do {
     try write(samples, to: url, settings: previous)
     let before = try Data(contentsOf: url).count
     let after = compactSizes[30]!
+    previous[AVEncoderBitRateKey] = 28_000
+    let baseline = work.appendingPathComponent("build379.m4a")
+    try write(samples, to: baseline, settings: previous)
+    AudioPlayer.removeContainerPadding(at: baseline)
+    let prior = try Data(contentsOf: baseline).count
+    print("     30 s: Build 379 file \(prior) bytes, now \(after) bytes")
+    check(after < prior, "voice message is smaller even after removing padding in both versions")
     print("     30 s: Build 377 file \(before) bytes, now \(after) bytes")
     check(after < before - 20_000, "a 30 s voice message is at least 20 KB smaller than before")
     check(Double(after) / 30 < 4_400, "the encoder holds the configured rate")

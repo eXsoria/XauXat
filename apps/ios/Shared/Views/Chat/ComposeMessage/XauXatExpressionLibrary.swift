@@ -60,7 +60,8 @@ final class XauXatExpressionLibrary: ObservableObject {
     nonisolated static let maxInputBytes = 10 * 1024 * 1024
     nonisolated static let maxItems = 100
     nonisolated static let maxSoundSeconds = 15.0
-    /// A sticker is stored as it is sent: within the size of a message image.
+    // Retain the library master. Only the cached, outgoing PNG is reduced.
+    nonisolated static let sentStickerBytes = 96 * 1024
     nonisolated static let maxStickerBytes = 255 * 1024
     /// Raise this when the preview or the fitting of a sent sticker changes, so that
     /// messages saved by the earlier way are made again.

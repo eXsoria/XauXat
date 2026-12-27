@@ -231,8 +231,9 @@ func coarseness(_ jpeg: Data) -> Int { quantization(jpeg)?.reduce(0, +) ?? -1 }
 
 func jpegImage(_ image: CGImage) -> UIImage { UIImage(cgImage: image) }
 
-let limit = Int(MAX_IMAGE_SIZE)
-let budget = Double(limit) * 16 / 1_000_000
+let limit = Int(messagePhotoBytes)
+check(limit == 160 * 1024 && limit < MAX_IMAGE_SIZE, "send budget is below the receive limit")
+let budget = Double(MAX_IMAGE_SIZE) * 16 / 1_000_000
 let reference = jpegImage(detailed(640, 480, seed: 3))
 let preferred = coarseness(reference.jpegData(compressionQuality: 0.85)!)
 let lowest = coarseness(reference.jpegData(compressionQuality: 0.6)!)
@@ -247,6 +248,9 @@ do {
     let decoded = sent.flatMap { Decoded($0.data) }
     check(sent != nil && decoded != nil, "detailed photo: prepared")
     if let sent, let decoded {
+        let old = resizeImageToDataSize(photo, maxDataSize: MAX_IMAGE_SIZE, hasAlpha: false, lowestQuality: 0.6)
+        print("Detailed photo: \(old?.count ?? 0) -> \(sent.data.count) bytes")
+        check(sent.data.count < (old?.count ?? 0), "detailed photo: smaller than build 379")
         check(sent.data.count <= limit, "detailed photo: within the message image limit")
         check(sent.data.count > limit * 85 / 100, "detailed photo: uses the limit it is given")
         check(!sent.hasAlpha && decoded.type == UTType.jpeg.identifier, "detailed photo: a JPEG")
@@ -257,7 +261,7 @@ do {
         check(quality <= lowest, "detailed photo: never below the lowest quality")
 
         // The same photo when only pixels may be given up, as for a wallpaper.
-        let pixelsOnly = resizeImageToDataSize(photo, maxDataSize: MAX_IMAGE_SIZE, hasAlpha: false).flatMap { Decoded($0) }
+        let pixelsOnly = resizeImageToDataSize(photo, maxDataSize: messagePhotoBytes, hasAlpha: false).flatMap { Decoded($0) }
         check(pixelsOnly != nil, "detailed photo: prepared at the preferred quality only")
         if let pixelsOnly {
             check(decoded.megapixels > pixelsOnly.megapixels * 1.4, "detailed photo: keeps more pixels than at the preferred quality")
@@ -268,7 +272,7 @@ do {
 do {
     // The default of resizeImageToDataSize is the earlier policy.
     let photo = jpegImage(detailed(2000, 1500, seed: 11))
-    let data = resizeImageToDataSize(photo, maxDataSize: MAX_IMAGE_SIZE, hasAlpha: false)
+    let data = resizeImageToDataSize(photo, maxDataSize: messagePhotoBytes, hasAlpha: false)
     check(data != nil && data!.count <= limit, "pixels only: within the limit")
     check(data.map(coarseness) == preferred, "pixels only: encoded at the preferred quality")
 }
@@ -277,7 +281,7 @@ do {
     // Pictures whose encoding shrinks more slowly than their pixel count. A
     // reduction aimed from one measurement gives up more than it has to.
     for (name, picture) in [("text screenshot", textLike(1179, 2556)), ("page of text", textLike(3024, 4032))] {
-        let data = resizeImageToDataSize(jpegImage(picture), maxDataSize: MAX_IMAGE_SIZE, hasAlpha: false)
+        let data = resizeImageToDataSize(jpegImage(picture), maxDataSize: messagePhotoBytes, hasAlpha: false)
         check(data != nil && data!.count <= limit, "\(name), pixels only: within the limit")
         check(data != nil && data!.count > limit * 9 / 10, "\(name), pixels only: uses the limit it is given")
         check(data.map(coarseness) == preferred, "\(name), pixels only: still at the preferred quality")
@@ -309,7 +313,7 @@ do {
     check(screenshot.jpegData(compressionQuality: 0.85)!.count > limit, "text screenshot: does not fit at the preferred quality")
     let sent = messageImageData(screenshot)
     let decoded = sent.flatMap { Decoded($0.data) }
-    let pixelsOnly = resizeImageToDataSize(screenshot, maxDataSize: MAX_IMAGE_SIZE, hasAlpha: false).flatMap { Decoded($0) }
+    let pixelsOnly = resizeImageToDataSize(screenshot, maxDataSize: messagePhotoBytes, hasAlpha: false).flatMap { Decoded($0) }
     check(sent != nil && sent!.data.count <= limit, "text screenshot: within the limit")
     if let sent, let decoded, let pixelsOnly {
         check(decoded.width >= pixelsOnly.width, "text screenshot: text is no smaller than at the preferred quality")

@@ -289,14 +289,17 @@ private func reducedToPixelBudget(_ image: CGImage, maxDataSize: Int64) -> UIIma
     return withinPixelBudget(UIImage(cgImage: image), maxDataSize: maxDataSize)
 }
 
+// The receive and preview limits stay independent of the outgoing file.
+private let messagePhotoBytes: Int64 = 160 * 1024
+
 /// A still image as it is sent in a message: a PNG if it has transparency,
-/// otherwise a JPEG, within MAX_IMAGE_SIZE. The image is reduced to the pixel
+/// otherwise a JPEG, within messagePhotoBytes. The image is reduced to the pixel
 /// budget before anything looks at its pixels, so a transparency check and
 /// every encoding work on at most about 4 megapixels.
 public func messageImageData(_ image: UIImage) -> (data: Data, hasAlpha: Bool)? {
     let base = withinPixelBudget(image, maxDataSize: MAX_IMAGE_SIZE)
     let hasAlpha = imageHasAlpha(base)
-    guard let data = resizeImageToDataSize(base, maxDataSize: MAX_IMAGE_SIZE, hasAlpha: hasAlpha, lowestQuality: lowestJPEGQuality) else { return nil }
+    guard let data = resizeImageToDataSize(base, maxDataSize: messagePhotoBytes, hasAlpha: hasAlpha, lowestQuality: lowestJPEGQuality) else { return nil }
     return (data, hasAlpha)
 }
 
