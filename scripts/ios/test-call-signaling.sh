@@ -39,6 +39,15 @@ controller="$root/apps/ios/Shared/Views/Call/CallController.swift"
 api="$root/apps/ios/Shared/Model/SimpleXAPI.swift"
 {
   echo 'import Foundation'
+  echo 'let groupDefaults = UserDefaults(suiteName: "call-test-" + UUID().uuidString)!'
+  echo 'struct CXErrorCodeIncomingCallError: Error {'
+  echo '  enum Code { case unknown, unentitled, callUUIDAlreadyExists, filteredByDoNotDisturb, filteredByBlockList }'
+  echo '  let code: Code'
+  echo '}'
+  sed -n '/^public enum XauXatIncomingCallPolicy {/,/^}$/p' "$root/apps/ios/SimpleXChat/CallTypes.swift"
+} > "$temp/Policy.swift"
+{
+  echo 'import Foundation'
   sed -n '/^public struct RcvCallInvitation: Decodable {/,/^}$/p' "$root/apps/ios/SimpleXChat/CallTypes.swift"
   sed -n '/^extension RcvCallInvitation {/,/^}$/p' "$root/apps/ios/Shared/Views/Call/CallManager.swift"
   sed -n '/^func refreshCallInvitations()/,/^}$/p; /^private func callsByChat(/,/^}$/p' "$api"
@@ -95,11 +104,11 @@ call_view="$root/apps/ios/Shared/Views/Call/ActiveCallView.swift"
   sed -n '/^    private func finishAnswer(/,/^    }$/p' "$controller" | sed 's/private func/func/'
   echo '}'
 } > "$temp/ColdPush.swift"
-swiftc -swift-version 5 -parse-as-library "$temp/ColdPush.swift" \
+swiftc -swift-version 5 -parse-as-library "$temp/Policy.swift" "$temp/ColdPush.swift" \
   "$root/scripts/ios/call-audio-tests/ColdPushTests.swift" -o "$temp/cold-push"
 "$temp/cold-push"
 swiftc -swift-version 5 -parse-as-library "$temp/IceCandidates.swift" \
-  "$temp/Headless.swift" "$root/scripts/ios/call-audio-tests/HeadlessTests.swift" "$temp/Controller.swift" "$temp/Client.swift" "$temp/Invitations.swift" "$root/scripts/ios/call-audio-tests/InvitationTests.swift" "$root/scripts/ios/call-audio-tests/SignalingTests.swift" -o "$temp/test"
+  "$temp/Headless.swift" "$root/scripts/ios/call-audio-tests/HeadlessTests.swift" "$temp/Controller.swift" "$temp/Client.swift" "$temp/Policy.swift" "$temp/Invitations.swift" "$root/scripts/ios/call-audio-tests/InvitationTests.swift" "$root/scripts/ios/call-audio-tests/SignalingTests.swift" -o "$temp/test"
 "$temp/test"
 
 

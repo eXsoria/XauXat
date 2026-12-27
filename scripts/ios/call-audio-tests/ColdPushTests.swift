@@ -33,10 +33,11 @@ final class Manager {
     func endCall(callUUID: String, completed: (Bool) -> Void) { completed(false) }
 }
 final class CXProvider {
+    var failure: Error?
     func setDelegate(_ delegate: CallController, queue: DispatchQueue?) {}
     func reportNewIncomingCall(with uuid: UUID, update: String, completion: @escaping (Error?) -> Void) {
         events.append("reported")
-        completion(nil)
+        completion(failure)
     }
 }
 struct Invitation { let callUUID: String }
@@ -127,6 +128,11 @@ extension CallController {
         }
         _ = push(181)
         precondition(events == ["expired", "completed"])
+        controller.provider.failure = CXErrorCodeIncomingCallError(code: .filteredByDoNotDisturb)
+        let filtered = push()
+        await Task.yield()
+        precondition(events == ["reported", "completed"] && XauXatIncomingCallPolicy.filtered(filtered.uuidString.lowercased()))
+        controller.provider.failure = nil
         pin = true
         _ = push()
         await Task.yield()

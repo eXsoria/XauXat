@@ -67,10 +67,6 @@ func apiGetCallInvitations() async throws -> [RcvCallInvitation] {
     return result
 }
 
-struct CXErrorCodeIncomingCallError: Error {
-    enum Code { case unknown, unentitled, callUUIDAlreadyExists, filteredByDoNotDisturb }
-    let code: Code
-}
 final class NtfManager {
     static let shared = NtfManager()
     func notifyCallInvitation(_ invitation: RcvCallInvitation) {}
@@ -166,11 +162,31 @@ func verifyInvitations() async throws {
     try await refreshCallInvitations()
     await scheduleIncomingCall(native).value
     precondition(model.callInvitations["blocked"] == nil && controller.latest?.callUUID == "native" && controller.presentations == 3)
-    for code: CXErrorCodeIncomingCallError.Code in [.callUUIDAlreadyExists, .filteredByDoNotDisturb] {
-        controller.completion?(CXErrorCodeIncomingCallError(code: code))
-        await Task.yield()
-        precondition(model.callInvitations["A"]?.callUUID == "native")
-    }
+    controller.completion?(CXErrorCodeIncomingCallError(code: .callUUIDAlreadyExists))
+    await Task.yield()
+    precondition(model.callInvitations["A"]?.callUUID == "native")
+    var first = native
+    first.callUUID = UUID().uuidString
+    model.callInvitations["A"] = first
+    activateCall(first)
+    let delayed = controller.completion
+    let reports = controller.presentations
+    delayed?(CXErrorCodeIncomingCallError(code: .filteredByDoNotDisturb))
+    await withCheckedContinuation { cont in DispatchQueue.main.async { cont.resume() } }
+    precondition(model.callInvitations["A"] == nil && controller.activeCallInvitation == nil)
+    serverInvitations = [first]
+    try await refreshCallInvitations()
+    await scheduleIncomingCall(first).value
+    precondition(model.callInvitations["A"] == nil && controller.presentations == reports)
+    var second = first
+    second.callUUID = UUID().uuidString
+    model.callInvitations["A"] = second
+    delayed?(CXErrorCodeIncomingCallError(code: .filteredByDoNotDisturb))
+    await scheduleIncomingCall(second).value
+    precondition(controller.presentations == reports + 1 && controller.latest?.matches(second) == true)
+    precondition(!XauXatIncomingCallPolicy.filtered(first.callUUID, now: Date().addingTimeInterval(181)))
+    model.callInvitations["A"] = native
+    activateCall(native)
     for code: CXErrorCodeIncomingCallError.Code in [.unentitled, .unknown] {
         model.callInvitations["A"] = native
         controller.completion?(CXErrorCodeIncomingCallError(code: code))

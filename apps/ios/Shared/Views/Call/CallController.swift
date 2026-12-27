@@ -48,6 +48,7 @@ class CallController: NSObject, CXProviderDelegate, PKPushRegistryDelegate, Obse
     private var lastNativeCallUUID: UUID?
     private var fulfillOnConnect: CXAnswerCallAction?
     private var pendingPushes: [UUID: Date] = [:]
+    private var reportingInvitations = Set<UUID>()
 
     // PKPushRegistry is used from notification service extension
     private let registry = PKPushRegistry(queue: nil)
@@ -251,6 +252,7 @@ class CallController: NSObject, CXProviderDelegate, PKPushRegistryDelegate, Obse
                 let expires = min(callTs, Date()).addingTimeInterval(180)
                 pendingPushes[uuid] = expires
                 provider.reportNewIncomingCall(with: uuid, update: update) { error in
+                    XauXatIncomingCallPolicy.record(error, id: callUUID)
                     completion()
                     Task { @MainActor in
                         guard self.pendingPushes[uuid] == expires else { return }
@@ -357,12 +359,23 @@ class CallController: NSObject, CXProviderDelegate, PKPushRegistryDelegate, Obse
     }
 
     // Spec: spec/services/calls.md#reportNewIncomingCall
+    @MainActor
     func reportNewIncomingCall(invitation: RcvCallInvitation, completion: @escaping (Error?) -> Void) {
         logger.debug("CallController.reportNewIncomingCall, UUID=\(String(describing: invitation.callUUID))")
         if CallController.useCallKit(), let callUUID = invitation.callUUID, let uuid = UUID(uuidString: callUUID) {
             if invitation.callTs.timeIntervalSinceNow >= -180 {
                 let update = cxCallUpdate(invitation: invitation)
-                provider.reportNewIncomingCall(with: uuid, update: update, completion: completion)
+                // PushKit owns any pending report. A restored snapshot must
+                // not count as a second call while iOS evaluates the first.
+                guard pendingPushes[uuid].map({ $0 > Date() }) != true,
+                      !XauXatIncomingCallPolicy.filtered(callUUID),
+                      reportingInvitations.insert(uuid).inserted else { return }
+                provider.reportNewIncomingCall(with: uuid, update: update) { error in
+                    Task { @MainActor in
+                        self.reportingInvitations.remove(uuid)
+                        completion(error)
+                    }
+                }
             }
         } else {
             presentIncomingCallInApp(invitation)
@@ -370,6 +383,7 @@ class CallController: NSObject, CXProviderDelegate, PKPushRegistryDelegate, Obse
     }
 
     func presentIncomingCallInApp(_ invitation: RcvCallInvitation) {
+        guard !XauXatIncomingCallPolicy.filtered(invitation.callUUID) else { return }
         NtfManager.shared.notifyCallInvitation(invitation)
         if invitation.callTs.timeIntervalSinceNow >= -180 {
             activeCallInvitation = invitation
