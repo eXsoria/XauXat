@@ -231,6 +231,19 @@ class CallController: NSObject, CXProviderDelegate, PKPushRegistryDelegate, Obse
             completion()
             return
         }
+        // A delayed VoIP push still has to be reported to CallKit. If iOS
+        // already filtered this exact invitation, keep its UUID and close
+        // it immediately, without reusing the caller's repeat-call handle.
+        if let id = payload.dictionaryPayload["callUUID"] as? String,
+           let uuid = UUID(uuidString: id), XauXatIncomingCallPolicy.filtered(id) {
+            provider.reportNewIncomingCall(with: uuid, update: CXCallUpdate()) { error in
+                if error == nil {
+                    self.provider.reportCall(with: uuid, endedAt: nil, reason: .remoteEnded)
+                }
+                completion()
+            }
+            return
+        }
         if AppChatState.shared.value == .stopped {
             self.reportExpiredCall(payload: payload, completion)
             return

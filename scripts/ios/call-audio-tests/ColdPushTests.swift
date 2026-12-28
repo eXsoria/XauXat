@@ -32,11 +32,18 @@ final class CXEndCallAction {
 final class Manager {
     func endCall(callUUID: String, completed: (Bool) -> Void) { completed(false) }
 }
+typealias CXCallUpdate = String
+enum EndReason { case remoteEnded }
 final class CXProvider {
+    var ended: UUID?
+    func reportCall(with uuid: UUID, endedAt: Date?, reason: EndReason) {
+        ended = uuid
+        events.append("ended")
+    }
     var failure: Error?
     func setDelegate(_ delegate: CallController, queue: DispatchQueue?) {}
     func reportNewIncomingCall(with uuid: UUID, update: String, completion: @escaping (Error?) -> Void) {
-        events.append("reported")
+        events.append(update.isEmpty ? "anonymous" : "reported")
         completion(failure)
     }
 }
@@ -116,9 +123,8 @@ extension CallController {
         _ = AppDelegate().application(UIApplication(), didFinishLaunchingWithOptions: nil)
         precondition(events == ["registered"])
         let controller = CallController.shared
-        func push(_ age: TimeInterval = 0) -> UUID {
+        func push(_ age: TimeInterval = 0, uuid: UUID = UUID()) -> UUID {
             events = []
-            let uuid = UUID()
             let fields: [String: Any] = ["contactId": "1", "displayName": "Call", "callUUID": uuid.uuidString,
                                           "media": "audio", "callTs": Date().timeIntervalSince1970 - age]
             controller.pushRegistry(controller.registry, didReceiveIncomingPushWith: PKPushPayload(dictionaryPayload: fields), for: .voIP) {
@@ -133,6 +139,9 @@ extension CallController {
         await Task.yield()
         precondition(events == ["reported", "completed"] && XauXatIncomingCallPolicy.filtered(filtered.uuidString.lowercased()))
         controller.provider.failure = nil
+        _ = push(uuid: filtered)
+        await Task.yield()
+        precondition(events == ["anonymous", "ended", "completed"] && controller.provider.ended == filtered)
         pin = true
         _ = push()
         await Task.yield()
