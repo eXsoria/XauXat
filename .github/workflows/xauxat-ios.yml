@@ -6,10 +6,8 @@ permissions:
 jobs:
   call-audio-live:
     name: Live call audio graphs and voice effects
-    runs-on: macos-15-intel
+    runs-on: macos-26-intel
     timeout-minutes: 45
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - run: bash scripts/ios/probe-call-audio-graph.sh
@@ -28,7 +26,7 @@ jobs:
 
   call-audio-formats:
     name: Call microphone audio formats
-    runs-on: macos-15-intel
+    runs-on: macos-26-intel
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
