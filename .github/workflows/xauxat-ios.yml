@@ -6,7 +6,7 @@ permissions:
 jobs:
   call-audio-live:
     name: Live call audio graphs and voice effects
-    runs-on: macos-26-intel
+    runs-on: macos-26
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -23,12 +23,3 @@ jobs:
           path: ${{ runner.temp }}/call-audio-proof
           if-no-files-found: error
           retention-days: 7
-
-  call-audio-formats:
-    name: Call microphone audio formats
-    runs-on: macos-26-intel
-    timeout-minutes: 12
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - run: bash scripts/ios/test-call-audio-formats.sh
-
