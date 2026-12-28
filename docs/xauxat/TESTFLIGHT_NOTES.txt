@@ -1,14 +1,10 @@
-XauXat 0.0.1 — PIN keypad update
+XauXat 0.0.1 (381) · Teste interno
 
-This build updates the original chat app. XauXat 2.0 shares the same TestFlight installation. Switching builds replaces the installed app. Use test data and keep the two test histories separate.
+Chamadas
+• Com o Não incomodar ativo, ligar a partir de um contacto que o iOS filtre. A primeira chamada deve ficar silenciosa também na app. Repetir com a opção de chamadas repetidas ligada e desligada. O iOS decide se a segunda chamada toca.
+• Testar atender, recusar, desligar, silenciar e mudar a saída de som com o ecrã bloqueado e desbloqueado. Confirmar som nos dois sentidos em chamadas para a 2.0 e entre dois iPhones com a 0.0.1.
 
-What to test
+Ficheiros mais leves
+• Enviar a mesma fotografia como imagem e como sticker. Verificar orientação, nitidez e transparência dos stickers. Gravar e ouvir uma mensagem de voz nos dois dispositivos.
 
-- Open the app lock settings and enable Shuffle PIN keypad. Plus is included in this beta; no subscription is required. Check the app, vault and protected conversation PIN prompts. Digits should be shuffled when a new prompt opens and remain stable during entry and rotation. Disable the option and check the standard keypad returns.
-
-- With an existing profile, turn on airplane mode and reopen XauXat. Unlock the app, read saved chats and open a private vault. Check that downloaded files open and protected vaults still ask for their PIN.
-- Write a draft offline. Reconnect and tap Send when the private connection is ready. Check that the other phone receives the message once.
-- Leave XauXat in the background for several minutes. Return on Wi-Fi or mobile data. If the private connection stalls, tap Retry and check that local chats remain available.
-- Call a second iPhone with XauXat open, then repeat with that phone locked. Check when the invitation is sent, when delivery is confirmed and when the other phone rings. Hang up before the other person answers and check that no late banner appears. Call again and check audio in both directions.
-
-If a call arrives late, please include the time, the network on each phone and the last invitation status shown. Leave private conversation details out of the report.
+Esta instalação substitui a 2.0 no mesmo iPhone. Os históricos são separados. Usar contas de teste e preparar a recuperação antes de trocar de versão. Não partilhar mensagens, convites ou PINs nos relatórios.
