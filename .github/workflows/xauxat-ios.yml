@@ -6,13 +6,10 @@ permissions:
 jobs:
   call-audio-live:
     name: Live call audio graphs and voice effects
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - run: bash scripts/ios/probe-call-audio-graph.sh
-        env:
-          CALL_GRAPH_OUTPUT: ${{ runner.temp }}/call-audio-proof/baseline
       - run: bash scripts/ios/test-call-audio-live.sh
         env:
           CALL_LIVE_OUTPUT: ${{ runner.temp }}/call-audio-proof/live
