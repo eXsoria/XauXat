@@ -45,7 +45,7 @@ class Configuration(unittest.TestCase):
                 (app / "Info.plist").write_bytes(plistlib.dumps({"UIBackgroundModes": modes}))
                 with self.assertRaises(RuntimeError):
                     configure(app, False)
-            info = {"UIBackgroundModes": ["voip"], "CFBundleVersion": "380"}
+            info = {"UIBackgroundModes": ["voip"], "CFBundleVersion": "382"}
             for forbidden in ("XauXatCallRelaysBase64", "ITSAppUsesNonExemptEncryption"):
                 (app / "Info.plist").write_bytes(plistlib.dumps({**info, forbidden: False}))
                 with self.assertRaises(RuntimeError):
@@ -57,8 +57,10 @@ class Configuration(unittest.TestCase):
             main, sharing, service = (plistlib.loads((b / "Info.plist").read_bytes())
                                       for b in (app, share, nse))
             self.assertIs(main["ITSAppUsesNonExemptEncryption"], False)
+            self.assertFalse(package["approved_exemption"]("380", package["SOURCE"]))
             self.assertFalse(package["approved_exemption"]("381", package["SOURCE"]))
-            self.assertFalse(package["approved_exemption"]("380", "another-revision"))
+            self.assertFalse(package["approved_exemption"]("383", package["SOURCE"]))
+            self.assertFalse(package["approved_exemption"]("382", "another-revision"))
             relays = json.loads(base64.b64decode(main["XauXatCallRelaysBase64"], validate=True))
             self.assertEqual(len(relays), 1)
             self.assertEqual(relays[0]["urls"], ["turns:turn.simplex.im:443?transport=tcp"])

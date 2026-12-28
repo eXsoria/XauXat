@@ -10,7 +10,7 @@ import runpy
 import sys
 import urllib.request
 
-SOURCE = "b8f4f92a768335d4b2ca4ea80c7125f05a766d9c"
+SOURCE = "4ed4ddb35f3acc9d3b9b6582c7fd281c20167c96"
 DIRECTORY = "0cf84a405856c2dd57e4d8ac38b2d4d14c033dfa42cc6739c926e639f7a65345"
 UPSTREAM = ("https://raw.githubusercontent.com/simplex-chat/simplex-chat/"
             "3d1abbbb916dc742f3fec82fe2901d813be73a40/src/Simplex/Chat/Operators/Presets.hs")
@@ -84,8 +84,8 @@ def call_relays():
 
 
 def approved_exemption(build, revision):
-    # Build-specific declaration confirmed by the distributor for 2.0 (380).
-    return (build, revision) == ("380", "b8f4f92a768335d4b2ca4ea80c7125f05a766d9c")
+    # Build-specific declaration confirmed by the distributor for 2.0 (382).
+    return (build, revision) == ("382", "4ed4ddb35f3acc9d3b9b6582c7fd281c20167c96")
 
 
 def configure(app, restore):

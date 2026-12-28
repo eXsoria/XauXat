@@ -5,7 +5,7 @@ set -euo pipefail
 root="$PWD"
 cd next-source
 test "$(git rev-parse HEAD)" = "$NEXT_SHA"
-test "$(git rev-parse HEAD^{tree})" = 0b9c4fc2b62e2a788ffe88d72f261e2005b97a36
+test "$(git rev-parse HEAD^{tree})" = 69290894fa4c91721f2e0e56950f3dce587d3055
 # The reviewed fix must be merged into the public Next main branch before release.
 # Fetch only public refs on the unsigned runner, then check ancestry.
 git fetch --no-tags origin refs/heads/main:refs/remotes/origin/main

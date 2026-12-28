@@ -1,9 +1,15 @@
-XauXat 2.0 · Teste interno (Next)
+XauXat 2.0 (382) · Teste interno
 
-Nova versão experimental do motor Rust e da interface nativa Swift, com transporte Tor e servidores SMP/XFTP, chamadas de áudio WebRTC, partilha de outras aplicações e suporte a notificações APNs com prévias genéricas protegidas.
+Esta versão substitui a 0.0.1 no mesmo iPhone e não migra o histórico. Usar contas de teste e preparar a recuperação antes de trocar de versão.
 
-Chamadas de voz com o TURN do SimpleX por omissão e cifragem adicional compatível com a 0.0.1 (379). O operador do relay pode ver o IP e os horários da ligação. Uma lista TURN personalizada continua a ter prioridade.
+Notificações
+• Depois de instalar, abrir a app, desbloquear o perfil e confirmar a permissão de notificações. Bloquear o iPhone e enviar mensagens a partir de outro dispositivo. Confirmar que os avisos chegam sem abrir a app e que tocar num aviso abre a conversa certa. Repetir depois de alternar entre a 0.0.1 e a 2.0.
 
-Em dois iPhones com as apps abertas e os contactos desbloqueados, ligar da 380 para a 379 e no sentido inverso. Confirmar som nos dois sentidos. Repetir entre duas 380 e com Wi-Fi de um lado e dados móveis do outro. Testar o atendimento e a recusa pelo CallKit, o silenciamento, o bloqueio durante a negociação e depois de ligar o áudio. Confirmar que trocar de perfil ou trancar manualmente termina a chamada.
+Mensagens
+• Gravar, cancelar, enviar e ouvir mensagens de voz. Mover a barra de reprodução sem iniciar uma resposta. Enviar stickers, guardar um nos favoritos e voltar a enviá-lo.
+• Comparar balões, horas, mensagens consecutivas, citações e emojis em conversas e grupos. Deslizar para responder, abrir as ações de uma conversa e puxar a lista para pesquisar.
 
-Usar dados de teste. A beta usa o identificador existente, substitui a instalação anterior e não migra o histórico do cliente 0.0.1. Não instalar sobre uma conta com dados importantes sem preparar recuperação. Confirmar convites nos dois sentidos, mensagens e recibos, anexos, reconexão, notificações após bloqueio, partilha e chamadas sem configurar servidores. Não incluir convites, mensagens, PINs ou identificadores privados nos relatórios.
+Chamadas
+• Testar chamadas nos dois sentidos entre a 382 e a 381 em dois iPhones com as apps abertas e os contactos desbloqueados. Confirmar áudio nos dois sentidos e repetir entre duas 382. O TURN do SimpleX continua ativo por omissão. O operador do relay pode ver o IP e os horários da ligação.
+
+Não incluir mensagens, convites, PINs ou identificadores privados nos relatórios.
