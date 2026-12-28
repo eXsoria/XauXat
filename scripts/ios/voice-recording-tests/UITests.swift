@@ -10,7 +10,11 @@ final class VoiceRecordingTests: XCTestCase {
     private var mic: XCUIElement { app.buttons["voice.record"] }
     private func openRecorder() {
         app.launch()
-        XCTAssertTrue(mic.waitForExistence(timeout: 20), "The composer must be ready before sending a gesture")
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            self.mic.exists && self.mic.isHittable && self.app.staticTexts["Phase idle"].exists
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 20), .completed,
+                       "The composer must be ready before sending a gesture")
     }
     /// The recording's audio must follow its index directly, without the
     /// space AVFoundation reserves ahead of it in every M4A it writes.
@@ -152,9 +156,8 @@ final class VoiceRecordingTests: XCTestCase {
     }
     func testBackgroundStopsLockedRecording() {
         openRecorder()
-        let origin = mic.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        origin.press(forDuration: 0.8, thenDragTo: origin.withOffset(CGVector(dx: 0, dy: -120)))
-        XCTAssertTrue(app.staticTexts["Phase locked"].waitForExistence(timeout: 3))
+        // Background an active microphone, not one still preparing its audio session.
+        lockAndCaptureAudio(timeout: 60)
         XCUIDevice.shared.press(.home)
         app.activate()
         preview()
@@ -189,8 +192,14 @@ final class VoiceRecordingTests: XCTestCase {
     func testResumedRecordingHonorsTheTotalDurationLimit() {
         app.launchArguments.append("short-limit")
         openRecorder()
-        mic.press(forDuration: 2)
+        // Measure the first segment in captured media, independent of how
+        // much of a cold two-second hold would go to audio preparation.
+        lockAndCaptureAudio(timeout: 60)
+        mic.tap()
         preview()
+        let first = Double(app.staticTexts["voice.playable"].label.split(separator: " ").last!)!
+        XCTAssertGreaterThan(first, 1)
+        XCTAssertLessThan(first, 6)
         app.buttons["voice.resume"].tap()
         preview(canResume: false)
         let duration = Double(app.staticTexts["voice.playable"].label.split(separator: " ").last!)!

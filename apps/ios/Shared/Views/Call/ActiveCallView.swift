@@ -384,71 +384,87 @@ struct ActiveCallOverlay: View {
     @StateObject private var voiceMasking = XauXatRealtimeVoiceMasking.shared
     @State private var showVoiceMasking = false
 
+    @Environment(\.sizeCategory) private var sizeCategory
+
     var body: some View {
-        VStack {
-            switch XauXatProductPolicy.videoCallsEnabled && call.hasVideo {
-            case true:
-                videoCallInfoView(call)
+        Group {
+            if XauXatProductPolicy.videoCallsEnabled && call.hasVideo {
+                VStack {
+                    videoCallInfoView(call).padding()
+                    Spacer()
+                    HStack {
+                        toggleMicButton()
+                        audioDeviceButton()
+                        endCallButton()
+                        if call.localMediaSources.camera { flipCameraButton() }
+                        toggleCameraButton()
+                    }
+                    .padding(.bottom)
+                }
                 .foregroundColor(.white)
-                .opacity(0.8)
-                .padding(.horizontal)
-                // Fixed vertical padding required for preserving position of buttons row when changing audio-to-video and back in landscape orientation.
-                // Otherwise, bigger padding is added by SwiftUI when switching call types
-                .padding(.vertical, 10)
-            case false:
-                ZStack(alignment: .topLeading) {
-                    Button {
-                        chatModel.activeCallViewIsCollapsed = true
-                    } label: {
-                        Label("Back", systemImage: "chevron.left")
-                            .padding()
-                            .foregroundColor(.white.opacity(0.8))
+            } else {
+                GeometryReader { proxy in
+                    let landscape = proxy.size.width > proxy.size.height && proxy.size.width >= 540
+                    let compact = proxy.size.height < 630 || sizeCategory.isAccessibilityCategory
+                    VStack(spacing: 0) {
+                        Button {
+                            chatModel.activeCallViewIsCollapsed = true
+                        } label: {
+                            Image(systemName: "chevron.down")
+                                .font(.system(size: 17, weight: .semibold))
+                                .frame(width: 44, height: 44)
+                                .background(.white.opacity(0.14), in: Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Minimize call")
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.leading, 18)
+                        .padding(.top, 6)
+                        if landscape {
+                            HStack(spacing: 8) {
+                                callerDetails(compact: true)
+                                audioControls(compact: true)
+                                    .frame(width: min(proxy.size.width * 0.53, 360))
+                            }
+                            .padding(.horizontal, 12)
+                        } else {
+                            callerDetails(compact: compact)
+                            audioControls(compact: compact)
+                                .padding(.bottom, compact ? 12 : 32)
+                        }
                     }
-                    VStack {
-                        ProfileImage(imageStr: call.contact.profile.image, size: 192)
-                        audioCallInfoView(call)
-                    }
-                    .foregroundColor(.white)
-                    .opacity(0.8)
-                    .padding(.horizontal)
-                    .padding(.vertical, 10)
-                    .frame(maxHeight: .infinity)
+                    .frame(width: proxy.size.width, height: proxy.size.height)
                 }
+                .foregroundColor(.white)
+                .background {
+                    ZStack {
+                        LinearGradient(colors: [Color(red: 0.22, green: 0.30, blue: 0.39),
+                                                Color(red: 0.07, green: 0.09, blue: 0.13)],
+                                       startPoint: .topLeading, endPoint: .bottomTrailing)
+                        if let portrait = imageFromBase64(call.contact.profile.image) {
+                            GeometryReader { proxy in
+                                Image(uiImage: portrait).resizable().scaledToFill()
+                                    .frame(width: proxy.size.width, height: proxy.size.height)
+                                    .clipped().blur(radius: 56).opacity(0.28)
+                            }
+                        }
+                        LinearGradient(colors: [.black.opacity(0.12), .black.opacity(0.5)],
+                                       startPoint: .top, endPoint: .bottom)
+                    }
+                    .ignoresSafeArea()
+                    .accessibilityHidden(true)
+                }
+                .privacySensitive()
             }
-
-            Spacer()
-
-            HStack {
-                toggleMicButton()
-                Spacer()
-                audioDeviceButton()
-                Spacer()
-                if !call.hasVideo {
-                    realtimeVoiceMaskButton()
-                    Spacer()
-                }
-                endCallButton()
-                Spacer()
-                if XauXatProductPolicy.videoCallsEnabled {
-                    if call.localMediaSources.camera {
-                        flipCameraButton()
-                    } else {
-                        Color.clear.frame(width: 60, height: 60)
-                    }
-                    Spacer()
-                    toggleCameraButton()
-                }
-            }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 16)
-            .frame(maxWidth: 440, alignment: .center)
         }
-        .frame(maxWidth: .infinity)
         .onAppear {
+            deviceManager.call = call
             deviceManager.start()
+            deviceManager.reloadDevices()
         }
         .onDisappear {
             deviceManager.stop()
+            if deviceManager.call === call { deviceManager.call = nil }
         }
         .sheet(isPresented: $showVoiceMasking) {
             XauXatRealtimeVoiceMaskingView(allowsVoiceMasking: plusEntitlements.isAuthorized(for: .realTimeVoiceMasking))
@@ -469,25 +485,93 @@ struct ActiveCallOverlay: View {
         }
     }
 
+    private func callerDetails(compact: Bool) -> some View {
+        GeometryReader { space in
+            ScrollView(.vertical, showsIndicators: false) {
+                VStack(spacing: compact ? 8 : 14) {
+                    if space.size.height > 200 && !sizeCategory.isAccessibilityCategory {
+                        ProfileImage(imageStr: call.contact.profile.image,
+                                     size: compact ? 76 : min(148, space.size.height * 0.32),
+                                     color: .white.opacity(0.85), backgroundColor: .white.opacity(0.14),
+                                     radiusOverride: 1)
+                            .clipShape(Circle())
+                            .overlay(Circle().strokeBorder(.white.opacity(0.16), lineWidth: 1))
+                            .shadow(color: .black.opacity(0.18), radius: 16, y: 6)
+                            .accessibilityHidden(true)
+                    }
+                    audioCallInfoView(call)
+                }
+                .padding(.horizontal, 18)
+                .padding(.vertical, 8)
+                .frame(maxWidth: .infinity, minHeight: space.size.height)
+            }
+        }
+    }
+
     // Spec: spec/services/calls.md#audioCallInfoView
     private func audioCallInfoView(_ call: Call) -> some View {
-        VStack {
+        VStack(spacing: 8) {
             Text(call.contact.chatViewName)
-                .lineLimit(1)
-                .font(.title)
-                .frame(maxWidth: .infinity, alignment: .center)
+                .font(.largeTitle.weight(.semibold))
+                .lineLimit(2)
+                .minimumScaleFactor(0.7)
             Group {
-                XauXatCallSetupStatusView(call: call, alignment: .center)
-                HStack {
-                    Text(call.encryptionStatus)
-                    if let connInfo = call.connectionInfo {
-                        Text(verbatim: "(") + Text(connInfo.text) + Text(verbatim: ")")
+                if let since = call.connectedAt, call.callState == .connected, !call.reconnecting {
+                    TimelineView(.periodic(from: .now, by: 1)) { context in
+                        Text(verbatim: durationText(max(0, Int(context.date.timeIntervalSince(since)))))
+                            .monospacedDigit()
                     }
+                } else {
+                    XauXatCallSetupStatusView(call: call, alignment: .center)
                 }
             }
-            .font(.subheadline)
-            .frame(maxWidth: .infinity, alignment: .center)
+            .font(.title3)
+            .foregroundColor(.white.opacity(0.92))
+            if call.callState != .waitCapabilities {
+                HStack(spacing: 5) {
+                    if call.encrypted {
+                        Image(systemName: "lock.fill").accessibilityHidden(true)
+                    }
+                    Text(call.encryptionStatus)
+                    if let connInfo = call.connectionInfo {
+                        Text(verbatim: "·")
+                        Text(connInfo.text)
+                    }
+                }
+                .font(.footnote.weight(.medium))
+                .foregroundColor(.white.opacity(0.78))
+            }
         }
+        .multilineTextAlignment(.center)
+    }
+
+    private func audioControls(compact: Bool) -> some View {
+        VStack(spacing: compact ? 14 : 34) {
+            HStack(alignment: .top, spacing: 0) {
+                labeledControl("Mute") { toggleMicButton() }
+                labeledControl("Effects") { realtimeVoiceMaskButton() }
+                labeledControl(deviceManager.availableInputs.allSatisfy { $0.portType == .builtInMic }
+                               ? "Speaker" : "Audio") { audioDeviceButton() }
+            }
+            .frame(maxWidth: 362)
+            endCallButton()
+        }
+        .padding(.horizontal, 12)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func labeledControl<Control: View>(_ label: LocalizedStringKey,
+                                              @ViewBuilder control: () -> Control) -> some View {
+        VStack(spacing: 8) {
+            control()
+            Text(label)
+                .font(.subheadline.weight(.medium))
+                .lineLimit(2)
+                .minimumScaleFactor(0.75)
+                .multilineTextAlignment(.center)
+                .accessibilityHidden(true)
+        }
+        .frame(maxWidth: .infinity)
     }
 
     private func videoCallInfoView(_ call: Call) -> some View {
@@ -522,39 +606,35 @@ struct ActiveCallOverlay: View {
     // Spec: spec/services/calls.md#endCallButton
     private func endCallButton() -> some View {
         let cc = CallController.shared
-        return callButton("phone.down.fill", .red, padding: 10) {
+        return callButton(Image(systemName: "phone.down.fill"), Color(uiColor: .systemRed), padding: 18, diameter: 76) {
             if let uuid = call.callUUID {
                 cc.endCall(callUUID: uuid)
             } else {
                 cc.endCall(call: call) {}
             }
         }
+        .accessibilityLabel("End call")
     }
 
     private func toggleMicButton() -> some View {
-        controlButton(call, call.localMediaSources.mic ? "mic.fill" : "mic.slash", padding: 14) {
+        let muted = !call.localMediaSources.mic
+        return callButton(Image(systemName: "mic.slash.fill"), controlFill(muted), padding: 19, selected: muted) {
             Task {
                 if await WebRTCClient.isAuthorized(for: .audio) {
                     client.setAudioEnabled(!call.localMediaSources.mic)
                 } else { WebRTCClient.showUnauthorizedAlert(for: .audio) }
             }
         }
+        .accessibilityLabel(muted ? Text("Unmute") : Text("Mute"))
+        .accessibilityAddTraits(muted ? .isSelected : [])
     }
 
     private func realtimeVoiceMaskButton() -> some View {
         let isModified = voiceMasking.enabled || voiceMasking.llvcEnabled || voiceMasking.ambience != .off
-        let background = XauXatProductPolicy.videoCallsEnabled && call.peerMediaSources.hasVideo
-            ? Color.black.opacity(0.2) : Color.white.opacity(0.2)
-        return callButton(Image("xauxat-mask"), background, padding: 13) {
+        return callButton(Image("xauxat-mask"), controlFill(isModified), padding: 16, selected: isModified) {
             showVoiceMasking = true
         }
-        .overlay {
-            if isModified {
-                Circle().strokeBorder(whiteColorWithAlpha, lineWidth: 2)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-            }
-        }
+        .accessibilityAddTraits(isModified ? .isSelected : [])
         .accessibilityLabel("Call audio effects")
         .accessibilityValue(isModified ? Text("Effects active") : Text("Off"))
     }
@@ -584,15 +664,14 @@ struct ActiveCallOverlay: View {
     }
 
     private func toggleSpeakerButton() -> some View {
-        controlButton(call, !call.peerMediaSources.mic ? "speaker.slash" : call.speakerEnabled ? "speaker.wave.2.fill" : "speaker.wave.1.fill", padding: !call.peerMediaSources.mic ? 16 : call.speakerEnabled ? 15 : 17) {
+        callButton(Image(systemName: "speaker.wave.2.fill"), controlFill(call.speakerEnabled),
+                   padding: 17, selected: call.speakerEnabled) {
             let speakerEnabled = AVAudioSession.sharedInstance().currentRoute.outputs.first?.portType == .builtInSpeaker
             client.setSpeakerEnabledAndConfigureSession(!speakerEnabled)
             call.speakerEnabled = !speakerEnabled
         }
-        .onAppear {
-            deviceManager.call = call
-            //call.speakerEnabled = AVAudioSession.sharedInstance().currentRoute.outputs.first?.portType == .builtInSpeaker
-        }
+        .accessibilityLabel("Speaker")
+        .accessibilityAddTraits(call.speakerEnabled ? .isSelected : [])
     }
 
     private func toggleCameraButton() -> some View {
@@ -622,35 +701,34 @@ struct ActiveCallOverlay: View {
 
     private func audioDevicePickerButton() -> some View {
         AudioDevicePicker()
-            .opacity(0.8)
-            .scaleEffect(2)
-            .padding(10)
-            .frame(width: 60, height: 60)
-            .background(XauXatProductPolicy.videoCallsEnabled && call.peerMediaSources.hasVideo ? Color.black.opacity(0.2) : Color.white.opacity(0.2))
-            .clipShape(.circle)
+            .frame(width: 44, height: 44)
+            .scaleEffect(1.35)
+            .frame(width: 68, height: 68)
+            .background(controlFill(false), in: Circle())
+            .accessibilityLabel("Audio")
     }
 
     private func callButton(_ imageName: String, _ background: Color, padding: CGFloat, _ perform: @escaping () -> Void) -> some View {
         callButton(Image(systemName: imageName), background, padding: padding, perform)
     }
 
-    private func callButton(_ image: Image, _ background: Color, padding: CGFloat, _ perform: @escaping () -> Void) -> some View {
-        Button {
-            perform()
-        } label: {
-            image
-                .resizable()
-                .scaledToFit()
-                .padding(padding)
-                .frame(width: 60, height: 60)
-                .background(background)
-        }
-        .foregroundColor(whiteColorWithAlpha)
-        .clipShape(.circle)
+    private func controlFill(_ selected: Bool) -> Color {
+        selected ? .white : .white.opacity(0.18)
     }
 
-    private var whiteColorWithAlpha: Color {
-        get { Color(red: 204 / 255, green: 204 / 255, blue: 204 / 255) }
+    private func callButton(_ image: Image, _ background: Color, padding: CGFloat,
+                            diameter: CGFloat = 68, selected: Bool = false,
+                            _ perform: @escaping () -> Void) -> some View {
+        Button(action: perform) {
+            image.renderingMode(.template).resizable().scaledToFit()
+                .padding(padding)
+                .frame(width: diameter, height: diameter)
+                .foregroundColor(selected ? .black : .white)
+                .background(background, in: Circle())
+                .overlay(Circle().strokeBorder(.white.opacity(0.12), lineWidth: 1))
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
     }
 }
 

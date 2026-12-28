@@ -1763,7 +1763,7 @@
 "Bright and metallic" = "Brilhante e metálico";
 "Broadcast" = "Transmissão";
 "CONTACT PERMISSIONS" = "PERMISSÕES DE CONTATO";
-"Call audio effects" = "Chamada de efeitos de áudio";
+"Call audio effects" = "Efeitos de áudio da chamada";
 "Call failed" = "A chamada falhou";
 "Wait for the private connection before starting a call." = "Aguarda pela ligação privada antes de iniciares uma chamada.";
 "Calls unavailable" = "Chamadas não disponíveis";
@@ -2952,3 +2952,13 @@
 
 "Shuffle PIN keypad" = "Baralhar os números do PIN";
 "Each PIN entry opens with the digits in a random order." = "A ordem dos números é sorteada sempre que abres o ecrã para introduzir o PIN.";
+
+"Minimize call" = "Minimizar chamada";
+
+"Effects" = "Efeitos";
+
+"Speaker" = "Altifalante";
+
+"Audio" = "Áudio";
+
+"End call" = "Desligar";

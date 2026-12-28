@@ -88,12 +88,11 @@ func xauXatBoostMaskedVoice(_ sample: Float) -> Float {
 /// AVFoundation, which re-encodes it with its own M4A preset when it refuses
 /// a packet copy.
 enum XauXatVoiceEncoding {
-    /// 28 kbps is the lowest target at which the system encoder keeps the
-    /// whole 8 kHz band of a 16 kHz mono recording. Below it the band narrows:
-    /// about 7.1 kHz at 24 kbps and 6 kHz at 20 kbps. The encoder refuses that
-    /// target for other formats, which keep the earlier 32 kbps.
+    /// Encode speech once at capture (also used by the voice mask renderer).
+    /// At 20 kbps the AAC speech band is about 6 kHz. Keep the 16 kHz PCM
+    /// format and the established rate for other sample rates and channels.
     static func bitRate(sampleRate: Double, channels: AVAudioChannelCount) -> Int {
-        sampleRate == 16000 && channels == 1 ? 28_000 : 32_000
+        sampleRate == 16000 && channels == 1 ? 20_000 : 32_000
     }
 
     static func settings(sampleRate: Double, channels: AVAudioChannelCount) -> [String: Any] {

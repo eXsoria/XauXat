@@ -1806,8 +1806,8 @@ struct ComposeView: View {
                 switch item.kind {
                 case .sticker:
                     guard expressionsAllowStickers else { throw XauXatExpressionError.unavailable }
-                    let sticker = try await library.stickerMessage(for: item, stored: bytes, maxBytes: Int(MAX_IMAGE_SIZE)) {
-                        await resizeImageToStrSize($0, maxDataSize: 14000)
+                    let sticker = try await library.stickerMessage(for: item, stored: bytes, maxBytes: XauXatExpressionLibrary.sentStickerBytes) {
+                        await resizeImageToStrSize($0, maxDataSize: 8_000)
                     }
                     guard userID == chatModel.currentUser?.userId, chat.id == chatID,
                           scope == xauXatStorageScope(), chat.chatInfo.sendMsgEnabled,
@@ -1837,6 +1837,9 @@ struct ComposeView: View {
                     let url = getAppFilePath(name)
                     try bytes.write(to: url, options: [.atomic, .completeFileProtection])
                     _ = excludeFromSystemBackup(url)
+                    // Strip the verified empty M4A region from old soundboard
+                    // copies too. Never transcode or overwrite the library item.
+                    AudioPlayer.removeContainerPadding(at: url)
                     resetLinkPreview()
                     voiceMessageRecordingTime = TimeInterval(item.duration)
                     composeState = composeState.copy(

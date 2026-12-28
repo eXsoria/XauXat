@@ -9,6 +9,39 @@
 
 import Foundation
 import SwiftUI
+import CallKit
+
+/// A snapshot, an app event and a VoIP push can all describe one call.
+/// Share only the local random UUID and expiry, never a contact or Focus
+/// status. A real second call has a new UUID and is decided by iOS again.
+public enum XauXatIncomingCallPolicy {
+    private static let key = "xauxat.filteredCallExpiries"
+    private static let lock = NSLock()
+
+    public static func filtered(_ id: String?, now: Date = Date()) -> Bool {
+        guard let id, let uuid = UUID(uuidString: id) else { return false }
+        lock.lock()
+        defer { lock.unlock() }
+        let entries = groupDefaults.dictionary(forKey: key) as? [String: Double] ?? [:]
+        let live = entries.filter { $0.value > now.timeIntervalSince1970 }
+        if entries.count != live.count { groupDefaults.set(live, forKey: key) }
+        return live[uuid.uuidString] != nil
+    }
+
+    @discardableResult
+    public static func record(_ error: Error?, id: String?, now: Date = Date()) -> Bool {
+        guard let code = (error as? CXErrorCodeIncomingCallError)?.code,
+              code == .filteredByDoNotDisturb || code == .filteredByBlockList else { return false }
+        guard let id, let uuid = UUID(uuidString: id) else { return true }
+        lock.lock()
+        defer { lock.unlock() }
+        let entries = groupDefaults.dictionary(forKey: key) as? [String: Double] ?? [:]
+        var live = entries.filter { $0.value > now.timeIntervalSince1970 }
+        live[uuid.uuidString] = now.addingTimeInterval(180).timeIntervalSince1970
+        groupDefaults.set(live, forKey: key)
+        return true
+    }
+}
 
 // Spec: spec/services/calls.md#WebRTCCallOffer
 public struct WebRTCCallOffer: Encodable {

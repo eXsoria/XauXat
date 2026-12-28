@@ -3977,6 +3977,7 @@ func processReceivedMsg(_ res: ChatEvent) async {
             break
         }
         await MainActor.run {
+            guard !XauXatIncomingCallPolicy.filtered(invitation.callUUID) else { return }
             m.callInvitations[invitation.contact.id] = invitation
             scheduleIncomingCall(invitation)
         }
@@ -4332,7 +4333,9 @@ func justRefreshCallInvitations() async throws {
 }
 
 private func callsByChat(_ callInvitations: [RcvCallInvitation]) -> [ChatId: RcvCallInvitation] {
-    callInvitations.filter { xauXatContactInvitePermissions($0.contact).calls }.reduce(into: [ChatId: RcvCallInvitation]()) {
+    callInvitations.filter {
+        xauXatContactInvitePermissions($0.contact).calls && !XauXatIncomingCallPolicy.filtered($0.callUUID)
+    }.reduce(into: [ChatId: RcvCallInvitation]()) {
         result, inv in result[inv.contact.id] = inv
     }
 }
@@ -4364,16 +4367,24 @@ func scheduleIncomingCall(_ invitation: RcvCallInvitation) -> Task<Void, Never> 
 func activateCall(_ callInvitation: RcvCallInvitation) {
     let m = ChatModel.shared
     logger.debug("reportNewIncomingCall activeCallUUID \(String(describing: m.activeCall?.callUUID)) invitationUUID \(String(describing: callInvitation.callUUID))")
-    guard callInvitation.user.showNotifications, xauXatContactInvitePermissions(callInvitation.contact).calls,
+    guard !XauXatIncomingCallPolicy.filtered(callInvitation.callUUID),
+          callInvitation.user.showNotifications, xauXatContactInvitePermissions(callInvitation.contact).calls,
           m.callInvitations[callInvitation.contact.id]?.matches(callInvitation) == true else { return }
     if let active = m.activeCall, active.callUUID == callInvitation.callUUID,
        active.callUUID != nil || active.contact.id == callInvitation.contact.id { return }
     CallController.shared.reportNewIncomingCall(invitation: callInvitation) { error in
         if let error = error {
-            if CallController.allowsInAppFallback(after: error) {
+            if XauXatIncomingCallPolicy.record(error, id: callInvitation.callUUID) {
                 DispatchQueue.main.async {
                     let id = callInvitation.contact.id
                     guard m.callInvitations[id]?.matches(callInvitation) == true else { return }
+                    m.callInvitations.removeValue(forKey: id)
+                }
+            } else if CallController.allowsInAppFallback(after: error) {
+                DispatchQueue.main.async {
+                    let id = callInvitation.contact.id
+                    guard m.callInvitations[id]?.matches(callInvitation) == true else { return }
+                    guard !XauXatIncomingCallPolicy.filtered(callInvitation.callUUID) else { return }
                     var fallback = callInvitation
                     fallback.callUUID = nil
                     m.callInvitations[id] = fallback

@@ -34,6 +34,7 @@ def line(source, marker):
     "import OSLog",
     "let logger = Logger()",
     line(files, "public let MAX_IMAGE_SIZE"),
+    line(images, "private let messagePhotoBytes").removeprefix("private "),
     line(images, "private let preferredJPEGQuality"),
     line(images, "private let lowestJPEGQuality"),
     line(images, "private func pixelBudget("),
