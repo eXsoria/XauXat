@@ -85,8 +85,16 @@ call_view="$root/apps/ios/Shared/Views/Call/ActiveCallView.swift"
   sed -n '/^    func answerIncomingCall(invitation:/,/^    }$/p; /^    func startOutgoingCall(/,/^    }$/p; /^    func enableMedia(/,/^    }$/p' "$root/apps/ios/Shared/Views/Call/CallManager.swift" | sed '/logger.debug/d'
   echo '}'
   echo 'extension WebRTCClient {'
+  echo '@MainActor'
+  sed -n '/^    func setAudioEnabled(/,/^    }$/p' "$client"
   sed -n '/^    private func claimAudioSession()/,/^    }$/p; /^    static func callKitAudioChanged(/,/^    }$/p; /^    private func releaseAppAudioActivation()/,/^    }$/p; /^    func audioSessionToDefaults()/,/^    }$/p; /^    private func createAudioTrack()/,/^    }$/p; /^    func setCaptureAllowed(/,/^    }$/p; /^    func stopSendingAudio()/,/^    }$/p' "$client" | sed 's/private func/func/; s/catch let error {/catch {/; /logger\./d'
   echo '}'
+  echo '@MainActor struct MaskAlert {'
+  echo 'let call: Active; let client: WebRTCClient; let chatModel = ChatModel.shared'
+  echo 'let voiceMasking = XauXatRealtimeVoiceMasking.shared'
+  echo 'func keepMuted() {'
+  sed -n '/Button("Keep microphone muted", role: .cancel) {/,/^            }$/p' "$call_view" | sed '1d;$d'
+  echo '} }'
 } > "$temp/Headless.swift"
 {
   echo 'import Foundation'

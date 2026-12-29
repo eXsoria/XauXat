@@ -164,6 +164,12 @@ final class XauXatRealtimeAudioDevice: NSObject, RTCAudioDevice {
     private var maskingPipelineFailed = false
     private var llvcEnabled = false
     private var maskingGeneration: UInt64 = 0
+    // Changes synchronously with a call/effect selection. Unlike the PCM
+    // generation this stays fixed during retries of the same selection.
+    private var captureRevision: UInt64 = 0
+    private var activeRevision: UInt64? {
+        stateQueue.sync { captureSuspended ? nil : captureRevision }
+    }
     private var ambience: XauXatCallAmbience = .off
 
     private var audioInputFormat: AVAudioFormat?
@@ -181,27 +187,27 @@ final class XauXatRealtimeAudioDevice: NSObject, RTCAudioDevice {
     }
 
     func configureMasking(enabled: Bool, preset: XauXatVoiceMaskPreset, llvc: Bool = false) {
-        stateQueue.sync {
+        let revision = stateQueue.sync { () -> UInt64 in
             captureSuspended = false
+            captureRevision &+= 1
             maskingEnabled = enabled
             maskingPreset = preset
             llvcEnabled = llvc
             maskingGeneration &+= 1
             maskingPipelineFailed = false
             suppressInputUntil = CACurrentMediaTime() + 0.08
+            return captureRevision
         }
-        let update = { [weak self] in
-            guard let self else { return }
+        // Without a worker, the next WebRTC start reads the published state.
+        guard let delegate else { return }
+        delegate.dispatchAsync { [weak self, weak delegate] in
+            guard let self, let delegate, self.delegate === delegate,
+                  self.activeRevision == revision else { return }
             // A new generation owns new processing state. Publish it before
             // rebuilding so an old callback cannot send unmasked/previous PCM.
             self.startRecovery.reset()
             self.shutdownEngine()
             self.updateEngine()
-        }
-        if let delegate {
-            delegate.dispatchAsync(update)
-        } else {
-            update()
         }
     }
 
@@ -282,7 +288,7 @@ final class XauXatRealtimeAudioDevice: NSObject, RTCAudioDevice {
     // activating the route. An accepted request is not proof of running I/O.
     private func checkEngineStart() {
         guard let delegate, !interrupted, shouldPlay || shouldRecord,
-              !currentMaskingState().suspended else {
+              let revision = activeRevision else {
             startRecovery.reset()
             return
         }
@@ -297,7 +303,7 @@ final class XauXatRealtimeAudioDevice: NSObject, RTCAudioDevice {
             delegate.dispatchAsync { [weak self, weak delegate] in
                 guard let self, let delegate, self.delegate === delegate,
                       self.startRecovery.consume(retry.token), !self.interrupted,
-                      self.shouldPlay || self.shouldRecord, !self.currentMaskingState().suspended else { return }
+                      self.shouldPlay || self.shouldRecord, self.activeRevision == revision else { return }
                 // Discard any partially constructed graph. Reuse the current
                 // mask, mute and route choices without activating the session.
                 try? ObjC.catchException { self.shutdownEngine() }
@@ -307,11 +313,11 @@ final class XauXatRealtimeAudioDevice: NSObject, RTCAudioDevice {
     }
 
     func sessionConfigured() {
-        guard let delegate else { return }
+        guard let delegate, let revision = activeRevision else { return }
         delegate.dispatchAsync { [weak self, weak delegate] in
             guard let self, let delegate, self.delegate === delegate,
                   !self.interrupted, self.shouldPlay || self.shouldRecord,
-                  !self.currentMaskingState().suspended else { return }
+                  self.activeRevision == revision else { return }
             self.updateEngine()
         }
     }
@@ -530,6 +536,7 @@ final class XauXatRealtimeAudioDevice: NSObject, RTCAudioDevice {
                         interleaved: true
                       ) else {
                     reportPipelineFailure(.outputFormat)
+                    shutdownEngine()
                     return
                 }
                 engine.connect(engine.mainMixerNode, to: engine.outputNode, format: outputFormat)
@@ -564,6 +571,9 @@ final class XauXatRealtimeAudioDevice: NSObject, RTCAudioDevice {
         } catch {
             XauXatCallTiming.mark("audio.engine.failed")
             reportPipelineFailure(.engineStart)
+            // A route/activation notification can beat the scheduled retry.
+            // Never reuse a sink whose mask was blocked by the failed start.
+            shutdownEngine()
         }
     }
 

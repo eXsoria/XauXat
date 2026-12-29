@@ -15,6 +15,7 @@ policy = client[start:end]
 device = (root / "apps/ios/Shared/Views/Call/XauXatRealtimeAudioDevice.swift").read_text(encoding="utf-8")
 recovery = device[device.index("struct XauXatAudioStartRecovery {"):device.index("final class XauXatRealtimeAudioDevice:")]
 methods = device[device.index("    private func checkEngineStart()"):device.index("    // Observe the active graph")]
+engine_start = device[device.index("        guard !engine.isRunning else { return }"):device.index("    private func subscribeToAudioSession()")]
 
 # Inject a failed pitch processor. Run both the production setup and its
 # capture gate so a raw fallback or an early return before playout fails.
@@ -81,7 +82,19 @@ final class Clock {
 enum ObjC {
     static func catchException(_ block: () -> Void) throws { block() }
 }
-final class Engine { var isRunning = false }
+enum XauXatCallTiming {
+    static let enabled = false
+    static func mark(_ message: String) {}
+}
+enum Fault: Error { case engineStart }
+final class Engine {
+    var isRunning = false, reject = false
+    func prepare() {}
+    func start() throws {
+        if reject { throw Fault.engineStart }
+        isRunning = true
+    }
+}
 final class Device {
     let timer = Clock()
     var delegate: Worker? = Worker()
@@ -90,9 +103,24 @@ final class Device {
     var audioEngine: Engine? = Engine()
     var audioSourceNode: Int? = 1, audioSinkNode: Int? = 1
     var rebuilds = 0
-    func currentMaskingState() -> Device { self }
-    func shutdownEngine() { rebuilds += 1 }
-    func updateEngine() { checkEngineStart() }
+    var revision: UInt64 = 1
+    var activeRevision: UInt64? { suspended ? nil : revision }
+    var simulateStart = false, maskBlocked = false
+    var engineRoute: Int?
+    let audioSession = (currentRoute: 0, unused: 0)
+    typealias AudioRoute = Int
+    func reportPipelineFailure(_ reason: Fault) { maskBlocked = true }
+    func shutdownEngine() {
+        rebuilds += 1
+        if simulateStart { audioEngine = nil; audioSinkNode = nil }
+    }
+    func updateEngine() {
+        defer { checkEngineStart() }
+        guard simulateStart else { return }
+        if audioEngine == nil { audioEngine = Engine() }
+        if audioSinkNode == nil { audioSinkNode = 1; maskBlocked = false }
+        let engine = audioEngine!
+''' + engine_start + r'''
 ''' + methods.replace("DispatchQueue.global(qos: .userInitiated)", "timer") + r'''
 }
 let d = Device()
@@ -123,6 +151,26 @@ check(d.rebuilds == 5, "a previous interruption cannot consume the new retry")
 d.suspended = true
 d.timer.fire()
 check(d.rebuilds == 5 && d.timer.jobs.isEmpty, "a finished call stays stopped")
+
+let replacement = Device()
+replacement.updateEngine()
+replacement.suspended = true
+replacement.revision += 1
+replacement.suspended = false
+replacement.timer.fire()
+check(replacement.rebuilds == 0, "a timer cannot tear down a new selection on the same worker")
+
+let maskedStart = Device()
+maskedStart.simulateStart = true
+maskedStart.audioEngine?.reject = true
+maskedStart.updateEngine()
+check(maskedStart.maskBlocked && maskedStart.timer.jobs.count == 1, "failed start blocks masked input")
+maskedStart.audioEngine?.reject = false
+maskedStart.sessionConfigured()
+check(maskedStart.audioEngine?.isRunning == true && !maskedStart.maskBlocked,
+      "activation before the retry must replace the blocked microphone sink")
+maskedStart.timer.fire()
+check(maskedStart.rebuilds == 1, "a late retry leaves the recovered graph alone")
 print("Call audio start recovery checks completed")
 
 typealias AudioBufferList = Int
