@@ -16,6 +16,11 @@ device = (root / "apps/ios/Shared/Views/Call/XauXatRealtimeAudioDevice.swift").r
 recovery = device[device.index("struct XauXatAudioStartRecovery {"):device.index("final class XauXatRealtimeAudioDevice:")]
 methods = device[device.index("    private func checkEngineStart()"):device.index("    // Observe the active graph")]
 
+# Inject a failed pitch processor. Run both the production setup and its
+# capture gate so a raw fallback or an early return before playout fails.
+pitch_setup = device[device.index("                let pitch: XauXatRealtimePitch?"):device.index("                let deliverRecordedData =")]
+pitch_path = device[device.index("                    let processed: UnsafePointer<AudioBufferList>"):device.index("                    var context = (processed,")]
+
 harness = "import Foundation\n" + policy + r'''
 var failed = 0
 func check(_ ok: Bool, _ name: String) { if !ok { print("FAIL: " + name); failed += 1 } }
@@ -119,6 +124,38 @@ d.suspended = true
 d.timer.fire()
 check(d.rebuilds == 5 && d.timer.jobs.isEmpty, "a finished call stays stopped")
 print("Call audio start recovery checks completed")
+
+typealias AudioBufferList = Int
+enum PitchFailure: Error { case pitchSetup, pitchRender }
+struct XauXatRealtimePitch {
+    init(format: Int, pitch: Float) throws { throw PitchFailure.pitchSetup }
+    func render(_ input: UnsafePointer<Int>, frames: Int) -> UnsafeMutablePointer<Int>? { nil }
+}
+final class Capture {
+    var playout = false
+    var failure: PitchFailure?
+    var captured: Int?
+    func reportPipelineFailure(_ reason: PitchFailure, generation: UInt64) { failure = reason }
+    func setup(_ enabled: Bool, inputData: UnsafePointer<Int>) {
+        let captureConfiguration = (false, UInt64(1), enabled, Preset())
+        let inputFormat = 1, usesLLVC = false
+''' + pitch_setup + r'''
+        playout = true
+        let masking = (enabled: enabled, suppress: false, failed: failure != nil, generation: UInt64(1))
+        let frameCount = 1
+        let noErr: Void = ()
+''' + pitch_path + r'''
+        captured = processed.pointee
+    }
+    struct Preset { let pitch: Float = 100 }
+}
+var raw = 55
+let masked = Capture(), plain = Capture()
+masked.setup(true, inputData: &raw)
+plain.setup(false, inputData: &raw)
+check(masked.captured == nil && masked.failure == .pitchSetup && masked.playout,
+      "failed pitch setup keeps playout and blocks the original voice")
+check(plain.captured == 55, "an ordinary call still forwards input")
 exit(failed == 0 ? 0 : 1)
 '''
 

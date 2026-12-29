@@ -310,6 +310,12 @@ struct XauXatInvitationDelivery {
     }
 }
 
+enum XauXatMaskFailure: String {
+    case graph, voiceProcessing, inputFormat, converter, pitchSetup, pitchRender
+    case stealthFormat, stealthModel, stealthSamples, stealthOverrun, stealthProcessing
+    case outputFormat, engineStart
+}
+
 /// Keep only the latest call's coarse stages in memory. No contact, call UUID,
 /// address, SDP, ICE candidate, key or raw error enters the exported diagnostic.
 final class XauXatCallSetupTimeline {
@@ -387,6 +393,14 @@ final class XauXatCallSetupTimeline {
             + " source_energy=\(flag(sample.sourceEnergy)) rtp_sent=\(flag(sample.sent))"
             + " rtp_received=\(flag(sample.received)) inbound_energy=\(flag(sample.inboundEnergy))"
             + " engine_running=\(flag(engine)) output_rendered=\(flag(rendered))")
+        if events.count > 24 { events.removeFirst(events.count - 24) }
+    }
+
+    func recordMaskFailure(_ reason: XauXatMaskFailure) {
+        lock.lock()
+        defer { lock.unlock() }
+        guard lastState != .ended else { return }
+        events.append("+\(Int(max(0, clock() - startedAt)))s voice_mask_failed=\(reason.rawValue)")
         if events.count > 24 { events.removeFirst(events.count - 24) }
     }
 

@@ -20,12 +20,12 @@ final class XauXatRealtimeVoiceMasking: ObservableObject {
     @Published private(set) var preset: XauXatVoiceMaskPreset = .veil
     @Published private(set) var ambience: XauXatCallAmbience = .off
     @Published var failureMessage: String?
-    private var activeCall: ObjectIdentifier?
+    private weak var activeCall: Call?
 
     private init() {}
 
     func beginCall(_ call: Call) {
-        activeCall = ObjectIdentifier(call)
+        activeCall = call
         enabled = false
         llvcEnabled = false
         setAmbience(.off)
@@ -67,7 +67,7 @@ final class XauXatRealtimeVoiceMasking: ObservableObject {
     }
 
     func endCall(_ call: Call) {
-        guard activeCall == ObjectIdentifier(call) else { return }
+        guard activeCall === call else { return }
         activeCall = nil
         XauXatRealtimeAudioDevice.shared.suspendCapture()
         enabled = false
@@ -76,8 +76,9 @@ final class XauXatRealtimeVoiceMasking: ObservableObject {
         failureMessage = nil
     }
 
-    func reportFailure(_ message: String) {
-        guard enabled || llvcEnabled else { return }
+    func reportFailure(_ reason: XauXatMaskFailure, _ message: String) {
+        guard let activeCall, enabled || llvcEnabled else { return }
+        activeCall.setupTimeline.recordMaskFailure(reason)
         failureMessage = message
     }
 
@@ -222,24 +223,25 @@ final class XauXatRealtimeAudioDevice: NSObject, RTCAudioDevice {
         }
     }
 
-    private func reportPipelineFailure(_ message: String, generation: UInt64? = nil) {
-        let shouldReport = stateQueue.sync { () -> Bool in
+    private func reportPipelineFailure(_ reason: XauXatMaskFailure, generation: UInt64? = nil) {
+        let failedGeneration = stateQueue.sync { () -> UInt64? in
             guard !captureSuspended, (maskingEnabled || llvcEnabled), !maskingPipelineFailed,
-                  generation == nil || generation == maskingGeneration else { return false }
+                  generation == nil || generation == maskingGeneration else { return nil }
             maskingPipelineFailed = true
-            return true
+            return maskingGeneration
         }
-        guard shouldReport else { return }
+        guard let failedGeneration else { return }
         DispatchQueue.main.async {
-            if let generation, self.currentMaskingState().generation != generation { return }
-            XauXatRealtimeVoiceMasking.shared.reportFailure(
+            let current = self.currentMaskingState()
+            guard current.generation == failedGeneration, current.failed, !current.suspended else { return }
+            XauXatRealtimeVoiceMasking.shared.reportFailure(reason,
                 NSLocalizedString(
                     "Voice masking is unavailable on the current audio route. Your microphone is muted until you disable masking or change route.",
                     comment: "real-time voice masking safe fallback"
                 )
             )
         }
-        logger.error("Realtime voice masking pipeline failed: \(message)")
+        logger.error("Realtime voice masking pipeline failed: \(reason.rawValue)")
     }
 
     private func shutdownEngine() {
@@ -272,7 +274,7 @@ final class XauXatRealtimeAudioDevice: NSObject, RTCAudioDevice {
         } catch {
             logger.error("Call audio graph rejected: \(error.localizedDescription)")
             try? ObjC.catchException { self.shutdownEngine() }
-            reportPipelineFailure("audio graph: \(error.localizedDescription)")
+            reportPipelineFailure(.graph)
         }
     }
 
@@ -371,7 +373,7 @@ final class XauXatRealtimeAudioDevice: NSObject, RTCAudioDevice {
                     try engine.outputNode.setVoiceProcessingEnabled(shouldUseVoiceProcessing)
                 }
             } catch {
-                reportPipelineFailure("voice processing setup: \(error.localizedDescription)")
+                reportPipelineFailure(.voiceProcessing)
                 return
             }
             engineConfigurationObserver = NotificationCenter.default.addObserver(
@@ -399,7 +401,7 @@ final class XauXatRealtimeAudioDevice: NSObject, RTCAudioDevice {
             if audioSinkNode == nil {
                 let inputFormat = engine.inputNode.outputFormat(forBus: 0)
                 guard inputFormat.xauxatIsUsable else {
-                    reportPipelineFailure("invalid input format")
+                    reportPipelineFailure(.inputFormat)
                     return
                 }
                 let channels = inputFormat.xauxatWebRTCChannels
@@ -409,7 +411,7 @@ final class XauXatRealtimeAudioDevice: NSObject, RTCAudioDevice {
                     channels: channels,
                     interleaved: true
                 ), let converter = XauXatRealtimeAudioConverter(from: inputFormat, to: rtcRecordFormat) else {
-                    reportPipelineFailure("recording converter unavailable")
+                    reportPipelineFailure(.converter)
                     return
                 }
 
@@ -435,16 +437,17 @@ final class XauXatRealtimeAudioDevice: NSObject, RTCAudioDevice {
                         ? try XauXatRealtimePitch(format: inputFormat, pitch: captureConfiguration.3.pitch)
                         : nil
                 } catch {
-                    reportPipelineFailure("pitch setup: \(error.localizedDescription)", generation: captureConfiguration.1)
-                    return
+                    // Finish connecting playout even if this input effect failed.
+                    pitch = nil
+                    reportPipelineFailure(.pitchSetup, generation: captureConfiguration.1)
                 }
 
                 let deliverRecordedData = delegate.deliverRecordedData
                 let ambienceMixer = XauXatCallAmbienceMixer(sampleRate: inputFormat.sampleRate)
                 let llvc: XauXatLLVCCapture?
                 if usesLLVC {
-                    llvc = XauXatLLVCCapture(format: inputFormat, channels: Int(channels)) { [weak self] generation, message in
-                        self?.reportPipelineFailure(message, generation: generation)
+                    llvc = XauXatLLVCCapture(format: inputFormat, channels: Int(channels)) { [weak self] generation, reason in
+                        self?.reportPipelineFailure(reason, generation: generation)
                     }
                 } else {
                     llvc = nil
@@ -482,20 +485,18 @@ final class XauXatRealtimeAudioDevice: NSObject, RTCAudioDevice {
                     if masking.llvc {
                         guard frameCount > 0, !masking.suppress, !masking.failed else { return noErr }
                         guard var samples = llvc?.render(inputData, count: Int(frameCount), generation: masking.generation) else {
-                            self.reportPipelineFailure("LLVC capture format is unsupported", generation: masking.generation)
+                            self.reportPipelineFailure(.stealthFormat, generation: masking.generation)
                             return noErr
                         }
                         ambienceMixer.mix(into: &samples, frames: Int(frameCount), selection: masking.ambience)
                         guard self.currentMaskingState().generation == masking.generation else { return noErr }
                         return deliverRecordedData(&flags, timestamp, 1, frameCount, &samples, nil, nil)
                     }
-                    if masking.enabled && (masking.suppress || masking.failed) {
-                        return noErr
-                    }
                     let processed: UnsafePointer<AudioBufferList>
-                    if let pitch {
+                    if masking.enabled {
+                        guard !masking.suppress, !masking.failed, let pitch else { return noErr }
                         guard let data = pitch.render(inputData, frames: frameCount) else {
-                            self.reportPipelineFailure("pitch rendering failed", generation: masking.generation)
+                            self.reportPipelineFailure(.pitchRender, generation: masking.generation)
                             return noErr
                         }
                         processed = UnsafePointer(data)
@@ -528,7 +529,7 @@ final class XauXatRealtimeAudioDevice: NSObject, RTCAudioDevice {
                         channels: outputFormat.xauxatWebRTCChannels,
                         interleaved: true
                       ) else {
-                    reportPipelineFailure("invalid output format")
+                    reportPipelineFailure(.outputFormat)
                     return
                 }
                 engine.connect(engine.mainMixerNode, to: engine.outputNode, format: outputFormat)
@@ -562,7 +563,7 @@ final class XauXatRealtimeAudioDevice: NSObject, RTCAudioDevice {
             }
         } catch {
             XauXatCallTiming.mark("audio.engine.failed")
-            reportPipelineFailure("engine start: \(error.localizedDescription)")
+            reportPipelineFailure(.engineStart)
         }
     }
 

@@ -3,7 +3,11 @@ import OSLog
 import SwiftUI
 
 // Chat transport and billing are outside this local audio/UI fixture.
-final class Call { var startWithModifiedVoice = false }
+final class Call {
+    var startWithModifiedVoice = false
+    let setupTimeline = Timeline()
+    final class Timeline { func recordMaskFailure(_ reason: XauXatMaskFailure) {} }
+}
 final class ChatModel: ObservableObject {
     static let shared = ChatModel()
     struct User { let userId: Int64 }
@@ -226,7 +230,7 @@ enum AudioChecks {
         let lock = NSLock()
         var failures: [String] = []
         let capture = XauXatLLVCCapture(format: format, channels: 1) { _, message in
-            lock.lock(); failures.append(message); lock.unlock()
+            lock.lock(); failures.append(message.rawValue); lock.unlock()
         }!
         let previewURL = try recording()
         defer { try? FileManager.default.removeItem(at: previewURL) }
