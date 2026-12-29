@@ -91,6 +91,35 @@ final class XauXatRealtimeVoiceMasking: ObservableObject {
     }
 }
 
+// Confined to WebRTC's audio worker. Multiple route notifications must not
+// create parallel retries, and an old timer must never restart another call.
+struct XauXatAudioStartRecovery {
+    private var generation: UInt64 = 0
+    private var attempts = 0
+    private var pending = false
+
+    mutating func reset() {
+        generation &+= 1
+        pending = false
+        attempts = 0
+    }
+
+    mutating func schedule() -> (token: UInt64, delay: TimeInterval)? {
+        let delays = [0.2, 0.6, 1.5, 3.0]
+        guard !pending, attempts < delays.count else { return nil }
+        generation &+= 1
+        pending = true
+        attempts += 1
+        return (generation, delays[attempts - 1])
+    }
+
+    mutating func consume(_ token: UInt64) -> Bool {
+        guard pending, token == generation else { return false }
+        pending = false
+        return true
+    }
+}
+
 final class XauXatRealtimeAudioDevice: NSObject, RTCAudioDevice {
     static let shared = XauXatRealtimeAudioDevice()
 
@@ -126,6 +155,7 @@ final class XauXatRealtimeAudioDevice: NSObject, RTCAudioDevice {
     private var shouldPlay = false
     private var shouldRecord = false
     private var interrupted = false
+    private var startRecovery = XauXatAudioStartRecovery()
     private var maskingEnabled = false
     private var captureSuspended = true
     private var maskingPreset: XauXatVoiceMaskPreset = .veil
@@ -163,6 +193,7 @@ final class XauXatRealtimeAudioDevice: NSObject, RTCAudioDevice {
             guard let self else { return }
             // A new generation owns new processing state. Publish it before
             // rebuilding so an old callback cannot send unmasked/previous PCM.
+            self.startRecovery.reset()
             self.shutdownEngine()
             self.updateEngine()
         }
@@ -233,6 +264,7 @@ final class XauXatRealtimeAudioDevice: NSObject, RTCAudioDevice {
     }
 
     private func updateEngine() {
+        defer { checkEngineStart() }
         do {
             // AVFAudio raises NSException for invalid native graphs; Swift's
             // engine.start() catch alone cannot prevent the process abort.
@@ -241,6 +273,55 @@ final class XauXatRealtimeAudioDevice: NSObject, RTCAudioDevice {
             logger.error("Call audio graph rejected: \(error.localizedDescription)")
             try? ObjC.catchException { self.shutdownEngine() }
             reportPipelineFailure("audio graph: \(error.localizedDescription)")
+        }
+    }
+
+    // startPlayout/startRecording accept WebRTC's intent even while iOS is
+    // activating the route. An accepted request is not proof of running I/O.
+    private func checkEngineStart() {
+        guard let delegate, !interrupted, shouldPlay || shouldRecord,
+              !currentMaskingState().suspended else {
+            startRecovery.reset()
+            return
+        }
+        if audioEngine?.isRunning == true, !shouldPlay || audioSourceNode != nil,
+           !shouldRecord || audioSinkNode != nil {
+            startRecovery.reset()
+            return
+        }
+        guard let retry = startRecovery.schedule() else { return }
+        DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + retry.delay) { [weak self, weak delegate] in
+            guard let delegate, self?.delegate === delegate else { return }
+            delegate.dispatchAsync { [weak self, weak delegate] in
+                guard let self, let delegate, self.delegate === delegate,
+                      self.startRecovery.consume(retry.token), !self.interrupted,
+                      self.shouldPlay || self.shouldRecord, !self.currentMaskingState().suspended else { return }
+                // Discard any partially constructed graph. Reuse the current
+                // mask, mute and route choices without activating the session.
+                try? ObjC.catchException { self.shutdownEngine() }
+                self.updateEngine()
+            }
+        }
+    }
+
+    func sessionConfigured() {
+        guard let delegate else { return }
+        delegate.dispatchAsync { [weak self, weak delegate] in
+            guard let self, let delegate, self.delegate === delegate,
+                  !self.interrupted, self.shouldPlay || self.shouldRecord,
+                  !self.currentMaskingState().suspended else { return }
+            self.updateEngine()
+        }
+    }
+
+    // Observe the active graph on its owning worker. A render timestamp does
+    // not imply audible speech; the WebRTC energy counters are independent.
+    func inspectPlayout(_ completion: @escaping (Bool?, Bool?) -> Void) {
+        guard let delegate else { completion(nil, nil); return }
+        delegate.dispatchAsync { [weak self, weak delegate] in
+            guard let self, let delegate, self.delegate === delegate,
+                  !self.currentMaskingState().suspended else { completion(nil, nil); return }
+            completion(self.audioEngine?.isRunning == true, self.audioSourceNode?.lastRenderTime != nil)
         }
     }
 

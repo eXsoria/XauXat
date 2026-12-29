@@ -263,6 +263,7 @@ extension Call {
                     }
                     call.callState = .connected
                     if !didConnectWebRTC {
+                        client.observeCallAudio(setupTimeline)
                         CallSoundsPlayer.shared.vibrate(long: false)
                         didConnectWebRTC = true
                     }
@@ -283,6 +284,7 @@ extension Call {
                 call.callState = .connected
                 call.connectionInfo = connectionInfo
                 if !didConnectWebRTC {
+                    client.observeCallAudio(setupTimeline)
                     CallSoundsPlayer.shared.vibrate(long: false)
                     didConnectWebRTC = true
                 }
