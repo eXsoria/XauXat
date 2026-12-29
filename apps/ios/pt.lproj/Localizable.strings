@@ -1899,7 +1899,7 @@
 "Destination server version of %1$@ is incompatible with forwarding server %2$@." = "A versão do servidor de destino de %1$@ é incompatível com o servidor de encaminhamento %2$@.";
 "Destroy after final failed attempt" = "Destruir após a tentativa final falhada";
 "Disable App Lock" = "Desativar App Lock";
-"Disable masking" = "Desativar o mascaramento";
+"Disable masking" = "Desativar o disfarce de voz";
 "Disconnect desktop?" = "Desconectar o desktop?";
 "Document" = "Documento";
 "Don't save" = "Não salve";
@@ -2051,7 +2051,7 @@
 "Join group" = "Junte-se ao grupo";
 "Join your group?\nThis is your link for group %@!" = "Junte-se ao seu grupo?\nEste é o seu link para o grupo %@!";
 "Keep draft" = "Mantenha o rascunho";
-"Keep microphone muted" = "Mantenha o microfone silenciado";
+"Keep microphone muted" = "Manter o microfone silenciado";
 "Keep the app open to use it from desktop" = "Mantenha o aplicativo aberto para usá-lo no desktop";
 "Keep your chats clean" = "Mantenha seus chats limpos";
 "Let someone connect to you" = "Permitir que alguém se conecte a você";
@@ -2506,8 +2506,8 @@
 "Verify public names" = "Verificar nomes públicos";
 "Verifying Tor" = "A verificar o Tor";
 "Voice masked" = "A voz mascarada";
-"Voice masking is unavailable on the current audio route. Your microphone is muted until you disable masking or change route." = "A máscara de voz não está disponível na rota de áudio atual. Seu microfone fica mudo até que você desative o mascaramento ou altere a rota.";
-"Voice masking unavailable" = "Mascaragem de voz indisponível";
+"Voice masking is unavailable on the current audio route. Your microphone is muted until you disable masking or change route." = "Não foi possível aplicar o efeito. O microfone foi silenciado para proteger a tua voz. Se desativares o disfarce, a outra pessoa poderá ouvir a tua voz natural.";
+"Voice masking unavailable" = "Disfarce de voz indisponível";
 "Voice masking · XauXat Plus" = "Máscara de voz · XauXat Plus";
 "Voice preset" = "Predefinição de voz";
 "Wait" = "Aguardar";

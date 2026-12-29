@@ -9,7 +9,9 @@ import shutil, sys
 root, out = map(Path, sys.argv[1:])
 out.mkdir(parents=True, exist_ok=True)
 call = root / 'apps/ios/Shared/Views/Call'
-device = (call / 'XauXatRealtimeAudioDevice.swift').read_text()
+model = (call / 'WebRTC.swift').read_text(encoding='utf-8')
+start = model.index('enum XauXatMaskFailure:')
+device = (call / 'XauXatRealtimeAudioDevice.swift').read_text() + '\n' + model[start:model.index('\n}', start) + 2]
 (out / 'Device.swift').write_text(device.replace('import XauXatCore\n', ''))
 shutil.copyfile(call / 'XauXatLLVCCapture.swift', out / 'LLVC.swift')
 audio = (root / 'apps/ios/Shared/Model/AudioRecPlay.swift').read_text()

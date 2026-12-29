@@ -162,6 +162,7 @@ class CallController: NSObject, CXProviderDelegate, PKPushRegistryDelegate, Obse
                     }
                 }
             }
+            XauXatRealtimeAudioDevice.shared.sessionConfigured()
             logger.debug("audioSession category set")
         } catch {
             logger.error("failed activating audio session")

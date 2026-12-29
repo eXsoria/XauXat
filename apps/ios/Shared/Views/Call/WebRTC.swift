@@ -310,6 +310,12 @@ struct XauXatInvitationDelivery {
     }
 }
 
+enum XauXatMaskFailure: String {
+    case graph, voiceProcessing, inputFormat, converter, pitchSetup, pitchRender
+    case stealthFormat, stealthModel, stealthSamples, stealthOverrun, stealthProcessing
+    case outputFormat, engineStart
+}
+
 /// Keep only the latest call's coarse stages in memory. No contact, call UUID,
 /// address, SDP, ICE candidate, key or raw error enters the exported diagnostic.
 final class XauXatCallSetupTimeline {
@@ -351,6 +357,50 @@ final class XauXatCallSetupTimeline {
         lock.lock()
         defer { lock.unlock() }
         events.append("+\(Int(max(0, clock() - startedAt)))s invitation_\(phase.rawValue)")
+        if events.count > 24 { events.removeFirst(events.count - 24) }
+    }
+
+    // Cumulative evidence only. A missing WebRTC counter is different from zero.
+    struct AudioSample {
+        private(set) var sourceEnergy: Bool?
+        private(set) var sent: Bool?
+        private(set) var received: Bool?
+        private(set) var inboundEnergy: Bool?
+
+        mutating func observe(type: String, kind: String?, counter: (String) -> NSNumber?) {
+            guard kind == "audio" else { return }
+            func positive(_ key: String, _ previous: Bool?) -> Bool? {
+                guard let value = counter(key) else { return previous }
+                return previous == true || value.doubleValue > 0
+            }
+            switch type {
+            case "media-source": sourceEnergy = positive("totalAudioEnergy", sourceEnergy)
+            case "outbound-rtp": sent = positive("packetsSent", sent)
+            case "inbound-rtp":
+                received = positive("packetsReceived", received)
+                inboundEnergy = positive("totalAudioEnergy", inboundEnergy)
+            default: break
+            }
+        }
+    }
+
+    func recordAudio(_ sample: AudioSample, engine: Bool?, rendered: Bool?) {
+        lock.lock()
+        defer { lock.unlock() }
+        guard lastState == .connected else { return }
+        func flag(_ value: Bool?) -> String { value.map { $0 ? "yes" : "no" } ?? "unknown" }
+        events.append("+\(Int(max(0, clock() - startedAt)))s audio"
+            + " source_energy=\(flag(sample.sourceEnergy)) rtp_sent=\(flag(sample.sent))"
+            + " rtp_received=\(flag(sample.received)) inbound_energy=\(flag(sample.inboundEnergy))"
+            + " engine_running=\(flag(engine)) output_rendered=\(flag(rendered))")
+        if events.count > 24 { events.removeFirst(events.count - 24) }
+    }
+
+    func recordMaskFailure(_ reason: XauXatMaskFailure) {
+        lock.lock()
+        defer { lock.unlock() }
+        guard lastState != .ended else { return }
+        events.append("+\(Int(max(0, clock() - startedAt)))s voice_mask_failed=\(reason.rawValue)")
         if events.count > 24 { events.removeFirst(events.count - 24) }
     }
 

@@ -34,6 +34,7 @@ audio = (root / "apps/ios/Shared/Model/AudioRecPlay.swift").read_text(encoding="
 device = (call / "XauXatRealtimeAudioDevice.swift").read_text(encoding="utf-8")
 picker = (compose / "ComposeVoiceView.swift").read_text(encoding="utf-8")
 sources = ["import AVFoundation\nimport CoreML\nimport SwiftUI\nimport UIKit\nimport OSLog"]
+sources.append(declaration((call / "WebRTC.swift").read_text(encoding="utf-8"), "enum XauXatMaskFailure:"))
 style = (root / "apps/ios/Shared/Views/XauXatSettingsStyle.swift").read_text(encoding="utf-8")
 sources += ["let xauXatDarkBackground = Color.black\nextension Color { init(_ argb: UInt32) { self = .black } }",
             style[style.index("struct XauXatPalette"):]]

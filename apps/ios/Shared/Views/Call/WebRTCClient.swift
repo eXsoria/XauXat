@@ -36,15 +36,16 @@ struct XauXatIceRecovery {
     mutating func handle(_ state: String, now: TimeInterval) -> Actions {
         var actions = Actions()
         switch state {
-        case "checking":
+        case "checking", "connected", "completed":
             // ICE can re-enter checking while recovering. Configuring again
-            // would reset the user's speaker choice mid-call.
+            // would reset the user's speaker choice mid-call. A first observed
+            // connected/completed must also install the receiver and audio session.
             if !mediaConfigured {
                 mediaConfigured = true
                 actions.configureMedia = true
             }
-        case "connected", "completed":
-            actions.reportConnected = state == "connected"
+            guard state != "checking" else { break }
+            actions.reportConnected = state == "connected" || !everConnected
             everConnected = true
             if let since = reconnectingSince {
                 reconnectingSince = nil
@@ -982,6 +983,34 @@ extension WebRTCClient: RTCPeerConnectionDelegate {
         }
     }
 
+    // Three snapshots at roughly 2, 6 and 14 seconds. Keep only the coarse
+    // flags on this call, never the RTC report, identifiers or audio samples.
+    @MainActor
+    func observeCallAudio(_ timeline: XauXatCallSetupTimeline) {
+        guard let connection = activeCall?.connection else { return }
+        Task { @MainActor [weak self, weak connection, weak timeline] in
+            for delay: UInt64 in [2, 4, 8] {
+                do { try await Task.sleep(nanoseconds: delay * 1_000_000_000) } catch { return }
+                guard let self, let connection, let timeline,
+                      self.activeCall?.connection === connection,
+                      ChatModel.shared.activeCall?.webRTCClient === self else { return }
+                let report: RTCStatisticsReport = await withCheckedContinuation { continuation in
+                    connection.statistics { continuation.resume(returning: $0) }
+                }
+                guard self.activeCall?.connection === connection,
+                      ChatModel.shared.activeCall?.webRTCClient === self else { return }
+                var sample = XauXatCallSetupTimeline.AudioSample()
+                for stat in report.statistics.values {
+                    let kind = (stat.values["kind"] ?? stat.values["mediaType"]) as? String
+                    sample.observe(type: stat.type, kind: kind) { stat.values[$0] as? NSNumber }
+                }
+                XauXatRealtimeAudioDevice.shared.inspectPlayout { [sample] running, rendered in
+                    timeline.recordAudio(sample, engine: running, rendered: rendered)
+                }
+            }
+        }
+    }
+
     #if DEBUG
     private static func measureFirstAudio(_ connection: RTCPeerConnection) async {
         var pending: Set<String> = ["audio.source.energy", "audio.rtp.sent", "audio.rtp.received", "audio.inbound.energy"]
@@ -1148,6 +1177,7 @@ extension WebRTCClient {
                     try self.rtcAudioSession.setActive(true)
                     Self.activatedAudioSession = true
                 }
+                XauXatRealtimeAudioDevice.shared.sessionConfigured()
                 logger.debug("WebRTCClient: configuring session with speaker enabled \(enabled) success")
             } catch let error {
                 logger.debug("Error configuring AVAudioSession: \(error)")

@@ -263,6 +263,7 @@ extension Call {
                     }
                     call.callState = .connected
                     if !didConnectWebRTC {
+                        client.observeCallAudio(setupTimeline)
                         CallSoundsPlayer.shared.vibrate(long: false)
                         didConnectWebRTC = true
                     }
@@ -283,6 +284,7 @@ extension Call {
                 call.callState = .connected
                 call.connectionInfo = connectionInfo
                 if !didConnectWebRTC {
+                    client.observeCallAudio(setupTimeline)
                     CallSoundsPlayer.shared.vibrate(long: false)
                     didConnectWebRTC = true
                 }
@@ -473,13 +475,23 @@ struct ActiveCallOverlay: View {
             get: { voiceMasking.failureMessage != nil },
             set: { if !$0 { voiceMasking.failureMessage = nil } }
         )) {
-            Button("Disable masking") { voiceMasking.setEnabled(false) }
-            Button("Keep microphone muted", role: .cancel) { voiceMasking.failureMessage = nil }
+            Button("Disable masking") {
+                guard chatModel.activeCall === call, call.webRTCClient === client else { return }
+                voiceMasking.setEnabled(false)
+            }
+            Button("Keep microphone muted", role: .cancel) {
+                guard chatModel.activeCall === call, call.webRTCClient === client else { return }
+                client.setAudioEnabled(false)
+                voiceMasking.failureMessage = nil
+            }
         } message: {
             Text(voiceMasking.failureMessage ?? "")
         }
         .onChange(of: plusEntitlements.status) { _ in
-            if !plusEntitlements.isAuthorized(for: .realTimeVoiceMasking), voiceMasking.enabled, !voiceMasking.llvcEnabled {
+            if chatModel.activeCall === call, call.webRTCClient === client,
+               !plusEntitlements.isAuthorized(for: .realTimeVoiceMasking), voiceMasking.enabled, !voiceMasking.llvcEnabled {
+                // Losing the effect must not start transmitting the original voice.
+                client.setAudioEnabled(false)
                 voiceMasking.setEnabled(false)
             }
         }
