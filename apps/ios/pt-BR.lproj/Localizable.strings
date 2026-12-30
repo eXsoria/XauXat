@@ -2505,7 +2505,7 @@
 "Verify name" = "Verificar nome";
 "Verify public names" = "Verificar nomes públicos";
 "Verifying Tor" = "Verificando o Tor";
-"What is said on XauXat stays on XauXat." = "O que se fala no XauXat, fica no XauXat.";
+"What is said on XauXat stays on XauXat." = "O que se fala no XauXat,\nfica no XauXat.";
 "Voice masked" = "Voz mascarada";
 "Voice masking is unavailable on the current audio route. Your microphone is muted until you disable masking or change route." = "A máscara de voz não está disponível na rota de áudio atual. Seu microfone fica silenciado até que você desative a máscara ou mude a rota.";
 "Voice masking unavailable" = "Máscara de voz indisponível";
