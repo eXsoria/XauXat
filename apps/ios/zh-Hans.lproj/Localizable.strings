@@ -6697,6 +6697,10 @@ alert title */
 /* No comment provided by engineer. */
 "You can accept calls from lock screen, without device and app authentication." = "您可以从锁屏上接听电话，无需设备和应用程序的认证。";
 
+"Ring when XauXat is closed" = "XauXat 关闭时仍响铃";
+"Someone calling you can wake this iPhone through the XauXat call service and Apple. Neither learns who is calling or how many contacts you have. Instant notifications must be on. When this option is off, calls may arrive late or not at all while XauXat is closed." = "来电者可以通过 XauXat 通话服务和 Apple 唤醒这部 iPhone。两者都不会知道是谁来电，也不会知道你有多少联系人。需要开启即时通知。关闭此选项后，XauXat 关闭时来电可能会延迟或无法接到。";
+"For calls to ring while XauXat is closed, the XauXat call service receives this device's Apple call token and a set of anonymous keys, padded so that it does not show how many contacts you have. It sees when a call alert is sent, but not who is calling. The alert is encrypted, so Apple cannot read it. You can turn this off in the call settings." = "为了让 XauXat 关闭时来电仍能响铃，XauXat 通话服务会收到此设备的 Apple 通话令牌和一组匿名密钥。这组密钥经过填充，不会显示你有多少联系人。该服务能看到来电提醒的发送时间，但看不到是谁来电。提醒已加密，Apple 无法读取。你可以在通话设置中关闭此功能。";
+
 /* No comment provided by engineer. */
 "You can change it in Appearance settings." = "您可以在外观设置中更改它。";
 

@@ -3043,6 +3043,10 @@ server test failure */
 /* No comment provided by engineer. */
 "You can accept calls from lock screen, without device and app authentication." = "Voit vastaanottaa puheluita lukitusnäytöltä ilman laitteen ja sovelluksen todennusta.";
 
+"Ring when XauXat is closed" = "Soi, kun XauXat on suljettu";
+"Someone calling you can wake this iPhone through the XauXat call service and Apple. Neither learns who is calling or how many contacts you have. Instant notifications must be on. When this option is off, calls may arrive late or not at all while XauXat is closed." = "Sinulle soittava voi herättää tämän iPhonen XauXatin puhelupalvelun ja Applen kautta. Kumpikaan ei saa tietää, kuka soittaa tai montako yhteystietoa sinulla on. Välittömien ilmoitusten on oltava päällä. Kun tämä asetus on pois päältä, puhelut voivat saapua myöhässä tai jäädä saapumatta XauXatin ollessa suljettuna.";
+"For calls to ring while XauXat is closed, the XauXat call service receives this device's Apple call token and a set of anonymous keys, padded so that it does not show how many contacts you have. It sees when a call alert is sent, but not who is calling. The alert is encrypted, so Apple cannot read it. You can turn this off in the call settings." = "Jotta puhelut soivat XauXatin ollessa suljettuna, XauXatin puhelupalvelu saa tämän laitteen Apple-puhelutunnisteen ja joukon nimettömiä avaimia, jota on täydennetty niin, ettei siitä näe, montako yhteystietoa sinulla on. Palvelu näkee, milloin puheluilmoitus lähetetään, mutta ei soittajaa. Ilmoitus on salattu, joten Apple ei voi lukea sitä. Voit poistaa tämän käytöstä puheluasetuksissa.";
+
 /* No comment provided by engineer. */
 "You can create it later" = "Voit luoda sen myöhemmin";
 

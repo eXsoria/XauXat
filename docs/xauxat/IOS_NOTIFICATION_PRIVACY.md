@@ -41,6 +41,36 @@ Turning notifications off updates the stored intent immediately and removes
 the registered token from the XauXat notification server through the existing
 registration reconciler.
 
+## Calls while the app is closed
+
+An invitation alone cannot wake an app that iOS has suspended for long. A call
+therefore also goes to the call wake service (`server/call-wake`), which rings
+the device with a VoIP push. The feature is off in a build whose
+`XAUXAT_CALL_WAKE_ONION` is empty.
+
+A device registers only in Instant mode, with the iOS call interface on, in the
+primary profile and with `Ring when XauXat is closed` on in the call settings.
+Otherwise it asks the service to forget its token. The option concerns being
+rung: the device still rings contacts who chose to be.
+
+- the service is reached only through the embedded Tor client and never learns
+  an IP address, a profile or a queue address;
+- it receives the device's VoIP token, an anonymous registration key, a push
+  encryption key and a set of ring keys. The set always has 64, 128, 256 or 512
+  keys. Keys that belong to nobody fill it, and several of them change with every
+  update, so it shows neither the number of contacts nor which keys are theirs;
+- it sees when a ring key is used, and so that some contact calls this device,
+  but not who. A key that was used is replaced after a day;
+- the push is sealed for the device. Apple sees that a call alert of fixed size
+  reached it and when, but not its content;
+- a ring is shown only if it carries the valid signature of a contact who may
+  call. The text is always `XauXat call`. If no invitation follows within 90
+  seconds, the call ends by itself.
+
+Until a contact's app has passed on a new key, a caller may try the new and the
+previous key one after the other. A service that watches for this can link them.
+The protocol is described in [`server/call-wake`](../../server/call-wake/README.md).
+
 ## Apple capability
 
 The NSE target requests `com.apple.developer.usernotifications.filtering` and

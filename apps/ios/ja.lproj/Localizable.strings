@@ -3368,6 +3368,10 @@ server test failure */
 /* No comment provided by engineer. */
 "You can accept calls from lock screen, without device and app authentication." = "デバイスやアプリの認証を行わずに、ロック画面から通話を受けることができます。";
 
+"Ring when XauXat is closed" = "XauXatを閉じていても着信音を鳴らす";
+"Someone calling you can wake this iPhone through the XauXat call service and Apple. Neither learns who is calling or how many contacts you have. Instant notifications must be on. When this option is off, calls may arrive late or not at all while XauXat is closed." = "電話をかけてきた相手は、XauXatの通話サービスとAppleを通じてこのiPhoneを起動できます。どちらにも、発信者や連絡先の数は知られません。即時通知をオンにしておく必要があります。この設定がオフの場合、XauXatを閉じている間は着信が遅れたり、届かなかったりすることがあります。";
+"For calls to ring while XauXat is closed, the XauXat call service receives this device's Apple call token and a set of anonymous keys, padded so that it does not show how many contacts you have. It sees when a call alert is sent, but not who is calling. The alert is encrypted, so Apple cannot read it. You can turn this off in the call settings." = "XauXatを閉じていても着信音が鳴るように、XauXatの通話サービスは、このデバイスのApple通話トークンと、連絡先の数がわからないようダミーで補った匿名の鍵一式を受け取ります。サービスには着信の通知が送られた時刻はわかりますが、発信者はわかりません。通知は暗号化されているため、Appleは内容を読めません。この機能は通話の設定でオフにできます。";
+
 /* No comment provided by engineer. */
 "You can create it later" = "後からでも作成できます";
 

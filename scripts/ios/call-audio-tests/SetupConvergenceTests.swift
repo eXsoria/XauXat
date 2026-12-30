@@ -174,10 +174,11 @@ enum Signals {
   static var ended: [Int64] = []
   static var fail = false
   static var invited: [Int64] = []
+  static var rung: [Int64] = []
   /// Runs while an invitation is on its way to the core.
   @MainActor static var whileInviting: (() -> Void)?
 }
-func apiSendCallInvitation(_ contact: Contact, _ type: CallType) async throws {
+func apiSendCallInvitation(_ contact: Contact, _ type: CallType, callUUID: String?) async throws {
   Signals.invited.append(contact.apiId)
   await MainActor.run { Signals.whileInviting?() }
 }
@@ -206,6 +207,7 @@ final class CXProvider {
   var failedAnswers: [UUID] = []
   func finishAnswer(for id: UUID, connected: Bool) { if !connected { failedAnswers.append(id) } }
   func suspendOnEndCall() {}
+  func ringClosedApp(_ call: Call) { Signals.rung.append(call.contact.apiId) }
 /* CALL_CONTROLLER */
 }
 /// The call cases of processReceivedMsg, with the function they share.
@@ -236,6 +238,7 @@ final class CXProvider {
       Signals.ended = []
       Signals.fail = false
       Signals.invited = []
+      Signals.rung = []
       Signals.whileInviting = nil
       alerts.titles = []
       controller.provider.ended = []
@@ -518,6 +521,7 @@ final class CXProvider {
     await clock.settle()
     check(Signals.invited == [20] && calling.callState == .invitationSent && Signals.ended.isEmpty && model.activeCall === calling,
       "a call that is still wanted rings after its invitation is sent")
+    check(Signals.rung == [20], "and asks the contact's closed app to ring")
     // The user hangs up while the invitation is on its way.
     for (name, invitation) in [("cannot safely be cancelled by contact", false), ("keeps a newer invitation from the contact", true)] {
       await reset()
@@ -531,6 +535,7 @@ final class CXProvider {
       await clock.settle()
       check(Signals.invited == [21] && model.activeCall == nil && Signals.ended.isEmpty,
         "an invitation that left while the user hung up \(name)")
+      check(Signals.rung.isEmpty, "nobody is rung for a call that is over")
     }
 
     if failures > 0 { exit(1) }

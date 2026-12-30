@@ -4277,6 +4277,10 @@ server test failure */
 /* No comment provided by engineer. */
 "You can accept calls from lock screen, without device and app authentication." = "Можете да приемате обаждания от заключен екран, без идентификация на устройство и приложението.";
 
+"Ring when XauXat is closed" = "Звънене, когато XauXat е затворен";
+"Someone calling you can wake this iPhone through the XauXat call service and Apple. Neither learns who is calling or how many contacts you have. Instant notifications must be on. When this option is off, calls may arrive late or not at all while XauXat is closed." = "Който ви се обажда, може да събуди този iPhone чрез услугата за обаждания на XauXat и Apple. Никоя от тях не научава кой се обажда или колко контакта имате. Незабавните известия трябва да са включени. Ако тази опция е изключена, обажданията може да пристигат със закъснение или изобщо да не пристигат, докато XauXat е затворен.";
+"For calls to ring while XauXat is closed, the XauXat call service receives this device's Apple call token and a set of anonymous keys, padded so that it does not show how many contacts you have. It sees when a call alert is sent, but not who is calling. The alert is encrypted, so Apple cannot read it. You can turn this off in the call settings." = "За да звънят обажданията, докато XauXat е затворен, услугата за обаждания на XauXat получава токена за обаждания на Apple за това устройство и набор от анонимни ключове, допълнен така, че да не показва колко контакта имате. Услугата вижда кога се изпраща известие за обаждане, но не и кой се обажда. Известието е шифровано и Apple не може да го прочете. Можете да изключите това в настройките за обаждания.";
+
 /* No comment provided by engineer. */
 "You can create it later" = "Можете да го създадете по-късно";
 

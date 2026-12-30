@@ -258,7 +258,9 @@ func notificationPrivacyPoints(_ mode: NotificationsMode) -> [String] {
             String(localized: "Apple can observe that this device receives pushes and their timing. The payload contains no message text or contact identity."),
             String(localized: "The XauXat push service receives the device APNs token and separate notification queue subscriptions. It can infer how many queues have notifications enabled and approximate activity, but it does not receive message queue addresses."),
             String(localized: "When the extension wakes, message retrieval uses its own embedded Tor connection and fails closed if Tor is unavailable.")
-        ]
+        ] + (XauXatCallWakeClient.onion == nil ? [] : [
+            String(localized: "For calls to ring while XauXat is closed, the XauXat call service receives this device's Apple call token and a set of anonymous keys, padded so that it does not show how many contacts you have. It sees when a call alert is sent, but not who is calling. The alert is encrypted, so Apple cannot read it. You can turn this off in the call settings.")
+        ])
     }
 }
 
