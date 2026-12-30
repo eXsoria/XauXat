@@ -52,7 +52,9 @@ struct ChatView: View {
     }
 
     @State private var accessibleChat: AccessibleChat?
-    @State var theme: AppTheme = buildTheme()
+    // Message rows live outside this view's updates and keep the object they
+    // were given, so the theme changes in place and is never replaced.
+    @StateObject var theme: AppTheme = buildTheme()
     @Environment(\.dismiss) var dismiss
     @Environment(\.colorScheme) var colorScheme
     @Environment(\.presentationMode) var presentationMode
@@ -457,7 +459,7 @@ struct ChatView: View {
                 }
                 scrollView.listState.onUpdateListener = onChatItemsUpdated
                 initChatView()
-                theme = buildTheme()
+                theme.become(buildTheme())
                 closeSearch()
                 mergedItems.boxedValue = MergedItems.create(im, revealedItems)
                 scrollView.updateItems(mergedItems.boxedValue.items)
@@ -553,7 +555,7 @@ struct ChatView: View {
             }
         }
         .onChange(of: colorScheme) { _ in
-            theme = buildTheme()
+            theme.become(buildTheme())
         }
         .toolbar {
             ToolbarItem(placement: .principal) {
@@ -626,7 +628,7 @@ struct ChatView: View {
             } label: {
                 ChatInfoToolbar(chat: chat)
             }
-            .appSheet(isPresented: $showChatInfoSheet, onDismiss: { theme = buildTheme() }) {
+            .appSheet(isPresented: $showChatInfoSheet, onDismiss: { theme.become(buildTheme()) }) {
                 ChatInfoView(
                     chat: chat,
                     contact: contact,
@@ -646,7 +648,7 @@ struct ChatView: View {
             }
             .appSheet(isPresented: $showChatInfoSheet, onDismiss: {
                 chatModel.secondaryIM = nil
-                theme = buildTheme()
+                theme.become(buildTheme())
             }) {
                 GroupChatInfoView(
                     chat: chat,
@@ -3474,9 +3476,9 @@ func archiveReports(_ chat: Chat, _ itemIds: [Int64], _ forAll: Bool, _ onSucces
 private func buildTheme() -> AppTheme {
     if let cId = ChatModel.shared.chatId, let chat = ChatModel.shared.getChat(cId) {
         let perChatTheme = if case let .direct(contact) = chat.chatInfo {
-            contact.uiThemes?.preferredMode(!AppTheme.shared.colors.isLight)
+            contact.uiThemes?.preferredMode(!CurrentColors.colors.isLight)
         } else if case let .group(groupInfo, _) = chat.chatInfo {
-            groupInfo.uiThemes?.preferredMode(!AppTheme.shared.colors.isLight)
+            groupInfo.uiThemes?.preferredMode(!CurrentColors.colors.isLight)
         } else {
             nil as ThemeModeOverride?
         }
@@ -3485,10 +3487,9 @@ private func buildTheme() -> AppTheme {
         } else {
             nil as ThemeManager.ActiveTheme?
         }
-        let theme = overrides ?? CurrentColors
-        return AppTheme(name: theme.name, base: theme.base, colors: theme.colors, appColors: theme.appColors, wallpaper: theme.wallpaper)
+        return AppTheme(overrides ?? CurrentColors)
     } else {
-        return AppTheme.shared
+        return AppTheme(CurrentColors)
     }
 }
 

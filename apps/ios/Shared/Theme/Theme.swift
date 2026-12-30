@@ -36,11 +36,27 @@ class AppTheme: ObservableObject, Equatable {
         self.wallpaper = wallpaper
     }
 
+    // Colors are copied: this object changes on its own from here on.
+    convenience init(_ theme: ThemeManager.ActiveTheme) {
+        self.init(name: theme.name, base: theme.base, colors: theme.colors.clone(), appColors: theme.appColors.clone(), wallpaper: theme.wallpaper.clone())
+    }
+
     static func == (lhs: AppTheme, rhs: AppTheme) -> Bool {
         lhs.name == rhs.name &&
         lhs.colors == rhs.colors &&
         lhs.appColors == rhs.appColors &&
         lhs.wallpaper == rhs.wallpaper
+    }
+
+    // Every view that holds this object redraws, including hosted message rows.
+    func become(_ other: AppTheme) {
+        guard other !== self else { return }
+        objectWillChange.send()
+        name = other.name
+        base = other.base
+        colors = other.colors
+        appColors = other.appColors
+        wallpaper = other.wallpaper
     }
 
     func updateFromCurrentColors() {
