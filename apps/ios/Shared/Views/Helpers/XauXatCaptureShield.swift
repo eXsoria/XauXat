@@ -10,10 +10,11 @@ struct XauXatCaptureWarningView: View {
         ZStack {
             Color.black.ignoresSafeArea()
             VStack(spacing: 28) {
-                Image("xauxat-mask-angry")
+                Image("xauxat-capture-blocked")
                     .resizable()
                     .scaledToFit()
-                    .frame(maxWidth: 220, maxHeight: 171)
+                    .frame(maxWidth: 190, maxHeight: 190)
+                    .foregroundColor(ivory)
                     .accessibilityHidden(true)
                 Text("What happens on XauXat, stays on XauXat.")
                     .font(.title3.weight(.semibold))
@@ -23,11 +24,10 @@ struct XauXatCaptureWarningView: View {
                     .lineLimit(2)
                     .minimumScaleFactor(0.5)
                     .accessibilityIdentifier("capture.warning")
-                Image("xauxat-capture-blocked")
+                Image("xauxat-mask-angry")
                     .resizable()
                     .scaledToFit()
-                    .frame(width: 84, height: 84)
-                    .foregroundColor(ivory)
+                    .frame(width: 84)
                     .accessibilityHidden(true)
             }
             .padding(24)
