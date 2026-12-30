@@ -17,6 +17,11 @@ cleanup() {
   rm -rf "$temp"
 }
 trap cleanup EXIT
+# Exercise the same preview and VoiceOver paths, including the filename fallback.
+sed -n '/^extension ChatItem {$/,/^}$/p' "$root/apps/ios/Shared/Model/XauXatCodeLockedContent.swift" > "$temp/main.swift"
+cat "$root/scripts/ios/home-chat-tests/FilePreview.swift" >> "$temp/main.swift"
+xcrun swiftc -swift-version 5 "$temp/main.swift" -o "$temp/check-file-preview"
+"$temp/check-file-preview"
 python3 "$root/scripts/ios/home-chat-tests/make-project.py" "$root" "$temp/project"
 xcrun swiftc -swift-version 5 -parse-as-library "$temp/project/GroupPicker.swift" -o "$temp/check-picker"
 "$temp/check-picker"

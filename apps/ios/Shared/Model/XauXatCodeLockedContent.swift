@@ -288,6 +288,7 @@ extension ChatItem {
             case .image: return NSLocalizedString("Photo", comment: "message preview")
             case .xauXatImage: return NSLocalizedString("One-time photo", comment: "message preview")
             case .video: return NSLocalizedString("Video", comment: "message preview")
+            case .file: return NSLocalizedString("File", comment: "message preview")
             case let .voice(_, duration): return "\(NSLocalizedString("Voice message", comment: "message preview")) (\(durationText(duration)))"
             default: break
             }
