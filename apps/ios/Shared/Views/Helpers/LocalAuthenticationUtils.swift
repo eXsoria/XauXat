@@ -177,7 +177,8 @@ func authenticate(title: LocalizedStringKey? = nil, reason: String, selfDestruct
                 )
             }
         } else {
-            completed(.unavailable(authError: NSLocalizedString("No app password", comment: "Authentication unavailable")))
+            // The device passcode cannot choose between the main and decoy profiles.
+            completed(.failed(authError: NSLocalizedString("No app password", comment: "Authentication unavailable")))
         }
         return
     }
@@ -196,7 +197,20 @@ func authenticate(title: LocalizedStringKey? = nil, reason: String, selfDestruct
                 )
             }
         } else {
-            completed(.unavailable(authError: NSLocalizedString("No app password", comment: "Authentication unavailable")))
+            authenticateWithoutAppPIN(reason, completed)
+        }
+    }
+}
+
+/// The app PIN is required but cannot be read. Never treat that as "no lock":
+/// the device owner has to authenticate, and the lock stays on.
+private func authenticateWithoutAppPIN(_ reason: String, _ completed: @escaping (LAResult) -> Void) {
+    logger.error("authenticate: app PIN is required but not available")
+    systemAuthenticate(reason) { result in
+        if case let .unavailable(authError) = result {
+            completed(.failed(authError: authError))
+        } else {
+            completed(result)
         }
     }
 }
