@@ -45,7 +45,7 @@ struct CallSettings: View {
                     Section {
                         Toggle("Use iOS call interface", isOn: $callKitEnabled)
                         .onChange(of: callKitEnabled) { _ in
-                            XauXatCallWakeManager.shared.callKitChanged()
+                            XauXatCallWakeManager.shared.callSettingsChanged()
                         }
                         Toggle("Show calls in phone history", isOn: $callKitCallsInRecents)
                         .disabled(!callKitEnabled)

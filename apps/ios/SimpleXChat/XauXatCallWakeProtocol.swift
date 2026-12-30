@@ -18,6 +18,10 @@ public enum XauXatCallWake {
 
     static let idSize = 16
     static let signatureSize = 64
+    static let keySize = 32
+    /// How many keys a registration may hold. The service learns only which of
+    /// these it is, since keys that belong to nobody fill the rest.
+    static let ringKeyCounts = [64, 128, 256, 512]
 
     /// Unpadded base64url.
     public static func b64url(_ data: Data) -> String {
@@ -59,16 +63,45 @@ public enum XauXatCallWake {
         try? signingKey(privateKey)?.signature(for: message)
     }
 
-    public static func registerMessage(reg: String, token: String, env: String, ts: Int64) -> Data {
-        message("register", ts, reg, token, env)
+    /// A new X25519 private key for `openPush`.
+    public static func newPushKey() -> Data {
+        Curve25519.KeyAgreement.PrivateKey().rawRepresentation
     }
 
-    public static func capAddMessage(reg: String, cap: String, ringKey: String, ts: Int64) -> Data {
-        message("cap-add", ts, reg, cap, ringKey)
+    public static func pushPublicKey(privateKey: Data) -> Data? {
+        (try? Curve25519.KeyAgreement.PrivateKey(rawRepresentation: privateKey))?.publicKey.rawRepresentation
     }
 
-    public static func capRemoveMessage(reg: String, cap: String, ts: Int64) -> Data {
-        message("cap-remove", ts, reg, cap)
+    public static func registerMessage(reg: String, token: String, env: String, pushKey: String, ts: Int64) -> Data {
+        message("register", ts, reg, token, env, pushKey)
+    }
+
+    /// The `ring_keys` field: every key in ascending order, encoded as one value.
+    public static func ringKeysField(_ keys: [Data]) -> String {
+        b64url(keys.sorted { $0.lexicographicallyPrecedes($1) }.reduce(into: Data()) { $0.append($1) })
+    }
+
+    /// `ringKeys` is the field as sent, of which only the digest is signed.
+    public static func capsMessage(reg: String, ringKeys: String, ts: Int64) -> Data {
+        message("caps", ts, reg, b64url(Data(SHA256.hash(data: Data(ringKeys.utf8)))))
+    }
+
+    /// Opens what the service sealed for this device, so that Apple cannot read it:
+    /// an ephemeral X25519 public key followed by an AES-256-GCM box.
+    static func openPush(_ box: String, privateKey: Data) -> Data? {
+        guard let bytes = data(b64url: box), bytes.count > keySize + 16,
+              let key = try? Curve25519.KeyAgreement.PrivateKey(rawRepresentation: privateKey),
+              let sender = try? Curve25519.KeyAgreement.PublicKey(rawRepresentation: bytes.prefix(keySize)),
+              let secret = try? key.sharedSecretFromKeyAgreement(with: sender)
+        else { return nil }
+        let info = Data("xauxat-call-wake/v1/push\n".utf8) + sender.rawRepresentation + key.publicKey.rawRepresentation
+        let derived = secret.hkdfDerivedSymmetricKey(using: SHA256.self, salt: Data(), sharedInfo: info, outputByteCount: 44)
+            .withUnsafeBytes { Data($0) }
+        let sealed = bytes.dropFirst(keySize)
+        guard let nonce = try? AES.GCM.Nonce(data: derived.suffix(12)),
+              let gcm = try? AES.GCM.SealedBox(nonce: nonce, ciphertext: sealed.dropLast(16), tag: sealed.suffix(16))
+        else { return nil }
+        return try? AES.GCM.open(gcm, using: SymmetricKey(data: derived.prefix(32)))
     }
 
     public static func ringMessage(cap: String, call: String, ts: Int64) -> Data {
@@ -102,8 +135,19 @@ public struct XauXatCallWakeRing: Equatable {
         self.sig = sig
     }
 
-    /// Parses a VoIP push payload. It does not check the signature: call `verify`.
-    public init?(payload: [AnyHashable: Any]) {
+    /// Opens a VoIP push payload with this device's private push key. It does not
+    /// check the ring's signature: call `verify`.
+    public init?(push payload: [AnyHashable: Any], privateKey: Data) {
+        guard Self.integer(payload["v"]) == 1,
+              let box = payload["box"] as? String,
+              let opened = XauXatCallWake.openPush(box, privateKey: privateKey),
+              let ring = (try? JSONSerialization.jsonObject(with: opened)) as? [String: Any]
+        else { return nil }
+        self.init(payload: ring)
+    }
+
+    /// Parses the content of an opened push.
+    init?(payload: [AnyHashable: Any]) {
         guard Self.integer(payload["v"]) == 1,
               let cap = payload["cap"] as? String,
               XauXatCallWake.data(b64url: cap)?.count == XauXatCallWake.idSize,

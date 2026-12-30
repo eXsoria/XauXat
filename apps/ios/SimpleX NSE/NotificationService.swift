@@ -734,7 +734,10 @@ class NotificationService: UNNotificationServiceExtension {
                 if xauXatIsChatHidden(callInv.contact.id) || callInv.user.hidden || xauXatIsProfileProtected(callInv.user.userId) {
                     removeHiddenEventFromBadge()
                 }
-                if xauXatNotificationFilteringEnabled && XauXatIncomingCallPolicy.filtered(callInv.callUUID) {
+                let declined = callInv.wireCallUUID.flatMap(UUID.init(uuidString:)).map {
+                    XauXatIncomingCallPolicy.declined(chatId: callInv.contact.id, wire: $0)
+                } ?? false
+                if xauXatNotificationFilteringEnabled && (declined || XauXatIncomingCallPolicy.filtered(callInv.callUUID)) {
                     handler(UNMutableNotificationContent())
                 } else if useCallKit() && xauXatNotificationFilteringEnabled {
                     logger.debug("NotificationService: reporting incoming audio call")
@@ -742,6 +745,7 @@ class NotificationService: UNNotificationServiceExtension {
                         "displayName": NSLocalizedString("XauXat call", comment: "private callkit banner"),
                         "contactId": callInv.contact.id,
                         "callUUID": callInv.callUUID ?? "",
+                        "wireCallUUID": callInv.wireCallUUID ?? "",
                         "media": CallMediaType.audio.rawValue,
                         "callTs": callInv.callTs.timeIntervalSince1970
                     ]) { error in

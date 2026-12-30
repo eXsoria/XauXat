@@ -10,7 +10,7 @@ import Foundation
 import Network
 
 enum XauXatCallWakeClient {
-    private static let maxRequestBody = 2048
+    private static let maxRequestBody = 24 * 1024
     private static let maxResponse = 4096
 
     /// Nil disables the feature.

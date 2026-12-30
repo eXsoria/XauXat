@@ -20,12 +20,30 @@ public enum XauXatIncomingCallPolicy {
 
     public static func filtered(_ id: String?, now: Date = Date()) -> Bool {
         guard let id, let uuid = UUID(uuidString: id) else { return false }
+        return contains(uuid.uuidString, now: now)
+    }
+
+    /// Whether the user declined this call of the contact before its invitation arrived.
+    public static func declined(chatId: String, wire: UUID, now: Date = Date()) -> Bool {
+        contains(declineKey(chatId, wire), now: now)
+    }
+
+    public static func decline(chatId: String, wire: UUID, now: Date = Date()) {
+        insert(declineKey(chatId, wire), now: now)
+    }
+
+    // The caller chose the identifier, so it only counts together with the contact.
+    private static func declineKey(_ chatId: String, _ wire: UUID) -> String {
+        chatId + "/" + wire.uuidString
+    }
+
+    private static func contains(_ call: String, now: Date) -> Bool {
         lock.lock()
         defer { lock.unlock() }
         let entries = groupDefaults.dictionary(forKey: key) as? [String: Double] ?? [:]
         let live = entries.filter { $0.value > now.timeIntervalSince1970 }
         if entries.count != live.count { groupDefaults.set(live, forKey: key) }
-        return live[uuid.uuidString] != nil
+        return live[call] != nil
     }
 
     @discardableResult
@@ -33,13 +51,17 @@ public enum XauXatIncomingCallPolicy {
         guard let code = (error as? CXErrorCodeIncomingCallError)?.code,
               code == .filteredByDoNotDisturb || code == .filteredByBlockList else { return false }
         guard let id, let uuid = UUID(uuidString: id) else { return true }
+        insert(uuid.uuidString, now: now)
+        return true
+    }
+
+    private static func insert(_ call: String, now: Date) {
         lock.lock()
         defer { lock.unlock() }
         let entries = groupDefaults.dictionary(forKey: key) as? [String: Double] ?? [:]
         var live = entries.filter { $0.value > now.timeIntervalSince1970 }
-        live[uuid.uuidString] = now.addingTimeInterval(180).timeIntervalSince1970
+        live[call] = now.addingTimeInterval(180).timeIntervalSince1970
         groupDefaults.set(live, forKey: key)
-        return true
     }
 }
 
@@ -80,7 +102,11 @@ public struct RcvCallInvitation: Decodable {
     public var contact: Contact
     public var callType: CallType
     public var sharedKey: String?
+    /// Made on this device. It identifies the call to iOS.
     public var callUUID: String?
+    /// The call's identifier on both phones. The contact chose it, so it is only
+    /// compared for calls of the same contact.
+    public var wireCallUUID: String?
     public var callTs: Date
     public var callTypeText: LocalizedStringKey {
         get {
@@ -92,7 +118,7 @@ public struct RcvCallInvitation: Decodable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case user, contact, callType, sharedKey, callUUID, callTs
+        case user, contact, callType, sharedKey, callUUID, wireCallUUID, callTs
     }
 
     public static let sampleData = RcvCallInvitation(

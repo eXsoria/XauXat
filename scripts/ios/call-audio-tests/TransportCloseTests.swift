@@ -85,6 +85,7 @@ final class CallController {
   var queued: [CXEndCallAction] = []
   var lastNativeCallUUID: UUID?
   let callManager = CallManager()
+    var systemCalls = XauXatSystemCalls()
   var pendingPushes: [UUID: Date] = [:]
   var fulfillOnConnect: CXAnswerCallAction?
   func canAnswer(_ action: CXAnswerCallAction) -> Bool { fulfillOnConnect === action }

@@ -26,6 +26,7 @@ controller_methods = [
     "func endCall(callUUID:",
     "func endCall(call: Call, completed:",
     "private func finishAnswer(",
+    "private func rememberDecline(",
 ]
 if "func endCallAfterTransportClosed" in controller:
     controller_methods.append("func endCallAfterTransportClosed(")

@@ -165,7 +165,7 @@ enum ChatCommand: ChatCmdProtocol {
     case apiAcceptContact(incognito: Bool, contactReqId: Int64)
     case apiRejectContact(contactReqId: Int64)
     // WebRTC calls
-    case apiSendCallInvitation(contact: Contact, callType: CallType)
+    case apiSendCallInvitation(contact: Contact, callType: CallType, callUUID: String?)
     case apiRejectCall(contact: Contact)
     case apiSendCallOffer(contact: Contact, callOffer: WebRTCCallOffer)
     case apiSendCallAnswer(contact: Contact, answer: WebRTCSession)
@@ -385,7 +385,9 @@ enum ChatCommand: ChatCmdProtocol {
             case let .apiVerifyGroupDomain(groupId): return "/_verify domain #\(groupId)"
             case let .apiAcceptContact(incognito, contactReqId): return "/_accept incognito=\(onOff(incognito)) \(contactReqId)"
             case let .apiRejectContact(contactReqId): return "/_reject \(contactReqId)"
-            case let .apiSendCallInvitation(contact, callType): return "/_call invite @\(contact.apiId) \(encodeJSON(callType))"
+            case let .apiSendCallInvitation(contact, callType, callUUID):
+                let id = callUUID.map { "id=\($0) " } ?? ""
+                return "/_call invite @\(contact.apiId) \(id)\(encodeJSON(callType))"
             case let .apiRejectCall(contact): return "/_call reject @\(contact.apiId)"
             case let .apiSendCallOffer(contact, callOffer): return "/_call offer @\(contact.apiId) \(encodeJSON(callOffer))"
             case let .apiSendCallAnswer(contact, answer): return "/_call answer @\(contact.apiId) \(encodeJSON(answer))"

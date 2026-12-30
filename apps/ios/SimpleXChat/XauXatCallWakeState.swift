@@ -23,14 +23,17 @@ public struct XauXatCallWakeState: Codable, Equatable {
         public var announcedAt: Date?
         /// When the service last answered that it does not know this key.
         public var unknownAt: Date?
+        /// When this key first rang the contact. A used key is replaced in time, so
+        /// that the service cannot follow one contact's calls by it.
+        public var usedAt: Date?
+        /// The key this one replaced, until this one has rung the contact.
+        public var previousKey: Data?
     }
 
     /// The key one contact rings this device with.
     public struct Incoming: Codable, Equatable {
         public var chatId: String
         public var ringKey: Data
-        /// Whether the service has this key.
-        public var registered: Bool
         /// When the contact last sent this key. Nil in states stored without it.
         public var acceptedAt: Date?
 
@@ -42,23 +45,35 @@ public struct XauXatCallWakeState: Codable, Equatable {
         }
     }
 
-    private static let ringKeySize = 32
+    /// Room kept for contacts that are still to send their key.
+    private static let spareRingKeys = 16
     private static let announceInterval: TimeInterval = 24 * 60 * 60
     private static let peerKeyInterval: TimeInterval = 60 * 60
-    private static let maxPendingRemovals = 512
 
     /// Private key that identifies this device to the service.
     public var registrationKey: Data?
+    /// Private key that opens the pushes sealed for this device.
+    public var pushKey: Data?
     public var registration: Registration?
     /// Whether a register request may have reached the service without its answer
-    /// being stored here. The service may then hold a new registration without caps.
+    /// being stored here. The service may then hold a new registration without keys.
     public var registrationOutcomeUnknown = false
     /// By chat ID.
     public var outgoing: [String: Outgoing] = [:]
     /// By cap, at most one per chat ID.
     public var incoming: [String: Incoming] = [:]
-    /// Caps still to be removed from the service, oldest first.
-    public var pendingRemovals: [String] = []
+    /// Keys that contacts replaced, by cap. The service may ring with them until it
+    /// confirms the new set, which only happens while the app runs.
+    public var replaced: [String: Incoming] = [:]
+    /// Public keys whose private half nobody has. They keep the service from
+    /// counting contacts.
+    public var decoys: [Data] = []
+    /// Counts the changes to `incoming`.
+    public var revision = 0
+    /// The revision the service holds, nil if it may hold no keys at all.
+    public var syncedRevision: Int?
+    /// The revision `decoys` were last arranged for.
+    public var decoysRevision: Int?
 
     public init() {}
 
@@ -69,7 +84,12 @@ public struct XauXatCallWakeState: Codable, Equatable {
         registrationOutcomeUnknown = try container.decodeIfPresent(Bool.self, forKey: .registrationOutcomeUnknown) ?? false
         outgoing = try container.decodeIfPresent([String: Outgoing].self, forKey: .outgoing) ?? [:]
         incoming = try container.decodeIfPresent([String: Incoming].self, forKey: .incoming) ?? [:]
-        pendingRemovals = try container.decodeIfPresent([String].self, forKey: .pendingRemovals) ?? []
+        pushKey = try container.decodeIfPresent(Data.self, forKey: .pushKey)
+        replaced = try container.decodeIfPresent([String: Incoming].self, forKey: .replaced) ?? [:]
+        decoys = try container.decodeIfPresent([Data].self, forKey: .decoys) ?? []
+        revision = try container.decodeIfPresent(Int.self, forKey: .revision) ?? 0
+        syncedRevision = try container.decodeIfPresent(Int.self, forKey: .syncedRevision)
+        decoysRevision = try container.decodeIfPresent(Int.self, forKey: .decoysRevision)
     }
 
     public mutating func ensureRegistrationKey() -> Data {
@@ -80,12 +100,15 @@ public struct XauXatCallWakeState: Codable, Equatable {
     }
 
     /// Marks the outcome of a register request as unknown until `registered` stores
-    /// it. To be saved before the request is sent. Returns the key to sign with and
-    /// whether the outcome of an earlier request was still unknown.
-    public mutating func beginRegistration() -> (privateKey: Data, afterUnknownOutcome: Bool) {
+    /// it. To be saved before the request is sent. Returns the key to sign with, the
+    /// one that opens pushes and whether the outcome of an earlier request was still
+    /// unknown.
+    public mutating func beginRegistration() -> (privateKey: Data, pushKey: Data, afterUnknownOutcome: Bool) {
         let afterUnknownOutcome = registrationOutcomeUnknown
         registrationOutcomeUnknown = true
-        return (ensureRegistrationKey(), afterUnknownOutcome)
+        let pushKey = pushKey ?? XauXatCallWake.newPushKey()
+        self.pushKey = pushKey
+        return (ensureRegistrationKey(), pushKey, afterUnknownOutcome)
     }
 
     /// The private key that rings this contact, created if missing.
@@ -105,35 +128,109 @@ public struct XauXatCallWakeState: Codable, Equatable {
     /// devices. An entry therefore changes at most once an hour, also when another
     /// contact sends its key: contacts passing keys around would free each other.
     public mutating func acceptPeerKey(chatId: String, ringKey: Data, now: Date = Date()) -> Bool {
-        guard ringKey.count == Self.ringKeySize else { return false }
+        guard ringKey.count == XauXatCallWake.keySize else { return false }
         let cap = XauXatCallWake.id(publicKey: ringKey)
         guard !incoming.contains(where: { ($0.key == cap || $0.value.chatId == chatId) && $0.value.isRecent(now) })
         else { return false }
-        if incoming[cap]?.chatId != chatId { revokeIncoming(chatId: chatId) }
-        pendingRemovals.removeAll { $0 == cap }
-        incoming[cap] = Incoming(chatId: chatId, ringKey: ringKey, registered: false, acceptedAt: now)
+        for (oldCap, entry) in incoming where entry.chatId == chatId && oldCap != cap {
+            incoming[oldCap] = nil
+            // The service can only have the oldest of several replaced keys.
+            if !replaced.values.contains(where: { $0.chatId == chatId }) { replaced[oldCap] = entry }
+        }
+        replaced[cap] = nil
+        incoming[cap] = Incoming(chatId: chatId, ringKey: ringKey, acceptedAt: now)
+        revision += 1
         return true
+    }
+
+    /// Who rings with this cap, also if the service has yet to learn their new key.
+    public func peer(cap: String) -> Incoming? {
+        incoming[cap] ?? replaced[cap]
     }
 
     public mutating func removeContact(chatId: String) {
         outgoing[chatId] = nil
-        revokeIncoming(chatId: chatId)
+        let count = incoming.count + replaced.count
+        incoming = incoming.filter { $0.value.chatId != chatId }
+        replaced = replaced.filter { $0.value.chatId != chatId }
+        if incoming.count + replaced.count != count { revision += 1 }
     }
 
     /// Records what the service confirmed. A registration it has just `created`
-    /// holds no caps: all have to be sent and none removed. After an unknown
-    /// outcome an existing registration may be one that the earlier request created,
-    /// so all caps are sent again, which is harmless if the service has them.
+    /// holds no keys. After an unknown outcome an existing registration may be one
+    /// that the earlier request created, so the keys are sent again as well.
     public mutating func registered(token: String, environment: String, at: Date, created: Bool, afterUnknownOutcome: Bool) {
         registration = Registration(token: token, environment: environment, at: at)
         registrationOutcomeUnknown = false
-        if created || afterUnknownOutcome { unregisterIncoming() }
-        if created { pendingRemovals = [] }
+        if created || afterUnknownOutcome { syncedRevision = nil }
     }
 
     public mutating func registrationLost() {
         registration = nil
-        unregisterIncoming()
+        syncedRevision = nil
+    }
+
+    public var needsSync: Bool { syncedRevision != revision }
+
+    /// The complete set of keys to send to the service: those of contacts, hidden
+    /// among decoys. To be saved before it is sent. Its size is the smallest allowed
+    /// one with room to spare. Beyond the largest, the contacts who sent their key
+    /// last are included.
+    ///
+    /// The service can compare a set with the one before. Each change therefore
+    /// also replaces several decoys, so that it does not tell which keys are real.
+    public mutating func ringKeysToSend() -> [Data] {
+        let sizes = XauXatCallWake.ringKeyCounts
+        let largest = sizes[sizes.count - 1]
+        let keys = incoming.values
+            .sorted { ($0.acceptedAt ?? .distantPast, $0.chatId) > ($1.acceptedAt ?? .distantPast, $1.chatId) }
+            .prefix(largest).map(\.ringKey)
+        let size = sizes.first { $0 >= keys.count + Self.spareRingKeys } ?? largest
+        if decoysRevision != revision {
+            decoys.shuffle()
+            decoys.removeFirst(min(decoys.count, Int.random(in: 8...16)))
+            decoysRevision = revision
+        }
+        decoys.removeFirst(max(0, decoys.count - (size - keys.count)))
+        while decoys.count < size - keys.count {
+            guard let decoy = XauXatCallWake.publicKey(privateKey: XauXatCallWake.newPrivateKey()) else { break }
+            decoys.append(decoy)
+        }
+        return keys + decoys
+    }
+
+    /// The service confirmed the set made at `revision`. It no longer rings with
+    /// keys that were replaced before then.
+    public mutating func synced(revision: Int) {
+        syncedRevision = revision
+        if !needsSync { replaced = [:] }
+    }
+
+    /// The private keys to ring this contact with, in the order to try them. The
+    /// contact's device passes a new key on only when it runs, so the one before is
+    /// a second attempt.
+    public func ringKeys(chatId: String) -> [Data] {
+        guard let key = outgoing[chatId] else { return [] }
+        return (key.announcedAt == nil ? [] : [key.privateKey]) + (key.previousKey.map { [$0] } ?? [])
+    }
+
+    /// The service accepted a ring made with this key.
+    public mutating func rang(chatId: String, privateKey: Data, now: Date) {
+        guard outgoing[chatId]?.privateKey == privateKey else { return }
+        outgoing[chatId]?.previousKey = nil
+        if outgoing[chatId]?.usedAt == nil { outgoing[chatId]?.usedAt = now }
+    }
+
+    /// Whether a key that has rung its contact is old enough to be replaced.
+    public func shouldRotate(chatId: String, now: Date) -> Bool {
+        guard let key = outgoing[chatId], key.usedAt != nil, let announcedAt = key.announcedAt else { return false }
+        return now.timeIntervalSince(announcedAt) > Self.announceInterval
+    }
+
+    /// Replaces the key. The new one still has to be announced.
+    public mutating func rotate(chatId: String) {
+        guard let key = outgoing[chatId] else { return }
+        outgoing[chatId] = Outgoing(privateKey: XauXatCallWake.newPrivateKey(), previousKey: key.privateKey)
     }
 
     /// Whether this contact still has to be sent our key: it never was, or the
@@ -142,19 +239,5 @@ public struct XauXatCallWakeState: Codable, Equatable {
         guard let key = outgoing[chatId], let announcedAt = key.announcedAt else { return true }
         guard let unknownAt = key.unknownAt else { return false }
         return unknownAt > announcedAt && now.timeIntervalSince(announcedAt) > Self.announceInterval
-    }
-
-    private mutating func revokeIncoming(chatId: String) {
-        for cap in incoming.filter({ $0.value.chatId == chatId }).keys {
-            incoming[cap] = nil
-            if !pendingRemovals.contains(cap) { pendingRemovals.append(cap) }
-        }
-        pendingRemovals.removeFirst(max(0, pendingRemovals.count - Self.maxPendingRemovals))
-    }
-
-    private mutating func unregisterIncoming() {
-        for cap in incoming.keys {
-            incoming[cap]?.registered = false
-        }
     }
 }

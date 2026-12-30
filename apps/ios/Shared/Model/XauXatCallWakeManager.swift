@@ -21,9 +21,11 @@ import XauXatCore
         let token: String
         let mode: NotificationsMode
         let callKit: Bool
+        /// The user's choice in the call settings.
+        let allowed: Bool
 
         /// Whether calls may ring the device, so that it has to be registered.
-        var rings: Bool { scope == .primary && mode == .instant && callKit }
+        var rings: Bool { scope == .primary && mode == .instant && callKit && allowed }
     }
 
     /// PushKit token in lowercase hexadecimal.
@@ -68,7 +70,8 @@ import XauXatCore
         reconcile()
     }
 
-    func callKitChanged() {
+    /// The iOS call interface or ringing this closed app was turned on or off.
+    func callSettingsChanged() {
         confirmed = nil
         reconcile()
     }
@@ -145,7 +148,8 @@ import XauXatCore
             scope: xauXatStorageScope(),
             token: token,
             mode: xauXatNotificationModeIntent() ?? ChatModel.shared.notificationMode,
-            callKit: CallController.useCallKit()
+            callKit: CallController.useCallKit(),
+            allowed: xauXatCallWakeAllowedGroupDefault.get()
         )
     }
 
@@ -153,14 +157,14 @@ import XauXatCore
         guard !Task.isCancelled, profileIsOpen else { return }
         removeWithdrawnContacts()
         await updateRegistration()
-        await syncCaps()
+        await syncRingKeys()
         await announcePending()
     }
 
     /// Only the listed chats tell anything: those of other users are not loaded.
     private func removeWithdrawnContacts() {
         let state = xauXatCallWakeState()
-        let known = Set(state.outgoing.keys).union(state.incoming.values.map(\.chatId))
+        let known = Set(state.outgoing.keys).union(state.incoming.values.map(\.chatId)).union(state.replaced.values.map(\.chatId))
         guard !known.isEmpty else { return }
         for contact in listedContacts where known.contains(contact.id) && !xauXatContactInvitePermissions(contact).calls {
             xauXatCallWakeUpdate { $0.removeContact(chatId: contact.id) }
@@ -181,6 +185,7 @@ import XauXatCore
             primaryScope: target.scope == .primary,
             instant: target.mode == .instant,
             callKit: target.callKit,
+            allowed: target.allowed,
             token: target.token,
             environment: environment,
             registration: xauXatCallWakeState().registration,
@@ -194,22 +199,25 @@ import XauXatCore
     }
 
     private func register(_ target: Target, _ environment: String) async -> Bool {
-        let (privateKey, afterUnknownOutcome) = xauXatCallWakeUpdate { $0.beginRegistration() }
+        let (privateKey, privatePushKey, afterUnknownOutcome) = xauXatCallWakeUpdate { $0.beginRegistration() }
         let saved = xauXatCallWakeState()
         let ts = Int64(Date().timeIntervalSince1970)
-        // Without the saved key the registration would be lost, and without the
-        // mark a lost answer would go unnoticed.
-        guard saved.registrationKey == privateKey, saved.registrationOutcomeUnknown,
+        // Without the saved keys the registration would be lost or its pushes could
+        // not be read, and without the mark a lost answer would go unnoticed.
+        guard saved.registrationKey == privateKey, saved.pushKey == privatePushKey, saved.registrationOutcomeUnknown,
+              let pushKey = XauXatCallWake.pushPublicKey(privateKey: privatePushKey).map(XauXatCallWake.b64url),
               let publicKey = XauXatCallWake.publicKey(privateKey: privateKey),
               let signature = XauXatCallWake.sign(
                   XauXatCallWake.registerMessage(
-                      reg: XauXatCallWake.id(publicKey: publicKey), token: target.token, env: environment, ts: ts),
+                      reg: XauXatCallWake.id(publicKey: publicKey), token: target.token, env: environment,
+                      pushKey: pushKey, ts: ts),
                   privateKey: privateKey)
         else { return false }
         let body: [String: Any] = [
             "reg_key": XauXatCallWake.b64url(publicKey),
             "token": target.token,
             "env": environment,
+            "push_key": pushKey,
             "ts": ts,
             "sig": XauXatCallWake.b64url(signature),
         ]
@@ -232,53 +240,39 @@ import XauXatCore
         return true
     }
 
-    /// Sends the caps the service lacks, once the registration that holds them is
-    /// confirmed. The state is read again for each request, since contacts may send
-    /// or lose keys during the one before. Stops at the first request that fails.
-    private func syncCaps() async {
+    /// Sends the complete set of keys whenever it changed, once the registration that
+    /// holds it is confirmed. Contacts may send or lose keys during a request, which
+    /// makes another one necessary. Stops at the first request that fails.
+    private func syncRingKeys() async {
         guard let target = confirmed, target.rings else { return }
-        var proceed = true
-        while proceed, confirmed == target, currentTarget() == target {
+        while confirmed == target, currentTarget() == target {
             let state = xauXatCallWakeState()
-            guard state.registration?.token == target.token, let privateKey = state.registrationKey else { return }
-            if let cap = state.pendingRemovals.first {
-                proceed = await removeCap(cap, privateKey, target)
-            } else if let (cap, entry) = state.incoming.first(where: { !$0.value.registered }) {
-                proceed = await addCap(cap, entry, privateKey, target)
-            } else {
-                return
-            }
+            guard state.needsSync, state.registration?.token == target.token, let privateKey = state.registrationKey,
+                  await sendRingKeys(privateKey, target)
+            else { return }
         }
     }
 
-    private func removeCap(_ cap: String, _ privateKey: Data, _ target: Target) async -> Bool {
-        let body = signedBody(["cap": cap], privateKey) { XauXatCallWake.capRemoveMessage(reg: $0, cap: cap, ts: $1) }
-        guard let body else { return false }
-        switch await send("/v1/cap/remove", body, for: target) {
+    /// Returns whether the service has the set and that could be saved.
+    private func sendRingKeys(_ privateKey: Data, _ target: Target) async -> Bool {
+        let (keys, prepared) = xauXatCallWakeUpdate { ($0.ringKeysToSend(), $0) }
+        let ts = Int64(Date().timeIntervalSince1970)
+        let field = XauXatCallWake.ringKeysField(keys)
+        // Decoys that are not kept would differ from the next ones, and what stays
+        // the same between two sets would then be the contacts.
+        guard xauXatCallWakeState().decoys == prepared.decoys,
+              let publicKey = XauXatCallWake.publicKey(privateKey: privateKey)
+        else { return false }
+        let reg = XauXatCallWake.id(publicKey: publicKey)
+        guard let signature = XauXatCallWake.sign(
+            XauXatCallWake.capsMessage(reg: reg, ringKeys: field, ts: ts), privateKey: privateKey)
+        else { return false }
+        let body: [String: Any] = ["reg": reg, "ring_keys": field, "ts": ts, "sig": XauXatCallWake.b64url(signature)]
+        switch await send("/v1/caps", body, for: target) {
         case .success:
-            xauXatCallWakeUpdate { $0.pendingRemovals.removeAll { $0 == cap } }
+            xauXatCallWakeUpdate { if $0.registrationKey == privateKey { $0.synced(revision: prepared.revision) } }
             // If the result cannot be saved, the same request would come next.
-            return !xauXatCallWakeState().pendingRemovals.contains(cap)
-        case .failure(.status(403, _)):
-            // Also the answer to a registration the service does not have.
-            repairRegistration(privateKey)
-            return false
-        default:
-            return false
-        }
-    }
-
-    private func addCap(_ cap: String, _ entry: XauXatCallWakeState.Incoming, _ privateKey: Data, _ target: Target) async -> Bool {
-        let ringKey = XauXatCallWake.b64url(entry.ringKey)
-        let body = signedBody(["ring_key": ringKey], privateKey) {
-            XauXatCallWake.capAddMessage(reg: $0, cap: cap, ringKey: ringKey, ts: $1)
-        }
-        guard let body else { return false }
-        switch await send("/v1/cap/add", body, for: target) {
-        case .success:
-            // The entry may have been replaced, removed or sent again meanwhile.
-            xauXatCallWakeUpdate { if $0.incoming[cap] == entry { $0.incoming[cap]?.registered = true } }
-            return xauXatCallWakeState().incoming[cap] != entry
+            return xauXatCallWakeState().syncedRevision == prepared.revision
         case .failure(.status(404, "unknown_registration"?)):
             repairRegistration(privateKey)
             return false
@@ -287,18 +281,8 @@ import XauXatCore
         }
     }
 
-    /// Adds the registration, the time and the signature of the message made from
-    /// both to `fields`.
-    private func signedBody(_ fields: [String: Any], _ privateKey: Data, _ message: (String, Int64) -> Data) -> [String: Any]? {
-        guard let publicKey = XauXatCallWake.publicKey(privateKey: privateKey) else { return nil }
-        let reg = XauXatCallWake.id(publicKey: publicKey)
-        let ts = Int64(Date().timeIntervalSince1970)
-        guard let signature = XauXatCallWake.sign(message(reg, ts), privateKey: privateKey) else { return nil }
-        return fields.merging(["reg": reg, "ts": ts, "sig": XauXatCallWake.b64url(signature)]) { $1 }
-    }
-
     /// The service lost the registration: the next pass makes it again and sends
-    /// every cap.
+    /// the keys.
     private func repairRegistration(_ privateKey: Data) {
         guard !repaired else { return }
         repaired = true
@@ -311,12 +295,70 @@ import XauXatCore
     /// the service did not know. `limit` counts attempts.
     func announcePending(limit: Int = 20) async {
         guard mayAnnounce else { return }
+        rotateUsedKeys()
         let state = xauXatCallWakeState()
         var attempts = 0
         for contact in listedContacts where state.shouldAnnounce(chatId: contact.id, now: Date()) {
             guard attempts < limit, !Task.isCancelled else { return }
             if await announce(to: contact) { attempts += 1 }
         }
+    }
+
+    /// A key that rang its contact is replaced, so that the service cannot recognise
+    /// the pair for longer than about a day.
+    private func rotateUsedKeys() {
+        let now = Date()
+        let state = xauXatCallWakeState()
+        let due = listedContacts.map(\.id).filter { state.shouldRotate(chatId: $0, now: now) }
+        guard !due.isEmpty else { return }
+        xauXatCallWakeUpdate { state in
+            for chatId in due { state.rotate(chatId: chatId) }
+        }
+    }
+
+    /// Rings the contact's device, which the invitation alone does not wake. It runs
+    /// beside the call and never affects it: a failure only means that the contact
+    /// has to be reached the usual way. `wanted` tells whether the call still waits.
+    func ring(_ contact: Contact, call: UUID, wanted: @escaping @MainActor () -> Bool) {
+        Task { await ringDevice(of: contact, call: call, wanted: wanted) }
+    }
+
+    private func ringDevice(of contact: Contact, call: UUID, wanted: @MainActor () -> Bool) async {
+        guard mayAnnounce, xauXatContactInvitePermissions(contact).calls else { return }
+        let chatId = contact.id
+        let sent = generation
+        for privateKey in xauXatCallWakeState().ringKeys(chatId: chatId) {
+            var attempt = 0
+            attempts: while true {
+                guard wanted(), sent == generation, mayAnnounce,
+                      let ring = XauXatCallWakeRing.signed(
+                          privateKey: privateKey, call: call, ts: Int64(Date().timeIntervalSince1970))
+                else { return }
+                let answer: Result<Int, XauXatCallWakeFailure>
+                do {
+                    answer = .success(try await XauXatCallWakeClient.post("/v1/ring", ring.body))
+                } catch {
+                    answer = .failure(error as? XauXatCallWakeFailure ?? .transport)
+                }
+                guard sent == generation, profileIsOpen else { return }
+                switch xauXatCallWakeRingOutcome(answer, attempt: attempt) {
+                case .rang:
+                    xauXatCallWakeUpdate { $0.rang(chatId: chatId, privateKey: privateKey, now: Date()) }
+                    return
+                case .unknownKey:
+                    break attempts
+                case let .retry(after):
+                    attempt += 1
+                    try? await Task.sleep(nanoseconds: UInt64(after * 1_000_000_000))
+                case .failed:
+                    return
+                }
+            }
+        }
+        // The service knows no key of ours: the contact gets the current one again,
+        // at most once a day.
+        xauXatCallWakeUpdate { $0.outgoing[chatId]?.unknownAt = Date() }
+        reconcile()
     }
 
     /// The decoy profile does not reveal that it can ring. Nothing here depends on

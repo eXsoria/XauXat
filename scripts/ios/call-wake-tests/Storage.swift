@@ -45,7 +45,7 @@ public func xauXatCallWakeUpdate<T>(_ body: (inout XauXatCallWakeState) -> T) ->
 }
 
 public func xauXatCallWakeIncoming(cap: String) -> XauXatCallWakeState.Incoming? {
-    xauXatCallWakeState().incoming[cap]
+    xauXatCallWakeState().peer(cap: cap)
 }
 
 func storageChecks() {
@@ -59,6 +59,7 @@ func storageChecks() {
     let before = writes
     check(xauXatCallWakeUpdate { _ in 7 } == 7 && writes == before, "a no-op body does not write")
     xauXatCallWakeUpdate { $0.removeContact(chatId: "@1") }
-    xauXatCallWakeUpdate { $0.pendingRemovals = [] }
+    check(stored != nil, "the service still has to learn of the removal")
+    xauXatCallWakeUpdate { $0 = XauXatCallWakeState() }
     check(stored == nil, "an empty state is removed")
 }

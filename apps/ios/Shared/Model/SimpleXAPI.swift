@@ -2813,8 +2813,10 @@ func rejectContactRequest(_ contactRequestId: Int64, dismissToChatList: Bool = f
     }
 }
 
-func apiSendCallInvitation(_ contact: Contact, _ callType: CallType) async throws {
-    try await sendCallCommand(contact) { .apiSendCallInvitation(contact: $0, callType: callType) }
+/// `callUUID` reaches the contact with the invitation, so that its phone recognises
+/// a ring of the call wake service as the same call.
+func apiSendCallInvitation(_ contact: Contact, _ callType: CallType, callUUID: String?) async throws {
+    try await sendCallCommand(contact) { .apiSendCallInvitation(contact: $0, callType: callType, callUUID: callUUID) }
 }
 
 func apiRejectCall(_ contact: Contact) async throws {
@@ -4034,7 +4036,8 @@ func processReceivedMsg(_ res: ChatEvent) async {
             break
         }
         await MainActor.run {
-            guard !XauXatIncomingCallPolicy.filtered(invitation.callUUID) else { return }
+            guard !XauXatIncomingCallPolicy.filtered(invitation.callUUID),
+                  let invitation = CallController.shared.adoptInvitation(invitation) else { return }
             m.callInvitations[invitation.contact.id] = invitation
             scheduleIncomingCall(invitation)
         }
@@ -4397,7 +4400,7 @@ func justRefreshCallInvitations() async throws {
 private func callsByChat(_ callInvitations: [RcvCallInvitation]) -> [ChatId: RcvCallInvitation] {
     callInvitations.filter {
         xauXatContactInvitePermissions($0.contact).calls && !XauXatIncomingCallPolicy.filtered($0.callUUID)
-    }.reduce(into: [ChatId: RcvCallInvitation]()) {
+    }.compactMap(CallController.shared.adoptInvitation).reduce(into: [ChatId: RcvCallInvitation]()) {
         result, inv in result[inv.contact.id] = inv
     }
 }

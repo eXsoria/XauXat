@@ -3,7 +3,9 @@ import Foundation
 private var events: [String] = []
 private var pin = false
 private var routeReady = true
-private var scope = 0
+private var scope = Scope.primary
+private var wakeRing: XauXatCallWakeDisposition = .expire
+private var rejected: [String] = []
 private var verified: CheckedContinuation<Void, Never>?
 
 final class UIApplication { typealias LaunchOptionsKey = String }
@@ -33,9 +35,10 @@ final class Manager {
     func endCall(callUUID: String, completed: (Bool) -> Void) { completed(false) }
 }
 typealias CXCallUpdate = String
-enum EndReason { case remoteEnded }
+enum EndReason { case remoteEnded, unanswered }
 final class CXProvider {
     var ended: UUID?
+    var reported: [UUID] = []
     func reportCall(with uuid: UUID, endedAt: Date?, reason: EndReason) {
         ended = uuid
         events.append("ended")
@@ -43,6 +46,7 @@ final class CXProvider {
     var failure: Error?
     func setDelegate(_ delegate: CallController, queue: DispatchQueue?) {}
     func reportNewIncomingCall(with uuid: UUID, update: String, completion: @escaping (Error?) -> Void) {
+        reported.append(uuid)
         events.append(update.isEmpty ? "anonymous" : "reported")
         completion(failure)
     }
@@ -61,7 +65,19 @@ final class ChatModel {
 enum State { case active, suspended, stopped }
 final class AppChatState { static let shared = AppChatState(); var value = State.suspended }
 enum Recovery { case unlockRequired, available }
-func xauXatStorageScope() -> Int { scope }
+enum Scope { case primary, decoy }
+func xauXatStorageScope() -> Scope { scope }
+// The opened push is checked in call-wake-tests.
+enum XauXatCallWakeDisposition { case ring(chatId: String, wire: UUID, expires: Date), expire }
+func xauXatCallWakeState() -> Int { 0 }
+func xauXatCallWakeDisposition(_ payload: [AnyHashable: Any], state: Int, allowed: Bool, now: Date) -> XauXatCallWakeDisposition? {
+    payload["v"] == nil ? nil : allowed ? wakeRing : .expire
+}
+struct Allowed { var value = true; func get() -> Bool { value } }
+var xauXatCallWakeAllowedGroupDefault = Allowed()
+struct Contact { let id: String }
+struct RcvCallInvitation { let contact: Contact; var callUUID: String?; var wireCallUUID: String?; var callTs = Date() }
+func apiRejectCall(_ contact: Contact) async throws { rejected.append(contact.id) }
 func xauXatStoragePromotionPending() -> Bool { false }
 func xauXatRecoverySessionState() -> Recovery { .available }
 func xauXatRequiresUnlockBeforeInitialization() -> Bool { pin }
@@ -109,6 +125,7 @@ func startChatAndActivate(ifAllowed: () -> Bool, _ finish: () -> Void) {
 }
 final class Answer { let callUUID = UUID(); func fulfill() {}; func fail() {} }
 extension CallController {
+    static func useCallKit() -> Bool { true }
     func suspendOnEndCall() {}
     var fulfillOnConnect: Answer? { get { nil } set {} }
     func canAnswer(_ answer: Answer) -> Bool { false }
@@ -123,9 +140,10 @@ extension CallController {
         _ = AppDelegate().application(UIApplication(), didFinishLaunchingWithOptions: nil)
         precondition(events == ["registered"])
         let controller = CallController.shared
-        func push(_ age: TimeInterval = 0, uuid: UUID = UUID()) -> UUID {
+        func push(_ age: TimeInterval = 0, uuid: UUID = UUID(), wire: UUID? = nil) -> UUID {
             events = []
             let fields: [String: Any] = ["contactId": "1", "displayName": "Call", "callUUID": uuid.uuidString,
+                                          "wireCallUUID": wire?.uuidString ?? "",
                                           "media": "audio", "callTs": Date().timeIntervalSince1970 - age]
             controller.pushRegistry(controller.registry, didReceiveIncomingPushWith: PKPushPayload(dictionaryPayload: fields), for: .voIP) {
                 events.append("completed")
@@ -151,6 +169,7 @@ extension CallController {
             if scenario == "local" { ChatModel.shared.chatRunning = false }
             AppChatState.shared.value = .suspended
             pin = false
+            scope = .primary
             routeReady = true
             nseStateGroupDefault.inactive = scenario != "cancel-handover"
             let uuid = push(scenario == "expiry" ? 179.85 : 0)
@@ -163,7 +182,7 @@ extension CallController {
                 precondition(end.fulfilled)
             case "stop": AppChatState.shared.value = .stopped
             case "lock": pin = true
-            case "scope": scope += 1
+            case "scope": scope = .decoy
             case "no-route": routeReady = false
             case "expiry": try await Task.sleep(nanoseconds: 200_000_000)
             default: break
@@ -183,6 +202,98 @@ extension CallController {
                 + (scenario == "local" ? ["reopen", "start", "activate"] : [])
             precondition(events == steps, "\(scenario) \(events)")
         }
+        try await wakeCalls(controller) { push(wire: $0) }
         print("Cold push passed: launch registration, immediate report/completion, verified host Tor before core, cancellation, expiry, stop and identity gates.")
     }
+}
+
+/// One call can be announced by the call wake service, by the notification
+/// extension and by its invitation.
+@MainActor private func wakeCalls(_ controller: CallController, extensionPush: (UUID) -> UUID) async throws {
+    let provider = controller.provider
+    pin = true // No attempt to open the chat.
+    func wake(_ ring: XauXatCallWakeDisposition) {
+        events = []
+        wakeRing = ring
+        controller.pushRegistry(controller.registry, didReceiveIncomingPushWith: PKPushPayload(dictionaryPayload: ["v": 1]), for: .voIP) {
+            events.append("completed")
+        }
+    }
+    func ring(_ wire: UUID, seconds: TimeInterval = 90) -> XauXatCallWakeDisposition {
+        .ring(chatId: "1", wire: wire, expires: Date().addingTimeInterval(seconds))
+    }
+    func invitation(_ wire: UUID, from contact: String = "1") -> RcvCallInvitation {
+        RcvCallInvitation(contact: Contact(id: contact), callUUID: UUID().uuidString.lowercased(), wireCallUUID: wire.uuidString.lowercased())
+    }
+
+    wake(.expire)
+    precondition(events == ["expired", "completed"], "every push shows a call")
+    AppChatState.shared.value = .suspended
+    for prepare in [{ scope = .decoy }, { xauXatCallWakeAllowedGroupDefault.value = false }, { AppChatState.shared.value = .stopped }] {
+        prepare()
+        wake(ring(UUID()))
+        precondition(events == ["expired", "completed"], "a device that is not to be rung ends the call at once")
+        scope = .primary
+        xauXatCallWakeAllowedGroupDefault.value = true
+        AppChatState.shared.value = .suspended
+    }
+
+    // The service first, then the extension, a repeated ring and the invitation.
+    var wire = UUID()
+    wake(ring(wire))
+    precondition(events == ["reported", "completed"])
+    let shown = provider.reported.last!
+    precondition(shown != wire, "the caller never chooses the system's identifier")
+    let own = extensionPush(wire)
+    precondition(provider.reported.last == shown && shown != own, "the extension's push is the same call")
+    wake(ring(wire))
+    precondition(events == ["reported", "completed"] && provider.reported.last == shown, "so is a repeated ring")
+    precondition(controller.adoptInvitation(invitation(wire))?.callUUID == shown.uuidString.lowercased(), "and the invitation")
+    let foreign = invitation(wire, from: "2")
+    precondition(controller.adoptInvitation(foreign)?.callUUID == foreign.callUUID, "another contact cannot join the call")
+    var old = invitation(wire)
+    old.wireCallUUID = nil
+    precondition(controller.adoptInvitation(old)?.callUUID == old.callUUID, "an older app's call stands alone")
+    controller.provider(provider, perform: CXEndCallAction(shown))
+    wake(ring(wire))
+    precondition(events == ["expired", "completed"], "a late ring does not bring an ended call back")
+    precondition(rejected.isEmpty)
+
+    // The extension first, then the service.
+    wire = UUID()
+    let first = extensionPush(wire)
+    wake(ring(wire))
+    precondition(events == ["reported", "completed"] && provider.reported.last == first)
+
+    // Declined before the invitation arrives.
+    wire = UUID()
+    wake(ring(wire))
+    let end = CXEndCallAction(provider.reported.last!)
+    controller.provider(provider, perform: end)
+    precondition(end.fulfilled)
+    precondition(controller.adoptInvitation(invitation(wire)) == nil, "a declined call does not ring again")
+    precondition(XauXatIncomingCallPolicy.declined(chatId: "1", wire: wire) && !XauXatIncomingCallPolicy.declined(chatId: "2", wire: wire))
+    precondition(!XauXatIncomingCallPolicy.declined(chatId: "1", wire: wire, now: Date().addingTimeInterval(181)))
+    try await Task.sleep(nanoseconds: 10_000_000)
+    precondition(rejected == ["1"], "the caller is told")
+
+    // Silenced by iOS.
+    wire = UUID()
+    provider.failure = CXErrorCodeIncomingCallError(code: .filteredByDoNotDisturb)
+    wake(ring(wire))
+    provider.failure = nil
+    precondition(controller.adoptInvitation(invitation(wire)) == nil, "a silenced call stays silent")
+
+    // Without an invitation the call ends by itself, with one it does not.
+    for arrives in [false, true] {
+        wire = UUID()
+        wake(ring(wire, seconds: 0.1))
+        let uuid = provider.reported.last!
+        provider.ended = nil
+        if arrives { _ = controller.adoptInvitation(invitation(wire)) }
+        try await Task.sleep(nanoseconds: 250_000_000)
+        precondition(provider.ended == (arrives ? nil : uuid), "arrives \(arrives)")
+    }
+    let late = invitation(wire)
+    precondition(controller.adoptInvitation(late) != nil)
 }

@@ -791,7 +791,7 @@ public func xauXatCallWakeUpdate<T>(_ body: (inout XauXatCallWakeState) -> T) ->
 }
 
 public func xauXatCallWakeIncoming(cap: String) -> XauXatCallWakeState.Incoming? {
-    xauXatCallWakeState().incoming[cap]
+    xauXatCallWakeState().peer(cap: cap)
 }
 
 @discardableResult

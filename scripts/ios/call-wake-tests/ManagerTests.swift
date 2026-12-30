@@ -63,6 +63,10 @@ enum CallController {
     static func useCallKit() -> Bool { enabled }
 }
 
+struct AllowedDefault { func get() -> Bool { wakeAllowed } }
+private var wakeAllowed = true
+let xauXatCallWakeAllowedGroupDefault = AllowedDefault()
+
 @MainActor enum XauXatCallWakeClient {
     static var onion: String?
     static var requests: [(path: String, body: [String: Any])] = []
@@ -72,17 +76,26 @@ enum CallController {
     static var answer: Result<Int, XauXatCallWakeFailure> = .success(204)
     /// Runs while the next register or forget request is in flight.
     static var inFlight: (() async -> Void)?
-    /// The same for requests about caps.
+    /// The same for the set of keys.
     static var capAnswer: (String) -> Result<Int, XauXatCallWakeFailure> = { _ in .success(204) }
     static var capInFlight: (() async -> Void)?
+    /// What the service answers to rings, one by one, then with success.
+    static var ringAnswers: [Result<Int, XauXatCallWakeFailure>] = []
+    static var ringInFlight: (() -> Void)?
     private static var active = 0
 
     static func post(_ path: String, _ body: [String: Any], timeout: TimeInterval = 20) async throws -> Int {
         requests.append((path, body))
+        if path == "/v1/ring" {
+            // Rings do not wait for other requests.
+            ringInFlight?()
+            await Task.yield()
+            return try (ringAnswers.isEmpty ? .success(202) : ringAnswers.removeFirst()).get()
+        }
         overlapped = overlapped || active > 0
         active += 1
         defer { active -= 1 }
-        let aboutCap = path.hasPrefix("/v1/cap/")
+        let aboutCap = path == caps
         let hook = aboutCap ? capInFlight : inFlight
         if aboutCap { capInFlight = nil } else { inFlight = nil }
         await hook?()
@@ -111,7 +124,7 @@ private let token = Data((0..<32).map { UInt8($0 * 8 + 3) })
 private let tokenText = token.map { String(format: "%02x", $0) }.joined()
 
 /// A manager in the state after a launch: the primary profile is open and runs
-/// in Instant mode, nothing is stored and the service refuses requests about caps.
+/// in Instant mode, nothing is stored and the service refuses keys.
 @MainActor private func launch() -> XauXatCallWakeManager {
     for scope in [XauXatStorageScope.primary, .decoy] { xauXatRemoveCallWakeState(scope) }
     setXauXatStorageScope(.primary)
@@ -127,6 +140,7 @@ private let tokenText = token.map { String(format: "%02x", $0) }.joined()
     modeIntent = .instant
     promotionPending = false
     CallController.enabled = true
+    wakeAllowed = true
     pushEnvironment = .production
     XauXatCallWakeClient.onion = "configured"
     XauXatCallWakeClient.requests = []
@@ -135,17 +149,18 @@ private let tokenText = token.map { String(format: "%02x", $0) }.joined()
     XauXatCallWakeClient.inFlight = nil
     XauXatCallWakeClient.capAnswer = { _ in .failure(.status(429, "rate_limited")) }
     XauXatCallWakeClient.capInFlight = nil
+    XauXatCallWakeClient.ringAnswers = []
+    XauXatCallWakeClient.ringInFlight = nil
     return XauXatCallWakeManager()
 }
 
 @MainActor private var allPaths: [String] { XauXatCallWakeClient.requests.map(\.path) }
 /// Requests about the registration only.
-@MainActor private var paths: [String] { allPaths.filter { !$0.hasPrefix("/v1/cap/") } }
-@MainActor private var capPaths: [String] { allPaths.filter { $0.hasPrefix("/v1/cap/") } }
+@MainActor private var paths: [String] { allPaths.filter { $0 != caps } }
+@MainActor private var capPaths: [String] { allPaths.filter { $0 == caps } }
 private let register = "/v1/register"
 private let forget = "/v1/forget"
-private let addCap = "/v1/cap/add"
-private let removeCap = "/v1/cap/remove"
+private let caps = "/v1/caps"
 
 func managerChecks() {
     onMainActor {
@@ -167,6 +182,8 @@ func managerChecks() {
         await capRepairChecks()
         await capRaceChecks()
         await contactRemovalChecks()
+        await rotationManagerChecks()
+        await ringManagerChecks()
         check(!XauXatCallWakeClient.overlapped, "requests never overlap")
         check(!Core.overlapped, "a contact is never announced to twice at once")
     }
@@ -175,14 +192,14 @@ func managerChecks() {
 @MainActor private func requestChecks() async {
     var manager = launch()
     XauXatCallWakeClient.answer = .success(201)
-    xauXatCallWakeUpdate { $0.pendingRemovals = ["old"] }
+    xauXatCallWakeUpdate { $0.syncedRevision = 0 }
     let before = Int64(Date().timeIntervalSince1970)
     manager.pushTokenUpdated(token)
     await settle()
     let state = xauXatCallWakeState()
     let body = XauXatCallWakeClient.requests.first?.body ?? [:]
     check(paths == [register], "a token is registered once")
-    check(Set(body.keys) == ["reg_key", "token", "env", "ts", "sig"], "register fields")
+    check(Set(body.keys) == ["reg_key", "token", "env", "push_key", "ts", "sig"], "register fields")
     check(body["token"] as? String == tokenText && body["env"] as? String == "production", "token is lowercase hex")
     let ts = body["ts"] as? Int64 ?? 0
     check(ts >= before && ts <= before + 5, "register carries the current time")
@@ -190,20 +207,21 @@ func managerChecks() {
        let signature = (body["sig"] as? String).flatMap({ XauXatCallWake.data(b64url: $0) }) {
         check(body["reg_key"] as? String == XauXatCallWake.b64url(publicKey), "register sends the stored key")
         let message = XauXatCallWake.registerMessage(
-            reg: XauXatCallWake.id(publicKey: publicKey), token: tokenText, env: "production", ts: ts)
+            reg: XauXatCallWake.id(publicKey: publicKey), token: tokenText, env: "production",
+            pushKey: state.pushKey.flatMap { XauXatCallWake.pushPublicKey(privateKey: $0) }.map(XauXatCallWake.b64url) ?? "", ts: ts)
         let key = try? Curve25519.Signing.PublicKey(rawRepresentation: publicKey)
         check(key?.isValidSignature(signature, for: message) == true, "register is signed with the stored key")
     } else {
         check(false, "register needs a stored key and a signature")
     }
     check(state.registration?.token == tokenText && state.registration?.environment == "production", "registration is stored")
-    check(state.pendingRemovals.isEmpty, "201 marks the registration as created")
+    check(state.needsSync, "a created registration has no keys")
 
     manager = launch()
-    xauXatCallWakeUpdate { $0.pendingRemovals = ["old"] }
+    xauXatCallWakeUpdate { $0.syncedRevision = 0 }
     manager.pushTokenUpdated(token)
     await settle()
-    check(xauXatCallWakeState().pendingRemovals == ["old"], "204 keeps what the service still holds")
+    check(!xauXatCallWakeState().needsSync, "204 keeps what the service holds")
 
     manager = launch()
     pushEnvironment = .development
@@ -243,35 +261,44 @@ func managerChecks() {
     await settle()
     check(paths == [register, forget, register], "without a saved choice the current mode counts")
     CallController.enabled = false
-    manager.callKitChanged()
+    manager.callSettingsChanged()
     await settle()
     check(paths.last == forget && paths.count == 4, "turning CallKit off forgets the token")
     CallController.enabled = true
-    manager.callKitChanged()
+    manager.callSettingsChanged()
     await settle()
     check(paths.last == register && paths.count == 5, "turning CallKit on registers again")
+
+    wakeAllowed = false
+    manager.callSettingsChanged()
+    await settle()
+    check(paths.last == forget && paths.count == 6, "turning the option off forgets the token")
+    wakeAllowed = true
+    manager.callSettingsChanged()
+    await settle()
+    check(paths.last == register && paths.count == 7, "turning it on registers again")
 
     setXauXatStorageScope(.decoy)
     manager.scopeChanged()
     await settle()
-    check(paths.last == forget && paths.count == 6, "the decoy profile forgets the token")
+    check(paths.last == forget && paths.count == 8, "the decoy profile forgets the token")
     check(xauXatCallWakeState() == XauXatCallWakeState(), "the decoy profile stores nothing")
     setXauXatStorageScope(.primary)
     manager.scopeChanged()
     await settle()
-    check(paths.last == register && paths.count == 7, "the primary profile registers again")
+    check(paths.last == register && paths.count == 9, "the primary profile registers again")
 
     let key = xauXatCallWakeState().registrationKey
     xauXatCallWakeUpdate { _ = $0.outgoingKey(chatId: "@1") }
     manager.databaseReplaced()
     await settle()
     let fresh = xauXatCallWakeState()
-    check(paths.last == register && paths.count == 8, "a replaced database registers again")
+    check(paths.last == register && paths.count == 10, "a replaced database registers again")
     check(fresh.registrationKey != nil && fresh.registrationKey != key && fresh.outgoing.isEmpty, "no key survives a replaced database")
 
     manager.pushTokenUpdated(nil)
     await settle()
-    check(paths.count == 8, "nothing is sent for an invalidated token")
+    check(paths.count == 10, "nothing is sent for an invalidated token")
 
     manager = launch()
     XauXatCallWakeClient.onion = nil
@@ -420,9 +447,9 @@ func managerChecks() {
 
 private let peer = XauXatCallWake.publicKey(privateKey: XauXatCallWake.newPrivateKey())!
 private let peerCap = XauXatCallWake.id(publicKey: peer)
-@MainActor private var peerRegistered: Bool? { xauXatCallWakeState().incoming[peerCap]?.registered }
+@MainActor private var synced: Bool { !xauXatCallWakeState().needsSync }
 
-/// A launch whose registration is confirmed and whose service holds one cap.
+/// A launch whose registration is confirmed and whose service holds one key.
 @MainActor private func launchRegistered() async -> XauXatCallWakeManager {
     let manager = launch()
     XauXatCallWakeClient.answer = .success(201)
@@ -430,8 +457,7 @@ private let peerCap = XauXatCallWake.id(publicKey: peer)
     await settle()
     xauXatCallWakeUpdate {
         _ = $0.acceptPeerKey(chatId: "@1", ringKey: peer)
-        $0.incoming[peerCap]!.registered = true
-        $0.pendingRemovals = ["old"]
+        $0.synced(revision: $0.revision)
     }
     XauXatCallWakeClient.answer = .success(204)
     XauXatCallWakeClient.requests = []
@@ -453,11 +479,11 @@ private let peerCap = XauXatCallWake.id(publicKey: peer)
     XauXatCallWakeClient.answer = .failure(.transport)
     manager.scopeChanged()
     await settle()
-    check(peerRegistered == true, "a lost answer changes no cap yet")
+    check(synced, "a lost answer changes nothing yet")
     XauXatCallWakeClient.answer = .success(204)
     manager.reconcile()
     await settle()
-    check(paths == [forget, register, register] && peerRegistered == false, "response lost: every cap is sent again")
+    check(paths == [forget, register, register] && !synced, "response lost: the keys are sent again")
     manager.reconcile()
     await settle()
     check(paths.count == 3, "the repaired registration is confirmed")
@@ -475,31 +501,31 @@ private let peerCap = XauXatCallWake.id(publicKey: peer)
     XauXatCallWakeClient.answer = .success(204)
     manager.reconcile()
     await settle()
-    check(paths == [forget, register, register] && peerRegistered == false, "chat stopped: every cap is sent again")
+    check(paths == [forget, register, register] && !synced, "chat stopped: the keys are sent again")
 
     manager = await launchRegistered()
     manager.scopeChanged()
     await settle()
-    check(paths == [register] && peerRegistered == true, "a normal refresh keeps the caps")
+    check(paths == [register] && synced, "a normal refresh keeps the keys")
     XauXatCallWakeClient.answer = .failure(.transport)
     manager.scopeChanged()
     await settle()
     XauXatCallWakeClient.answer = .success(204)
     manager.reconcile()
     await settle()
-    check(peerRegistered == false && xauXatCallWakeState().pendingRemovals == ["old"], "a lost 204 keeps the pending removals")
+    check(!synced, "after a lost 204 they are sent again as well")
 
     manager = await launchRegistered()
     XauXatCallWakeClient.answer = .success(201)
     XauXatCallWakeClient.inFlight = { storageRefusesWrites = true }
     manager.scopeChanged()
     await settle()
-    check(paths == [register] && peerRegistered == true, "the result of a 201 could not be saved")
+    check(paths == [register] && synced, "the result of a 201 could not be saved")
     storageRefusesWrites = false
     XauXatCallWakeClient.answer = .success(204)
     manager.reconcile()
     await settle()
-    check(paths == [register, register] && peerRegistered == false, "the next pass repairs a 201 that was not saved")
+    check(paths == [register, register] && !synced, "the next pass repairs a 201 that was not saved")
 
     manager = await launchRegistered()
     storageRefusesWrites = true
@@ -734,7 +760,7 @@ private let peerCap = XauXatCallWake.id(publicKey: peer)
         manager.reconcile()
         await settle()
         let state = xauXatCallWakeState()
-        check(state.outgoing["@1"] == nil && state.incoming[peerCap] == nil && state.pendingRemovals == [peerCap],
+        check(state.outgoing["@1"] == nil && state.incoming[peerCap] == nil && state.needsSync,
               "withdrawing the call permission removes the contact's keys without a token")
         check(state.outgoing["@2"] != nil && state.incoming[otherCap] != nil, "contacts that are not listed are left alone")
     }
@@ -743,13 +769,14 @@ private let peerCap = XauXatCallWake.id(publicKey: peer)
 private let otherPeer = XauXatCallWake.publicKey(privateKey: XauXatCallWake.newPrivateKey())!
 private let otherCap = XauXatCallWake.id(publicKey: otherPeer)
 
-/// A launch whose registration is confirmed, on a service that accepts caps.
+/// A launch whose registration is confirmed, on a service that accepts keys.
 @MainActor private func launchConfirmed() async -> XauXatCallWakeManager {
     let manager = launch()
+    XauXatCallWakeClient.capAnswer = { _ in .success(204) }
     manager.pushTokenUpdated(token)
     await settle()
+    check(allPaths == [register, caps] && synced, "a registration without contacts is sent decoys")
     XauXatCallWakeClient.requests = []
-    XauXatCallWakeClient.capAnswer = { _ in .success(204) }
     return manager
 }
 
@@ -757,36 +784,36 @@ private let otherCap = XauXatCallWake.id(publicKey: otherPeer)
     xauXatCallWakeStorePeerKey(chatId: chatId, ringKey: XauXatCallWake.b64url(key), callsAllowed: true, now: now)
 }
 
+/// The keys of a request about them.
+@MainActor private func sentKeys(_ index: Int = 0) -> Set<Data> {
+    let bodies = XauXatCallWakeClient.requests.filter { $0.path == caps }.map(\.body)
+    guard bodies.indices.contains(index), let field = bodies[index]["ring_keys"] as? String,
+          let bytes = XauXatCallWake.data(b64url: field) else { return [] }
+    return Set(stride(from: 0, to: bytes.count, by: 32).map { Data(bytes.dropFirst($0).prefix(32)) })
+}
+
 @MainActor private func capRequestChecks() async {
     let manager = await launchConfirmed()
     check(receive(peer, from: "@1"), "a received key is stored")
-    xauXatCallWakeUpdate { $0.pendingRemovals = [otherCap] }
     let before = Int64(Date().timeIntervalSince1970)
     manager.peerKeyStored()
     await settle()
-    check(allPaths == [removeCap, addCap], "removals are sent before adds, without registering again")
-    check(peerRegistered == true && xauXatCallWakeState().pendingRemovals.isEmpty, "both results are stored")
-    guard XauXatCallWakeClient.requests.count == 2, let privateKey = xauXatCallWakeState().registrationKey,
-          let publicKey = XauXatCallWake.publicKey(privateKey: privateKey),
+    check(allPaths == [caps] && synced, "the keys are sent once, without registering again")
+    guard let privateKey = xauXatCallWakeState().registrationKey, let body = XauXatCallWakeClient.requests.first?.body,
+          let publicKey = XauXatCallWake.publicKey(privateKey: privateKey), let field = body["ring_keys"] as? String,
+          let ts = body["ts"] as? Int64, let signature = (body["sig"] as? String).flatMap({ XauXatCallWake.data(b64url: $0) }),
           let verifier = try? Curve25519.Signing.PublicKey(rawRepresentation: publicKey)
-    else { return check(false, "two requests signed with the stored key") }
+    else { return check(false, "a request signed with the stored key") }
     let reg = XauXatCallWake.id(publicKey: publicKey)
-    let remove = XauXatCallWakeClient.requests[0].body
-    let add = XauXatCallWakeClient.requests[1].body
-    check(Set(remove.keys) == ["reg", "cap", "ts", "sig"], "remove fields")
-    check(Set(add.keys) == ["reg", "ring_key", "ts", "sig"], "add fields")
-    check(remove["reg"] as? String == reg && remove["cap"] as? String == otherCap, "remove names the registration and the cap")
-    check(add["reg"] as? String == reg && add["ring_key"] as? String == XauXatCallWake.b64url(peer), "add sends the contact's key")
-    func signed(_ body: [String: Any], _ message: (Int64) -> Data) -> Bool {
-        guard let ts = body["ts"] as? Int64, ts >= before, ts <= before + 5,
-              let signature = (body["sig"] as? String).flatMap({ XauXatCallWake.data(b64url: $0) }) else { return false }
-        return verifier.isValidSignature(signature, for: message(ts))
-    }
-    check(signed(remove) { XauXatCallWake.capRemoveMessage(reg: reg, cap: otherCap, ts: $0) }, "remove is signed")
-    check(signed(add) { XauXatCallWake.capAddMessage(reg: reg, cap: peerCap, ringKey: XauXatCallWake.b64url(peer), ts: $0) }, "add is signed")
+    check(Set(body.keys) == ["reg", "ring_keys", "ts", "sig"] && body["reg"] as? String == reg, "fields")
+    check(ts >= before && ts <= before + 5, "current time")
+    check(verifier.isValidSignature(signature, for: XauXatCallWake.capsMessage(reg: reg, ringKeys: field, ts: ts)), "signature")
+    check(sentKeys().count == 64 && sentKeys().contains(peer), "the contact's key is one of 64")
+    let known = xauXatCallWakeState()
+    check(sentKeys() == Set(known.decoys + [peer]), "the decoys are the stored ones")
     manager.reconcile()
     await settle()
-    check(allPaths.count == 2, "nothing is sent twice")
+    check(allPaths.count == 1, "nothing is sent twice")
 }
 
 @MainActor private func capTriggerChecks() async {
@@ -796,43 +823,35 @@ private let otherCap = XauXatCallWake.id(publicKey: otherPeer)
     manager.enteredBackground()
     manager.returnedToForeground()
     await settle()
-    check(allPaths == [addCap] && peerRegistered == true, "returning to the foreground sends a key stored by the extension")
-
-    manager = launch()
-    XauXatCallWakeClient.capAnswer = { _ in .success(204) }
-    _ = receive(peer, from: "@1")
-    XauXatCallWakeClient.answer = .success(201)
-    manager.pushTokenUpdated(token)
-    await settle()
-    check(allPaths == [register, addCap] && peerRegistered == true, "a new registration is followed by its caps")
+    check(allPaths == [caps] && synced && sentKeys().contains(peer), "returning to the foreground sends a key stored by the extension")
 
     manager = launch()
     XauXatCallWakeClient.capAnswer = { _ in .success(204) }
     _ = receive(peer, from: "@1")
     manager.peerKeyStored()
     await settle()
-    check(allPaths.isEmpty, "no cap is sent without a token")
+    check(allPaths.isEmpty, "no key is sent without a token")
     XauXatCallWakeClient.answer = .failure(.transport)
     manager.pushTokenUpdated(token)
     await settle()
-    check(allPaths == [register] && peerRegistered == false, "no cap is sent before the registration is confirmed")
+    check(allPaths == [register] && !synced, "nor before the registration is confirmed")
 
-    for prepare in [{ modeIntent = .periodic }, { CallController.enabled = false }, { setXauXatStorageScope(.decoy) }] {
+    for prepare in [{ modeIntent = .periodic }, { CallController.enabled = false }, { wakeAllowed = false }, { setXauXatStorageScope(.decoy) }] {
         manager = await launchConfirmed()
         prepare()
         _ = receive(peer, from: "@1")
-        manager.callKitChanged()
+        manager.callSettingsChanged()
         await settle()
         manager.peerKeyStored()
         await settle()
-        check(allPaths == [forget] && peerRegistered == false, "a device that is not to be rung sends no cap")
+        check(allPaths == [forget] && !synced, "a device that is not to be rung sends no keys")
     }
 
     manager = await launchConfirmed()
     _ = receive(peer, from: "@1")
     CallController.enabled = false
     XauXatCallWakeClient.inFlight = { storageRefusesWrites = true }
-    manager.callKitChanged()
+    manager.callSettingsChanged()
     await settle()
     check(allPaths == [forget] && xauXatCallWakeState().registration != nil, "nor if the forgotten registration could not be cleared")
     storageRefusesWrites = false
@@ -844,95 +863,72 @@ private let otherCap = XauXatCallWake.id(publicKey: otherPeer)
     check(receive(peer, from: "@1", at: Date().addingTimeInterval(3_700)), "the same key arrives again after an hour")
     manager.peerKeyStored()
     await settle()
-    check(allPaths == [addCap, addCap] && peerRegistered == true, "a repeated key is sent to the service again")
+    check(allPaths == [caps, caps] && synced, "a repeated key is sent to the service again")
 }
 
 @MainActor private func capRefusalChecks() async {
-    let refusals: [(String, XauXatCallWakeFailure)] = [
-        (addCap, .status(409, "cap_limit")), (addCap, .status(429, "rate_limited")), (addCap, .status(403, "bad_signature")),
-        (addCap, .status(404, "not_found")), (addCap, .status(500, "internal")), (addCap, .transport), (addCap, .torUnavailable),
-        (removeCap, .status(429, "rate_limited")), (removeCap, .status(404, "unknown_registration")), (removeCap, .transport),
+    let refusals: [XauXatCallWakeFailure] = [
+        .status(400, "stale"), .status(429, "rate_limited"), .status(403, "bad_signature"), .status(404, "not_found"),
+        .status(500, "internal"), .transport, .torUnavailable,
     ]
-    for (path, failure) in refusals {
+    for failure in refusals {
         let manager = await launchConfirmed()
         setContacts(9)
         _ = receive(peer, from: "@1")
-        _ = receive(otherPeer, from: "@2")
-        if path == removeCap { xauXatCallWakeUpdate { $0.pendingRemovals = ["old"] } }
-        XauXatCallWakeClient.capAnswer = { $0 == path ? .failure(failure) : .success(204) }
-        let before = xauXatCallWakeState()
+        XauXatCallWakeClient.capAnswer = { _ in .failure(failure) }
         manager.peerKeyStored()
         await settle()
-        var after = xauXatCallWakeState()
-        after.outgoing = [:]
-        check(allPaths == [path] && after == before, "\(path) \(failure): the pass stops and changes nothing")
-        check(announced == ["@9"], "\(path) \(failure): announcements still go out")
+        let refused = sentKeys()
+        check(allPaths == [caps] && !synced, "\(failure): the pass stops")
+        check(announced == ["@9"], "\(failure): announcements still go out")
         XauXatCallWakeClient.capAnswer = { _ in .success(204) }
         manager.reconcile()
         await settle()
-        let state = xauXatCallWakeState()
-        check(state.pendingRemovals.isEmpty && state.incoming.values.allSatisfy(\.registered) && paths.isEmpty,
-              "\(path) \(failure): the next trigger sends the rest")
+        check(allPaths == [caps, caps] && synced && sentKeys(1) == refused, "\(failure): the next trigger sends the same set")
     }
 
     let manager = await launchConfirmed()
     _ = receive(peer, from: "@1")
-    xauXatCallWakeUpdate { $0.pendingRemovals = ["old"] }
     storageRefusesWrites = true
     manager.peerKeyStored()
     await settle()
-    check(allPaths == [removeCap], "a result that cannot be saved is not requested over and over")
+    check(allPaths.isEmpty, "decoys that cannot be saved are not sent")
     storageRefusesWrites = false
-    xauXatCallWakeUpdate { $0.pendingRemovals = [] }
     XauXatCallWakeClient.capInFlight = { storageRefusesWrites = true }
     manager.peerKeyStored()
     await settle()
-    check(allPaths == [removeCap, addCap] && peerRegistered == false, "nor is an add")
+    check(allPaths == [caps] && !synced, "a result that cannot be saved is not requested over and over")
     storageRefusesWrites = false
 }
 
 @MainActor private func capRepairChecks() async {
-    for (path, failure) in [(addCap, XauXatCallWakeFailure.status(404, "unknown_registration")), (removeCap, .status(403, "bad_signature"))] {
-        func prepare() async -> XauXatCallWakeManager {
-            let manager = await launchConfirmed()
-            _ = receive(otherPeer, from: "@2")
-            manager.peerKeyStored()
-            await settle()
-            _ = receive(peer, from: "@1")
-            if path == removeCap { xauXatCallWakeUpdate { $0.pendingRemovals = ["old"] } }
-            XauXatCallWakeClient.requests = []
-            return manager
-        }
-        var manager = await prepare()
-        XauXatCallWakeClient.answer = .success(201)
-        XauXatCallWakeClient.capAnswer = { _ in paths.isEmpty ? .failure(failure) : .success(204) }
-        manager.peerKeyStored()
-        await settle()
-        let state = xauXatCallWakeState()
-        check(allPaths == [path, register, addCap, addCap], "\(path): a lost registration is made again and gets every cap")
-        check(state.registration != nil && state.pendingRemovals.isEmpty && state.incoming.values.allSatisfy(\.registered),
-              "\(path): the repair is complete")
+    let lost = XauXatCallWakeFailure.status(404, "unknown_registration")
+    var manager = await launchConfirmed()
+    _ = receive(peer, from: "@1")
+    XauXatCallWakeClient.answer = .success(201)
+    XauXatCallWakeClient.capAnswer = { _ in paths.isEmpty ? .failure(lost) : .success(204) }
+    manager.peerKeyStored()
+    await settle()
+    check(allPaths == [caps, register, caps] && synced && sentKeys(1).contains(peer), "a lost registration is made again and gets every key")
 
-        manager = await prepare()
-        XauXatCallWakeClient.answer = .success(204)
-        XauXatCallWakeClient.capAnswer = { _ in .failure(failure) }
-        manager.peerKeyStored()
-        await settle()
-        check(allPaths == [path, register, path], "\(path): a service that keeps refusing is asked once more")
-        manager.reconcile()
-        await settle()
-        check(allPaths == [path, register, path, path, register, path], "\(path): each trigger allows one repair")
-        XauXatCallWakeClient.capAnswer = { _ in .success(204) }
-        manager.reconcile()
-        await settle()
-        check(xauXatCallWakeState().incoming.values.allSatisfy(\.registered) && xauXatCallWakeState().pendingRemovals.isEmpty,
-              "\(path): it recovers with the service")
-    }
+    manager = await launchConfirmed()
+    _ = receive(peer, from: "@1")
+    XauXatCallWakeClient.capAnswer = { _ in .failure(lost) }
+    manager.peerKeyStored()
+    await settle()
+    check(allPaths == [caps, register, caps], "a service that keeps refusing is asked once more")
+    manager.reconcile()
+    await settle()
+    check(allPaths == [caps, register, caps, caps, register, caps], "each trigger allows one repair")
+    XauXatCallWakeClient.capAnswer = { _ in .success(204) }
+    manager.reconcile()
+    await settle()
+    check(synced, "it recovers with the service")
 }
 
 @MainActor private func capRaceChecks() async {
-    // Each change happens while the add of @1's first key is in flight.
-    func duringAdd(_ change: @escaping @MainActor (XauXatCallWakeManager) -> Void) async -> XauXatCallWakeState {
+    // Each change happens while the set with @1's first key is in flight.
+    func during(_ change: @escaping @MainActor (XauXatCallWakeManager) -> Void) async -> XauXatCallWakeState {
         let manager = await launchConfirmed()
         _ = receive(peer, from: "@1", at: Date().addingTimeInterval(-7_200))
         XauXatCallWakeClient.capInFlight = {
@@ -945,54 +941,40 @@ private let otherCap = XauXatCallWake.id(publicKey: otherPeer)
         return xauXatCallWakeState()
     }
 
-    var state = await duringAdd { _ in _ = receive(otherPeer, from: "@1") }
-    check(state.incoming.count == 1 && state.incoming[otherCap]?.registered == false && state.pendingRemovals == [peerCap],
-          "a key replaced meanwhile is removed and the new one is still to be sent")
-    check(allPaths == [addCap, removeCap], "the removal comes next")
+    var state = await during { _ in _ = receive(otherPeer, from: "@1") }
+    check(allPaths == [caps, caps] && state.needsSync, "a key replaced meanwhile needs another request")
+    check(sentKeys(1).contains(otherPeer) && !sentKeys(1).contains(peer) && state.peer(cap: peerCap) != nil,
+          "which has the new key only, while the old one can still ring")
 
-    state = await duringAdd { _ in _ = receive(peer, from: "@2") }
-    check(state.incoming[peerCap]?.chatId == "@2" && state.incoming[peerCap]?.registered == false, "a result for another contact is not written")
+    state = await during { $0.contactRemoved(chatId: "@1", scope: .primary) }
+    check(state.incoming.isEmpty && capPaths.count > 1 && !sentKeys(1).contains(peer), "a contact removed meanwhile is removed from the service")
 
-    state = await duringAdd { _ in _ = receive(peer, from: "@1") }
-    check(state.incoming[peerCap]?.registered == false, "a key received again meanwhile is sent again")
+    state = await during { $0.pushTokenUpdated(Data([0xab, 0xcd])) }
+    check(state.needsSync && paths == [register], "a result for the previous token is not written")
 
-    state = await duringAdd { $0.contactRemoved(chatId: "@1", scope: .primary) }
-    check(state.incoming.isEmpty && state.pendingRemovals == [peerCap], "a contact removed meanwhile is removed from the service")
-
-    state = await duringAdd { $0.pushTokenUpdated(Data([0xab, 0xcd])) }
-    check(state.incoming[peerCap]?.registered == false && paths == [register], "a result for the previous token is not written")
-
-    state = await duringAdd { manager in
+    state = await during { manager in
         setXauXatStorageScope(.decoy)
         manager.scopeChanged()
         setXauXatStorageScope(.primary)
         manager.scopeChanged()
     }
-    check(state.incoming[peerCap]?.registered == false, "a result from before a profile round trip is not written")
+    check(state.needsSync, "a result from before a profile round trip is not written")
 
-    state = await duringAdd { _ in xauXatRemoveCallWakeState(.primary) }
+    state = await during { _ in xauXatRemoveCallWakeState(.primary) }
     check(state == XauXatCallWakeState(), "nothing is written to a removed state")
 
-    state = await duringAdd { manager in
+    state = await during { manager in
         ChatModel.shared.chatRunning = false
         manager.chatStopped()
     }
-    check(state.incoming[peerCap]?.registered == false && allPaths == [addCap], "stopping the chat ends the sync")
+    check(state.needsSync && allPaths == [caps], "stopping the chat ends the sync")
 
-    state = await duringAdd { manager in
+    state = await during { manager in
         _ = receive(otherPeer, from: "@2")
         modeIntent = .off
         manager.reconcile()
     }
-    check(allPaths == [addCap, forget] && state.registration == nil, "leaving Instant ends a sync")
-
-    // The answer to a removal arrives after the contact sent the key again.
-    let manager = await launchConfirmed()
-    xauXatCallWakeUpdate { $0.pendingRemovals = [peerCap] }
-    XauXatCallWakeClient.capInFlight = { _ = receive(peer, from: "@1") }
-    manager.reconcile()
-    await settle()
-    check(allPaths == [removeCap, addCap] && peerRegistered == true, "a key sent again during its removal is added after it")
+    check(allPaths == [caps, forget] && state.registration == nil, "leaving Instant ends a sync")
 }
 
 @MainActor private func contactRemovalChecks() async {
@@ -1011,6 +993,123 @@ private let otherCap = XauXatCallWake.id(publicKey: otherPeer)
     await settle()
     let state = xauXatCallWakeState()
     check(state.outgoing.isEmpty && Array(state.incoming.keys) == [otherCap], "a deleted contact loses its keys")
-    check(allPaths == [removeCap] && XauXatCallWakeClient.requests.first?.body["cap"] as? String == peerCap && state.pendingRemovals.isEmpty,
-          "its cap is removed from the service")
+    check(allPaths == [caps] && synced && !sentKeys().contains(peer) && sentKeys().contains(otherPeer), "its key is removed from the service")
+}
+
+@MainActor private func rotationManagerChecks() async {
+    let manager = launch()
+    setContacts(1, 2)
+    manager.reconcile()
+    await settle()
+    let first = xauXatCallWakeState().outgoing["@1"]!.privateKey
+    let other = xauXatCallWakeState().outgoing["@2"]!.privateKey
+    let longAgo = Date().addingTimeInterval(-90_000)
+    xauXatCallWakeUpdate {
+        for chatId in ["@1", "@2"] { $0.outgoing[chatId]!.announcedAt = longAgo }
+        $0.rang(chatId: "@1", privateKey: first, now: longAgo)
+    }
+    Core.sent = []
+    manager.reconcile()
+    await settle()
+    let state = xauXatCallWakeState()
+    check(announced == ["@1"] && state.outgoing["@2"]?.privateKey == other, "only a key that was used is replaced")
+    check(state.outgoing["@1"]?.privateKey != first && state.outgoing["@1"]?.previousKey == first && state.outgoing["@1"]?.announcedAt != nil,
+          "the new key is announced and the old one kept")
+    manager.reconcile()
+    await settle()
+    check(announced.count == 1, "a new key stays")
+}
+
+/// The caps rung, in order.
+@MainActor private var rung: [String] {
+    XauXatCallWakeClient.requests.filter { $0.path == "/v1/ring" }.compactMap { $0.body["cap"] as? String }
+}
+
+@MainActor private func ringManagerChecks() async {
+    let contact = Contact(number: 1)
+    let call = UUID()
+    /// A launch after which the contact has our key, and the cap of that key.
+    func ready() async -> (XauXatCallWakeManager, String) {
+        let manager = launch()
+        modeIntent = .off
+        setContacts(1)
+        manager.reconcile()
+        await settle()
+        return (manager, cap("@1"))
+    }
+    func cap(_ chatId: String) -> String {
+        XauXatCallWake.id(publicKey: XauXatCallWake.publicKey(privateKey: xauXatCallWakeState().outgoing[chatId]!.privateKey)!)
+    }
+
+    var (manager, key) = await ready()
+    wakeAllowed = false
+    manager.ring(contact, call: call) { true }
+    await settle()
+    check(rung == [key] && xauXatCallWakeState().outgoing["@1"]?.usedAt != nil, "a call rings the contact, also if this device is not to be rung")
+    let body = XauXatCallWakeClient.requests.last!.body
+    check(body["call"] as? String == call.uuidString.lowercased() && Set(body.keys) == ["cap", "call", "ts", "sig"], "ring fields")
+
+    for prepare in [
+        { callsWithdrawn = ["@1"] }, { XauXatCallWakeClient.onion = nil }, { setXauXatStorageScope(.decoy) },
+        { ChatModel.shared.chatRunning = false }, { xauXatRemoveCallWakeState(.primary) },
+    ] as [@MainActor () -> Void] {
+        (manager, key) = await ready()
+        prepare()
+        manager.ring(contact, call: call) { true }
+        await settle()
+        check(rung.isEmpty, "nothing rings without permission, service, profile or key")
+    }
+    (manager, key) = await ready()
+    manager.ring(contact, call: call) { false }
+    await settle()
+    check(rung.isEmpty, "a call that ended does not ring")
+
+    // The contact's phone has not passed our new key on yet.
+    let unknown = Result<Int, XauXatCallWakeFailure>.failure(.status(404, "unknown_cap"))
+    (manager, key) = await ready()
+    xauXatCallWakeUpdate { $0.rotate(chatId: "@1") }
+    manager.ring(contact, call: call) { true }
+    await settle()
+    check(rung == [key], "a key that was not announced is not used")
+    manager.reconcile()
+    await settle()
+    XauXatCallWakeClient.requests = []
+    XauXatCallWakeClient.ringAnswers = [unknown]
+    manager.ring(contact, call: call) { true }
+    await settle()
+    check(rung == [cap("@1"), key] && key != cap("@1"), "the previous key is the second attempt")
+    check(xauXatCallWakeState().outgoing["@1"]?.unknownAt == nil, "which is enough")
+    XauXatCallWakeClient.requests = []
+    XauXatCallWakeClient.ringAnswers = [unknown]
+    var asked = 0
+    manager.ring(contact, call: call) { asked += 1; return asked == 1 }
+    await settle()
+    check(rung.count == 1, "nothing more rings once the call ended")
+    XauXatCallWakeClient.requests = []
+    XauXatCallWakeClient.ringAnswers = [unknown, unknown]
+    manager.ring(contact, call: call) { true }
+    await settle()
+    check(rung.count == 2 && xauXatCallWakeState().outgoing["@1"]?.unknownAt != nil, "a contact the service does not know gets the key again")
+
+    (manager, key) = await ready()
+    XauXatCallWakeClient.ringAnswers = [.failure(.status(429, "rate_limited"))]
+    manager.ring(contact, call: call) { true }
+    await settle()
+    check(rung.count == 1 && xauXatCallWakeState().outgoing["@1"]?.usedAt == nil, "a refusal is final")
+
+    (manager, key) = await ready()
+    XauXatCallWakeClient.ringAnswers = [.failure(.transport), .failure(.transport), .success(202)]
+    manager.ring(contact, call: call) { true }
+    try? await Task.sleep(nanoseconds: 2_300_000_000)
+    await settle()
+    check(rung == [key, key], "a lost request is repeated once")
+
+    (manager, key) = await ready()
+    XauXatCallWakeClient.ringInFlight = {
+        setXauXatStorageScope(.decoy)
+        manager.scopeChanged()
+    }
+    manager.ring(contact, call: call) { true }
+    await settle()
+    check(xauXatCallWakeState() == XauXatCallWakeState(), "nothing is written to another profile")
 }

@@ -9,7 +9,9 @@ sources=(
   "$root/apps/ios/SimpleXChat/XauXatCallWakeProtocol.swift"
   "$root/apps/ios/SimpleXChat/XauXatCallWakeState.swift"
   "$root/apps/ios/SimpleXChat/XauXatCallWakePeerKey.swift"
+  "$root/apps/ios/SimpleXChat/XauXatCallWakeDisposition.swift"
   "$root/apps/ios/Shared/Model/XauXatCallWakeHTTP.swift"
+  "$root/apps/ios/Shared/Model/XauXatCallWakeRingPolicy.swift"
 )
 # These import the shared framework, whose sources are part of the test binary.
 for name in XauXatCallWakeIntent XauXatCallWakeManager; do
