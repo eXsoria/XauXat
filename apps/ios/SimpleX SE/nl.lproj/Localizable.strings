@@ -1,8 +1,8 @@
 
 /* Vault, invitation and privacy controls. */
 "Primary vault" = "Primaire kluis";
-"Free includes 5 files. Remove files or use XauXat Plus to save more. You can still add text notes." = "Gratis bevat 5 bestanden. Verwijder bestanden of gebruik XauXat Plus om meer te besparen. U kunt nog steeds tekstnotities toevoegen.";
-"Vault file limit reached" = "Vault-bestandslimiet bereikt";
+"Free includes 5 files. Remove files or use XauXat Plus to save more. You can still add text notes." = "Gratis bevat 5 bestanden. Verwijder bestanden of gebruik XauXat Plus om er meer op te slaan. Je kunt nog steeds tekstnotities toevoegen.";
+"Vault file limit reached" = "Bestandslimiet van kluis bereikt";
 
 /* No comment provided by engineer. */
 "%@" = "%@";
@@ -14,7 +14,7 @@
 "Cancel" = "Annuleren";
 
 /* No comment provided by engineer. */
-"Cannot access keychain to save database password" = "Kan geen toegang krijgen tot de keychain om het database wachtwoord op te slaan";
+"Cannot access keychain to save database password" = "Geen toegang tot Sleutelhanger om het databasewachtwoord op te slaan";
 
 /* No comment provided by engineer. */
 "Cannot forward message" = "Kan bericht niet doorsturen";
@@ -23,28 +23,28 @@
 "Comment" = "Opmerking";
 
 /* No comment provided by engineer. */
-"Currently maximum supported file size is %@." = "De momenteel maximaal ondersteunde bestandsgrootte is %@.";
+"Currently maximum supported file size is %@." = "De maximale ondersteunde bestandsgrootte is momenteel %@.";
 
 /* No comment provided by engineer. */
-"Database downgrade required" = "Database downgrade vereist";
+"Database downgrade required" = "Databasedowngrade vereist";
 
 /* No comment provided by engineer. */
 "Database encrypted!" = "Database versleuteld!";
 
 /* No comment provided by engineer. */
-"Database error" = "Database fout";
+"Database error" = "Databasefout";
 
 /* No comment provided by engineer. */
-"Database passphrase is different from saved in the keychain." = "Het wachtwoord van de database verschilt van het wachtwoord die in de keychain is opgeslagen.";
+"Database passphrase is different from saved in the keychain." = "Het databasewachtwoord verschilt van het wachtwoord in Sleutelhanger.";
 
 /* No comment provided by engineer. */
-"Database passphrase is required to open chat." = "Database wachtwoord is vereist om je chats te openen.";
+"Database passphrase is required to open chat." = "Het databasewachtwoord is vereist om de chat te openen.";
 
 /* No comment provided by engineer. */
-"Database upgrade required" = "Database upgrade vereist";
+"Database upgrade required" = "Database-upgrade vereist";
 
 /* No comment provided by engineer. */
-"Error preparing file" = "Fout bij voorbereiden bestand";
+"Error preparing file" = "Fout bij voorbereiden van bestand";
 
 /* No comment provided by engineer. */
 "Error preparing message" = "Fout bij het voorbereiden van bericht";
@@ -56,13 +56,13 @@
 "File error" = "Bestandsfout";
 
 /* No comment provided by engineer. */
-"Incompatible database version" = "Incompatibele database versie";
+"Incompatible database version" = "Incompatibele databaseversie";
 
 /* No comment provided by engineer. */
-"Invalid migration confirmation" = "Ongeldige migratie bevestiging";
+"Invalid migration confirmation" = "Ongeldige migratiebevestiging";
 
 /* No comment provided by engineer. */
-"Keychain error" = "Keychain fout";
+"Keychain error" = "Fout met Sleutelhanger";
 
 /* No comment provided by engineer. */
 "Large file!" = "Groot bestand!";
@@ -71,7 +71,7 @@
 "No active profile" = "Geen actief profiel";
 
 /* No comment provided by engineer. */
-"Ok" = "Ok";
+"Ok" = "OK";
 
 /* No comment provided by engineer. */
 "Open the app to downgrade the database." = "Open de app om de database te downgraden.";
@@ -86,30 +86,30 @@
 "Create a profile in XauXat first." = "Maak eerst een profiel aan in XauXat.";
 
 /* No comment provided by engineer. */
-"Selected chat preferences prohibit this message." = "Geselecteerde chat voorkeuren verbieden dit bericht.";
+"Selected chat preferences prohibit this message." = "De voorkeuren van de geselecteerde chat staan dit bericht niet toe.";
 
 /* No comment provided by engineer. */
 "Sending a message takes longer than expected." = "Het verzenden van een bericht duurt langer dan verwacht.";
 
 /* No comment provided by engineer. */
-"Sending message…" = "Bericht versturen…";
+"Sending message…" = "Bericht verzenden…";
 
 /* No comment provided by engineer. */
-"Share" = "Deel";
+"Share" = "Delen";
 
 /* No comment provided by engineer. */
 "Slow network?" = "Traag netwerk?";
 
 /* No comment provided by engineer. */
-"Unknown database error: %@" = "Onbekende database fout: %@";
+"Unknown database error: %@" = "Onbekende databasefout: %@";
 
 /* No comment provided by engineer. */
-"Unsupported format" = "Niet ondersteund formaat";
+"Unsupported format" = "Niet-ondersteund formaat";
 
 /* No comment provided by engineer. */
-"Wait" = "wachten";
+"Wait" = "Wachten";
 
 /* No comment provided by engineer. */
-"Wrong database passphrase" = "Verkeerde database wachtwoord";
+"Wrong database passphrase" = "Onjuist databasewachtwoord";
 
 "Sharing is disabled. Open XauXat → Settings → Privacy & Security → App Lock." = "Delen staat uit. Open XauXat → Instellingen → Privacy en beveiliging → Appvergrendeling.";

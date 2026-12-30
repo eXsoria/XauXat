@@ -2,17 +2,17 @@
 "CFBundleName" = "XauXat";
 
 /* Privacy - Camera Usage Description */
-"NSCameraUsageDescription" = "XauXat heeft camera toegang nodig om QR-codes te scannen om verbinding te maken met andere gebruikers en voor video gesprekken.";
+"NSCameraUsageDescription" = "XauXat heeft toegang tot de camera nodig om QR-codes te scannen waarmee je verbinding maakt met andere gebruikers en voor video-oproepen.";
 
 /* Privacy - Face ID Usage Description */
-"NSFaceIDUsageDescription" = "XauXat gebruikt Face-ID voor lokale authenticatie";
+"NSFaceIDUsageDescription" = "XauXat gebruikt Face ID voor lokale verificatie";
 
 /* Privacy - Local Network Usage Description */
-"NSLocalNetworkUsageDescription" = "XauXat maakt gebruik van lokale netwerktoegang om het gebruik van een gebruikerschatprofiel via de desktop-app op hetzelfde netwerk mogelijk te maken.";
+"NSLocalNetworkUsageDescription" = "XauXat gebruikt toegang tot het lokale netwerk zodat je je chatprofiel via de desktop-app op hetzelfde netwerk kunt gebruiken.";
 
 /* Privacy - Microphone Usage Description */
-"NSMicrophoneUsageDescription" = "XauXat heeft microfoon toegang nodig voor audio en video oproepen en om spraak berichten op te nemen.";
+"NSMicrophoneUsageDescription" = "XauXat heeft toegang tot de microfoon nodig voor audio- en video-oproepen en om spraakberichten op te nemen.";
 
 /* Privacy - Photo Library Additions Usage Description */
-"NSPhotoLibraryAddUsageDescription" = "XauXat heeft toegang tot Fotobibliotheek nodig om vastgelegde en ontvangen media op te slaan";
+"NSPhotoLibraryAddUsageDescription" = "XauXat heeft toegang tot je fotobibliotheek nodig om gemaakte en ontvangen media op te slaan";
 

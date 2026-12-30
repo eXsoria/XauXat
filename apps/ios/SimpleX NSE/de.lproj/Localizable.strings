@@ -2,7 +2,7 @@
 "%d new events" = "%d neue Ereignisse";
 
 /* notification body */
-"From %d chat(s)" = "Von %d Chat(s)";
+"From %d chat(s)" = "Aus %d Chat(s)";
 
 /* notification body */
 "From: %@" = "Von: %@";
