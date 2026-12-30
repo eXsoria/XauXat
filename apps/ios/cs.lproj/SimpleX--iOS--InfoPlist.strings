@@ -5,11 +5,12 @@
 "NSCameraUsageDescription" = "XauXat potřebuje přístup k fotoaparátu, aby mohl skenovat QR kódy pro připojení k ostatním uživatelům a pro videohovory.";
 
 /* Privacy - Face ID Usage Description */
-"NSFaceIDUsageDescription" = "XauXat používá Face ID pro místní ověřování";
+"NSFaceIDUsageDescription" = "XauXat používá Face ID k místnímu ověření";
 
 /* Privacy - Microphone Usage Description */
-"NSMicrophoneUsageDescription" = "XauXat potřebuje přístup k mikrofonu pro audio a video hovory a pro nahrávání hlasových zpráv.";
+"NSMicrophoneUsageDescription" = "XauXat potřebuje přístup k mikrofonu pro hovory, videohovory a nahrávání hlasových zpráv.";
 
 /* Privacy - Photo Library Additions Usage Description */
-"NSPhotoLibraryAddUsageDescription" = "XauXat potřebuje přístup do knihovny fotografií pro ukládání zachycených a přijatých médií";
+"NSPhotoLibraryAddUsageDescription" = "XauXat potřebuje přístup ke knihovně fotek, aby mohl ukládat pořízená a přijatá média";
 
+"NSLocalNetworkUsageDescription" = "XauXat používá přístup k místní síti, abyste mohli používat svůj profil chatu v desktopové aplikaci ve stejné síti.";

@@ -1,14 +1,14 @@
 /* notification body */
-"%d new events" = "%d nowych wydarzeń";
+"%d new events" = "Nowe zdarzenia: %d";
 
 /* notification body */
-"From %d chat(s)" = "Z %d czatu(ów)";
+"From %d chat(s)" = "Liczba czatów: %d";
 
 /* notification body */
 "From: %@" = "Od: %@";
 
 /* notification */
-"New events" = "Nowe wydarzenia";
+"New events" = "Nowe zdarzenia";
 
 /* notification */
 "New messages" = "Nowe wiadomości";
