@@ -6668,6 +6668,9 @@ alert title */
 /* time unit */
 "weeks" = "hét";
 
+/* Screen shown instead of the app in screenshots and screen recordings. */
+"What is said on XauXat stays on XauXat." = "Ami a XauXaton elhangzik, az a XauXaton marad.";
+
 /* No comment provided by engineer. */
 "Welcome %@!" = "Üdvözöljük %@!";
 

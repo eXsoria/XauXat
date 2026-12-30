@@ -5443,6 +5443,9 @@ server test failure */
 /* time unit */
 "weeks" = "weken";
 
+/* Screen shown instead of the app in screenshots and screen recordings. */
+"What is said on XauXat stays on XauXat." = "Wat op XauXat gezegd wordt, blijft op XauXat.";
+
 /* No comment provided by engineer. */
 "Welcome %@!" = "Welkom %@!";
 

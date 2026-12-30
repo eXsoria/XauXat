@@ -6668,6 +6668,9 @@ alert title */
 /* time unit */
 "weeks" = "Wochen";
 
+/* Screen shown instead of the app in screenshots and screen recordings. */
+"What is said on XauXat stays on XauXat." = "Was auf XauXat gesagt wird, bleibt auf XauXat.";
+
 /* No comment provided by engineer. */
 "Welcome %@!" = "Willkommen %@!";
 

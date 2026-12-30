@@ -88,6 +88,7 @@ struct XauXatApp: App {
                 guard !Task.isCancelled, xauXatAppIsForeground(), EmbeddedTorManager.shared.hasCurrentRoute else { return }
                 resumeChatAfterTor()
             })
+                .background(XauXatCaptureShieldAnchor())
                 .environmentObject(chatModel)
                 .environmentObject(plusEntitlements)
                 .environmentObject(AppTheme.shared)

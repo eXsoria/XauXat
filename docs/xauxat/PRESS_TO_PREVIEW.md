@@ -21,8 +21,12 @@ video, and file/document presentations added by the code-locked content work.
 - Moving the scene away from active state hides the preview.
 - Active screen recording or mirroring prevents reveal and hides an already
   visible preview when capture starts.
-- iOS does not provide a supported API to prevent a hardware screenshot before
-  it is captured. When iOS posts its screenshot notification, the preview hides
+- `XauXatCaptureShield` draws the whole app inside the layer of a secure text
+  field, which iOS leaves out of captures. A screenshot or recording shows a
+  black screen with the XauXat mask instead. This relies on how iOS builds that
+  field, so check it on a real iPhone with every new iOS version. System windows,
+  such as the keyboard, remain visible in captures.
+- When iOS posts its screenshot notification, the preview hides
   immediately and the current one-time photo is consumed.
 
 ## Current integration

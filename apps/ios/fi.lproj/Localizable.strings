@@ -2995,6 +2995,9 @@ server test failure */
 /* time unit */
 "weeks" = "viikkoa";
 
+/* Screen shown instead of the app in screenshots and screen recordings. */
+"What is said on XauXat stays on XauXat." = "Mitä XauXatissa puhutaan, se jää XauXatiin.";
+
 /* No comment provided by engineer. */
 "Welcome %@!" = "Tervetuloa %@!";
 

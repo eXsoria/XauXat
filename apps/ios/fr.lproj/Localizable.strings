@@ -6213,6 +6213,9 @@ server test failure */
 /* time unit */
 "weeks" = "semaines";
 
+/* Screen shown instead of the app in screenshots and screen recordings. */
+"What is said on XauXat stays on XauXat." = "Ce qui se dit sur XauXat reste sur XauXat.";
+
 /* No comment provided by engineer. */
 "Welcome %@!" = "Bienvenue %@ !";
 
