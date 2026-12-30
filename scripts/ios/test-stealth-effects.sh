@@ -13,8 +13,9 @@ cleanup() {
   rm -rf "$temp"
 }
 trap cleanup EXIT
-runtime=$(xcrun simctl list runtimes available --json | python3 -c 'import json,sys; r=[r for r in json.load(sys.stdin)["runtimes"] if r["name"].startswith("iOS")]; print(max(r,key=lambda x:tuple(map(int,x["version"].split("."))))["identifier"])')
-udid=$(xcrun simctl create XauXat-Stealth com.apple.CoreSimulator.SimDeviceType.iPhone-14-Pro "$runtime")
+fixture=$(python3 "$root/scripts/ios/simulator-fixture.py" "iPhone 14 Pro")
+read -r runtime type <<< "$fixture"
+udid=$(xcrun simctl create XauXat-Stealth "$type" "$runtime")
 for variant in Release Debug Missing; do
   configuration=$variant
   missing=0

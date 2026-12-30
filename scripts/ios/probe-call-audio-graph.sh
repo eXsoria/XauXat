@@ -27,8 +27,9 @@ xcrun --sdk iphonesimulator clang -fobjc-arc -fblocks -target "$(uname -m)-apple
   -framework UIKit -framework Foundation -framework AVFoundation \
   "$root/scripts/ios/call-audio-tests/GraphProbe.m" -o "$app/Probe"
 codesign --force --sign - "$app"
-runtime=$(xcrun simctl list runtimes available --json | python3 -c 'import json,sys; r=[r for r in json.load(sys.stdin)["runtimes"] if r["name"].startswith("iOS")]; print(max(r,key=lambda x:tuple(map(int,x["version"].split("."))))["identifier"])')
-udid=$(xcrun simctl create XauXat-CallGraph com.apple.CoreSimulator.SimDeviceType.iPhone-14-Pro "$runtime")
+fixture=$(python3 "$root/scripts/ios/simulator-fixture.py" "iPhone 14 Pro")
+read -r runtime type <<< "$fixture"
+udid=$(xcrun simctl create XauXat-CallGraph "$type" "$runtime")
 xcrun simctl boot "$udid"
 xcrun simctl bootstatus "$udid" -b
 xcrun simctl install "$udid" "$app"
