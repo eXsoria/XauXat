@@ -5439,3 +5439,4 @@ server test failure */
 "until you can register a public name" = "ก่อนที่คุณจะลงทะเบียนชื่อสาธารณะได้";
 "when IP hidden" = "เมื่อซ่อน IP";
 "you are subscriber" = "คุณเป็นผู้ติดตาม";
+"%@ / month" = "%@ / เดือน";

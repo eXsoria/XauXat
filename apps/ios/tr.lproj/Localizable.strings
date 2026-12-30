@@ -7544,3 +7544,4 @@ alert title */
 "Your profile **%@** will be shared with channel relays and subscribers.\nRelays can access channel messages." = "Profiliniz **%@**, kanal aktarıcıları ve aboneleriyle paylaşılacak.\nAktarıcılar kanal mesajlarına erişebilir.";
 "Your recording is still available to listen to or send." = "Kaydınız duruyor; dinleyebilir veya gönderebilirsiniz.";
 "until you can register a public name" = "sonra herkese açık ad kaydedebilirsiniz";
+"%@ / month" = "%@ / ay";

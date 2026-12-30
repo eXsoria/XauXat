@@ -5809,3 +5809,4 @@ server test failure */
 "unprotected" = "保護なし";
 "until you can register a public name" = "公開名を登録できるようになるまで";
 "when IP hidden" = "IPアドレス非表示時";
+"%@ / month" = "%@/月";

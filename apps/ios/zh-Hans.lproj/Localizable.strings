@@ -8137,3 +8137,4 @@ alert title */
 "Your message doesn't need to know your name\nto reach its destination." = "你的消息不需要知道你的名字，\n也能送到目的地。";
 "Your recording is still available to listen to or send." = "你的录音仍可收听或发送。";
 "until you can register a public name" = "后可注册公开名称";
+"%@ / month" = "%@/月";
