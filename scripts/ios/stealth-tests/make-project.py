@@ -49,6 +49,7 @@ sources += [declaration(device, marker) for marker in (
 sources += [(call / "XauXatLLVCCapture.swift").read_text(encoding="utf-8")]
 sources += [declaration((call / "ActiveCallView.swift").read_text(encoding="utf-8"), "private struct XauXatRealtimeVoiceMaskingView:").replace("private struct", "struct", 1)]
 sources += [(compose / "VoicePreview.swift").read_text(encoding="utf-8").replace("import XauXatCore", "")]
+sources += [declaration(picker, "struct XauXatVoicePresetName:")]
 sources += [declaration(picker, "private struct XauXatVoiceMaskPickerView:").replace("private struct", "struct", 1)]
 composer = (compose / "ComposeView.swift").read_text(encoding="utf-8")
 settings = [declaration(composer, marker).replace("private var", "var", 1)

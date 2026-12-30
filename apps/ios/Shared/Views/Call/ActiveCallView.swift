@@ -797,10 +797,12 @@ private struct XauXatRealtimeVoiceMaskingView: View {
         NavigationView {
             XauXatSettingsList(isForm: true) {
                 Section {
-                    Toggle("Stealth", isOn: Binding(
+                    Toggle(isOn: Binding(
                         get: { voiceMasking.llvcEnabled },
                         set: voiceMasking.setLLVCEnabled
-                    ))
+                    )) {
+                        XauXatVoicePresetName(.stealth)
+                    }
                     .accessibilityIdentifier("call.stealth.enabled")
                 } footer: {
                     Text("Processed locally on your iPhone.")

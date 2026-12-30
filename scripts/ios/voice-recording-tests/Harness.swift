@@ -34,7 +34,7 @@ enum AppDelegate {
 enum VoiceMessageRecordingState { case noRecording, recording, finished }
 enum VoiceMaskingState: Equatable { case unavailable, available, processing, applied(XauXatVoiceMaskPreset) }
 enum XauXatVoiceMaskPreset: String {
-    case veil
+    case veil, stealth
     var name: String { "Veil" }
     var requiresPlus: Bool { false }
     static let defaultPreferenceKey = "voice-mask"
