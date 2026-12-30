@@ -76,6 +76,7 @@ func beginBGTask() -> () -> Void {
     grants += 1
     return {}
 }
+func xauXatCoreCall<T>(_ call: @escaping () -> T) async -> T { call() }
 func recvSimpleXMsg() -> APIResult<Int>? {
     reads += 1
     return .result(reads)

@@ -222,7 +222,30 @@ enum AudioChecks {
         try require(try AVAudioPlayer(contentsOf: withRain).duration > 1, "Stealth with background sound was not playable")
         try verifyCapture(rate: 16_000)
         try verifyCapture(rate: 48_000)
+        for rate in [8_000.0, 24_000, 44_100] { try verifyCapture(rate: rate) }
+        try verifyStall()
         return "Stealth verified · recording and 16/48 kHz capture"
+    }
+
+    /// A burst faster than the worker loses audio but keeps the effect running.
+    static func verifyStall() throws {
+        let format = AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 1)!
+        let lock = NSLock()
+        var failures = 0
+        let capture = XauXatLLVCCapture(format: format, channels: 1) { _, _ in lock.lock(); failures += 1; lock.unlock() }!
+        let input = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 624)!
+        input.frameLength = 624
+        for i in 0..<624 { input.floatChannelData![0][i] = Float(0.3 * sin(2 * .pi * 170 * Double(i) / 48_000)) }
+        func render() -> Bool {
+            let output = capture.render(input.audioBufferList, count: 624, generation: 1)!
+            return UnsafeBufferPointer(start: output.mBuffers.mData!.assumingMemoryBound(to: Int16.self), count: 624).contains { $0 != 0 }
+        }
+        for _ in 0..<40 { _ = render(); Thread.sleep(forTimeInterval: 0.04) }
+        for _ in 0..<60 { _ = render() }
+        var audible = false
+        for _ in 0..<40 { audible = render() || audible; Thread.sleep(forTimeInterval: 0.04) }
+        lock.lock(); defer { lock.unlock() }
+        try require(failures == 0 && audible, "A short stall ended the voice effect")
     }
 
     static func verifyCapture(rate: Double) throws {
@@ -245,7 +268,7 @@ enum AudioChecks {
                 lock.lock(); failures.append("Concurrent preview: \(error)"); lock.unlock()
             }
         }
-        let frames = Int(rate / 16_000) * 208
+        let frames = Int(rate * 208 / 16_000)
         let input = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(frames))!
         input.frameLength = AVAudioFrameCount(frames)
         for i in 0..<frames { input.floatChannelData![0][i] = Float(0.3 * sin(2 * .pi * 170 * Double(i) / rate)) }
