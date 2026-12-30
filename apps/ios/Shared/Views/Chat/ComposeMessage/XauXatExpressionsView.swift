@@ -22,6 +22,7 @@ struct XauXatExpressionsView: View {
     @State private var query = ""
     @State private var importing = false
     @State private var pickingStickers = false
+    @State private var croppingStickers = false
     @State private var pickedPhotos: [NSItemProvider] = []
     @State private var importTask: Task<Void, Never>?
     @State private var busy = false
@@ -101,28 +102,28 @@ struct XauXatExpressionsView: View {
             .frame(maxWidth: .infinity).padding(.vertical, 8)
         }
         .background(Color(uiColor: .secondarySystemBackground))
-        .sheet(isPresented: $pickingStickers, onDismiss: { pickedPhotos = [] }) {
-            if pickedPhotos.isEmpty {
-                StickerPhotoPicker(limit: max(1, XauXatExpressionLibrary.maxItems - library.items.count)) { providers in
-                    guard !providers.isEmpty, canSaveSticker() else {
-                        pickingStickers = false
-                        return
-                    }
+        .sheet(isPresented: $pickingStickers, onDismiss: { croppingStickers = !pickedPhotos.isEmpty }) {
+            StickerPhotoPicker(limit: max(1, XauXatExpressionLibrary.maxItems - library.items.count)) { providers in
+                if !providers.isEmpty, canSaveSticker() {
                     stop()
                     pickedPhotos = providers
                 }
-            } else {
-                StickerCropSequence(
-                    providers: pickedPhotos,
-                    library: library,
-                    canSave: canSaveSticker,
-                    onSaved: {
-                        pack = "mine"
-                        refreshThumbnails()
-                    },
-                    onDone: { pickingStickers = false }
-                )
+                pickingStickers = false
             }
+        }
+        // Replacing the photo picker inside its own sheet left the editor
+        // without safe areas, with its buttons behind the Dynamic Island.
+        .fullScreenCover(isPresented: $croppingStickers, onDismiss: { pickedPhotos = [] }) {
+            StickerCropSequence(
+                providers: pickedPhotos,
+                library: library,
+                canSave: canSaveSticker,
+                onSaved: {
+                    pack = "mine"
+                    refreshThumbnails()
+                },
+                onDone: { croppingStickers = false }
+            )
         }
         .fileImporter(isPresented: $importing,
                       allowedContentTypes: [.mpeg4Audio, .mp3, .wav, .aiff, .init(filenameExtension: "caf")!],
@@ -311,7 +312,7 @@ private struct StickerCropSequence: View {
     var body: some View {
         ZStack {
             if let image {
-                XauXatAvatarEditor(image: image, cropShape: .square, onCancel: advance) { cropped in
+                XauXatStickerEditor(image: image, onCancel: advance) { cropped in
                     guard canSave() else { onDone(); return }
                     do {
                         try library.importCroppedSticker(cropped)
