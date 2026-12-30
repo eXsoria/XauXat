@@ -55,8 +55,11 @@ struct Invitation {
 }
 private var stored: [Invitation] = []
 func apiGetCallInvitations() async throws -> [Invitation] { stored }
-func apiRejectCall(_ contact: Invitation.Contact) async throws { stored = []; events.append("rejected") }
-func apiEndCall(_ contact: Invitation.Contact) async throws { stored = []; events.append("missed") }
+func apiDismissCall(_ contact: Invitation.Contact, uuid: UUID, missed: Bool) async throws {
+    precondition(stored.first?.callUUID == uuid.uuidString.lowercased())
+    stored = []
+    events.append(missed ? "missed" : "rejected")
+}
 func beginBGTask() -> () -> Void { {} }
 struct User { let userId: Int }
 final class ChatModel {

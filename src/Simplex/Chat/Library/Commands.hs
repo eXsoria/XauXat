@@ -1480,19 +1480,13 @@ processChatCommand cxt nm = \case
   SendCallInvitation cName callType -> withUser $ \user -> do
     contactId <- withFastStore $ \db -> getContactIdByName db user cName
     processChatCommand cxt nm $ APISendCallInvitation contactId Nothing callType
-  APIRejectCall contactId ->
-    -- party accepting call
-    withCurrentCall contactId $ \user ct Call {callId, chatItemId, callState} -> case callState of
-      CallInvitationReceived {} -> do
-        let aciContent = ACIContent SMDRcv $ CIRcvCall CISCallRejected 0
-        (SndMessage {msgId}, _) <- sendDirectContactMessage user ct (XCallEnd callId)
-        withFastStore' $ \db -> setDirectChatItemRead db user contactId chatItemId
-        timed_ <- contactCITimed ct
-        updateDirectChatItemView user ct chatItemId aciContent False False timed_ (Just msgId)
-        forM_ (timed_ >>= timedDeleteAt') $
-          startProximateTimedItemThread user (ChatRef CTDirect contactId Nothing, chatItemId)
-        pure Nothing
-      _ -> throwChatError . CECallState $ callStateTag callState
+  APIRejectCall contactId -> withCurrentCall contactId rejectInvitation
+  APIDismissCall contactId missed expected ->
+    -- iOS can finish filtering after a replacement invitation has arrived.
+    -- Check the local identity and state under the same lock as the send.
+    withCurrentCall contactId $ \user ct call@Call {callUUID} -> do
+      unless (callUUID == UUID.toText expected && isRcvInvitation call) $ throwChatError CENoCurrentCall
+      if missed then endCurrentCall user ct call else rejectInvitation user ct call
   APISendCallOffer contactId WebRTCCallOffer {callType, rtcSession} ->
     -- party accepting call
     withCurrentCall contactId $ \user ct call@Call {callId, chatItemId, callState} -> case callState of
@@ -1532,10 +1526,7 @@ processChatCommand cxt nm = \case
       _ -> throwChatError . CECallState $ callStateTag callState
   APIEndCall contactId ->
     -- any call party
-    withCurrentCall contactId $ \user ct call@Call {callId} -> do
-      (SndMessage {msgId}, _) <- sendDirectContactMessage user ct (XCallEnd callId)
-      updateCallItemStatus user ct call WCSDisconnected $ Just msgId
-      pure Nothing
+    withCurrentCall contactId endCurrentCall
   APISendCallRingKey contactId ringKey -> withUser $ \user -> do
     -- does not require a current call
     ct <- withFastStore $ \db -> getContact db cxt user contactId
@@ -4176,6 +4167,23 @@ processChatCommand cxt nm = \case
         unless applicable $
           throwCmdError $ T.unpack (groupFeatureNameText feature) <> " is not available in " <> (if channel then "channels" else "groups")
       runUpdateGroupProfile user gInfo (update p) False
+    endCurrentCall :: User -> Contact -> Call -> CM (Maybe Call)
+    endCurrentCall user ct call@Call {callId} = do
+      (SndMessage {msgId}, _) <- sendDirectContactMessage user ct (XCallEnd callId)
+      updateCallItemStatus user ct call WCSDisconnected $ Just msgId
+      pure Nothing
+    rejectInvitation :: User -> Contact -> Call -> CM (Maybe Call)
+    rejectInvitation user ct Call {contactId, callId, chatItemId, callState} = case callState of
+      CallInvitationReceived {} -> do
+        let aciContent = ACIContent SMDRcv $ CIRcvCall CISCallRejected 0
+        (SndMessage {msgId}, _) <- sendDirectContactMessage user ct (XCallEnd callId)
+        withFastStore' $ \db -> setDirectChatItemRead db user contactId chatItemId
+        timed_ <- contactCITimed ct
+        updateDirectChatItemView user ct chatItemId aciContent False False timed_ (Just msgId)
+        forM_ (timed_ >>= timedDeleteAt') $
+          startProximateTimedItemThread user (ChatRef CTDirect contactId Nothing, chatItemId)
+        pure Nothing
+      _ -> throwChatError . CECallState $ callStateTag callState
     withCurrentCall :: ContactId -> (User -> Contact -> Call -> CM (Maybe Call)) -> CM ChatResponse
     withCurrentCall ctId action = do
       (user, ct) <- withStore $ \db -> do
@@ -5566,6 +5574,7 @@ chatCommandP =
       "/_call answer @" *> (APISendCallAnswer <$> A.decimal <* A.space <*> jsonP),
       "/_call extra @" *> (APISendCallExtraInfo <$> A.decimal <* A.space <*> jsonP),
       "/_call end @" *> (APIEndCall <$> A.decimal),
+      "/_call dismiss @" *> (APIDismissCall <$> A.decimal <*> (True <$ " missed " <|> False <$ " rejected ") <*> uuidP),
       "/_call ring_key @" *> (APISendCallRingKey <$> A.decimal <* A.space <*> callRingKeyP),
       "/_call status @" *> (APICallStatus <$> A.decimal <* A.space <*> strP),
       "/_call get" $> APIGetCallInvitations,

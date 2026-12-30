@@ -2789,6 +2789,10 @@ func apiSendCallExtraInfo(_ contact: Contact, _ rtcIceCandidates: String) async 
     try await sendCallCommand(contact) { .apiSendCallExtraInfo(contact: $0, extraInfo: extraInfo) }
 }
 
+func apiDismissCall(_ contact: Contact, uuid: UUID, missed: Bool) async throws {
+    try await sendCallCommand(contact) { .apiDismissCall(contact: $0, uuid: uuid, missed: missed) }
+}
+
 func apiEndCall(_ contact: Contact) async throws {
     try await sendCallCommand(contact) { .apiEndCall(contact: $0) }
 }

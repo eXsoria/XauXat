@@ -738,14 +738,15 @@ class NotificationService: UNNotificationServiceExtension {
     /// iOS silenced this call, for example in Do Not Disturb, and will not run
     /// the app for it. End it from here, or the caller rings until the limit.
     /// It stays a missed call on this device.
-    private func endFilteredCall(_ contactId: Int64, completion: @escaping () -> Void) {
-        guard Date().timeIntervalSince(receivedAt) + filteredCallSendTime < extensionTimeLimit,
+    private func endFilteredCall(_ contactId: Int64, callUUID: String?, completion: @escaping () -> Void) {
+        guard let uuid = callUUID.flatMap(UUID.init(uuidString:)),
+              Date().timeIntervalSince(receivedAt) + filteredCallSendTime < extensionTimeLimit,
               appStateGroupDefault.get().inactive else { return completion() }
         DispatchQueue.global(qos: .userInitiated).async {
             // The core was closed to hand the call over. Open it again, and close
             // it before iOS can freeze the extension.
             let thread = NSEThreads.shared.newThread()
-            if startChat(thread, self) == .ok, apiEndCall(contactId) {
+            if startChat(thread, self) == .ok, apiDismissCall(contactId, uuid: uuid) {
                 Thread.sleep(forTimeInterval: filteredCallSendTime)
             }
             if NSEThreads.shared.endThread(thread) { finishIdleNSE() }
@@ -775,7 +776,7 @@ class NotificationService: UNNotificationServiceExtension {
                         let filtered = XauXatIncomingCallPolicy.record(error, id: callInv.callUUID)
                         let duplicate = (error as? CXErrorCodeIncomingCallError)?.code == .callUUIDAlreadyExists
                         if filtered {
-                            self.endFilteredCall(callInv.contact.contactId) { handler(UNMutableNotificationContent()) }
+                            self.endFilteredCall(callInv.contact.contactId, callUUID: callInv.callUUID) { handler(UNMutableNotificationContent()) }
                         } else if error == nil || duplicate || XauXatIncomingCallPolicy.filtered(callInv.callUUID) {
                             handler(UNMutableNotificationContent())
                         } else {
@@ -1293,8 +1294,8 @@ func apiSuspendChat(timeoutMicroseconds: Int) -> Bool {
     return false
 }
 
-func apiEndCall(_ contactId: Int64) -> Bool {
-    let r: APIResult<NSEChatResponse> = sendSimpleXCmd(NSEChatCommand.apiEndCall(contactId: contactId))
+func apiDismissCall(_ contactId: Int64, uuid: UUID) -> Bool {
+    let r: APIResult<NSEChatResponse> = sendSimpleXCmd(NSEChatCommand.apiDismissCall(contactId: contactId, uuid: uuid))
     if case .result(.cmdOk) = r { return true }
     logger.error("NotificationService: could not end a silenced call")
     return false

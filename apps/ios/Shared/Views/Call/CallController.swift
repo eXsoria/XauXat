@@ -510,7 +510,7 @@ class CallController: NSObject, CXProviderDelegate, PKPushRegistryDelegate, Obse
                         model.callInvitations.removeValue(forKey: invitation.contact.id)
                     }
                     do {
-                        if unseen { try await apiEndCall(invitation.contact) } else { try await apiRejectCall(invitation.contact) }
+                        try await apiDismissCall(invitation.contact, uuid: uuid, missed: unseen)
                         return
                     } catch {
                         logger.error("CallController: could not tell the caller that the call ended: \(responseError(error))")

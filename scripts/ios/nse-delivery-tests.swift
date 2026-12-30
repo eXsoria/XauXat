@@ -57,7 +57,9 @@ func startChat(_ thread: UUID, _ service: NotificationService) -> MigrationResul
     }
     return startResult
 }
-func apiEndCall(_ contactId: Int64) -> Bool {
+let filteredUUID = UUID()
+func apiDismissCall(_ contactId: Int64, uuid: UUID) -> Bool {
+    precondition(uuid == filteredUUID)
     precondition(storeOpen, "the core needs its store to end a call")
     events.append("end \(contactId)")
     return true
@@ -184,7 +186,7 @@ final class NotificationService {
         // iOS silenced the call, so the app never runs. The extension ends it.
         func silence(_ service: NotificationService) -> TimeInterval {
             let done = DispatchSemaphore(value: 0), started = Date()
-            service.endFilteredCall(7) { events.append("deliver"); done.signal() }
+            service.endFilteredCall(7, callUUID: filteredUUID.uuidString) { events.append("deliver"); done.signal() }
             precondition(done.wait(timeout: .now() + 2) == .success, "the handler is always returned")
             return Date().timeIntervalSince(started)
         }
@@ -196,6 +198,9 @@ final class NotificationService {
             events = []
             return service
         }
+        let missing = silenced()
+        missing.endFilteredCall(7, callUUID: nil) { events.append("deliver") }
+        precondition(events == ["deliver"], "never dismiss an unidentified invitation")
         precondition(silence(silenced()) >= filteredCallSendTime, "leave time to send")
         precondition(events == ["open", "end 7"] + closed, "end a silenced call, close the store, then deliver")
         let late = silenced()
