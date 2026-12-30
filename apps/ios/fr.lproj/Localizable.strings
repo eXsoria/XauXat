@@ -7862,3 +7862,4 @@ server test failure */
 "can't send messages" = "envoi de messages impossible";
 "group is deleted" = "le groupe est supprimé";
 "until you can register a public name" = "avant de pouvoir enregistrer un nom public";
+"%@ / month" = "%@ / mois";

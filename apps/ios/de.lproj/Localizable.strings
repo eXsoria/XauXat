@@ -8209,3 +8209,4 @@ alert title */
 "Your message doesn't need to know your name\nto reach its destination." = "Ihre Nachricht muss Ihren Namen nicht kennen,\num ans Ziel zu kommen.";
 "Your recording is still available to listen to or send." = "Sie können Ihre Aufnahme weiterhin anhören oder senden.";
 "until you can register a public name" = "bis Sie einen öffentlichen Namen registrieren können";
+"%@ / month" = "%@ / Monat";

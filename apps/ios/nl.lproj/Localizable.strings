@@ -7318,3 +7318,4 @@ server test failure */
 "request is sent" = "verzoek is verzonden";
 "until you can register a public name" = "tot je een openbare naam kunt registreren";
 "you are subscriber" = "je bent abonnee";
+"%@ / month" = "%@ / maand";

@@ -8214,3 +8214,4 @@ alert title */
 "Your message doesn't need to know your name\nto reach its destination." = "Tu mensaje no necesita saber cómo te llamas\npara llegar a su destino.";
 "Your recording is still available to listen to or send." = "Tu grabación sigue disponible para escucharla o enviarla.";
 "until you can register a public name" = "para que puedas registrar un nombre público";
+"%@ / month" = "%@ / mes";
