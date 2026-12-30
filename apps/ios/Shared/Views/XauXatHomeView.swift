@@ -185,14 +185,13 @@ struct XauXatWelcomeView: View {
                 .frame(height: compact ? 42 : 72)
 
             VStack(spacing: 14) {
-                Image("xauxat-mask")
-                    .renderingMode(.template)
-                    .resizable()
-                    .scaledToFit()
-                    .foregroundStyle(colorScheme == .dark ? palette.ivory : palette.ink)
-                    .frame(width: compact ? 96 : 112,
-                           height: compact ? 76 : 88)
-                    .accessibilityHidden(true)
+                XauXatMask(
+                    accent: colorScheme == .dark ? palette.ivory : palette.ink,
+                    eyeColor: colorScheme == .dark ? .white : palette.ink,
+                    width: compact ? 96 : 112
+                )
+                .frame(width: compact ? 96 : 112,
+                       height: compact ? 76 : 88)
 
                 Text(verbatim: "xauxat")
                     .font(.custom("Courier", size: compact ? 24 : 27).weight(.bold))

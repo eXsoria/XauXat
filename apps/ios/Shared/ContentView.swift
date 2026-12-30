@@ -1002,13 +1002,15 @@ struct XauXatMask: View {
     let accent: Color
     let eyeColor: Color
     var compact = false
+    // Drawn width of the mask, when it is neither the opening nor the compact size.
+    var width: CGFloat?
 
     @State private var gazeX: CGFloat = 0
     @State private var gazeY: CGFloat = 0
     @State private var blinking = false
 
     var body: some View {
-        let scale: CGFloat = compact ? 0.30 : 1
+        let scale: CGFloat = width.map { $0 / 132 } ?? (compact ? 0.30 : 1)
         let animate = scenePhase == .active && !reduceMotion
         ZStack {
             // Os olhos são desenhados primeiro para ficarem
