@@ -12,6 +12,6 @@
 
 "%d new events" = "新しいイベント%d件";
 "From %d chat(s)" = "%d件のチャットから";
-"From: %@" = "送信者: %@";
+"From: %@" = "差出人: %@";
 "New events" = "新しいイベント";
 "New messages" = "新しいメッセージ";
