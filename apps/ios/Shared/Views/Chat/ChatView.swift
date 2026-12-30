@@ -46,12 +46,12 @@ struct ChatView: View {
     @StateObject private var connectProgressManager = ConnectProgressManager.shared
     @StateObject private var connectionRecovery = XauXatConnectionRecoveryManager.shared
     @State var revealedItems: Set<Int64> = Set()
-    private struct AccessibleDirectChat {
+    private struct AccessibleChat {
         let chatId: ChatId
         let userId: Int64
     }
 
-    @State private var accessibleDirectChat: AccessibleDirectChat?
+    @State private var accessibleChat: AccessibleChat?
     @State var theme: AppTheme = buildTheme()
     @Environment(\.dismiss) var dismiss
     @Environment(\.colorScheme) var colorScheme
@@ -484,12 +484,12 @@ struct ChatView: View {
             }
         }
         .onChange(of: chatModel.currentUser?.userId) { _ in
-            accessibleDirectChat = nil
+            accessibleChat = nil
             groupReport = nil
         }
         .onChange(of: chatModel.users.first { $0.user.userId == chatModel.currentUser?.userId }?.user.hidden) { hidden in
             if hidden == true {
-                accessibleDirectChat = nil
+                accessibleChat = nil
                 groupReport = nil
             }
         }
@@ -498,8 +498,8 @@ struct ChatView: View {
         }
         .onChange(of: scenePhase) { phase in
             if phase == .active {
-                if let authorized = accessibleDirectChat, authorized.userId == chatModel.currentUser?.userId {
-                    refreshAccessibleDirectChat()
+                if let authorized = accessibleChat, authorized.userId == chatModel.currentUser?.userId {
+                    refreshAccessibleChat()
                 }
                 retryMessageHistoryIfNeeded()
             }
@@ -852,20 +852,20 @@ struct ChatView: View {
         }
     }
 
-    private func refreshAccessibleDirectChat() {
-        if case .direct = chat.chatInfo, let user = chatModel.currentUser,
+    private func refreshAccessibleChat() {
+        if [.direct, .group].contains(chat.chatInfo.chatType), let user = chatModel.currentUser,
            !user.hidden, xauXatStorageScope() == .primary,
            !chatModel.xauXatIsProtectedProfile(user.userId),
            !xauXatIsChatLocked(chat.id), !xauXatIsChatHidden(chat.id) {
-            accessibleDirectChat = AccessibleDirectChat(chatId: chat.id, userId: user.userId)
+            accessibleChat = AccessibleChat(chatId: chat.id, userId: user.userId)
         } else {
-            accessibleDirectChat = nil
+            accessibleChat = nil
         }
     }
 
     // Spec: spec/client/chat-view.md#initChatView
     private func initChatView() {
-        refreshAccessibleDirectChat()
+        refreshAccessibleChat()
         let cInfo = chat.chatInfo
         // This check prevents the call to apiContactInfo after the app is suspended, and the database is closed.
         if case .active = scenePhase {
@@ -1053,7 +1053,7 @@ struct ChatView: View {
                 return Group {
                     if case .chatBanner = ci.content {
                         VStack {
-                            ChatBannerView(chat: $chat)
+                            ChatBannerView(chat: chat)
                                 .padding(.bottom, 90)
                                 .padding(.top, 8)
 
@@ -1081,7 +1081,7 @@ struct ChatView: View {
                         ChatItemWithMenu(
                             im: im,
                             chat: $chat,
-                            accessibleDirectChat: $accessibleDirectChat,
+                            accessibleChat: $accessibleChat,
                             index: index,
                             isLastItem: index == mergedItems.boxedValue.items.count - 1,
                             chatItem: ci,
@@ -1151,7 +1151,8 @@ struct ChatView: View {
 
     struct ChatBannerView: View {
         @EnvironmentObject var theme: AppTheme
-        @Binding @ObservedObject var chat: Chat
+        // Observed directly: list cells are not rebuilt when the contact connects.
+        @ObservedObject var chat: Chat
 
         var body: some View {
             HStack(spacing: 12) {
@@ -1845,7 +1846,7 @@ struct ChatView: View {
         @EnvironmentObject var theme: AppTheme
         @AppStorage(DEFAULT_PROFILE_IMAGE_CORNER_RADIUS) private var profileRadius = defaultProfileImageCorner
         @Binding @ObservedObject var chat: Chat
-        @Binding var accessibleDirectChat: AccessibleDirectChat?
+        @Binding var accessibleChat: AccessibleChat?
         @ObservedObject var dummyModel: ChatItemDummyModel = .shared
         let index: Int
         let isLastItem: Bool
@@ -2271,15 +2272,58 @@ struct ChatView: View {
             }
         }
 
-        private func usesReceivedTextLabel(_ ci: ChatItem) -> Bool {
-            guard let authorized = accessibleDirectChat, authorized.chatId == chat.id, m.chatId == chat.id,
-                  let user = m.currentUser, authorized.userId == user.userId, !user.hidden,
-                  case .directRcv = ci.chatDir,
-                  case let .text(body)? = ci.content.msgContent, ci.file == nil,
-                  ci.meta.itemDeleted == nil, ci.meta.itemTimed == nil, !ci.meta.isLive,
-                  ci.quotedItem == nil, ci.meta.itemForwarded == nil,
-                  ci.formattedText?.contains(where: { $0.format != nil }) != true else { return false }
-            return !xauXatIsAnyCodeLockedContent(body)
+        /// What VoiceOver reads for a message. Locked, hidden and protected chats stay silent.
+        private func messageLabel(_ ci: ChatItem) -> String {
+            guard let authorized = accessibleChat, authorized.chatId == chat.id, m.chatId == chat.id,
+                  let user = m.currentUser, authorized.userId == user.userId, !user.hidden else { return "" }
+            let text = ci.xauXatSpokenText(isChannel: chat.chatInfo.isChannel)
+            return if ci.chatDir.sent {
+                "\(NSLocalizedString("you", comment: "chat item sender")), \(text)"
+            } else if case let .groupRcv(member) = ci.chatDir {
+                "\(member.displayName), \(text)"
+            } else {
+                text
+            }
+        }
+
+        private func hasMediaControls(_ ci: ChatItem) -> Bool {
+            switch ci.content.msgContent {
+            case .voice, .video, .file, .xauXatImage: true
+            default: xauXatIsAnyCodeLockedContent(ci.content.text)
+            }
+        }
+
+        private struct MessageAccessibility: ViewModifier {
+            let label: String
+            let time: Text
+            let hasControls: Bool
+            let readsOwnText: Bool
+
+            func body(content: Content) -> some View {
+                if label.isEmpty {
+                    content.accessibilityLabel("")
+                } else if readsOwnText {
+                    // Events, calls and invitations already say everything they show.
+                    content.accessibilityElement(children: .combine)
+                } else if hasControls {
+                    // Play, seek and download stay reachable inside the message.
+                    content.accessibilityElement(children: .contain).accessibilityLabel(label)
+                } else {
+                    // One element per message keeps Speak Screen from repeating it.
+                    content.accessibilityElement(children: .combine)
+                        .accessibilityLabel(label)
+                        .accessibilityValue(time)
+                }
+            }
+        }
+
+        /// Encryption and feature notices hold no message content, so VoiceOver can read them.
+        private func isChatInfoNotice(_ ci: ChatItem) -> Bool {
+            switch ci.content {
+            case .sndDirectE2EEInfo, .rcvDirectE2EEInfo, .sndGroupE2EEInfo, .rcvGroupE2EEInfo,
+                 .sndChatFeature, .rcvChatFeature, .sndGroupFeature, .rcvGroupFeature: true
+            default: false
+            }
         }
 
         func chatItemWithMenu(_ ci: ChatItem, _ range: ClosedRange<Int>?, _ maxWidth: CGFloat, _ itemSeparation: ItemSeparation) -> some View {
@@ -2328,7 +2372,12 @@ struct ChatView: View {
                                         }
                                 )
                         }
-                        .if(!usesReceivedTextLabel(ci)) { $0.accessibilityLabel("") }
+                        .if(!isChatInfoNotice(ci)) {
+                            $0.modifier(MessageAccessibility(
+                                label: messageLabel(ci), time: ci.timestampText,
+                                hasControls: hasMediaControls(ci), readsOwnText: ci.content.msgContent == nil
+                            ))
+                        }
                         if !ci.chatDir.sent {
                             goToItemButton(false)
                         }

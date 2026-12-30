@@ -181,10 +181,10 @@ struct ChatItemContentView<Content: View>: View {
         case .sndModerated: deletedItemView()
         case .rcvModerated: deletedItemView()
         case .rcvBlocked: deletedItemView()
-        case let .sndDirectE2EEInfo(e2eeInfo): CIEventView(eventText: directE2EEInfoText(e2eeInfo))
-        case let .rcvDirectE2EEInfo(e2eeInfo): CIEventView(eventText: directE2EEInfoText(e2eeInfo))
-        case let .sndGroupE2EEInfo(e2eeInfo): CIEventView(eventText: groupE2EEInfoText(e2eeInfo))
-        case let .rcvGroupE2EEInfo(e2eeInfo): CIEventView(eventText: groupE2EEInfoText(e2eeInfo))
+        case let .sndDirectE2EEInfo(e2eeInfo): E2EEInfoView(text: directE2EEInfoText(e2eeInfo), label: chatItem.content.text)
+        case let .rcvDirectE2EEInfo(e2eeInfo): E2EEInfoView(text: directE2EEInfoText(e2eeInfo), label: chatItem.content.text)
+        case let .sndGroupE2EEInfo(e2eeInfo): E2EEInfoView(text: groupE2EEInfoText(e2eeInfo), label: chatItem.content.text)
+        case let .rcvGroupE2EEInfo(e2eeInfo): E2EEInfoView(text: groupE2EEInfoText(e2eeInfo), label: chatItem.content.text)
         case .chatBanner: EmptyView()
         case let .invalidJSON(json): CIInvalidJSONView(json: json)
         }
@@ -203,7 +203,7 @@ struct ChatItemContentView<Content: View>: View {
     }
 
     private func eventItemView() -> some View {
-        CIEventView(eventText: eventItemViewText(theme.colors.secondary))
+        CIEventView(eventText: eventItemViewText(theme.colors.onBackground.opacity(0.75)))
     }
 
     private func pendingReviewEventItemText() -> Text {
@@ -277,8 +277,7 @@ struct ChatItemContentView<Content: View>: View {
     private func e2eeInfoText(_ s: LocalizedStringKey) -> Text {
         Text(s)
             .font(.caption)
-            .foregroundColor(theme.colors.secondary)
-            .fontWeight(.light)
+            .foregroundColor(theme.colors.onBackground.opacity(0.75))
     }
 }
 

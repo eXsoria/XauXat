@@ -83,6 +83,7 @@ struct XauXatSettingsRow: View {
     var value: String? = nil
     var showSeparator: Bool = true
     var selected = false
+    var showsChevron = true
     @ScaledMetric(relativeTo: .subheadline) var labelSize: CGFloat = 14
     @Environment(\.isEnabled) private var isEnabled
 
@@ -96,6 +97,7 @@ struct XauXatSettingsRow: View {
             Text(title)
                 .font(.system(size: labelSize, weight: .regular, design: .default))
                 .foregroundStyle(palette.ink)
+                .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.vertical, 10)
             Spacer(minLength: 0)
@@ -104,10 +106,12 @@ struct XauXatSettingsRow: View {
                     .font(.caption2)
                     .foregroundStyle(palette.muted)
             }
-            Image(systemName: selected ? "checkmark" : "chevron.forward")
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(selected ? palette.ink : palette.faint)
-                .accessibilityHidden(true)
+            if selected || showsChevron {
+                Image(systemName: selected ? "checkmark" : "chevron.forward")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(selected ? palette.ink : palette.faint)
+                    .accessibilityHidden(true)
+            }
         }
         .padding(.horizontal, 16)
         .frame(minHeight: 59)
