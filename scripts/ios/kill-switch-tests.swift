@@ -136,7 +136,13 @@ func testLinkedArchivePIN() throws {
     let savedSecrets = secrets
     defer { secrets = savedSecrets }
     let storage = try XauXatVaultStorage(userID: 7, scope: .primary)
+    expect(kcDecoyPassword.remove(), "remove decoy for single-profile test")
+    expect((try? xauXatDecoyPINConfigured()) == false, "confirmed absence permits system fallback")
     expect(kcAppPassword.set("123456") && kcDecoyPassword.set("888888"), "configure unlock credentials")
+    expect((try? xauXatDecoyPINConfigured()) == true, "decoy requires PIN selection")
+    failedReads = ["appPassword", "localProfilePassword"]
+    expect((try? xauXatDecoyPINConfigured()) == nil, "unreadable PINs are not an absent decoy")
+    failedReads = []
     var record = VaultPINRecord(salt: Data(), verifier: Data(), method: .appPIN)
     record.conversationUserID = 7
     let linked = XauXatHiddenGroups(ids: ["#7"], pin: try JSONEncoder().encode(record))

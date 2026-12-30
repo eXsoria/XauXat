@@ -164,7 +164,14 @@ func authenticate(title: LocalizedStringKey? = nil, reason: String, selfDestruct
     logger.debug("DEBUGGING: authenticate")
     // When a decoy profile exists, app unlock always asks for a PIN. Face ID or
     // the device passcode cannot choose which local database should be opened.
-    if selfDestruct, kcDecoyPassword.get() != nil {
+    let hasDecoy: Bool
+    do {
+        hasDecoy = selfDestruct ? try xauXatDecoyPINConfigured() : false
+    } catch {
+        completed(.failed(authError: NSLocalizedString("No app password", comment: "Authentication unavailable")))
+        return
+    }
+    if hasDecoy {
         if let password = kcAppPassword.get() {
             DispatchQueue.main.async {
                 ChatModel.shared.laRequest = LocalAuthRequest(
