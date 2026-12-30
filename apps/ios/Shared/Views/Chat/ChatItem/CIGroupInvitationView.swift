@@ -91,8 +91,8 @@ struct CIGroupInvitationView: View {
         .background { chatItemFrameColor(chatItem, theme).modifier(ChatTailPadding()) }
         .textSelection(.disabled)
         .onPreferenceChange(DetermineWidth.Key.self) { frameWidth = $0 }
-        .onChange(of: inProgress) { inProgress in
-            if inProgress {
+        .onChange(of: inProgress) { started in
+            if started {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
                     progressByTimeout = inProgress
                 }

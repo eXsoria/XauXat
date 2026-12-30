@@ -39,12 +39,14 @@ struct CIChatFeatureView: View {
         var scale: CGFloat
         var color: Color
         var param: String?
+        var label: String
 
-        init(_ f: Feature, _ color: Color, _ param: Int?) {
+        init(_ f: Feature, _ color: Color, _ param: Int?, _ label: String) {
             self.icon = f.iconFilled
             self.scale = f.iconScale
             self.color = color
             self.param = f.hasParam && param != nil ? timeText(param) : nil
+            self.label = label
         }
 
         var id: String {
@@ -70,15 +72,22 @@ struct CIChatFeatureView: View {
 
     private func featureInfo(_ ci: ChatItem) -> FeatureInfo? {
         switch ci.content {
-        case let .rcvChatFeature(feature, enabled, param): FeatureInfo(feature, enabled.iconColor(theme.colors.secondary), param)
-        case let .sndChatFeature(feature, enabled, param): FeatureInfo(feature, enabled.iconColor(theme.colors.secondary), param)
-        case let .rcvGroupFeature(feature, preference, param, role): FeatureInfo(feature, preference.enabled(role, for: chat.chatInfo.groupInfo?.membership).iconColor(theme.colors.secondary), param)
-        case let .sndGroupFeature(feature, preference, param, role): FeatureInfo(feature, preference.enabled(role, for: chat.chatInfo.groupInfo?.membership).iconColor(theme.colors.secondary), param)
+        case let .rcvChatFeature(feature, enabled, param): FeatureInfo(feature, enabled.iconColor(theme.colors.secondary), param, ci.content.text)
+        case let .sndChatFeature(feature, enabled, param): FeatureInfo(feature, enabled.iconColor(theme.colors.secondary), param, ci.content.text)
+        case let .rcvGroupFeature(feature, preference, param, role): FeatureInfo(feature, preference.enabled(role, for: chat.chatInfo.groupInfo?.membership).iconColor(theme.colors.secondary), param, ci.content.text)
+        case let .sndGroupFeature(feature, preference, param, role): FeatureInfo(feature, preference.enabled(role, for: chat.chatInfo.groupInfo?.membership).iconColor(theme.colors.secondary), param, ci.content.text)
         default: nil
         }
     }
 
-    @ViewBuilder private func featureIconView(_ f: FeatureInfo) -> some View {
+    private func featureIconView(_ f: FeatureInfo) -> some View {
+        featureIcon(f)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(f.label)
+            .accessibilityAddTraits(.isStaticText)
+    }
+
+    @ViewBuilder private func featureIcon(_ f: FeatureInfo) -> some View {
         let i = Image(systemName: f.icon)
             .foregroundColor(f.color)
             .scaleEffect(f.scale)

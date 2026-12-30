@@ -322,6 +322,7 @@ struct XauXatWelcomeView: View {
             Text("This will protect your **xauxat**\non this device.")
                 .font(.system(size: compact ? 13 : 14, weight: .regular))
                 .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
                 .foregroundStyle(palette.muted)
                 .padding(.top, compact ? 24 : 44)
 
@@ -382,7 +383,7 @@ struct XauXatWelcomeView: View {
 
         }
         .padding(.horizontal, 22)
-        .padding(.bottom, 71)
+        .padding(.bottom, compact ? 24 : 71)
         .contentShape(Rectangle())
         .onTapGesture { focusedField = .pin }
     }
@@ -1125,14 +1126,23 @@ private struct XauXatChatsView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Text(groupsOnly ? LocalizedStringKey("Groups") : "Chats")
-                .accessibilityAddTraits(.isHeader)
-                .font(.system(size: 32, weight: .bold))
-                .foregroundStyle(palette.ink)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: 12) {
+                Text(groupsOnly ? LocalizedStringKey("Groups") : "Chats")
+                    .accessibilityAddTraits(.isHeader)
+                    .font(.system(size: 32, weight: .bold))
+                    .foregroundStyle(palette.ink)
+                    .lineLimit(1)
+                    .layoutPriority(1)
+                Spacer(minLength: 0)
+                // Beside the title, so the rows do not move when relays connect.
+                if relayNotice == .connecting {
+                    XauXatRelayNotice(level: .connecting, palette: palette)
+                        .transition(.opacity)
+                }
+            }
                 .padding(.horizontal, 22)
                 .padding(.top, 4)
-                .padding(.bottom, searchRevealed || relayNotice != nil ? 18 : 6)
+                .padding(.bottom, searchRevealed || relayNotice == .unstable ? 18 : 6)
 
             if let access = hiddenAccess, access.current {
                 hiddenResults(access)
@@ -1151,8 +1161,8 @@ private struct XauXatChatsView: View {
     private var visibleChats: some View {
         Group {
             XauXatDeletionBar(deletion: deletion, kind: .conversations, visible: chats)
-            if let relayNotice {
-                XauXatRelayNotice(level: relayNotice, palette: palette)
+            if relayNotice == .unstable {
+                XauXatRelayNotice(level: .unstable, palette: palette)
                     .padding(.horizontal, 22)
                     .padding(.bottom, 12)
                     .transition(.opacity)
@@ -1252,8 +1262,10 @@ private struct XauXatRelayNotice: View {
                 Text("Connecting to relays…")
                     .font(.system(size: 13, weight: .regular))
                     .foregroundStyle(palette.muted)
-                Spacer(minLength: 0)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.8)
             }
+            .frame(maxHeight: 38)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("xauxat.relayNotice.connecting")
         case .unstable:
@@ -2658,7 +2670,7 @@ private struct XauXatChatRow: View {
         if contactStyle {
             return chat.chatInfo.shortDescr?.trimmingCharacters(in: .whitespacesAndNewlines).nonEmpty ?? String(localized: "No bio info")
         }
-        return chat.chatItems.last?.text(isChannel: chat.chatInfo.isChannel).nonEmpty ?? String(localized: "No messages yet")
+        return chat.chatItems.last?.xauXatPreviewText(isChannel: chat.chatInfo.isChannel).nonEmpty ?? String(localized: "No messages yet")
     }
 
     var body: some View {
@@ -4231,7 +4243,7 @@ struct XauXatTorDiagnosticsView: View {
                 XauXatSettingsCard(palette: palette) {
                     XauXatSettingsRow(palette: palette, symbol: "point.3.connected.trianglepath.dotted",
                                      title: "Intermediate message relay", value: SMPProxyMode.always.messageRelayTitle,
-                                     showSeparator: false)
+                                     showSeparator: false, showsChevron: false)
                         .accessibilityElement(children: .combine)
                         .accessibilityLabel(Text("Intermediate message relay"))
                         .accessibilityValue(Text(verbatim: SMPProxyMode.always.messageRelayTitle))
