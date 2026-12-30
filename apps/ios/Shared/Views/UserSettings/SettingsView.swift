@@ -648,6 +648,7 @@ struct XauXatPlusView: View {
                         .foregroundStyle(ink)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 28)
+                        .padding(.top, 20)
 
                     // MARK: Information
 
