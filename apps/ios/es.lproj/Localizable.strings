@@ -7881,3 +7881,30 @@ alert title */
 "Photo send pending" = "Envío de foto pendiente";
 "Group moderators, admins and owners will see your group profile, the selected message, the reason and your comment." = "Los moderadores, administradores y propietarios del grupo verán tu perfil del grupo, el mensaje seleccionado, el motivo y tu comentario.";
 "The author may see reports sent to group moderators. You can contact XauXat support separately." = "El autor podría ver las denuncias enviadas a los moderadores del grupo. Puedes contactar por separado con el soporte de XauXat.";
+
+"One-time photo" = "Foto de un solo uso";
+
+"Video" = "Vídeo";
+
+"Photo" = "Foto";
+
+"Call not answered" = "Llamada no atendida";
+"The other person declined the call or is not available." = "La otra persona ha rechazado la llamada o no está disponible.";
+"Open XauXat and enter your PIN to answer." = "Abre XauXat e introduce el PIN para responder.";
+
+"Edit sticker" = "Editar sticker";
+"Save sticker" = "Guardar sticker";
+"Free shape" = "Libre";
+"Square" = "Cuadrado";
+"Portrait" = "Vertical";
+"Landscape" = "Horizontal";
+"Circle" = "Círculo";
+"Sticker area" = "Área del sticker";
+"Swipe up or down to change its size." = "Desliza hacia arriba o hacia abajo para cambiar el tamaño.";
+"My pack" = "Mi paquete";
+"Recents" = "Recientes";
+"Audio stickers" = "Stickers de audio";
+"Stickers" = "Stickers";
+"Add stickers from Photos" = "Añadir stickers desde Fotos";
+"Photo expired" = "Foto caducada";
+"One-time photo expired" = "Foto de un solo uso caducada";
