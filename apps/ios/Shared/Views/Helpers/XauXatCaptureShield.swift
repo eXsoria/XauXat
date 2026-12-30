@@ -13,7 +13,7 @@ struct XauXatCaptureWarningView: View {
                 Image("xauxat-capture-blocked")
                     .resizable()
                     .scaledToFit()
-                    .frame(maxWidth: 190, maxHeight: 190)
+                    .frame(maxWidth: 160, maxHeight: 147)
                     .foregroundColor(ivory)
                     .accessibilityHidden(true)
                 Text("What happens on XauXat, stays on XauXat.")
@@ -28,9 +28,11 @@ struct XauXatCaptureWarningView: View {
                     .resizable()
                     .scaledToFit()
                     .frame(width: 84)
+                    .padding(.top, 24)
                     .accessibilityHidden(true)
             }
             .padding(24)
+            .padding(.top, verticalSizeClass == .compact ? 0 : 40)
         }
         // Beside a keyboard in landscape there is no room left for the warning.
         .ignoresSafeArea(.keyboard, edges: verticalSizeClass == .compact ? .all : [])
