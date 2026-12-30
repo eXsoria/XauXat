@@ -3351,7 +3351,7 @@ server test failure */
 "weeks" = "týdnů";
 
 /* Screen shown instead of the app in screenshots and screen recordings. Keep the line break. */
-"What is said on XauXat stays on XauXat." = "Co se řekne na XauXatu,\nzůstane na XauXatu.";
+"What happens on XauXat, stays on XauXat." = "Co se stane na XauXatu,\nzůstane na XauXatu.";
 
 /* No comment provided by engineer. */
 "Welcome %@!" = "Vítejte %@!";

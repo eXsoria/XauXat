@@ -1674,7 +1674,7 @@
 "Support & safety" = "Apoio e segurança";
 
 /* Screen shown instead of the app in screenshots and screen recordings. Keep the line break. */
-"What is said on XauXat stays on XauXat." = "O que se fala no XauXat,\nfica no XauXat.";
+"What happens on XauXat, stays on XauXat." = "O que acontece no XauXat,\nfica no XauXat.";
 
 /* Additional localized strings for the iOS interface. */
 "%02d hrs %02d min %02d sec" = "%02d h %02d min %02d s";

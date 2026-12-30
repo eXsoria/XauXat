@@ -11,7 +11,7 @@
 "~strike~" = "\\~strike~";
 
 /* Screen shown instead of the app in screenshots and screen recordings. Keep the line break. */
-"What is said on XauXat stays on XauXat." = "What's said on XauXat,\nstays on XauXat.";
+"What happens on XauXat, stays on XauXat." = "What happens on XauXat,\nstays on XauXat.";
 
 /* call status */
 "connecting call" = "connecting call…";

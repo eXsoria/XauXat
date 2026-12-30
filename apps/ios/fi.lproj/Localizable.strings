@@ -2996,7 +2996,7 @@ server test failure */
 "weeks" = "viikkoa";
 
 /* Screen shown instead of the app in screenshots and screen recordings. Keep the line break. */
-"What is said on XauXat stays on XauXat." = "Mitä XauXatissa puhutaan,\nse jää XauXatiin.";
+"What happens on XauXat, stays on XauXat." = "Mitä XauXatissa tapahtuu,\nse jää XauXatiin.";
 
 /* No comment provided by engineer. */
 "Welcome %@!" = "Tervetuloa %@!";

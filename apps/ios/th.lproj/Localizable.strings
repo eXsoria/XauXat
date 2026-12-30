@@ -2903,7 +2903,7 @@ server test failure */
 "weeks" = "สัปดาห์";
 
 /* Screen shown instead of the app in screenshots and screen recordings. Keep the line break. */
-"What is said on XauXat stays on XauXat." = "สิ่งที่คุยกันใน XauXat\nจะอยู่แค่ใน XauXat";
+"What happens on XauXat, stays on XauXat." = "สิ่งที่เกิดขึ้นใน XauXat\nจะอยู่แค่ใน XauXat";
 
 /* No comment provided by engineer. */
 "Welcome %@!" = "ยินดีต้อนรับ %@!";

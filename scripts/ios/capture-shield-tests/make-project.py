@@ -12,4 +12,5 @@ for name in ("Harness.swift", "UITests.swift"):
     shutil.copyfile(root / "scripts/ios/capture-shield-tests" / name, out / name)
 shutil.copyfile(shared / "Views/Helpers/XauXatCaptureShield.swift", out / "Production.swift")
 (out / "Status.swift").write_text("", encoding="utf-8")
-shutil.copytree(shared / "Assets.xcassets/xauxat-mask-angry.imageset", out / "Assets.xcassets/xauxat-mask-angry.imageset", dirs_exist_ok=True)
+for name in ("xauxat-mask-angry", "xauxat-capture-blocked"):
+    shutil.copytree(shared / f"Assets.xcassets/{name}.imageset", out / f"Assets.xcassets/{name}.imageset", dirs_exist_ok=True)
