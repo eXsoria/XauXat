@@ -513,6 +513,7 @@ struct VaultLockOptions: View {
                 } label: {
                     HStack {
                         Text(method.title)
+                            .multilineTextAlignment(.leading)
                         Spacer()
                         if method == current { Image(systemName: "checkmark") }
                     }
