@@ -51,6 +51,7 @@ struct SendMessageView: View {
     var listenOnce: Binding<Bool>? = nil
     var sendVoiceRecording: (() -> Void)? = nil
     var sendButtonColor = Color.accentColor
+    var textHandoff: ComposerTextHandoff?
     @State private var teHeight: CGFloat = NativeTextEditor.minHeight
     @State private var teFont: Font = .body
     @State private var sendButtonSize: CGFloat = 29
@@ -81,7 +82,8 @@ struct SendMessageView: View {
                         placeholder: .constant(placeholder),
                         selectedRange: $selectedRange,
                         onImagesAdded: onMediaAdded,
-                        blocksInput: showingVoice || composeState.progressByTimeout
+                        blocksInput: showingVoice || composeState.progressByTimeout,
+                        handoff: textHandoff
                     )
                     .fixedSize(horizontal: false, vertical: true)
                     .layoutPriority(1)
@@ -207,6 +209,7 @@ struct SendMessageView: View {
                 .opacity(sendButtonOpacity)
         }
         .disabled(disabled)
+        .accessibilityLabel("Send")
         .frame(width: 31, height: 31)
         .padding([.bottom, .trailing], 4)
     }
@@ -230,6 +233,7 @@ struct SendMessageView: View {
             composeState.endLiveDisabled ||
             disableSendButton
         )
+        .accessibilityLabel(composeState.editing ? Text("Save") : Text("Send"))
         .frame(width: 31, height: 31)
         .contextMenu{
             sendButtonContextMenuItems()
