@@ -105,7 +105,7 @@ struct NativeTextEditor: UIViewRepresentable {
         field.blocksInput = blocksInput
         if !disableEditing { handoff?.settling = false }
         if field.text == text {
-            field.typedTexts = []
+            field.typedTexts = [text]
         } else if field.typedTexts.contains(text) {
             // This redraw started before the latest key press. Applying it would erase
             // what was typed since, so compare again once the state has caught up.
@@ -113,7 +113,7 @@ struct NativeTextEditor: UIViewRepresentable {
             DispatchQueue.main.async { [weak field] in
                 guard let field else { return }
                 let value = latest.wrappedValue
-                field.typedTexts = []
+                field.typedTexts = [value]
                 if field.markedTextRange == nil && field.text != value { show(value, in: field) }
             }
             return
@@ -141,7 +141,7 @@ struct NativeTextEditor: UIViewRepresentable {
 
 extension NativeTextEditor {
     private func show(_ value: String, in field: CustomUITextField) {
-        field.typedTexts = []
+        field.typedTexts = [value]
         field.text = value
         field.textAlignment = alignment(value)
         field.updateFont()
@@ -179,11 +179,11 @@ class CustomUITextField: UITextView, UITextViewDelegate {
     }
 
     var handoff: ComposerTextHandoff?
-    /// Texts reported to the view since it last matched the field.
+    /// The last text the view and the field agreed on, and those typed since.
     var typedTexts: [String] = []
 
     func replaceText(_ newText: String) {
-        typedTexts = []
+        typedTexts = [newText]
         text = newText
         selectedRange = NSRange(location: newText.utf16.count, length: 0)
         placeholderLabel.isHidden = blocksInput || !newText.isEmpty

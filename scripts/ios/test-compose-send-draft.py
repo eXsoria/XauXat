@@ -25,6 +25,8 @@ sections = {
     "// cleanup": section(composer, "    private func clearCurrentDraft(", "    // Spec:").replace("private ", ""),
     "// restore": section(chat, "        if chatModel.draftChatId == draftChatId(cInfo.id,", "        if chat.chatStats.unreadChat"),
     "// complete": finish,
+    "// show": section(editor, "    private func show(", "\n}\n").replace("private ", ""),
+    "// redraw": section(editor, "        if !disableEditing { handoff?.settling = false }", "        if field.placeholder != placeholder"),
     "// handoff": section(editor, "final class ComposerTextHandoff", "struct NativeTextEditor:"),
 }
 fixture = """
@@ -56,7 +58,45 @@ final class Model {
 func draftChatId(_ id: String, _ scope: Int) -> String { id }
 final class CustomUITextField {
     var text: String?
+    var typedTexts: [String] = []
+    var markedTextRange: Int?
+    var textAlignment = 0
+    var placeholder: String?
+    func updateFont() {}
+    func updateHeight(updateBindingNow: Bool) {}
     func replaceText(_ newText: String) { text = newText }
+}
+func alignment(_ text: String) -> Int { 0 }
+/// The state of the composer. During a redraw it can still give an earlier text.
+@propertyWrapper final class Message {
+    var current: String
+    var redrawing: String?
+    init(wrappedValue: String) { current = wrappedValue }
+    var wrappedValue: String { get { redrawing ?? current } set { current = newValue } }
+}
+struct Editor {
+    @Message var text = ""
+    var disableEditing = false
+    var handoff: ComposerTextHandoff?
+    var placeholder: String?
+    let field = CustomUITextField()
+    // show
+    func update() {
+        // redraw
+    }
+    /// SwiftUI redraws the field, with an earlier text if given.
+    func redraw(with earlier: String? = nil) {
+        _text.redrawing = earlier
+        update()
+        _text.redrawing = nil
+        RunLoop.main.run(until: Date().addingTimeInterval(0.01))
+    }
+    func set(_ value: String) { _text.current = value }
+    func type(_ added: String) {
+        field.text = (field.text ?? "") + added
+        field.typedTexts.append(field.text!)
+        _text.current = field.text!
+    }
 }
 // handoff
 
@@ -158,11 +198,36 @@ for (sent, typed, saves, draft) in [(nil, "draft", true, "draft"), (nil, "draftn
 let replaced = Composer()
 replaced.send(result: nil) { replaced.textHandoff.leftText = "draft"; replaced.chatModel.draft = ComposeState(message: "newer") }
 check(replaced.chatModel.draft?.message == "newer", "a rejected message does not replace a newer draft")
+
+let editor = Editor()
+editor.field.text = ""
+editor.type("Todos")
+editor.type(" ")
+editor.redraw(with: "Todos")
+check(editor.field.text == "Todos ", "a late redraw keeps the latest key")
+editor.redraw()
+editor.type("o")
+editor.type("s")
+editor.redraw(with: "Todos ")
+check(editor.field.text == "Todos os", "a late redraw with the last text shown keeps what was typed since")
+editor.redraw()
+editor.type(" PRs")
+editor.set("Todos os")
+editor.redraw()
+check(editor.field.text == "Todos os", "the app can go back to the last text shown")
+editor.set("replaced")
+editor.redraw()
+editor.type("!")
+editor.redraw(with: "replaced")
+check(editor.field.text == "replaced!", "typing after the app replaced the text survives a late redraw")
+editor.set("")
+editor.redraw()
+check(editor.field.text == "", "the app can clear the field")
 exit(failures == 0 ? 0 : 1)
 """
 for label, production in sections.items():
-    assert fixture.count(label) == 1
-    fixture = fixture.replace(label, production)
+    assert fixture.count(label + "\n") == 1, label
+    fixture = fixture.replace(label + "\n", production + "\n")
 
 with tempfile.TemporaryDirectory() as directory:
     root = Path(directory)
