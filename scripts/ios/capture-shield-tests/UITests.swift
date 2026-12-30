@@ -15,24 +15,24 @@ final class CaptureShieldTests: XCTestCase {
     /// The warning in front of the app. The one behind the app is always there.
     private var warnings: XCUIElementQuery { app.staticTexts.matching(identifier: "capture.warning") }
 
-    /// Keeps a real capture of the screen and checks that nothing of the green app is in it.
+    /// Keeps a real capture of the screen and checks that nothing of the magenta app is in it.
     private func snapshot(_ name: String) {
         let capture = XCUIScreen.main.screenshot()
-        XCTAssertFalse(containsGreen(capture.image), "\(name): the app is visible in a capture")
         let proof = XCTAttachment(screenshot: capture)
         proof.name = name
         proof.lifetime = .keepAlways
         add(proof)
+        XCTAssertFalse(containsMagenta(capture.image), "\(name): the app is visible in a capture")
     }
 
-    private func containsGreen(_ image: UIImage) -> Bool {
+    private func containsMagenta(_ image: UIImage) -> Bool {
         let side = 100
         var pixels = [UInt8](repeating: 0, count: side * side * 4)
         let context = CGContext(data: &pixels, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4,
                                 space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
         context.draw(image.cgImage!, in: CGRect(x: 0, y: 0, width: side, height: side))
         return stride(from: 0, to: pixels.count, by: 4).contains {
-            pixels[$0 + 1] > 120 && Int(pixels[$0 + 1]) > Int(pixels[$0]) + 60
+            pixels[$0] > 180 && pixels[$0 + 2] > 180 && pixels[$0 + 1] < 90
         }
     }
 
@@ -68,6 +68,9 @@ final class CaptureShieldTests: XCTestCase {
         message.tap()
         message.typeText("Ola")
         XCTAssertEqual(message.value as? String, "Ola")
+        // An iPhone app does not rotate on an iPad or on the outer screen of a folding iPhone.
+        let screen = XCUIScreen.main.screenshot().image.size
+        guard screen.height / screen.width > 1.7 else { return }
         rotate(.landscapeLeft)
         checkAppStillWorks(taps: 3)
         snapshot("app-landscape")
@@ -103,8 +106,11 @@ final class CaptureShieldTests: XCTestCase {
 
     func testReturningDuringARecordingShowsTheWarning() {
         app.buttons["Record once in the background"].tap()
-        XCUIDevice.shared.press(.home)
-        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10))
+        XCUIApplication(bundleIdentifier: "com.apple.Preferences").activate()
+        let left = XCTNSPredicateExpectation(predicate: NSPredicate { [app] _, _ in
+            [.runningBackground, .runningBackgroundSuspended].contains(app!.state)
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [left], timeout: 10), .completed)
         app.activate()
         waitForWarning(shown: true)
         snapshot("returned-while-recording")

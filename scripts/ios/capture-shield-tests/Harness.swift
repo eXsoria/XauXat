@@ -20,7 +20,7 @@ struct CaptureShieldHarnessApp: App {
     }
 }
 
-/// A bright screen, so that anything of it left in a capture is easy to find.
+/// Magenta is in no wallpaper, so anything of the app left in a capture is easy to find.
 struct HarnessView: View {
     @State private var text = ""
     @State private var taps = 0
@@ -28,7 +28,7 @@ struct HarnessView: View {
 
     var body: some View {
         ZStack {
-            Color.green.ignoresSafeArea()
+            Color(red: 1, green: 0, blue: 1).ignoresSafeArea()
             VStack(spacing: 24) {
                 Text(verbatim: "Private message").accessibilityIdentifier("private")
                 Text(verbatim: "Taps \(taps)").accessibilityIdentifier("taps")
@@ -41,7 +41,7 @@ struct HarnessView: View {
         }
         .sheet(isPresented: $sheet) {
             ZStack {
-                Color.green.ignoresSafeArea()
+                Color(red: 1, green: 0, blue: 1).ignoresSafeArea()
                 VStack(spacing: 24) {
                     Text(verbatim: "Private sheet").accessibilityIdentifier("private.sheet")
                     Button("Close sheet") { sheet = false }
