@@ -101,6 +101,8 @@ func getNetCfg() -> Config { Config() }
         fatalError("Suspended text reached the ordinary send path")
     }
     // save
+    final class Handoff { var leftText: String? }
+    let textHandoff = Handoff()
     func leaveAndReturn() {
         // cancel on exit
         let saveLastDraft = true
