@@ -200,6 +200,7 @@ jobs:
       - run: python3 scripts/ios/test-compose-text-resume.py
       - run: python3 scripts/ios/test-voice-send-retry.py
       - run: bash scripts/ios/test-outbound-warning.sh
+      - run: python3 scripts/ios/test-simulator-fixture.py
       - run: python3 scripts/ios/test-core-call-pool.py
       - run: python3 scripts/ios/test-call-view-identity.py
       - run: python3 scripts/ios/test-share-permission.py

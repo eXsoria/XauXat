@@ -32,10 +32,8 @@ xcodebuild -list -json -project "$temp/project/VoiceHarness.xcodeproj" > "$out/p
 xcodebuild -project "$temp/project/VoiceHarness.xcodeproj" -scheme VoiceHarness \
   -destination 'generic/platform=iOS Simulator' -parallel-testing-enabled NO \
   -derivedDataPath "$temp/build" build-for-testing ARCHS="$(uname -m)" ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$out/build.log"
-fixture=$(python3 "$root/scripts/ios/simulator-fixture.py" "iPhone 14 Pro")
+fixture=$(python3 "$root/scripts/ios/simulator-fixture.py" "iPhone 14 Pro" "${VOICE_TEST_RUNTIME:-}" "${VOICE_TEST_DEVICE_TYPE:-}")
 read -r runtime type <<< "$fixture"
-runtime=${VOICE_TEST_RUNTIME:-$runtime}
-type=${VOICE_TEST_DEVICE_TYPE:-$type}
 udid=$(xcrun simctl create XauXat-Voice "$type" "$runtime")
 xcrun simctl boot "$udid"
 xcrun simctl bootstatus "$udid" -b
