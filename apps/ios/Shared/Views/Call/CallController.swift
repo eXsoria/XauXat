@@ -251,6 +251,8 @@ class CallController: NSObject, CXProviderDelegate, PKPushRegistryDelegate, Obse
             return
         }
         let allowed = AppChatState.shared.value != .stopped && xauXatStorageScope() == .primary
+            // The service can still deliver a push while /forget is pending.
+            && (xauXatNotificationModeIntent() ?? ChatModel.shared.notificationMode) == .instant
             && CallController.useCallKit() && xauXatCallWakeAllowedGroupDefault.get()
         if let wake = xauXatCallWakeDisposition(payload.dictionaryPayload, state: xauXatCallWakeState(), allowed: allowed, now: Date()) {
             reportWakeCall(wake, completion)

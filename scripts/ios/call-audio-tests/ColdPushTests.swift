@@ -57,11 +57,15 @@ final class ChatModel {
     static let shared = ChatModel()
     var callInvitations: [String: Invitation] = [:]
     var currentUser: User?
+    var notificationMode = NotificationsMode.instant
     var chatInitialized = false
     var ctrlInitInProgress = false
     var migrationState: Int?
     var chatRunning: Bool?
 }
+enum NotificationsMode { case instant, periodic, off }
+private var modeIntent: NotificationsMode?
+func xauXatNotificationModeIntent() -> NotificationsMode? { modeIntent }
 enum State { case active, suspended, stopped }
 final class AppChatState { static let shared = AppChatState(); var value = State.suspended }
 enum Recovery { case unlockRequired, available }
@@ -229,6 +233,17 @@ extension CallController {
     wake(.expire)
     precondition(events == ["expired", "completed"], "every push shows a call")
     AppChatState.shared.value = .suspended
+    // The remote registration may still exist after the local choice changed.
+    for mode in [NotificationsMode.off, .periodic] {
+        modeIntent = mode
+        wake(ring(UUID()))
+        precondition(events == ["expired", "completed"], "stored mode overrides stale instant registration")
+        modeIntent = nil
+        ChatModel.shared.notificationMode = mode
+        wake(ring(UUID()))
+        precondition(events == ["expired", "completed"], "legacy mode also prevents ringing")
+        ChatModel.shared.notificationMode = .instant
+    }
     for prepare in [{ scope = .decoy }, { xauXatCallWakeAllowedGroupDefault.value = false }, { AppChatState.shared.value = .stopped }] {
         prepare()
         wake(ring(UUID()))
