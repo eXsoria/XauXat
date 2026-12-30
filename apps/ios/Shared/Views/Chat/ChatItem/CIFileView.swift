@@ -59,7 +59,7 @@ struct CIFileView: View {
         } else {
             // reserve exact space for the overlaid meta (timestamp + all icons), rendered transparently - matches MsgContentView
             let encrypted: Bool? = if let fileSource = file?.fileSource { fileSource.cryptoArgs != nil } else { nil }
-            let metaReserve = separateMessageMetadata ? Text("") : Text(verbatim: "   ") + ciMetaText(meta, chatTTL: chat.chatInfo.timedMessagesTTL, encrypted: encrypted, colorMode: .transparent, showViaProxy: showSentViaProxy, showTimesamp: showTimestamp, signedFileVerified: file?.loaded, showSignature: showSignature, showFileEncryption: showFileEncryption)
+            let metaReserve = separateMessageMetadata ? Text("") : Text(verbatim: "   ") + ciMetaText(meta, chatTTL: chat.chatInfo.timedMessagesTTL, encrypted: encrypted, colorMode: .transparent, showStatus: chat.chatInfo.xauXatDeliversMessages, showViaProxy: showSentViaProxy, showTimesamp: showTimestamp, signedFileVerified: file?.loaded, showSignature: showSignature, showFileEncryption: showFileEncryption)
             HStack(alignment: .bottom, spacing: 6) {
                 fileIndicator()
                     .padding(.top, 5)
@@ -599,6 +599,7 @@ private struct XauXatProtectedFileRow: View {
             chatTTL: chat.chatInfo.timedMessagesTTL,
             encrypted: true,
             colorMode: .transparent,
+            showStatus: chat.chatInfo.xauXatDeliversMessages,
             showViaProxy: showSentViaProxy,
             showTimesamp: showTimestamp
         )

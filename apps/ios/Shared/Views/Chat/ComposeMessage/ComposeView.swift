@@ -369,7 +369,8 @@ extension ComposeState {
         message.isEmpty && noPreview && contextItem == .noContextItem && liveMessage == nil && !inProgress
     }
 
-    func preparePhoto(_ entry: (String, UploadContent?), text: String) -> (CryptoFile, MsgContent)? {
+    /// A vault has no recipient, so a one-time photo saved there could never be opened.
+    func preparePhoto(_ entry: (String, UploadContent?), text: String, inVault: Bool = false) -> (CryptoFile, MsgContent)? {
         let (preview, upload) = entry
         let image: UIImage
         let animated: Bool
@@ -382,7 +383,7 @@ extension ComposeState {
             animated = true
         default: return nil
         }
-        if photoSendMode == .normal {
+        if inVault || photoSendMode == .normal {
             guard let file = animated ? saveAnimImage(image) : saveImage(image) else { return nil }
             return (file, .image(text: text, image: preview))
         }
@@ -2151,7 +2152,7 @@ struct ComposeView: View {
         case let .mediaPreviews(mediaPreviews: media):
             ComposeImageView(
                 images: media.map { (img, _) in img },
-                showsOneTimePhotoControls: media.contains { (_, content) in
+                showsOneTimePhotoControls: chat.chatInfo.chatType != .local && media.contains { (_, content) in
                     guard let content else { return false }
                     return switch content {
                     case .simpleImage, .animatedImage: true
@@ -2620,7 +2621,7 @@ struct ComposeView: View {
                         )
                     )
                 }
-                guard let (file, content) = composeState.preparePhoto(media, text: text) else { return nil }
+                guard let (file, content) = composeState.preparePhoto(media, text: text, inVault: chat.chatInfo.chatType == .local) else { return nil }
                 return (file, content)
             case let .animatedImage(image):
                 if let code = codeLockCode {
@@ -2642,7 +2643,7 @@ struct ComposeView: View {
                         )
                     )
                 }
-                guard let (file, content) = composeState.preparePhoto(media, text: text) else { return nil }
+                guard let (file, content) = composeState.preparePhoto(media, text: text, inVault: chat.chatInfo.chatType == .local) else { return nil }
                 return (file, content)
             case let .video(_, url, duration):
                 if let code = codeLockCode {

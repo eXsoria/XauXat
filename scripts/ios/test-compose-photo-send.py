@@ -141,6 +141,14 @@ final class ChatModel {
         precondition(draft.newPhotos?.count == 2 && !draft.canRestorePhoto)
         precondition(ComposeState().canRestorePhoto && !ComposeState(message: "new").canRestorePhoto)
         precondition(ComposeState(preview: .mediaPreviews([("", .video)])).newPhotos == nil)
+        // Nobody can open a one-time photo from its sender's own vault.
+        for mode: Mode in [.normal, .oneTime, .pressToView] {
+            var photo = draft
+            photo.photoSendMode = mode
+            for entry in media {
+                guard case .image("kept", _)? = photo.preparePhoto(entry, text: "kept", inVault: true)?.1 else { fatalError() }
+            }
+        }
         defer { UserDefaults.standard.removeObject(forKey: DEFAULT_PRIVACY_SAVE_LAST_DRAFT) }
         for scenario in 0...5 {
             let model = ChatModel()

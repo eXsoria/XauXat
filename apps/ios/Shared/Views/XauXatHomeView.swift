@@ -240,12 +240,13 @@ struct XauXatWelcomeView: View {
 
         return VStack(spacing: 0) {
             Spacer()
-                .frame(height: compact ? 48 : 78)
+                .frame(height: compact ? 24 : 78)
 
             Text("What should\npeople call ***you***?")
                 .font(.system(size: compact ? 24 : 27, weight: .medium))
                 .foregroundStyle(palette.ink)
                 .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
 
             TextField("Display name", text: $displayName)
                 .textInputAutocapitalization(.words)
@@ -286,6 +287,7 @@ struct XauXatWelcomeView: View {
                 .font(.system(size: compact ? 12 : 13, weight: .regular))
                 .lineSpacing(4)
                 .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
                 .foregroundStyle(
                     validName || displayName.isEmpty
                         ? palette.muted
@@ -293,7 +295,7 @@ struct XauXatWelcomeView: View {
                 )
                 .padding(.top, compact ? 20 : 24)
 
-            Spacer(minLength: 24)
+            Spacer(minLength: 18)
 
             XauXatPrimaryButton(
                 label: "Continue",
@@ -302,7 +304,7 @@ struct XauXatWelcomeView: View {
             )
         }
         .padding(.horizontal, 22)
-        .padding(.bottom, 71)
+        .padding(.bottom, compact ? 47 : 71)
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
                 EmptyView()
@@ -345,6 +347,8 @@ struct XauXatWelcomeView: View {
                     .tint(.clear)
                     .frame(height: 44)
                     .accessibilityLabel("Six digit PIN")
+                    // The keyboard bar covers Continue on small screens.
+                    .onChange(of: pin) { if $0.count == 6 { focusedField = nil } }
             }
             .contentShape(Rectangle())
             .onTapGesture { focusedField = .pin }

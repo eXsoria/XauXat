@@ -31,7 +31,8 @@ func xauXatIsSticker(_ item: ChatItem) -> Bool {
 }
 
 func xauxatIsOneTimePhoto(_ chatItem: ChatItem) -> Bool {
-    xauxatOneTimePhotoPolicy(chatItem) != nil
+    // Earlier versions saved vault photos as one-time. Their owner can still open them.
+    !chatItem.localNote && xauxatOneTimePhotoPolicy(chatItem) != nil
 }
 
 func xauxatOneTimePhotoExportAllowed(_ chatItem: ChatItem) -> Bool {
