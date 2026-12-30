@@ -252,6 +252,9 @@ struct ContentView: View {
         .onChange(of: theme.name) { _ in
             ThemeManager.adjustWindowStyle()
         }
+        // Wide screens (an open iPhone Duo) would otherwise split every
+        // NavigationView into a narrow column and an empty one.
+        .navigationViewStyle(.stack)
     }
 
 
