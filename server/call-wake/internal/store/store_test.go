@@ -47,7 +47,7 @@ func testKey(seed byte) ed25519.PublicKey {
 
 func registration(seed byte, token string) Registration {
 	key := testKey(seed)
-	return Registration{ID: wire.ID(key), Key: key, Token: token, Env: "production", Updated: testTime}
+	return Registration{ID: wire.ID(key), Key: key, Token: token, Env: "production", PushKey: bytes.Repeat([]byte{seed}, 32), Updated: testTime}
 }
 
 func capability(seed byte, reg string) Capability {
@@ -64,11 +64,36 @@ func put(t *testing.T, s *Store, r Registration) bool {
 	return created
 }
 
+func setCaps(t *testing.T, s *Store, reg string, keys ...ed25519.PublicKey) {
+	t.Helper()
+	if err := s.SetCapabilities(reg, keys); err != nil {
+		t.Fatalf("SetCapabilities: %v", err)
+	}
+}
+
+// ringKeys returns the keys that the index lists for reg.
+func ringKeys(t *testing.T, s *Store, reg string) (keys []ed25519.PublicKey) {
+	t.Helper()
+	err := s.db.View(func(tx *bolt.Tx) error {
+		for _, id := range capabilityIDs(tx, reg) {
+			c, ok, err := getCapability(tx, id)
+			if err != nil || !ok || c.Reg != reg {
+				t.Errorf("index of %q lists %q: %+v, %v", reg, id, c, err)
+			}
+			keys = append(keys, c.RingKey)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return keys
+}
+
+// addCap adds c to the capabilities of its registration.
 func addCap(t *testing.T, s *Store, c Capability) {
 	t.Helper()
-	if err := s.AddCapability(c, noLimit); err != nil {
-		t.Fatalf("AddCapability: %v", err)
-	}
+	setCaps(t, s, c.Reg, append(ringKeys(t, s, c.Reg), c.RingKey)...)
 }
 
 func hasRegistration(t *testing.T, s *Store, id string) bool {
@@ -98,7 +123,7 @@ func forget(t *testing.T, s *Store, token string) {
 
 func assertRegistration(t *testing.T, got, want Registration) {
 	t.Helper()
-	if got.ID != want.ID || !got.Key.Equal(want.Key) || got.Token != want.Token || got.Env != want.Env {
+	if got.ID != want.ID || !got.Key.Equal(want.Key) || got.Token != want.Token || got.Env != want.Env || !bytes.Equal(got.PushKey, want.PushKey) {
 		t.Errorf("registration = %+v, want %+v", got, want)
 	}
 	if !got.Updated.Equal(want.Updated) || got.Updated.Location() != time.UTC {
@@ -150,7 +175,7 @@ func TestPutRegistrationRefreshKeepsCapabilities(t *testing.T) {
 	}
 	addCap(t, s, c)
 
-	a.Token, a.Env, a.Updated = tokenB, "sandbox", testTime.Add(time.Hour)
+	a.Token, a.Env, a.PushKey, a.Updated = tokenB, "sandbox", bytes.Repeat([]byte{99}, 32), testTime.Add(time.Hour)
 	if put(t, s, a) {
 		t.Error("refresh: created = true, want false")
 	}
@@ -170,44 +195,48 @@ func TestPutRegistrationRefreshKeepsCapabilities(t *testing.T) {
 	}
 }
 
-func TestAddCapabilityIsIdempotentAndBounded(t *testing.T) {
+func TestSetCapabilitiesReplacesTheSet(t *testing.T) {
 	s := newStore(t)
-	a := registration(1, tokenA)
+	a, b := registration(1, tokenA), registration(2, tokenB)
 	put(t, s, a)
-	first, second, third := capability(10, a.ID), capability(11, a.ID), capability(12, a.ID)
+	put(t, s, b)
+	other := capability(20, b.ID)
+	setCaps(t, s, b.ID, other.RingKey)
 
-	for _, c := range []Capability{first, first, second, first} {
-		if err := s.AddCapability(c, 2); err != nil {
-			t.Fatalf("AddCapability: %v", err)
+	setCaps(t, s, a.ID, testKey(10), testKey(11))
+	setCaps(t, s, a.ID, testKey(11), testKey(12))
+	for seed, want := range map[byte]bool{10: false, 11: true, 12: true} {
+		if got := hasCapability(t, s, capability(seed, a.ID).ID); got != want {
+			t.Errorf("capability %d stored = %v, want %v", seed, got, want)
 		}
 	}
-	if err := s.AddCapability(third, 2); !errors.Is(err, ErrCapLimit) {
-		t.Errorf("third capability: err = %v, want ErrCapLimit", err)
+	if n := len(ringKeys(t, s, a.ID)); n != 2 {
+		t.Errorf("index lists %d capabilities, want 2", n)
 	}
-	if hasCapability(t, s, third.ID) {
-		t.Error("capability over the limit was stored")
+	setCaps(t, s, a.ID)
+	if n := len(ringKeys(t, s, a.ID)); n != 0 || hasCapability(t, s, capability(11, a.ID).ID) {
+		t.Errorf("an empty set left %d capabilities", n)
+	}
+	if !hasCapability(t, s, other.ID) {
+		t.Error("the set of another registration changed")
 	}
 }
 
-func TestAddCapabilityMovesToNewRegistration(t *testing.T) {
+func TestSetCapabilitiesMovesToNewRegistration(t *testing.T) {
 	s := newStore(t)
 	a, b := registration(1, tokenA), registration(2, tokenB)
 	put(t, s, a)
 	put(t, s, b)
 	c := capability(10, a.ID)
-	addCap(t, s, c)
+	setCaps(t, s, a.ID, c.RingKey)
 
-	c.Reg = b.ID
-	if err := s.AddCapability(c, 1); err != nil {
-		t.Fatalf("AddCapability: %v", err)
-	}
+	setCaps(t, s, b.ID, c.RingKey)
 	_, gotReg, ok, err := s.Capability(c.ID)
 	if err != nil || !ok || gotReg.ID != b.ID {
 		t.Fatalf("Capability: reg = %q, ok = %v, err = %v; want %q", gotReg.ID, ok, err, b.ID)
 	}
-	// The old owner has a free slot again and no longer cascades to it.
-	if err := s.AddCapability(capability(11, a.ID), 1); err != nil {
-		t.Errorf("old owner still counts the moved capability: %v", err)
+	if n := len(ringKeys(t, s, a.ID)); n != 0 {
+		t.Errorf("the old owner still lists %d capabilities", n)
 	}
 	if err := s.DeleteRegistration(a.ID); err != nil {
 		t.Fatalf("DeleteRegistration: %v", err)
@@ -217,11 +246,11 @@ func TestAddCapabilityMovesToNewRegistration(t *testing.T) {
 	}
 }
 
-func TestAddCapabilityUnknownRegistration(t *testing.T) {
+func TestSetCapabilitiesUnknownRegistration(t *testing.T) {
 	s := newStore(t)
 	c := capability(10, registration(1, tokenA).ID)
 
-	if err := s.AddCapability(c, noLimit); !errors.Is(err, ErrUnknownRegistration) {
+	if err := s.SetCapabilities(c.Reg, []ed25519.PublicKey{c.RingKey}); !errors.Is(err, ErrUnknownRegistration) {
 		t.Errorf("err = %v, want ErrUnknownRegistration", err)
 	}
 	if hasCapability(t, s, c.ID) {
@@ -305,33 +334,6 @@ func TestForgetUnknownTokenDoesNotWrite(t *testing.T) {
 	forget(t, s, tokenA)
 	if after := lastWriteTx(t, s); after == before {
 		t.Error("forgetting a known token committed no write transaction")
-	}
-}
-
-func TestRemoveCapabilityOnlyForOwner(t *testing.T) {
-	s := newStore(t)
-	a, b := registration(1, tokenA), registration(2, tokenB)
-	c := capability(10, a.ID)
-	put(t, s, a)
-	put(t, s, b)
-	addCap(t, s, c)
-
-	if err := s.RemoveCapability(b.ID, c.ID); err != nil {
-		t.Fatalf("RemoveCapability by another registration: %v", err)
-	}
-	if !hasCapability(t, s, c.ID) {
-		t.Fatal("another registration removed the capability")
-	}
-	for range 2 { // the second call has nothing to delete
-		if err := s.RemoveCapability(a.ID, c.ID); err != nil {
-			t.Fatalf("RemoveCapability: %v", err)
-		}
-	}
-	if hasCapability(t, s, c.ID) {
-		t.Error("owner could not remove the capability")
-	}
-	if err := s.AddCapability(capability(11, a.ID), 1); err != nil {
-		t.Errorf("removed capability still counts: %v", err)
 	}
 }
 

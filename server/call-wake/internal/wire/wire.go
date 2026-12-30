@@ -4,6 +4,7 @@
 package wire
 
 import (
+	"bytes"
 	"crypto/ed25519"
 	"crypto/sha256"
 	"encoding/base64"
@@ -27,6 +28,8 @@ var (
 
 	errKey = errors.New("wire: invalid key")
 	errSig = errors.New("wire: invalid signature")
+
+	errRingKeys = errors.New("wire: invalid ring keys")
 )
 
 // ID returns the identifier of a public key: the first 16 bytes of its SHA-256
@@ -43,6 +46,32 @@ func DecodeKey(s string) (ed25519.PublicKey, error) {
 		return nil, errKey
 	}
 	return ed25519.PublicKey(b), nil
+}
+
+// RingKeyCounts are the only sizes a set of ring keys may have. Devices fill
+// theirs up with keys nobody holds, so that the size says little about how many
+// contacts may ring them.
+var RingKeyCounts = []int{64, 128, 256, 512}
+
+// DecodeRingKeys parses a set of Ed25519 public keys, joined and in base64url.
+// The keys have to be in strictly ascending order: a set has one spelling, and
+// the order says nothing about which keys belong to contacts.
+func DecodeRingKeys(s string) ([]ed25519.PublicKey, error) {
+	for _, count := range RingKeyCounts {
+		b, ok := decode(s, count*ed25519.PublicKeySize)
+		if !ok {
+			continue
+		}
+		keys := make([]ed25519.PublicKey, count)
+		for i := range keys {
+			keys[i] = b[i*ed25519.PublicKeySize : (i+1)*ed25519.PublicKeySize]
+			if i > 0 && bytes.Compare(keys[i-1], keys[i]) >= 0 {
+				return nil, errRingKeys
+			}
+		}
+		return keys, nil
+	}
+	return nil, errRingKeys
 }
 
 // DecodeSig parses an Ed25519 signature from 86 base64url characters.
@@ -77,20 +106,16 @@ func ValidEnv(s string) bool { return s == "production" || s == "sandbox" }
 func ValidCall(s string) bool { return callPattern.MatchString(s) }
 
 // RegisterMsg is the message signed with the registration key to register a
-// device token.
-func RegisterMsg(reg, token, env string, ts int64) []byte {
-	return message("register", ts, reg, token, env)
+// device token and the key its pushes are sealed for.
+func RegisterMsg(reg, token, env, pushKey string, ts int64) []byte {
+	return message("register", ts, reg, token, env, pushKey)
 }
 
-// CapAddMsg is the message signed with the registration key to allow a ring key.
-func CapAddMsg(reg, cap, ringKey string, ts int64) []byte {
-	return message("cap-add", ts, reg, cap, ringKey)
-}
-
-// CapRemoveMsg is the message signed with the registration key to revoke a ring
-// key.
-func CapRemoveMsg(reg, cap string, ts int64) []byte {
-	return message("cap-remove", ts, reg, cap)
+// CapsMsg is the message signed with the registration key to replace the ring
+// keys of a device. ringKeys is the field as sent.
+func CapsMsg(reg, ringKeys string, ts int64) []byte {
+	sum := sha256.Sum256([]byte(ringKeys))
+	return message("caps", ts, reg, encoding.EncodeToString(sum[:]))
 }
 
 // RingMsg is the message signed with a ring key to ring a device.

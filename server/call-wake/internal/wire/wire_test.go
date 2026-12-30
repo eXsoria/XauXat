@@ -2,11 +2,14 @@ package wire
 
 import (
 	"bytes"
+	"crypto/ecdh"
 	"crypto/ed25519"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -17,6 +20,8 @@ const vectorsPath = "../../testdata/vectors.json"
 type vectors struct {
 	Reg        vectorKey      `json:"reg"`
 	Ring       vectorKey      `json:"ring"`
+	RingKeys   string         `json:"ring_keys"`
+	Push       vectorPush     `json:"push"`
 	Token      string         `json:"token"`
 	Env        string         `json:"env"`
 	Call       string         `json:"call"`
@@ -31,11 +36,20 @@ type vectorKey struct {
 	ID   string `json:"id"`
 }
 
+// vectorPush is a sealed push. The sender's seed is fixed only here: SealPush
+// makes a new one each time.
+type vectorPush struct {
+	Seed       string `json:"seed"`
+	Key        string `json:"key"`
+	SenderSeed string `json:"sender_seed"`
+	Plaintext  string `json:"plaintext"`
+	Box        string `json:"box"`
+}
+
 type vectorMessages struct {
-	Register  string `json:"register"`
-	CapAdd    string `json:"cap_add"`
-	CapRemove string `json:"cap_remove"`
-	Ring      string `json:"ring"`
+	Register string `json:"register"`
+	Caps     string `json:"caps"`
+	Ring     string `json:"ring"`
 }
 
 func TestIDIsFirst16BytesOfSHA256(t *testing.T) {
@@ -46,15 +60,20 @@ func TestIDIsFirst16BytesOfSHA256(t *testing.T) {
 	}
 }
 
+func digest(s string) string {
+	sum := sha256.Sum256([]byte(s))
+	return base64.RawURLEncoding.EncodeToString(sum[:])
+}
+
 func TestMsgLayouts(t *testing.T) {
 	tests := []struct {
 		name      string
 		got       []byte
 		wantAfter string
 	}{
-		{"register", RegisterMsg("REG", "TOKEN", "sandbox", 1798300000), "register\nREG\nTOKEN\nsandbox\n1798300000"},
-		{"cap-add", CapAddMsg("REG", "CAP", "KEY", 1798300000), "cap-add\nREG\nCAP\nKEY\n1798300000"},
-		{"cap-remove", CapRemoveMsg("REG", "CAP", 1798300000), "cap-remove\nREG\nCAP\n1798300000"},
+		{"register", RegisterMsg("REG", "TOKEN", "sandbox", "PUSH", 1798300000), "register\nREG\nTOKEN\nsandbox\nPUSH\n1798300000"},
+		// SHA-256 of "KEYS".
+		{"caps", CapsMsg("REG", "KEYS", 1798300000), "caps\nREG\n" + digest("KEYS") + "\n1798300000"},
 	}
 	for _, tt := range tests {
 		if want := "xauxat-call-wake/v1/" + tt.wantAfter; string(tt.got) != want {
@@ -126,6 +145,86 @@ func TestDecodeSig(t *testing.T) {
 	}
 }
 
+// joinedKeys returns a valid set of count ring keys that holds key.
+func joinedKeys(key ed25519.PublicKey, count int) []byte {
+	keys := [][]byte{key}
+	for i := 1; i < count; i++ {
+		seed := bytes.Repeat([]byte{byte(i), byte(i >> 8)}, ed25519.SeedSize/2)
+		seed[0] = 200 // apart from the seeds of the other vectors
+		keys = append(keys, ed25519.NewKeyFromSeed(seed).Public().(ed25519.PublicKey))
+	}
+	slices.SortFunc(keys, bytes.Compare)
+	return bytes.Join(keys, nil)
+}
+
+func sealWith(t *testing.T, senderSeed, pushKey []byte, plaintext string) string {
+	t.Helper()
+	sender, err := ecdh.X25519().NewPrivateKey(senderSeed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	box, err := sealPush(sender, pushKey, []byte(plaintext))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return box
+}
+
+func TestDecodeRingKeys(t *testing.T) {
+	enc := base64.RawURLEncoding.EncodeToString
+	key := ed25519.NewKeyFromSeed(bytes.Repeat([]byte{2}, 32)).Public().(ed25519.PublicKey)
+	for _, count := range RingKeyCounts {
+		joined := joinedKeys(key, count)
+		keys, err := DecodeRingKeys(enc(joined))
+		if err != nil || len(keys) != count || !bytes.Equal(slices.Concat(keys...), joined) {
+			t.Errorf("%d keys: got %d, %v", count, len(keys), err)
+		}
+	}
+	valid := joinedKeys(key, 64)
+	unsorted := slices.Concat(valid[32:64], valid[:32], valid[64:])
+	repeated := slices.Concat(valid[:32], valid[:32], valid[64:])
+	for name, s := range map[string]string{
+		"none": "", "one": enc(valid[:32]), "63": enc(valid[32:]), "65": enc(joinedKeys(key, 65)),
+		"1024": enc(joinedKeys(key, 1024)), "partial key": enc(valid[1:]),
+		"unsorted": enc(unsorted), "repeated": enc(repeated), "padded": enc(valid) + "=",
+	} {
+		if _, err := DecodeRingKeys(s); err == nil {
+			t.Errorf("%s accepted", name)
+		}
+	}
+}
+
+func TestDecodePushKeyRejectsSmallOrderPoints(t *testing.T) {
+	for _, first := range []byte{0, 1} {
+		point := make([]byte, 32)
+		point[0] = first
+		if _, err := DecodePushKey(base64.RawURLEncoding.EncodeToString(point)); err == nil {
+			t.Errorf("point %d accepted", first)
+		}
+	}
+}
+
+func TestSealPushNeverRepeats(t *testing.T) {
+	recipient, err := ecdh.X25519().NewPrivateKey(bytes.Repeat([]byte{3}, 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	seal := func(text string) string {
+		box, err := SealPush(recipient.PublicKey().Bytes(), []byte(text))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return box
+	}
+	a, b := seal("same text"), seal("same text")
+	if a == b || a[:43] == b[:43] {
+		t.Error("two boxes of the same text can be linked")
+	}
+	if len(a) != len(b) {
+		t.Error("boxes of the same length differ in size")
+	}
+}
+
 // TestWriteVectors regenerates the shared vectors. It only writes when
 // UPDATE_VECTORS=1.
 func TestWriteVectors(t *testing.T) {
@@ -149,21 +248,30 @@ func TestWriteVectors(t *testing.T) {
 		Call:  "0f8fad5b-d9cb-469f-a165-70867728950e",
 		TS:    1798300000,
 	}
+	pushSeed, senderSeed := bytes.Repeat([]byte{3}, 32), bytes.Repeat([]byte{4}, 32)
+	push, err := ecdh.X25519().NewPrivateKey(pushSeed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v.RingKeys = enc(joinedKeys(ringPriv.Public().(ed25519.PublicKey), 64))
 	v.Messages = vectorMessages{
-		Register:  string(RegisterMsg(reg.ID, v.Token, v.Env, v.TS)),
-		CapAdd:    string(CapAddMsg(reg.ID, ring.ID, ring.Key, v.TS)),
-		CapRemove: string(CapRemoveMsg(reg.ID, ring.ID, v.TS)),
-		Ring:      string(RingMsg(ring.ID, v.Call, v.TS)),
+		Register: string(RegisterMsg(reg.ID, v.Token, v.Env, enc(push.PublicKey().Bytes()), v.TS)),
+		Caps:     string(CapsMsg(reg.ID, v.RingKeys, v.TS)),
+		Ring:     string(RingMsg(ring.ID, v.Call, v.TS)),
 	}
 	sign := func(priv ed25519.PrivateKey, msg string) string {
 		return enc(ed25519.Sign(priv, []byte(msg)))
 	}
 	v.Signatures = vectorMessages{
-		Register:  sign(regPriv, v.Messages.Register),
-		CapAdd:    sign(regPriv, v.Messages.CapAdd),
-		CapRemove: sign(regPriv, v.Messages.CapRemove),
-		Ring:      sign(ringPriv, v.Messages.Ring),
+		Register: sign(regPriv, v.Messages.Register),
+		Caps:     sign(regPriv, v.Messages.Caps),
+		Ring:     sign(ringPriv, v.Messages.Ring),
 	}
+	v.Push = vectorPush{
+		Seed: enc(pushSeed), Key: enc(push.PublicKey().Bytes()), SenderSeed: enc(senderSeed),
+		Plaintext: fmt.Sprintf(`{"v":1,"cap":"%s","call":"%s","ts":%d,"sig":"%s"}`, ring.ID, v.Call, v.TS, v.Signatures.Ring),
+	}
+	v.Push.Box = sealWith(t, senderSeed, push.PublicKey().Bytes(), v.Push.Plaintext)
 	data, err := json.MarshalIndent(v, "", "  ")
 	if err != nil {
 		t.Fatal(err)
@@ -206,15 +314,30 @@ func TestVectorsFileMatches(t *testing.T) {
 	reg := checkKey("reg", v.Reg)
 	ring := checkKey("ring", v.Ring)
 
+	ringKeys, err := DecodeRingKeys(v.RingKeys)
+	if err != nil || !slices.ContainsFunc(ringKeys, func(k ed25519.PublicKey) bool { return k.Equal(ring) }) {
+		t.Fatalf("ring keys do not hold the ring key: %v", err)
+	}
+	pushKey, err := DecodePushKey(v.Push.Key)
+	if err != nil {
+		t.Fatalf("push key: %v", err)
+	}
+	sender, err := base64.RawURLEncoding.DecodeString(v.Push.SenderSeed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if box := sealWith(t, sender, pushKey, v.Push.Plaintext); box != v.Push.Box {
+		t.Errorf("box = %q, want %q", box, v.Push.Box)
+	}
+
 	for _, m := range []struct {
 		name      string
 		text, sig string
 		want      []byte
 		key       ed25519.PublicKey
 	}{
-		{"register", v.Messages.Register, v.Signatures.Register, RegisterMsg(v.Reg.ID, v.Token, v.Env, v.TS), reg},
-		{"cap_add", v.Messages.CapAdd, v.Signatures.CapAdd, CapAddMsg(v.Reg.ID, v.Ring.ID, v.Ring.Key, v.TS), reg},
-		{"cap_remove", v.Messages.CapRemove, v.Signatures.CapRemove, CapRemoveMsg(v.Reg.ID, v.Ring.ID, v.TS), reg},
+		{"register", v.Messages.Register, v.Signatures.Register, RegisterMsg(v.Reg.ID, v.Token, v.Env, v.Push.Key, v.TS), reg},
+		{"caps", v.Messages.Caps, v.Signatures.Caps, CapsMsg(v.Reg.ID, v.RingKeys, v.TS), reg},
 		{"ring", v.Messages.Ring, v.Signatures.Ring, RingMsg(v.Ring.ID, v.Call, v.TS), ring},
 	} {
 		if m.text != string(m.want) {
