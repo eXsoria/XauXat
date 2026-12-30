@@ -37,7 +37,7 @@ final class XauXatLLVCCapture {
 
     private let lock = NSLock()
     private let work: DispatchSourceUserDataAdd
-    private let onFailure: (UInt64, String) -> Void
+    private let onFailure: (UInt64, XauXatMaskFailure) -> Void
     private let hardwareChunk: Int
     private let channels: Int
     private let capture: AVAudioPCMBuffer
@@ -63,7 +63,7 @@ final class XauXatLLVCCapture {
     private var window: MLMultiArray?
     private var context = [Float](repeating: 0, count: XauXatLLVCCapture.context)
 
-    init?(format: AVAudioFormat, channels: Int, onFailure: @escaping (UInt64, String) -> Void) {
+    init?(format: AVAudioFormat, channels: Int, onFailure: @escaping (UInt64, XauXatMaskFailure) -> Void) {
         let rate = format.sampleRate
         // shortcut: cover the built-in 48 kHz route and 16 kHz PCM, extend after the first device test.
         guard (rate == 48000 || rate == 16000), format.commonFormat == .pcmFormatFloat32, !format.isInterleaved,
@@ -192,7 +192,14 @@ final class XauXatLLVCCapture {
                 failed = true
             }
             lock.unlock()
-            if isCurrent { onFailure(active, error.localizedDescription) }
+            if isCurrent {
+                switch error as? Failure {
+                case .model: onFailure(active, .stealthModel)
+                case .samples: onFailure(active, .stealthSamples)
+                case .overrun: onFailure(active, .stealthOverrun)
+                case nil: onFailure(active, .stealthProcessing)
+                }
+            }
         }
     }
 

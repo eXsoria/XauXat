@@ -45,7 +45,11 @@ struct IncomingCallView: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
         .frame(maxWidth: 460)
-        .background(.black, in: RoundedRectangle(cornerRadius: sizeCategory.isAccessibilityCategory ? 28 : 32))
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 32, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 32, style: .continuous)
+            .strokeBorder(.white.opacity(0.15), lineWidth: 1).allowsHitTesting(false))
+        .environment(\.colorScheme, .dark)
+        .privacySensitive()
         .shadow(color: .black.opacity(0.24), radius: 12, y: 5)
         .padding(.horizontal, 10)
         .padding(.top, 4)
@@ -85,10 +89,10 @@ struct IncomingCallView: View {
 
     private func actions(_ invitation: RcvCallInvitation) -> some View {
         HStack(spacing: 8) {
-            callButton("Decline", Image(systemName: "phone.down.fill"), Color(red: 0.74, green: 0.16, blue: 0.20)) {
+            callButton("Decline", Image(systemName: "phone.down.fill"), Color(uiColor: .systemRed)) {
                 cc.endCall(invitation: invitation)
             }
-            callButton("Accept", Image(systemName: "phone.fill"), Color(red: 0.08, green: 0.50, blue: 0.25)) {
+            callButton("Accept", Image(systemName: "phone.fill"), Color(uiColor: .systemGreen)) {
                 answer(invitation, startWithModifiedVoice: false)
             }
             if !CallController.useCallKit() || invitation.callUUID.flatMap(UUID.init(uuidString:)) == nil {

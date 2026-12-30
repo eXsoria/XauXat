@@ -36,15 +36,16 @@ struct XauXatIceRecovery {
     mutating func handle(_ state: String, now: TimeInterval) -> Actions {
         var actions = Actions()
         switch state {
-        case "checking":
+        case "checking", "connected", "completed":
             // ICE can re-enter checking while recovering. Configuring again
-            // would reset the user's speaker choice mid-call.
+            // would reset the user's speaker choice mid-call. A first observed
+            // connected/completed must also install the receiver and audio session.
             if !mediaConfigured {
                 mediaConfigured = true
                 actions.configureMedia = true
             }
-        case "connected", "completed":
-            actions.reportConnected = state == "connected"
+            guard state != "checking" else { break }
+            actions.reportConnected = state == "connected" || !everConnected
             everConnected = true
             if let since = reconnectingSince {
                 reconnectingSince = nil
@@ -350,7 +351,9 @@ final class WebRTCClient: NSObject, RTCVideoViewDelegate, RTCFrameEncryptorDeleg
             }
         case let .offer(offer, iceCandidates, media, aesKey, iceServers, relay): // outgoing
             if activeCall != nil {
-                resp = .error(message: "accept: call already started")
+                // A repeated offer for the session in progress. Failing it
+                // would end a call that is already being set up.
+                logger.debug("accept: call already started, ignoring the repeated offer")
             } else if !WebRTCClient.enableEncryption && aesKey != nil {
                 resp = .error(message: "accept: encryption is not supported")
             } else if let offer: CustomRTCSessionDescription = decodeJSON(decompressFromBase64(input: offer)),
@@ -379,7 +382,11 @@ final class WebRTCClient: NSObject, RTCVideoViewDelegate, RTCFrameEncryptorDeleg
                     } else {
                         resp = .error(message: "accept: remote description is not set")
                     }
+                } else {
+                    resp = .error(message: "accept: incomplete offer")
                 }
+            } else {
+                resp = .error(message: "accept: invalid offer")
             }
         case let .answer(answer, iceCandidates): // incoming
             if pc == nil {
@@ -387,7 +394,8 @@ final class WebRTCClient: NSObject, RTCVideoViewDelegate, RTCFrameEncryptorDeleg
             } else if pc?.localDescription == nil {
                 resp = .error(message: "answer: local description is not set")
             } else if pc?.remoteDescription != nil {
-                resp = .error(message: "answer: remote description already set")
+                // A repeated answer for the session in progress.
+                logger.debug("answer: remote description already set, ignoring the repeated answer")
             } else if let answer: CustomRTCSessionDescription = decodeJSON(decompressFromBase64(input: answer)),
                       let remoteIceCandidates: [RTCIceCandidate] = decodeJSON(decompressFromBase64(input: iceCandidates)),
                       let type = answer.type, let sdp = answer.sdp,
@@ -401,6 +409,8 @@ final class WebRTCClient: NSObject, RTCVideoViewDelegate, RTCFrameEncryptorDeleg
                 } else {
                     resp = .error(message: "answer: remote description is not set")
                 }
+            } else {
+                resp = .error(message: "answer: invalid answer")
             }
         case let .ice(iceCandidates):
             if let pc = pc,
@@ -973,6 +983,34 @@ extension WebRTCClient: RTCPeerConnectionDelegate {
         }
     }
 
+    // Three snapshots at roughly 2, 6 and 14 seconds. Keep only the coarse
+    // flags on this call, never the RTC report, identifiers or audio samples.
+    @MainActor
+    func observeCallAudio(_ timeline: XauXatCallSetupTimeline) {
+        guard let connection = activeCall?.connection else { return }
+        Task { @MainActor [weak self, weak connection, weak timeline] in
+            for delay: UInt64 in [2, 4, 8] {
+                do { try await Task.sleep(nanoseconds: delay * 1_000_000_000) } catch { return }
+                guard let self, let connection, let timeline,
+                      self.activeCall?.connection === connection,
+                      ChatModel.shared.activeCall?.webRTCClient === self else { return }
+                let report: RTCStatisticsReport = await withCheckedContinuation { continuation in
+                    connection.statistics { continuation.resume(returning: $0) }
+                }
+                guard self.activeCall?.connection === connection,
+                      ChatModel.shared.activeCall?.webRTCClient === self else { return }
+                var sample = XauXatCallSetupTimeline.AudioSample()
+                for stat in report.statistics.values {
+                    let kind = (stat.values["kind"] ?? stat.values["mediaType"]) as? String
+                    sample.observe(type: stat.type, kind: kind) { stat.values[$0] as? NSNumber }
+                }
+                XauXatRealtimeAudioDevice.shared.inspectPlayout { [sample] running, rendered in
+                    timeline.recordAudio(sample, engine: running, rendered: rendered)
+                }
+            }
+        }
+    }
+
     #if DEBUG
     private static func measureFirstAudio(_ connection: RTCPeerConnection) async {
         var pending: Set<String> = ["audio.source.energy", "audio.rtp.sent", "audio.rtp.received", "audio.inbound.energy"]
@@ -1139,6 +1177,7 @@ extension WebRTCClient {
                     try self.rtcAudioSession.setActive(true)
                     Self.activatedAudioSession = true
                 }
+                XauXatRealtimeAudioDevice.shared.sessionConfigured()
                 logger.debug("WebRTCClient: configuring session with speaker enabled \(enabled) success")
             } catch let error {
                 logger.debug("Error configuring AVAudioSession: \(error)")

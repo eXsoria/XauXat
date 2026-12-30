@@ -99,6 +99,26 @@ class Call: ObservableObject, Equatable {
                 invitationMonitor?.cancel()
                 invitationMonitor = nil
             }
+            // A repeated event for the same state is not progress.
+            if callState != oldValue { armSetupDeadline() }
+        }
+    }
+    private let setupDeadline = XauXatCallSetupDeadline()
+
+    /// Start the limit of the current setup state. An accepted call waits for
+    /// the app's unlock before WebRTC attaches, and that wait is the user's:
+    /// nothing is timed until the client exists. Setup is over once audio
+    /// connected, whatever a late event does to the state after that.
+    func armSetupDeadline() {
+        // The limit has no lock of its own. Every write to the call's state in
+        // the app is on the main thread; nothing here enforces that.
+        guard webRTCClient != nil, !didConnectWebRTC else {
+            setupDeadline.cancel()
+            return
+        }
+        setupDeadline.arm(callState) { [weak self] expiry in
+            guard let self else { return }
+            CallController.shared.endCallAfterSetupExpired(self, expiry)
         }
     }
     let setupTimeline: XauXatCallSetupTimeline
@@ -191,6 +211,65 @@ enum CallState: String {
     }
 }
 
+/// Bounds the setup states that nothing else ends.
+///
+/// An invitation rings until the other device answers or declines, and that
+/// signal can be lost: the other device may fail before it can send anything.
+/// The states after an answer wait for a message or for WebRTC, which gives
+/// up by itself only once ICE is checking. Each state therefore has a limit,
+/// restarted on every change, after which the call ends on both devices.
+final class XauXatCallSetupDeadline {
+    enum Expiry: Equatable { case unanswered, stalled }
+
+    /// The other device does not start presenting an invitation older than
+    /// this (the 180 seconds checked wherever an incoming call is reported).
+    /// One that is already ringing there stays up, so an answer in the last
+    /// seconds can lose to this limit; both devices then end the call.
+    static let invitationLifetime: TimeInterval = 180
+    /// Three times the 30 seconds given to the slowest single step (starting
+    /// the chat for an answer, ICE without a working pair), so each of them
+    /// still decides its own phase first.
+    static let stallLimit: TimeInterval = 90
+
+    static func limit(for state: CallState) -> (seconds: TimeInterval, expiry: Expiry)? {
+        switch state {
+        case .invitationSent:
+            return (invitationLifetime, .unanswered)
+        case .waitCapabilities, .invitationAccepted, .offerSent, .offerReceived, .answerReceived, .negotiated:
+            return (stallLimit, .stalled)
+        case .connected, .ended:
+            return nil
+        }
+    }
+
+    private let sleep: (TimeInterval) async throws -> Void
+    private var task: Task<Void, Never>?
+
+    init(sleep: @escaping (TimeInterval) async throws -> Void = { try await Task.sleep(nanoseconds: UInt64($0 * 1_000_000_000)) }) {
+        self.sleep = sleep
+    }
+
+    /// Replaces the running limit. `expired` runs on the main actor, and only
+    /// if no later `arm` or `cancel` came first.
+    func arm(_ state: CallState, expired: @escaping @MainActor (Expiry) -> Void) {
+        task?.cancel()
+        task = nil
+        guard let limit = Self.limit(for: state) else { return }
+        task = Task { @MainActor [sleep] in
+            do { try await sleep(limit.seconds) } catch { return }
+            guard !Task.isCancelled else { return }
+            expired(limit.expiry)
+        }
+    }
+
+    func cancel() {
+        task?.cancel()
+        task = nil
+    }
+
+    deinit { task?.cancel() }
+}
+
 // An accepted send command is not a delivery receipt. Observe the actual
 // outbound call item, including events that precede the command response.
 struct XauXatInvitationDelivery {
@@ -229,6 +308,12 @@ struct XauXatInvitationDelivery {
         phase = next
         return true
     }
+}
+
+enum XauXatMaskFailure: String {
+    case graph, voiceProcessing, inputFormat, converter, pitchSetup, pitchRender
+    case stealthFormat, stealthModel, stealthSamples, stealthOverrun, stealthProcessing
+    case outputFormat, engineStart
 }
 
 /// Keep only the latest call's coarse stages in memory. No contact, call UUID,
@@ -272,6 +357,50 @@ final class XauXatCallSetupTimeline {
         lock.lock()
         defer { lock.unlock() }
         events.append("+\(Int(max(0, clock() - startedAt)))s invitation_\(phase.rawValue)")
+        if events.count > 24 { events.removeFirst(events.count - 24) }
+    }
+
+    // Cumulative evidence only. A missing WebRTC counter is different from zero.
+    struct AudioSample {
+        private(set) var sourceEnergy: Bool?
+        private(set) var sent: Bool?
+        private(set) var received: Bool?
+        private(set) var inboundEnergy: Bool?
+
+        mutating func observe(type: String, kind: String?, counter: (String) -> NSNumber?) {
+            guard kind == "audio" else { return }
+            func positive(_ key: String, _ previous: Bool?) -> Bool? {
+                guard let value = counter(key) else { return previous }
+                return previous == true || value.doubleValue > 0
+            }
+            switch type {
+            case "media-source": sourceEnergy = positive("totalAudioEnergy", sourceEnergy)
+            case "outbound-rtp": sent = positive("packetsSent", sent)
+            case "inbound-rtp":
+                received = positive("packetsReceived", received)
+                inboundEnergy = positive("totalAudioEnergy", inboundEnergy)
+            default: break
+            }
+        }
+    }
+
+    func recordAudio(_ sample: AudioSample, engine: Bool?, rendered: Bool?) {
+        lock.lock()
+        defer { lock.unlock() }
+        guard lastState == .connected else { return }
+        func flag(_ value: Bool?) -> String { value.map { $0 ? "yes" : "no" } ?? "unknown" }
+        events.append("+\(Int(max(0, clock() - startedAt)))s audio"
+            + " source_energy=\(flag(sample.sourceEnergy)) rtp_sent=\(flag(sample.sent))"
+            + " rtp_received=\(flag(sample.received)) inbound_energy=\(flag(sample.inboundEnergy))"
+            + " engine_running=\(flag(engine)) output_rendered=\(flag(rendered))")
+        if events.count > 24 { events.removeFirst(events.count - 24) }
+    }
+
+    func recordMaskFailure(_ reason: XauXatMaskFailure) {
+        lock.lock()
+        defer { lock.unlock() }
+        guard lastState != .ended else { return }
+        events.append("+\(Int(max(0, clock() - startedAt)))s voice_mask_failed=\(reason.rawValue)")
         if events.count > 24 { events.removeFirst(events.count - 24) }
     }
 

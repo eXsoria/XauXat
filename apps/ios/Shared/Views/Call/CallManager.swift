@@ -122,7 +122,12 @@ class CallManager {
     func endCall(call: Call, completed: @escaping () -> Void) {
         let shouldSignal = call.callState != .ended
         if Self.clearActiveCall(call), shouldSignal {
-            Task {
+            Task { @MainActor in
+                // The end command is contact-scoped. Do not send a queued
+                // end if the user has since started or received a replacement.
+                let model = ChatModel.shared
+                guard model.activeCall?.contact.apiId != call.contact.apiId,
+                      model.callInvitations[call.contact.id] == nil else { return }
                 XauXatCallTiming.mark("end.sending")
                 do {
                     try await apiEndCall(call.contact)

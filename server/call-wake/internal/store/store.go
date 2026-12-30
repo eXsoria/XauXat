@@ -11,6 +11,8 @@ import (
 	"time"
 
 	bolt "go.etcd.io/bbolt"
+
+	"github.com/eXsoria/XauXat/server/call-wake/internal/wire"
 )
 
 // Registration is one device that can be woken.
@@ -19,10 +21,12 @@ type Registration struct {
 	Key     ed25519.PublicKey
 	Token   string // PushKit token
 	Env     string // APNs environment
+	PushKey []byte // X25519 key that pushes are sealed for
 	Updated time.Time
 }
 
-// Capability lets the holder of RingKey's private key ring one registration.
+// Capability lets the holder of RingKey's private key ring one registration. The
+// service cannot tell which ones have a holder.
 type Capability struct {
 	ID      string // wire.ID of RingKey
 	Reg     string // Registration.ID
@@ -30,10 +34,8 @@ type Capability struct {
 }
 
 var (
-	// ErrUnknownRegistration means the capability points at no registration.
+	// ErrUnknownRegistration means the capabilities belong to no registration.
 	ErrUnknownRegistration = errors.New("store: unknown registration")
-	// ErrCapLimit means the registration holds as many capabilities as allowed.
-	ErrCapLimit = errors.New("store: capability limit reached")
 	// ErrFull means the store holds as many registrations as allowed.
 	ErrFull = errors.New("store: registration limit reached")
 
@@ -54,6 +56,7 @@ type regRecord struct {
 	Key     []byte `json:"key"`
 	Token   string `json:"token"`
 	Env     string `json:"env"`
+	PushKey []byte `json:"push_key"`
 	Updated int64  `json:"updated"` // Unix seconds
 }
 
@@ -125,7 +128,7 @@ func (s *Store) PutRegistration(r Registration, maxRegistrations int) (created b
 				return err
 			}
 		}
-		record := regRecord{Key: r.Key, Token: r.Token, Env: r.Env, Updated: r.Updated.Unix()}
+		record := regRecord{Key: r.Key, Token: r.Token, Env: r.Env, PushKey: r.PushKey, Updated: r.Updated.Unix()}
 		if err := putRecord(regs, r.ID, record); err != nil {
 			return err
 		}
@@ -189,55 +192,52 @@ func (s *Store) ForgetToken(token string) error {
 	return nil
 }
 
-// AddCapability stores c. Adding one the registration already has succeeds, and
-// one held by another registration moves to c.Reg. It returns
-// ErrUnknownRegistration or ErrCapLimit when c cannot be added.
-func (s *Store) AddCapability(c Capability, maxPerRegistration int) error {
+// SetCapabilities makes ringKeys the only capabilities of registration reg. One
+// held by another registration moves to reg. It returns ErrUnknownRegistration,
+// changing nothing, when there is no such registration.
+func (s *Store) SetCapabilities(reg string, ringKeys []ed25519.PublicKey) error {
 	err := s.db.Update(func(tx *bolt.Tx) error {
-		if tx.Bucket(regBucket).Get([]byte(c.Reg)) == nil {
+		if tx.Bucket(regBucket).Get([]byte(reg)) == nil {
 			return ErrUnknownRegistration
 		}
 		caps, index := tx.Bucket(capBucket), tx.Bucket(regCapBucket)
-		old, exists, err := getCapability(tx, c.ID)
-		if err != nil {
-			return err
+		wanted := make(map[string]ed25519.PublicKey, len(ringKeys))
+		for _, key := range ringKeys {
+			wanted[wire.ID(key)] = key
 		}
-		if !exists || old.Reg != c.Reg {
-			if len(capabilityIDs(tx, c.Reg)) >= maxPerRegistration {
-				return ErrCapLimit
+		for _, id := range capabilityIDs(tx, reg) {
+			if _, keep := wanted[id]; keep {
+				delete(wanted, id)
+				continue
 			}
-			if exists {
-				if err := index.Delete(regCapKey(old.Reg, c.ID)); err != nil {
-					return err
-				}
+			if err := caps.Delete([]byte(id)); err != nil {
+				return err
 			}
-			if err := index.Put(regCapKey(c.Reg, c.ID), nil); err != nil {
+			if err := index.Delete(regCapKey(reg, id)); err != nil {
 				return err
 			}
 		}
-		return putRecord(caps, c.ID, capRecord{Reg: c.Reg, RingKey: c.RingKey})
+		for id, key := range wanted {
+			old, exists, err := getCapability(tx, id)
+			if err != nil {
+				return err
+			}
+			if exists {
+				if err := index.Delete(regCapKey(old.Reg, id)); err != nil {
+					return err
+				}
+			}
+			if err := index.Put(regCapKey(reg, id), nil); err != nil {
+				return err
+			}
+			if err := putRecord(caps, id, capRecord{Reg: reg, RingKey: key}); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 	if err != nil {
-		return fmt.Errorf("store: add capability: %w", err)
-	}
-	return nil
-}
-
-// RemoveCapability removes capability cap if registration reg owns it, and does
-// nothing otherwise.
-func (s *Store) RemoveCapability(reg, cap string) error {
-	err := s.db.Update(func(tx *bolt.Tx) error {
-		c, exists, err := getCapability(tx, cap)
-		if err != nil || !exists || c.Reg != reg {
-			return err
-		}
-		if err := tx.Bucket(capBucket).Delete([]byte(cap)); err != nil {
-			return err
-		}
-		return tx.Bucket(regCapBucket).Delete(regCapKey(reg, cap))
-	})
-	if err != nil {
-		return fmt.Errorf("store: remove capability: %w", err)
+		return fmt.Errorf("store: set capabilities: %w", err)
 	}
 	return nil
 }
@@ -334,6 +334,7 @@ func getRegistration(tx *bolt.Tx, id string) (Registration, bool, error) {
 		Key:     record.Key,
 		Token:   record.Token,
 		Env:     record.Env,
+		PushKey: record.PushKey,
 		Updated: time.Unix(record.Updated, 0).UTC(),
 	}, true, nil
 }

@@ -5,7 +5,11 @@ import WebRTC
 import OSLog
 
 let logger = Logger(subsystem: "pt.exsoria.call-audio-test", category: "audio")
-final class Call { var startWithModifiedVoice = false }
+final class Call {
+    var startWithModifiedVoice = false
+    let setupTimeline = Timeline()
+    final class Timeline { func recordMaskFailure(_ reason: XauXatMaskFailure) {} }
+}
 enum XauXatCallTiming {
     static let enabled = false
     static func mark(_ value: String) { print(value) }

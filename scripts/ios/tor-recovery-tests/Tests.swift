@@ -103,6 +103,7 @@ import Tor
         try await rejectedStatusReplyIsNotATimeout()
         try await refusedControlConnectionsDoNotPoisonRetry()
         try await refusedControlAfterResumeFailsPromptly()
+        try await controlListenerRebuildTests()
         try await refreshRebuildsNetworkingAndKeepsStartupWaiters()
         try await concurrentRefreshesShareOneRepair()
         try await refreshCannotRestartAnUncontrollableRuntime()

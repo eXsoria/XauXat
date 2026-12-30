@@ -1,5 +1,15 @@
-XauXat 2.0 · Teste interno (Next)
+XauXat 2.0 (382) · Teste interno
 
-Nova versão experimental do motor Rust e da interface nativa Swift, com transporte Tor e servidores SMP/XFTP, chamadas de áudio WebRTC, partilha de outras aplicações e suporte a notificações APNs com prévias genéricas protegidas.
+Esta versão substitui a 0.0.1 no mesmo iPhone e não migra o histórico. Usar contas de teste e preparar a recuperação antes de trocar de versão.
 
-Usar dados de teste. A beta usa o identificador existente, substitui a instalação anterior e não migra o histórico do cliente 0.0.1. Não instalar sobre uma conta com dados importantes sem preparar recuperação. Confirmar convites nos dois sentidos, mensagens e recibos, anexos, reconexão, notificações após bloqueio, partilha e chamadas com servidores TURN configurados no perfil. Não incluir convites, mensagens, PINs ou identificadores privados nos relatórios.
+Notificações
+• Depois de instalar, abrir a app, desbloquear o perfil e confirmar a permissão de notificações. Bloquear o iPhone e enviar mensagens a partir de outro dispositivo. Confirmar que os avisos chegam sem abrir a app e que tocar num aviso abre a conversa certa. Repetir depois de alternar entre a 0.0.1 e a 2.0.
+
+Mensagens
+• Gravar, cancelar, enviar e ouvir mensagens de voz. Mover a barra de reprodução sem iniciar uma resposta. Enviar stickers, guardar um nos favoritos e voltar a enviá-lo.
+• Comparar balões, horas, mensagens consecutivas, citações e emojis em conversas e grupos. Deslizar para responder, abrir as ações de uma conversa e puxar a lista para pesquisar.
+
+Chamadas
+• Testar chamadas nos dois sentidos entre a 2.0 e a 0.0.1 em dois iPhones com as apps abertas e os contactos desbloqueados. Confirmar áudio nos dois sentidos e repetir entre dois iPhones com a 2.0. O TURN do SimpleX continua ativo por omissão. O operador do relay pode ver o IP e os horários da ligação.
+
+Não incluir mensagens, convites, PINs ou identificadores privados nos relatórios.

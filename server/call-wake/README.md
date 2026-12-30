@@ -1,6 +1,6 @@
 # XauXat call wake service
 
-This service makes an iPhone ring as soon as a XauXat call starts. Each device registers its PushKit token and one ring key for every contact who may call it. A caller signs a ring request with that contact's key and sends it over Tor; the service verifies the signature and asks Apple to deliver a `voip` push.
+This service makes an iPhone ring as soon as a XauXat call starts. Each device registers its PushKit token and a set of ring keys: one for every contact who may call it, and others that nobody holds. A caller signs a ring request with that contact's key and sends it over Tor; the service verifies the signature and asks Apple to deliver a `voip` push.
 
 It only wakes the phone. It does not carry the call, the invitation, the answer or the hang-up, it holds no messages and no contact names, and it does not replace the notification server in [`server/ntf`](../ntf/README.md). If it is down, calls still arrive through the existing notification path, without the early ring.
 
@@ -75,12 +75,15 @@ Plain HTTP/1.1 over the onion service, which authenticates and encrypts the conn
 
 | Request | Body | Signed by | Success | Errors |
 |---|---|---|---|---|
-| `POST /v1/register` | `reg_key`, `token`, `env`, `ts`, `sig` | registration key | 201 created, 204 already registered | 400 `invalid`, 400 `stale`, 403 `bad_signature`, 503 `full` |
+| `POST /v1/register` | `reg_key`, `token`, `env`, `push_key`, `ts`, `sig` | registration key | 201 created, 204 already registered | 400 `invalid`, 400 `stale`, 403 `bad_signature`, 503 `full` |
 | `POST /v1/forget` | `token` | nobody; knowing the token is the authority | 204, also for an unknown token | 400 `invalid` |
-| `POST /v1/cap/add` | `reg`, `ring_key`, `ts`, `sig` | registration key | 204 | 400 `invalid`, 400 `stale`, 403 `bad_signature`, 404 `unknown_registration`, 409 `cap_limit`, 429 `rate_limited` |
-| `POST /v1/cap/remove` | `reg`, `cap`, `ts`, `sig` | registration key | 204 | 400 `invalid`, 400 `stale`, 403 `bad_signature` (also for an unknown registration) |
-| `POST /v1/ring` | `cap`, `call`, `ts`, `sig` | ring key | 202 | 400 `invalid`, 400 `stale`, 403 `bad_signature`, 404 `unknown_cap`, 429 `rate_limited`, 502 `push_failed` |
+| `POST /v1/caps` | `reg`, `ring_keys`, `ts`, `sig` | registration key | 204 | 400 `invalid`, 400 `stale`, 403 `bad_signature`, 404 `unknown_registration`, 429 `rate_limited` |
+| `POST /v1/ring` | `cap`, `call`, `ts`, `sig` | ring key | 202 | 400 `invalid`, 400 `stale`, 403 `bad_signature`, 404 `unknown_cap`, 429 `rate_limited`, 502 `push_failed`, 503 `in_progress` (retry the same call after backoff) |
 | `GET /healthz` | none | nobody | 200 `ok` | |
+
+`/v1/caps` replaces all the ring keys of a device. `ring_keys` holds exactly 64, 128, 256 or 512 Ed25519 public keys, joined in strictly ascending order and encoded once. Any other size or order is `invalid`.
+
+`push_key` is an X25519 public key. The body of a push is `{"v":1,"box":"…"}`, where the box is a fresh X25519 public key followed by the signed ring request in AES-256-GCM. The key and nonce come from HKDF-SHA256 over the shared secret (`internal/wire/box.go`). `testdata/vectors.json` has an example of each message.
 
 Any request may also answer 404 `not_found` (unknown path), 405 `method_not_allowed`, 413 `too_large` or 500 `internal`.
 
@@ -91,18 +94,19 @@ The values are constants in `internal/api/api.go` and `cmd/xauxat-call-wake/main
 | Limit | Value | When exceeded |
 |---|---|---|
 | Rings per capability (one contact) | 3 per minute, 30 per hour | 429 `rate_limited` |
-| Repeat of the same capability and call | 300 s replay window | 202, no second push |
+| Repeat of the same capability and call | 300 s replay window | 503 while pending, 202 after success, no second push |
 | Pushes to one registration | 10 per minute, 60 per hour | 429 `rate_limited` |
 | Pushes, all registrations together | 60 per minute, 1200 per hour | 429 `rate_limited` |
 | New registrations, all callers | 20 per minute, 300 per hour | 503 `full` |
-| Capability additions, all callers | 100 per minute, 6000 per hour | 429 `rate_limited` |
-| Capabilities per registration | 512 | 409 `cap_limit` |
+| Sets of ring keys, one registration | 6 per minute, 30 per hour | 429 `rate_limited` |
+| Sets of ring keys, all callers | 100 per minute, 3000 per hour | 429 `rate_limited` |
+| Ring keys per registration | 64, 128, 256 or 512 | 400 `invalid` |
 | Registrations stored | 200 000 | 503 `full` |
 | Registration lifetime without renewal | 45 days, checked at start and every hour | removed with its capabilities |
 | Unchanged registration | rewritten at most once an hour | 204, nothing written |
-| Request body | 2048 bytes | 413 `too_large` |
+| Request body | 2048 bytes, 24 KiB for `/v1/caps` | 413 `too_large` |
 | `ts` tolerance, registry requests | 300 s either way | 400 `stale` |
-| `ts` tolerance, ring | 120 s either way | 400 `stale` |
+| `ts` tolerance, ring | less than 60 s old, at most 120 s ahead | 400 `stale` |
 | APNs expiry of a push | `ts` + 60 s | Apple drops the push |
 
 A ring that was not delivered can be retried: it leaves the replay window and does not count against the capability, but it does count against the two push limits.
@@ -191,9 +195,17 @@ The times of the ring lines show when calls were attempted, so the logs are timi
 
 ## Privacy boundary
 
-The service stores, for each device, its PushKit token, the APNs environment, its public registration key, the time it last registered, and one public ring key per authorised contact. It therefore sees the tokens, how many capabilities each token has, and when rings happen and for which capability. It does not see who is calling, any contact name, or any content of a message or call.
+The service stores, for each device, its PushKit token, the APNs environment, its public registration key, the time it last registered, the public key its pushes are sealed for, and a set of public ring keys. It does not see who is calling, any contact name, the caller's address, or any content of a message or call.
 
-Apple sees that a call alert reached a device and when. The push carries the signed ring request (capability identifier, call UUID, timestamp and signature). The capability identifier stays the same for one contact, so Apple can tell that two alerts to a device came from the same authorisation, without learning who that is.
+What it can still tell, and how the app limits it:
+
+- **How many contacts a device has:** only that they fit in 64, 128, 256 or 512 keys. The app fills the set with keys nobody holds, and the service cannot tell those apart until one is used to ring.
+- **That one contact called twice:** a caller replaces its ring key after using it, at most once a day, so only calls within about a day share a key. When a set changes, the app replaces some of its filler keys too, so the new key of a contact is one among several.
+- **When a device is rung:** this cannot be hidden from the service that rings it. Ring times are kept in memory for the rate limits and in the request log described above, never in the database.
+
+Until a contact's app has picked up a new key, a caller may try the new and the previous key one after the other. A service that watches for this can link the two.
+
+Apple sees that a call alert reached a device and when. The push is sealed for the device, always has the same size and shares nothing with the push before it.
 
 Cover this metadata in the XauXat privacy policy and retention policy.
 
@@ -202,7 +214,7 @@ Cover this metadata in the XauXat privacy policy and retention policy.
 Anyone who can reach the onion service can create registrations with invented tokens. No account and no proof of a real device is asked for. The limits above bound how fast that can happen, not whether it can:
 
 - At 300 new registrations an hour, 200 000 places fill in about four weeks, inside the 45 days before an unused registration expires. New devices then get 503 `full`; devices already registered can still renew.
-- The registration, capability and push budgets for all callers are shared. A flood can use them up, so that legitimate registrations answer 503 `full` and legitimate capability additions and rings answer 429 `rate_limited`.
+- The registration, ring key and push budgets for all callers are shared. A flood can use them up, so that legitimate registrations answer 503 `full` and legitimate sets of ring keys and rings answer 429 `rate_limited`.
 - An attacker can also ring its own invented tokens, which sends requests with bad tokens to Apple, up to the global push limits.
 
 In each of these cases calls still arrive through the existing notification path. Only the early ring is lost.

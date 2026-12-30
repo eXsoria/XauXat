@@ -5,7 +5,8 @@ final class Call {
   let callUUID: String?
   let usesCallKit: Bool
   var callState: State = .connected
-  let contact = 1
+  struct Contact { let apiId = 1; let id = "@1" }
+  let contact = Contact()
   init(_ native: Bool = true) {
     usesCallKit = native
     callUUID = native ? UUID().uuidString.lowercased() : nil
@@ -63,7 +64,7 @@ func enqueue(_ operation: @escaping @MainActor () async -> Void) {
   }
 }
 enum Signals { static var count = 0 }
-func apiEndCall(_ contact: Int) async throws { Signals.count += 1 }
+func apiEndCall(_ contact: Call.Contact) async throws { Signals.count += 1 }
 final class CallManager {
   var answered = 0
   func startOutgoingCall(callUUID: String) -> Bool {

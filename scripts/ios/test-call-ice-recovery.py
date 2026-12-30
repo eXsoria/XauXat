@@ -11,6 +11,17 @@ start = client.index("struct XauXatIceRecovery {")
 end = client.index("\n}\n", start) + 3
 policy = client[start:end]
 
+# Exercise the device's actual retry and activation methods on a virtual worker.
+device = (root / "apps/ios/Shared/Views/Call/XauXatRealtimeAudioDevice.swift").read_text(encoding="utf-8")
+recovery = device[device.index("struct XauXatAudioStartRecovery {"):device.index("final class XauXatRealtimeAudioDevice:")]
+methods = device[device.index("    private func checkEngineStart()"):device.index("    // Observe the active graph")]
+engine_start = device[device.index("        guard !engine.isRunning else { return }"):device.index("    private func subscribeToAudioSession()")]
+
+# Inject a failed pitch processor. Run both the production setup and its
+# capture gate so a raw fallback or an early return before playout fails.
+pitch_setup = device[device.index("                let pitch: XauXatRealtimePitch?"):device.index("                let deliverRecordedData =")]
+pitch_path = device[device.index("                    let processed: UnsafePointer<AudioBufferList>"):device.index("                    var context = (processed,")]
+
 harness = "import Foundation\n" + policy + r'''
 var failed = 0
 func check(_ ok: Bool, _ name: String) { if !ok { print("FAIL: " + name); failed += 1 } }
@@ -25,6 +36,11 @@ var (p, a) = run([("checking", 0), ("connected", 1)])
 check(a[0].configureMedia && !a[0].reportConnected, "setup configures media")
 check(a[1].reportConnected && !a[1].configureMedia && a[1].recoveredAfter == nil, "setup reports connected")
 check(p.everConnected && !p.isReconnecting, "setup state")
+
+for first in ["connected", "completed"] {
+    (p, a) = run([(first, 0), ("checking", 1), ("connected", 2)])
+    check(a[0].configureMedia && a[0].reportConnected && a.filter { $0.configureMedia }.count == 1, "configure once without initial checking: " + first)
+}
 
 // Wi-Fi -> mobile: disconnected, re-checking, connected again.
 (p, a) = run([("checking", 0), ("connected", 1), ("disconnected", 10), ("checking", 12), ("connected", 16.5)])
@@ -54,6 +70,140 @@ check(a[1].end, "setup failure ends the call")
 // Closing never triggers recovery or a second end.
 (p, a) = run([("checking", 0), ("connected", 1), ("closed", 2)])
 check(a[2] == XauXatIceRecovery.Actions(), "closed is reported only by the existing path")
+''' + recovery + r'''
+final class Worker {
+    func dispatchAsync(_ block: @escaping () -> Void) { block() }
+}
+final class Clock {
+    var jobs: [() -> Void] = []
+    func asyncAfter(deadline: DispatchTime, execute: @escaping () -> Void) { jobs.append(execute) }
+    func fire() { jobs.removeFirst()() }
+}
+enum ObjC {
+    static func catchException(_ block: () -> Void) throws { block() }
+}
+enum XauXatCallTiming {
+    static let enabled = false
+    static func mark(_ message: String) {}
+}
+enum Fault: Error { case engineStart }
+final class Engine {
+    var isRunning = false, reject = false
+    func prepare() {}
+    func start() throws {
+        if reject { throw Fault.engineStart }
+        isRunning = true
+    }
+}
+final class Device {
+    let timer = Clock()
+    var delegate: Worker? = Worker()
+    var startRecovery = XauXatAudioStartRecovery()
+    var interrupted = false, suspended = false, shouldPlay = true, shouldRecord = true
+    var audioEngine: Engine? = Engine()
+    var audioSourceNode: Int? = 1, audioSinkNode: Int? = 1
+    var rebuilds = 0
+    var revision: UInt64 = 1
+    var activeRevision: UInt64? { suspended ? nil : revision }
+    var simulateStart = false, maskBlocked = false
+    var engineRoute: Int?
+    let audioSession = (currentRoute: 0, unused: 0)
+    typealias AudioRoute = Int
+    func reportPipelineFailure(_ reason: Fault) { maskBlocked = true }
+    func shutdownEngine() {
+        rebuilds += 1
+        if simulateStart { audioEngine = nil; audioSinkNode = nil }
+    }
+    func updateEngine() {
+        defer { checkEngineStart() }
+        guard simulateStart else { return }
+        if audioEngine == nil { audioEngine = Engine() }
+        if audioSinkNode == nil { audioSinkNode = 1; maskBlocked = false }
+        let engine = audioEngine!
+''' + engine_start + r'''
+''' + methods.replace("DispatchQueue.global(qos: .userInitiated)", "timer") + r'''
+}
+let d = Device()
+d.updateEngine()
+d.updateEngine()
+check(d.timer.jobs.count == 1, "overlapping failures coalesce")
+for _ in 0..<4 { d.timer.fire() }
+check(d.rebuilds == 4 && d.timer.jobs.isEmpty, "persistent failure has a finite retry budget")
+d.audioEngine?.isRunning = true
+d.sessionConfigured()
+d.audioSourceNode = nil
+d.updateEngine()
+check(d.timer.jobs.count == 1, "a missing output node needs repair even when the engine runs")
+d.audioSourceNode = 1
+d.sessionConfigured()
+d.timer.fire()
+check(d.rebuilds == 4, "activation repaired output before the stale retry")
+d.audioEngine?.isRunning = false
+d.updateEngine()
+d.timer.fire()
+check(d.rebuilds == 5, "a stopped engine is rebuilt")
+d.interrupted = true
+d.updateEngine()
+d.interrupted = false
+d.updateEngine()
+d.timer.fire()
+check(d.rebuilds == 5, "a previous interruption cannot consume the new retry")
+d.suspended = true
+d.timer.fire()
+check(d.rebuilds == 5 && d.timer.jobs.isEmpty, "a finished call stays stopped")
+
+let replacement = Device()
+replacement.updateEngine()
+replacement.suspended = true
+replacement.revision += 1
+replacement.suspended = false
+replacement.timer.fire()
+check(replacement.rebuilds == 0, "a timer cannot tear down a new selection on the same worker")
+
+let maskedStart = Device()
+maskedStart.simulateStart = true
+maskedStart.audioEngine?.reject = true
+maskedStart.updateEngine()
+check(maskedStart.maskBlocked && maskedStart.timer.jobs.count == 1, "failed start blocks masked input")
+maskedStart.audioEngine?.reject = false
+maskedStart.sessionConfigured()
+check(maskedStart.audioEngine?.isRunning == true && !maskedStart.maskBlocked,
+      "activation before the retry must replace the blocked microphone sink")
+maskedStart.timer.fire()
+check(maskedStart.rebuilds == 1, "a late retry leaves the recovered graph alone")
+print("Call audio start recovery checks completed")
+
+typealias AudioBufferList = Int
+enum PitchFailure: Error { case pitchSetup, pitchRender }
+struct XauXatRealtimePitch {
+    init(format: Int, pitch: Float) throws { throw PitchFailure.pitchSetup }
+    func render(_ input: UnsafePointer<Int>, frames: Int) -> UnsafeMutablePointer<Int>? { nil }
+}
+final class Capture {
+    var playout = false
+    var failure: PitchFailure?
+    var captured: Int?
+    func reportPipelineFailure(_ reason: PitchFailure, generation: UInt64) { failure = reason }
+    func setup(_ enabled: Bool, inputData: UnsafePointer<Int>) {
+        let captureConfiguration = (false, UInt64(1), enabled, Preset())
+        let inputFormat = 1, usesLLVC = false
+''' + pitch_setup + r'''
+        playout = true
+        let masking = (enabled: enabled, suppress: false, failed: failure != nil, generation: UInt64(1))
+        let frameCount = 1
+        let noErr: Void = ()
+''' + pitch_path + r'''
+        captured = processed.pointee
+    }
+    struct Preset { let pitch: Float = 100 }
+}
+var raw = 55
+let masked = Capture(), plain = Capture()
+masked.setup(true, inputData: &raw)
+plain.setup(false, inputData: &raw)
+check(masked.captured == nil && masked.failure == .pitchSetup && masked.playout,
+      "failed pitch setup keeps playout and blocks the original voice")
+check(plain.captured == 55, "an ordinary call still forwards input")
 exit(failed == 0 ? 0 : 1)
 '''
 
@@ -82,4 +232,4 @@ if "case .disconnected" in delegate:
 if failures:
     print("\n".join("FAIL: " + f for f in failures))
     sys.exit(1)
-print("In-call ICE recovery: 13 policy checks and 4 delegate checks passed.")
+print("In-call ICE recovery: policy and delegate checks passed.")

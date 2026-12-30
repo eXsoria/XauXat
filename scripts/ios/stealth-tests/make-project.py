@@ -34,6 +34,7 @@ audio = (root / "apps/ios/Shared/Model/AudioRecPlay.swift").read_text(encoding="
 device = (call / "XauXatRealtimeAudioDevice.swift").read_text(encoding="utf-8")
 picker = (compose / "ComposeVoiceView.swift").read_text(encoding="utf-8")
 sources = ["import AVFoundation\nimport CoreML\nimport SwiftUI\nimport UIKit\nimport OSLog"]
+sources.append(declaration((call / "WebRTC.swift").read_text(encoding="utf-8"), "enum XauXatMaskFailure:"))
 style = (root / "apps/ios/Shared/Views/XauXatSettingsStyle.swift").read_text(encoding="utf-8")
 sources += ["let xauXatDarkBackground = Color.black\nextension Color { init(_ argb: UInt32) { self = .black } }",
             style[style.index("struct XauXatPalette"):]]
@@ -41,7 +42,7 @@ voice = (compose.parent / "ChatItem/CIVoiceView.swift").read_text(encoding="utf-
 sources += [declaration(audio, "class AudioPlayer:"), declaration(voice, "struct VoicePlaybackSpeedButton:")]
 sources += [declaration(audio, marker) for marker in (
     "enum XauXatVoiceMaskError:", "enum XauXatVoiceMaskPreset:",
-    "func xauXatBoostMaskedVoice(", "struct XauXatVoiceMask {")]
+    "func xauXatBoostMaskedVoice(", "enum XauXatVoiceEncoding", "enum XauXatM4APadding", "struct XauXatVoiceMask {")]
 sources += [declaration(device, marker) for marker in (
     "enum XauXatCallAmbience:", "@MainActor\nfinal class XauXatRealtimeVoiceMasking:",
     "final class XauXatCallAmbienceMixer {")]

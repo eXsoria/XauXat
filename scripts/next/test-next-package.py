@@ -1,4 +1,5 @@
 """Offline tests for release configuration and least-privilege signing."""
+import base64
 import datetime
 import hashlib
 import json
@@ -40,14 +41,33 @@ class Configuration(unittest.TestCase):
                 target.mkdir(parents=True, exist_ok=True)
                 (target / "Info.plist").write_bytes(plistlib.dumps({"example": True}))
             configure = package["configure"]
+            for modes in ([], ["audio"], ["voip", "audio"], ["voip", "voip"]):
+                (app / "Info.plist").write_bytes(plistlib.dumps({"UIBackgroundModes": modes}))
+                with self.assertRaises(RuntimeError):
+                    configure(app, False)
+            info = {"UIBackgroundModes": ["voip"], "CFBundleVersion": "382"}
+            for forbidden in ("XauXatCallRelaysBase64", "ITSAppUsesNonExemptEncryption"):
+                (app / "Info.plist").write_bytes(plistlib.dumps({**info, forbidden: False}))
+                with self.assertRaises(RuntimeError):
+                    configure(app, False)
+            (app / "Info.plist").write_bytes(plistlib.dumps(info))
             configure(app, False)
             with patch.dict(configure.__globals__, notification_address=lambda: "public-fixture"):
                 configure(app, True)
             main, sharing, service = (plistlib.loads((b / "Info.plist").read_bytes())
                                       for b in (app, share, nse))
+            self.assertIs(main["ITSAppUsesNonExemptEncryption"], False)
+            self.assertFalse(package["approved_exemption"]("380", package["SOURCE"]))
+            self.assertFalse(package["approved_exemption"]("381", package["SOURCE"]))
+            self.assertFalse(package["approved_exemption"]("383", package["SOURCE"]))
+            self.assertFalse(package["approved_exemption"]("382", "another-revision"))
+            relays = json.loads(base64.b64decode(main["XauXatCallRelaysBase64"], validate=True))
+            self.assertEqual(len(relays), 1)
+            self.assertEqual(relays[0]["urls"], ["turns:turn.simplex.im:443?transport=tcp"])
+            self.assertTrue(all(relays[0][field] for field in ("username", "credential")))
             self.assertEqual(main["XauPushEnvironment"], "production")
             self.assertEqual(main["XauShareAppGroup"], GROUP)
-            self.assertEqual(main["UIBackgroundModes"], ["remote-notification"])
+            self.assertEqual(main["UIBackgroundModes"], ["voip", "remote-notification"])
             self.assertEqual(sharing, {"example": True, "XauShareAppGroup": GROUP})
             self.assertEqual(service, {"example": True})
             with self.assertRaises(RuntimeError):

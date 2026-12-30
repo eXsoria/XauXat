@@ -734,7 +734,9 @@ class NotificationService: UNNotificationServiceExtension {
                 if xauXatIsChatHidden(callInv.contact.id) || callInv.user.hidden || xauXatIsProfileProtected(callInv.user.userId) {
                     removeHiddenEventFromBadge()
                 }
-                if useCallKit() && xauXatNotificationFilteringEnabled {
+                if xauXatNotificationFilteringEnabled && XauXatIncomingCallPolicy.filtered(callInv.callUUID) {
+                    handler(UNMutableNotificationContent())
+                } else if useCallKit() && xauXatNotificationFilteringEnabled {
                     logger.debug("NotificationService: reporting incoming audio call")
                     CXProvider.reportNewIncomingVoIPPushPayload([
                         "displayName": NSLocalizedString("XauXat call", comment: "private callkit banner"),
@@ -744,7 +746,13 @@ class NotificationService: UNNotificationServiceExtension {
                         "callTs": callInv.callTs.timeIntervalSince1970
                     ]) { error in
                         logger.debug("NotificationService: incoming call report completed, success: \(error == nil)")
-                        handler(error == nil ? UNMutableNotificationContent() : createCallInvitationNtf(callInv, self.badgeCount, mediaOverride: .audio))
+                        let filtered = XauXatIncomingCallPolicy.record(error, id: callInv.callUUID)
+                        let duplicate = (error as? CXErrorCodeIncomingCallError)?.code == .callUUIDAlreadyExists
+                        if error == nil || filtered || duplicate || XauXatIncomingCallPolicy.filtered(callInv.callUUID) {
+                            handler(UNMutableNotificationContent())
+                        } else {
+                            handler(createCallInvitationNtf(callInv, self.badgeCount, mediaOverride: .audio))
+                        }
                     }
                 } else {
                     handler(createCallInvitationNtf(callInv, badgeCount, mediaOverride: .audio))

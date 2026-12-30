@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import plistlib
 import re
+import runpy
 import shutil
 import subprocess
 import tempfile
@@ -109,10 +110,16 @@ def main():
     app_info, share_info, service_info = [plistlib.loads((b / "Info.plist").read_bytes())
                                           for b in (app, share, service)]
     group = "group.pt.exsoria.xauxat"
+    package = runpy.run_path(str(Path(__file__).with_name("next-package.py")))
+    require(app_info.get("XauXatCallRelaysBase64") == package["call_relays"](),
+            "Invalid TURN preset")
+    approved = package["approved_exemption"](app_info.get("CFBundleVersion"), package["SOURCE"])
+    require((app_info.get("ITSAppUsesNonExemptEncryption") is False) if approved else
+            "ITSAppUsesNonExemptEncryption" not in app_info, "Unexpected export declaration")
     push = "XauXatNotificationServerBase64"
     require(app_info.get("XauShareAppGroup") == share_info.get("XauShareAppGroup") == group
             and app_info.get("XauPushEnvironment") == "production" and app_info.get(push)
-            and app_info.get("UIBackgroundModes", []).count("remote-notification") == 1,
+            and app_info.get("UIBackgroundModes") == ["voip", "remote-notification"],
             "Missing Share or APNs configuration")
     require(not set(share_info).intersection({push, "XauPushEnvironment", "XauXatCallRelaysBase64"})
             and not set(service_info).intersection({push, "XauPushEnvironment", "XauShareAppGroup",

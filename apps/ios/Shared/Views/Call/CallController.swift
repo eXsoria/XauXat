@@ -48,6 +48,7 @@ class CallController: NSObject, CXProviderDelegate, PKPushRegistryDelegate, Obse
     private var lastNativeCallUUID: UUID?
     private var fulfillOnConnect: CXAnswerCallAction?
     private var pendingPushes: [UUID: Date] = [:]
+    private var reportingInvitations = Set<UUID>()
 
     // PKPushRegistry is used from notification service extension
     private let registry = PKPushRegistry(queue: nil)
@@ -161,6 +162,7 @@ class CallController: NSObject, CXProviderDelegate, PKPushRegistryDelegate, Obse
                     }
                 }
             }
+            XauXatRealtimeAudioDevice.shared.sessionConfigured()
             logger.debug("audioSession category set")
         } catch {
             logger.error("failed activating audio session")
@@ -238,6 +240,19 @@ class CallController: NSObject, CXProviderDelegate, PKPushRegistryDelegate, Obse
             completion()
             return
         }
+        // A delayed VoIP push still has to be reported to CallKit. If iOS
+        // already filtered this exact invitation, keep its UUID and close
+        // it immediately, without reusing the caller's repeat-call handle.
+        if let id = payload.dictionaryPayload["callUUID"] as? String,
+           let uuid = UUID(uuidString: id), XauXatIncomingCallPolicy.filtered(id) {
+            provider.reportNewIncomingCall(with: uuid, update: CXCallUpdate()) { error in
+                if error == nil {
+                    self.provider.reportCall(with: uuid, endedAt: nil, reason: .remoteEnded)
+                }
+                completion()
+            }
+            return
+        }
         if AppChatState.shared.value == .stopped {
             self.reportExpiredCall(payload: payload, completion)
             return
@@ -259,6 +274,7 @@ class CallController: NSObject, CXProviderDelegate, PKPushRegistryDelegate, Obse
                 let expires = min(callTs, Date()).addingTimeInterval(180)
                 pendingPushes[uuid] = expires
                 provider.reportNewIncomingCall(with: uuid, update: update) { error in
+                    XauXatIncomingCallPolicy.record(error, id: callUUID)
                     completion()
                     Task { @MainActor in
                         guard self.pendingPushes[uuid] == expires else { return }
@@ -365,12 +381,23 @@ class CallController: NSObject, CXProviderDelegate, PKPushRegistryDelegate, Obse
     }
 
     // Spec: spec/services/calls.md#reportNewIncomingCall
+    @MainActor
     func reportNewIncomingCall(invitation: RcvCallInvitation, completion: @escaping (Error?) -> Void) {
         logger.debug("CallController.reportNewIncomingCall, UUID=\(String(describing: invitation.callUUID))")
         if CallController.useCallKit(), let callUUID = invitation.callUUID, let uuid = UUID(uuidString: callUUID) {
             if invitation.callTs.timeIntervalSinceNow >= -180 {
                 let update = cxCallUpdate(invitation: invitation)
-                provider.reportNewIncomingCall(with: uuid, update: update, completion: completion)
+                // PushKit owns any pending report. A restored snapshot must
+                // not count as a second call while iOS evaluates the first.
+                guard pendingPushes[uuid].map({ $0 > Date() }) != true,
+                      !XauXatIncomingCallPolicy.filtered(callUUID),
+                      reportingInvitations.insert(uuid).inserted else { return }
+                provider.reportNewIncomingCall(with: uuid, update: update) { error in
+                    Task { @MainActor in
+                        self.reportingInvitations.remove(uuid)
+                        completion(error)
+                    }
+                }
             }
         } else {
             presentIncomingCallInApp(invitation)
@@ -378,6 +405,7 @@ class CallController: NSObject, CXProviderDelegate, PKPushRegistryDelegate, Obse
     }
 
     func presentIncomingCallInApp(_ invitation: RcvCallInvitation) {
+        guard !XauXatIncomingCallPolicy.filtered(invitation.callUUID) else { return }
         NtfManager.shared.notifyCallInvitation(invitation)
         if invitation.callTs.timeIntervalSinceNow >= -180 {
             activeCallInvitation = invitation
@@ -447,16 +475,32 @@ class CallController: NSObject, CXProviderDelegate, PKPushRegistryDelegate, Obse
         }
     }
 
+    /// Ends a call that cannot be set up, on this device and for the other
+    /// one. Ending it only here leaves the caller ringing, or the callee
+    /// connecting, until someone hangs up.
     @MainActor
-    func endCallAfterSignalingFailure(_ call: Call) -> Bool {
+    func endCallAfterSignalingFailure(_ call: Call, reason: CXCallEndedReason = .failed) -> Bool {
         guard ChatModel.shared.activeCall === call else { return false }
         if CallController.useCallKit(), let callUUID = call.callUUID, let uuid = UUID(uuidString: callUUID) {
             finishAnswer(for: uuid, connected: false)
-            provider.reportCall(with: uuid, endedAt: nil, reason: .failed)
+            provider.reportCall(with: uuid, endedAt: nil, reason: reason)
         }
-        let cleared = CallManager.clearActiveCall(call)
+        callManager.endCall(call: call) {}
         suspendOnEndCall()
-        return cleared
+        return true
+    }
+
+    /// A setup state outlasted its limit in XauXatCallSetupDeadline.
+    @MainActor
+    func endCallAfterSetupExpired(_ call: Call, _ expiry: XauXatCallSetupDeadline.Expiry) {
+        // An invitation that never reached the relay did not ring anywhere.
+        let rang = expiry == .unanswered && call.invitationDelivery?.phase != .queued
+        guard endCallAfterSignalingFailure(call, reason: rang ? .unanswered : .failed) else { return }
+        if rang {
+            AlertManager.shared.showAlertMsg(title: "No answer", message: "The call was not answered.")
+        } else {
+            AlertManager.shared.showAlertMsg(title: "Call failed", message: "The call could not be established. Please try again.")
+        }
     }
 
     @MainActor

@@ -12,6 +12,7 @@ enum XauXatProductPolicy { static func callMedia(_ media: CallType.Media) -> Cal
 enum XauXatCallTiming { static func mark(_ stage: String) {} }
 final class XauXatRealtimeVoiceMasking {
     static let shared = XauXatRealtimeVoiceMasking()
+    var failureMessage: String?
     var beginnings = 0
     func beginCall(_ call: Active) { beginnings += 1 }
     func endCall(_ call: Active) {}
@@ -56,6 +57,18 @@ final class RTCAudioSession {
     func setMode(_ mode: String) throws {}
 }
 final class RTCAudioTrack { var isEnabled = true }
+enum AVCaptureDevice {
+    enum Value { case audio, authorized }
+    static func authorizationStatus(for type: Value) -> Value { .authorized }
+}
+final class AudioTransport {
+    final class Sender { var track: RTCAudioTrack? }
+    final class Transceiver { let sender = Sender(); let mid = "0" }
+    let transceivers = [Transceiver()]
+    var connection: AudioTransport { self }
+    var localAudioTrack: RTCAudioTrack?
+    var audioTrack: RTCAudioTrack?
+}
 struct RTCMediaConstraints { let mandatoryConstraints: [String:String]?; let optionalConstraints: [String:String]? }
 struct Factory {
     func audioSource(with: RTCMediaConstraints) -> Int { 1 }
@@ -74,7 +87,9 @@ final class WebRTCClient {
     var captureEnded = false
     let usesCallKitAudio: Bool
     let response: (String) async -> Void
-    var activeCall: Int?
+    var activeCall: AudioTransport?
+    var notConnectedCall: AudioTransport?
+    func mediaSourceFromTransceiverMid(_ mid: String) -> CallMediaSource { .mic }
     var blockMedia: (() async -> Void)?
     init(_ response: @escaping (String) async -> Void, _ aspect: Binding<CGFloat?>, usesCallKitAudio: Bool) {
         self.response = response
@@ -85,7 +100,7 @@ final class WebRTCClient {
         switch command {
         case let .start(_, key, servers, _):
             precondition(key == "fixture" && servers == ["test-relay"])
-            activeCall = 1
+            activeCall = AudioTransport()
             await response("offer")
         case .capabilities: await response("invitation")
         case .media:
@@ -131,9 +146,22 @@ func verifyHeadlessCalls() async throws {
     first.updateMicrophonePermission(true)
     precondition(earlyTrack.isEnabled && first.localMediaSources.mic)
     await waitFor { first.offers == 3 }
+    let alert = MaskAlert(call: first, client: client)
+    let sender = client.activeCall!.transceivers[0].sender
+    sender.track = earlyTrack
+    alert.voiceMasking.failureMessage = "mask failed"
+    alert.keepMuted()
+    first.updateMicrophonePermission(true)
+    precondition(alert.voiceMasking.failureMessage == nil && !first.microphoneRequested)
+    precondition(!first.localMediaSources.mic && !earlyTrack.isEnabled && sender.track == nil)
+    precondition(!client.createAudioTrack().isEnabled)
+    client.setAudioEnabled(true)
+    precondition(first.localMediaSources.mic && sender.track?.isEnabled == true)
     let starts = XauXatRealtimeVoiceMasking.shared.beginnings
     first.attachWebRTC()
     precondition(first.webRTCClient === client && starts == XauXatRealtimeVoiceMasking.shared.beginnings)
+    // The setup limit starts with the session. A remount does not restart it.
+    precondition(first.deadlines == 1)
     let track = client.createAudioTrack()
     let gate = Gate()
     client.blockMedia = { await gate.wait() }
@@ -149,6 +177,10 @@ func verifyHeadlessCalls() async throws {
     model.activeCall = replacement
     replacement.attachWebRTC()
     let next = replacement.webRTCClient!
+    alert.voiceMasking.failureMessage = "replacement failure"
+    alert.keepMuted()
+    precondition(alert.voiceMasking.failureMessage != nil && replacement.microphoneRequested)
+    print("Mask alert mute, track replacement, explicit unmute and stale alert passed.")
     WebRTCClient.audioQueue.sync {
         precondition(WebRTCClient.audioSessionOwner === next && rtc.isAudioEnabled && !rtc.useManualAudio)
         WebRTCClient.activatedAudioSession = true

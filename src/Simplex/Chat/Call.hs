@@ -116,7 +116,7 @@ instance ToJSON CallId where
 callIdFromUUID :: UUID -> CallId
 callIdFromUUID = CallId . LB.toStrict . UUID.toByteString
 
--- | The call UUID shared with the caller, Nothing if the call ID is not exactly 16 bytes.
+-- | Decode the wire correlation ID. Never use a peer ID as a native CallKit handle.
 callUUIDFromCallId :: CallId -> Maybe Text
 callUUIDFromCallId (CallId s) = UUID.toText <$> UUID.fromByteString (LB.fromStrict s)
 
@@ -126,6 +126,8 @@ data RcvCallInvitation = RcvCallInvitation
     callType :: CallType,
     sharedKey :: Maybe C.Key,
     callUUID :: Text,
+    -- Untrusted correlation hint, scoped to this verified contact only.
+    wireCallUUID :: Maybe Text,
     callTs :: UTCTime
   }
   deriving (Show)

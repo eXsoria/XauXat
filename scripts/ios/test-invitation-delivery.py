@@ -31,6 +31,10 @@ struct ChatItem {
     let content: Content
     let meta: (itemId: Int64, createdAt: Date, itemStatus: CIStatus)
 }
+@MainActor final class CallController {
+    static let shared = CallController()
+    func endCallAfterSetupExpired(_ call: Call, _ expiry: XauXatCallSetupDeadline.Expiry) {}
+}
 final class CallSoundsPlayer {
     static let shared = CallSoundsPlayer()
     var tones = 0
@@ -44,6 +48,9 @@ swift += """
 @MainActor final class Call {
     let contact = Contact(id: "@2")
     var failures = 0
+    // No session: delivery is observed without the setup limit running.
+    var webRTCClient: AnyObject?
+    var didConnectWebRTC = false
     func showSignalingError(for call: Call) { failures += 1 }
     init() {
         setupTimeline = XauXatCallSetupTimeline(direction: .outgoing, state: .waitCapabilities)
@@ -111,6 +118,25 @@ swift += """
         event(.sndErrorAuth, call)
         precondition(call.failures == 0 && call.invitationDelivery?.phase == .delivered)
         precondition(call.setupTimeline.diagnosticText.contains("invitation_delivered"))
+
+        call.callState = .connected
+        var audio = XauXatCallSetupTimeline.AudioSample()
+        audio.observe(type: "inbound-rtp", kind: "video") { _ in 123456 }
+        audio.observe(type: "outbound-rtp", kind: "audio") { _ in 123456 }
+        audio.observe(type: "inbound-rtp", kind: "audio") { $0 == "packetsReceived" ? 9 : 0 }
+        audio.observe(type: "inbound-rtp", kind: "audio") { _ in 0 }
+        call.setupTimeline.recordAudio(audio, engine: false, rendered: nil)
+        let report = call.setupTimeline.diagnosticText
+        precondition(report.contains("source_energy=unknown rtp_sent=yes rtp_received=yes inbound_energy=no engine_running=no output_rendered=unknown"))
+        precondition(!report.contains("123456"))
+        call.setupTimeline.recordMaskFailure(.pitchSetup)
+        precondition(call.setupTimeline.diagnosticText.contains("voice_mask_failed=pitchSetup"))
+        call.callState = .ended
+        let final = call.setupTimeline.diagnosticText
+        call.setupTimeline.recordAudio(audio, engine: true, rendered: true)
+        call.setupTimeline.recordMaskFailure(.stealthOverrun)
+        precondition(call.setupTimeline.diagnosticText == final)
+        print("Audio diagnostics passed: silent inbound, missing fields, multiple tracks, video exclusion and late callback")
 
         let ordinary = Call()
         ordinary.callState = .invitationSent

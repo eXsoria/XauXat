@@ -10,7 +10,21 @@ final class VoiceRecordingTests: XCTestCase {
     private var mic: XCUIElement { app.buttons["voice.record"] }
     private func openRecorder() {
         app.launch()
-        XCTAssertTrue(mic.waitForExistence(timeout: 20), "The composer must be ready before sending a gesture")
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            self.mic.exists && self.mic.isHittable && self.app.staticTexts["Phase idle"].exists
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 20), .completed,
+                       "The composer must be ready before sending a gesture")
+    }
+    /// The recording's audio must follow its index directly, without the
+    /// space AVFoundation reserves ahead of it in every M4A it writes.
+    private func assertNoContainerPadding(_ stage: String) {
+        let label = app.staticTexts["voice.audioOffset"].label
+        guard let offset = Int(label.split(separator: " ").last ?? "") else {
+            return XCTFail("\(stage): unreadable audio position '\(label)'")
+        }
+        XCTAssertGreaterThan(offset, 0, "\(stage): the recording must be a readable M4A")
+        XCTAssertLessThan(offset, 8192, "\(stage): the recording still carries reserved container space")
     }
     private func snapshot(_ name: String) {
         let proof = XCTAttachment(screenshot: app.screenshot())
@@ -94,6 +108,7 @@ final class VoiceRecordingTests: XCTestCase {
         snapshot("released-recording-preview")
         let firstFileDuration = Double(app.staticTexts["voice.playable"].label.split(separator: " ").last!)!
         XCTAssertGreaterThan(firstFileDuration, 0.5, "The first hold must capture playable audio before testing resume")
+        assertNoContainerPadding("released recording")
         app.buttons["voice.play"].tap()
         let first = app.staticTexts["voice.duration"].label
         app.buttons["voice.resume"].tap()
@@ -104,6 +119,7 @@ final class VoiceRecordingTests: XCTestCase {
         XCTAssertNotEqual(first, app.staticTexts["voice.duration"].label, "Resume must extend the same recording")
         let resumedFileDuration = Double(app.staticTexts["voice.playable"].label.split(separator: " ").last!)!
         XCTAssertGreaterThan(resumedFileDuration, firstFileDuration + 0.5, "Resume must append audio to the same AAC file")
+        assertNoContainerPadding("resumed recording")
         app.buttons["voice.send"].tap()
         XCTAssertTrue(app.staticTexts["Sent 1"].waitForExistence(timeout: 3))
         XCTAssertFalse(app.staticTexts["Playable 0.00"].exists, "Finalized AAC must be playable")
@@ -140,9 +156,8 @@ final class VoiceRecordingTests: XCTestCase {
     }
     func testBackgroundStopsLockedRecording() {
         openRecorder()
-        let origin = mic.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        origin.press(forDuration: 0.8, thenDragTo: origin.withOffset(CGVector(dx: 0, dy: -120)))
-        XCTAssertTrue(app.staticTexts["Phase locked"].waitForExistence(timeout: 3))
+        // Background an active microphone, not one still preparing its audio session.
+        lockAndCaptureAudio(timeout: 60)
         XCUIDevice.shared.press(.home)
         app.activate()
         preview()
@@ -177,8 +192,14 @@ final class VoiceRecordingTests: XCTestCase {
     func testResumedRecordingHonorsTheTotalDurationLimit() {
         app.launchArguments.append("short-limit")
         openRecorder()
-        mic.press(forDuration: 2)
+        // Measure the first segment in captured media, independent of how
+        // much of a cold two-second hold would go to audio preparation.
+        lockAndCaptureAudio(timeout: 60)
+        mic.tap()
         preview()
+        let first = Double(app.staticTexts["voice.playable"].label.split(separator: " ").last!)!
+        XCTAssertGreaterThan(first, 1)
+        XCTAssertLessThan(first, 6)
         app.buttons["voice.resume"].tap()
         preview(canResume: false)
         let duration = Double(app.staticTexts["voice.playable"].label.split(separator: " ").last!)!
