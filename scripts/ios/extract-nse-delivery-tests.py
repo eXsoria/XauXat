@@ -19,6 +19,7 @@ assert "contentHandler(receivedNtf)" not in "\n".join(
     line for line in function("didReceive").splitlines() if not line.strip().startswith("//")
 )
 delivery = source[source.index("func deliverBestAttemptNtf("):source.index("private func deliverNotification(")]
+delivery = delivery.replace("private func endFilteredCall(", "func endFilteredCall(")
 threads = source[source.index("class NSEThreads {"):source.index("    private var droppedNotifications")]
 threads += "".join(function(name) for name in ["newThread", "startThread", "endThread", "isLastActiveThread"])
 threads += source[source.index("    var noThreads:"):source.index("// NotificationEntity is")]

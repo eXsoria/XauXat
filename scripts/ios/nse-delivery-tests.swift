@@ -44,7 +44,31 @@ struct Entity {
     var callInvitation: RcvCallInvitation?
     var msgBestAttemptNtf: Entity { self }
 }
+enum MigrationResult { case ok, failed }
+var startResult: MigrationResult? = .ok
+func startChat(_ thread: UUID, _ service: NotificationService) -> MigrationResult? {
+    startLock.wait()
+    defer { startLock.signal() }
+    guard NSEThreads.shared.startThread(thread, service) else { return nil }
+    if startResult == .ok {
+        storeOpen = true
+        NSEChatState.shared.value = .active
+        events.append("open")
+    }
+    return startResult
+}
+func apiEndCall(_ contactId: Int64) -> Bool {
+    precondition(storeOpen, "the core needs its store to end a call")
+    events.append("end \(contactId)")
+    return true
+}
+enum AppState { case active, suspended; var inactive: Bool { self == .suspended } }
+final class AppStateDefault { var value = AppState.suspended; func get() -> AppState { value } }
+let appStateGroupDefault = AppStateDefault()
+let filteredCallSendTime: TimeInterval = 0.2
+let extensionTimeLimit: TimeInterval = 3
 final class NotificationService {
+    var receivedAt = Date()
     var threadId: UUID? = NSEThreads.shared.newThread()
     let deliveryLock = NSLock()
     var waitingForReceipts = false
@@ -156,6 +180,43 @@ final class NotificationService {
         NSEChatState.shared.value = .suspending
         chatSuspended()
         precondition(events == ["close", "suspended"])
-        print("NSE delivery ordering, expiration, concurrent requests, pass-through and CallKit checks passed.")
+
+        // iOS silenced the call, so the app never runs. The extension ends it.
+        func silence(_ service: NotificationService) -> TimeInterval {
+            let done = DispatchSemaphore(value: 0), started = Date()
+            service.endFilteredCall(7) { events.append("deliver"); done.signal() }
+            precondition(done.wait(timeout: .now() + 2) == .success, "the handler is always returned")
+            return Date().timeIntervalSince(started)
+        }
+        func silenced() -> NotificationService {
+            let service = NotificationService()
+            precondition(NSEThreads.shared.endThread(service.threadId!))
+            storeOpen = false
+            NSEChatState.shared.value = .suspended
+            events = []
+            return service
+        }
+        precondition(silence(silenced()) >= filteredCallSendTime, "leave time to send")
+        precondition(events == ["open", "end 7"] + closed, "end a silenced call, close the store, then deliver")
+        let late = silenced()
+        late.receivedAt = Date(timeIntervalSinceNow: -extensionTimeLimit)
+        _ = silence(late)
+        precondition(events == ["deliver"], "never start when iOS is about to stop the extension")
+        let running = silenced()
+        appStateGroupDefault.value = .active
+        _ = silence(running)
+        precondition(events == ["deliver"], "a running app ends its own calls")
+        appStateGroupDefault.value = .suspended
+        startResult = .failed
+        let unavailable = silenced()
+        _ = silence(unavailable)
+        precondition(!events.contains("end 7") && events.last == "deliver" && !storeOpen)
+        startResult = .ok
+        let shared = silenced(), other = NotificationService()
+        other.start()
+        _ = silence(shared)
+        precondition(events == ["open", "end 7", "deliver"] && storeOpen, "another notification keeps the core")
+        other.deliverBestAttemptNtf(urgent: true)
+        print("NSE delivery ordering, expiration, concurrent requests, pass-through, CallKit and silenced call checks passed.")
     }
 }

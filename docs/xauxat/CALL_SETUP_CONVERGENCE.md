@@ -80,8 +80,11 @@ ringing tone. Neither was meant to end a call.
   stays a missed call for the callee.
 - The caller sees "Call not answered" when the other person declines or is not
   available.
-- If iOS silences the call and the app never runs, only the caller's ringing
-  limit ends it.
+- If iOS silences the call without running the app, the notification extension
+  ends it for the caller. It opens the chat core again for up to 8 seconds, and
+  only if that fits in the time iOS gives the extension.
+- If neither runs, for example with the device off, only the caller's ringing
+  limit ends the call.
 
 ## Unchanged
 
