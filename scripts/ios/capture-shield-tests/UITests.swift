@@ -91,4 +91,22 @@ final class CaptureShieldTests: XCTestCase {
         waitForWarning(shown: false)
         checkAppStillWorks(taps: 1)
     }
+
+    func testAppOpenedDuringARecordingShowsTheWarning() {
+        app.terminate()
+        app.launchArguments += ["-XauXatSimulatedScreenRecording", "YES"]
+        app.launch()
+        XCTAssertTrue(warnings.firstMatch.waitForExistence(timeout: 10))
+        waitForWarning(shown: true)
+        snapshot("opened-while-recording")
+    }
+
+    func testReturningDuringARecordingShowsTheWarning() {
+        app.buttons["Record once in the background"].tap()
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10))
+        app.activate()
+        waitForWarning(shown: true)
+        snapshot("returned-while-recording")
+    }
 }

@@ -46,15 +46,22 @@ struct XauXatCaptureWarningView: View {
 /// capture, so the app's window is drawn inside such a layer. A second window
 /// behind it holds the warning: people see the app, captures see the warning.
 /// The warning also comes to the front while the screen is being recorded or
-/// mirrored, and for a moment after a screenshot.
+/// mirrored, and for a moment after a screenshot. When a recording is already
+/// running as the app opens, the warning is there before the app's own window.
 @MainActor
 final class XauXatCaptureShield {
     static let shared = XauXatCaptureShield()
     static let screenshotWarningDuration: UInt64 = 3_000_000_000
 
-    /// Replaced only by tests: a simulator cannot start a real recording.
-    var screenIsCaptured: () -> Bool = { UIScreen.main.isCaptured }
+    /// Replaced only by tests: a simulator never reports a recording.
+    var screenIsCaptured: () -> Bool = {
+        #if targetEnvironment(simulator)
+        if UserDefaults.standard.bool(forKey: "XauXatSimulatedScreenRecording") { return true }
+        #endif
+        return UIScreen.main.isCaptured
+    }
 
+    private weak var scene: UIWindowScene?
     private weak var protectedWindow: UIWindow?
     private var secureField: UITextField?
     private var warningBehind: UIWindow?
@@ -62,13 +69,25 @@ final class XauXatCaptureShield {
     private var screenshotWarning: Task<Void, Never>?
     private var observers: [NSObjectProtocol] = []
 
+    /// Call when the app launches, before it has a window.
+    func start() {
+        guard observers.isEmpty else { return }
+        observeCaptures()
+    }
+
     func protect(_ window: UIWindow) {
         guard protectedWindow !== window, let scene = window.windowScene else { return }
+        start()
+        self.scene = scene
         protectedWindow = window
         warningBehind = warningWindow(scene, level: .normal - 1)
         warningBehind?.isHidden = false
         excludeFromCaptures(window)
-        if observers.isEmpty { observeCaptures() }
+        update()
+    }
+
+    private func sceneAppears(_ scene: UIWindowScene) {
+        if self.scene == nil { self.scene = scene }
         update()
     }
 
@@ -88,7 +107,16 @@ final class XauXatCaptureShield {
 
     private func observeCaptures() {
         let center = NotificationCenter.default
+        // Without waiting for the next turn of the main queue: the app would be drawn first.
+        let sceneAppears: @Sendable (Notification) -> Void = { notification in
+            MainActor.assumeIsolated {
+                if let scene = notification.object as? UIWindowScene { XauXatCaptureShield.shared.sceneAppears(scene) }
+            }
+        }
         observers = [
+            center.addObserver(forName: UIScene.willConnectNotification, object: nil, queue: nil, using: sceneAppears),
+            center.addObserver(forName: UIScene.willEnterForegroundNotification, object: nil, queue: nil, using: sceneAppears),
+            center.addObserver(forName: UIScene.didActivateNotification, object: nil, queue: nil, using: sceneAppears),
             center.addObserver(forName: UIScreen.capturedDidChangeNotification, object: nil, queue: .main) { _ in
                 Task { @MainActor in XauXatCaptureShield.shared.update() }
             },
@@ -115,8 +143,8 @@ final class XauXatCaptureShield {
             warningInFront = nil
             return
         }
-        guard warningInFront == nil, let window = protectedWindow, let scene = window.windowScene else { return }
-        window.endEditing(true)
+        guard warningInFront == nil, let scene = scene else { return }
+        protectedWindow?.endEditing(true)
         let warning = warningWindow(scene, level: .alert + 1)
         warning.accessibilityViewIsModal = true
         warning.isHidden = false

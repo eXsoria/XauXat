@@ -4,8 +4,17 @@ import UIKit
 
 let logger = Logger()
 
+final class HarnessDelegate: NSObject, UIApplicationDelegate {
+    func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        XauXatCaptureShield.shared.start()
+        return true
+    }
+}
+
 @main
 struct CaptureShieldHarnessApp: App {
+    @UIApplicationDelegateAdaptor(HarnessDelegate.self) private var delegate
+
     var body: some Scene {
         WindowGroup { HarnessView().background(XauXatCaptureShieldAnchor()) }
     }
@@ -44,6 +53,12 @@ struct HarnessView: View {
     @ViewBuilder private var controls: some View {
         Button("Screenshot") {
             NotificationCenter.default.post(name: UIApplication.userDidTakeScreenshotNotification, object: nil)
+        }
+        Button("Record once in the background") {
+            // As from Control Center, and without the change being announced.
+            NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in
+                Task { @MainActor in XauXatCaptureShield.shared.screenIsCaptured = { true } }
+            }
         }
         Button("Record for 4 seconds") {
             setRecording(true)
