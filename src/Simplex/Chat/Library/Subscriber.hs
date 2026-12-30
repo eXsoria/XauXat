@@ -2969,7 +2969,7 @@ processAgentMessageConn cxt user@User {userId} corrId agentConnId agentMessage =
           callUUID <- UUID.toText <$> liftIO V4.nextRandom
           let sharedKey = C.Key . C.dhBytes' <$> (C.dh' <$> callDhPubKey <*> (snd <$> dhKeyPair))
               callState = CallInvitationReceived {peerCallType = callType, localDhPubKey = fst <$> dhKeyPair, sharedKey}
-              call' = Call {contactId, callId, callUUID, chatItemId = chatItemId' ci, callState, callTs = chatItemTs' ci}
+              call' = Call {contactId, callId, callUUID, chatItemId = chatItemId' ci, callState, callTs = chatItemTs' ci, connectedTs = Nothing}
           calls <- asks currentCalls
           -- theoretically, the new call invitation for the current contact can mark the in-progress call as ended
           -- (and replace it in ChatController)
@@ -3038,9 +3038,9 @@ processAgentMessageConn cxt user@User {userId} corrId agentConnId agentMessage =
     -- to any call party
     xCallEnd :: Contact -> CallId -> RcvMessage -> CM ()
     xCallEnd ct callId msg =
-      msgCurrentCall ct callId "x.call.end" msg $ \Call {chatItemId} -> do
+      msgCurrentCall ct callId "x.call.end" msg $ \call -> do
         toView $ CEvtCallEnded user ct
-        (Nothing,) <$> callStatusItemContent user ct chatItemId WCSDisconnected
+        (Nothing,) <$> callStatusItemContent user ct call WCSDisconnected
 
     -- the contact shares the key that will sign its ring requests, no call or chat item is created
     xCallRingKey :: Contact -> Text -> CM ()

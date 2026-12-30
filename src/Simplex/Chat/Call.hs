@@ -38,7 +38,10 @@ data Call = Call
     callUUID :: Text,
     chatItemId :: Int64,
     callState :: CallState,
-    callTs :: UTCTime
+    callTs :: UTCTime,
+    -- when the call was first reported as connected, to compute its duration.
+    -- It is not stored: only call invitations are, and they are not connected yet.
+    connectedTs :: Maybe UTCTime
   }
   deriving (Show)
 
