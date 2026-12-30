@@ -78,6 +78,12 @@ ringing tone. Neither was meant to end a call.
 - A call declined before the chat runs is declined for the caller as soon as it
   does. A call that Focus or blocking filters out ends for the caller too, and
   stays a missed call for the callee.
+- The app and notification extension use `/_call dismiss @<contact> missed <uuid>`
+  or `/_call dismiss @<contact> rejected <uuid>`. The UUID belongs to the
+  invitation stored in the local core. CallKit may have shown an earlier wake
+  under a different UUID. The core checks the local UUID and incoming state
+  while holding the contact lock, so a delayed result cannot end a newer call.
+  Build the app and extension with the core that implements this command.
 - The caller sees "Call not answered" when the other person declines or is not
   available.
 - If iOS silences the call without running the app, the notification extension
