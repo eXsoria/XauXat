@@ -19,8 +19,9 @@ struct XauXatCaptureWarningView: View {
                     .font(.title3.weight(.semibold))
                     .foregroundColor(ivory)
                     .multilineTextAlignment(.center)
+                    // Every translation breaks before "stays on XauXat".
+                    .lineLimit(2)
                     .minimumScaleFactor(0.5)
-                    .frame(maxWidth: 250)
                     .accessibilityIdentifier("capture.warning")
                 Image(systemName: "lock.fill")
                     .font(.system(size: 36, weight: .semibold))

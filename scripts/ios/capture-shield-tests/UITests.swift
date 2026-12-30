@@ -78,7 +78,7 @@ final class CaptureShieldTests: XCTestCase {
     func testScreenshotShowsTheWarningForAMoment() {
         app.buttons["Screenshot"].tap()
         waitForWarning(shown: true)
-        XCTAssertEqual(warnings.firstMatch.label, "O que se fala no XauXat, fica no XauXat.")
+        XCTAssertEqual(warnings.firstMatch.label, "O que se fala no XauXat,\nfica no XauXat.")
         snapshot("screenshot-warning")
         waitForWarning(shown: false)
         checkAppStillWorks(taps: 1)

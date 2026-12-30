@@ -10,8 +10,8 @@
 /* No comment provided by engineer. */
 "~strike~" = "\\~strike~";
 
-/* Screen shown instead of the app in screenshots and screen recordings. */
-"What is said on XauXat stays on XauXat." = "What is said on XauXat stays on XauXat.";
+/* Screen shown instead of the app in screenshots and screen recordings. Keep the line break. */
+"What is said on XauXat stays on XauXat." = "What is said on XauXat\nstays on XauXat.";
 
 /* call status */
 "connecting call" = "connecting call…";

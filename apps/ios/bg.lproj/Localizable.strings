@@ -4181,8 +4181,8 @@ server test failure */
 /* time unit */
 "weeks" = "седмици";
 
-/* Screen shown instead of the app in screenshots and screen recordings. */
-"What is said on XauXat stays on XauXat." = "Каквото се каже в XauXat, остава в XauXat.";
+/* Screen shown instead of the app in screenshots and screen recordings. Keep the line break. */
+"What is said on XauXat stays on XauXat." = "Каквото се каже в XauXat,\nостава в XauXat.";
 
 /* No comment provided by engineer. */
 "Welcome %@!" = "Добре дошли %@!";

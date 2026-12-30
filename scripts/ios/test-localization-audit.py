@@ -32,6 +32,14 @@ class LocalizationAudit(unittest.TestCase):
             self.assertNotIn("apiGetVersion(", code)
             self.assertNotIn("Messaging core", code)
 
+    def test_capture_warning_keeps_its_two_lines(self):
+        for path in ios.glob("*.lproj/Localizable.strings"):
+            with self.subTest(locale=path.parent.stem):
+                warning = audit["catalog"](path)["What is said on XauXat stays on XauXat."]
+                lines = warning.split("\n")
+                self.assertEqual(len(lines), 2)
+                self.assertTrue(all("XauXat" in line for line in lines))
+
     def test_japanese_pin_advice(self):
         strings = audit["catalog"](ios / "ja.lproj/Localizable.strings")
         key = ("Short PINs are easy to guess. Use 12 digits with at least four different digits. "
