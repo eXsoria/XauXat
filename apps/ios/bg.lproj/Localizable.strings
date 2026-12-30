@@ -6426,3 +6426,4 @@ server test failure */
 "until you can register a public name" = "докато можете да регистрирате публично име";
 "when IP hidden" = "когато IP адресът е скрит";
 "you are subscriber" = "вие сте абонат";
+"%@ / month" = "%@ / месец";

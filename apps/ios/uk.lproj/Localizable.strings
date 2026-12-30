@@ -7542,3 +7542,4 @@ alert title */
 "removed by operator" = "видалено оператором";
 "until you can register a public name" = "до початку реєстрації публічних імен";
 "you are subscriber" = "ви підписник";
+"%@ / month" = "%@ / міс.";

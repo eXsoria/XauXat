@@ -5829,3 +5829,4 @@ server test failure */
 "until you can register a public name" = "do možnosti zaregistrovat si veřejné jméno";
 "when IP hidden" = "když je IP adresa skrytá";
 "you are subscriber" = "jste odběratel";
+"%@ / month" = "%@ / měsíc";

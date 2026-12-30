@@ -8211,3 +8211,4 @@ alert title */
 "Your message doesn't need to know your name\nto reach its destination." = "Сообщению не нужно знать ваше имя,\nчтобы дойти до адресата.";
 "Your recording is still available to listen to or send." = "Вашу запись по-прежнему можно прослушать или отправить.";
 "until you can register a public name" = "до открытия регистрации публичных имён";
+"%@ / month" = "%@ / мес.";

@@ -8209,3 +8209,4 @@ alert title */
 "Your message doesn't need to know your name\nto reach its destination." = "Az üzenetének nem kell tudnia a nevét\nahhoz, hogy célba érjen.";
 "Your recording is still available to listen to or send." = "A felvétele továbbra is meghallgatható vagy elküldhető.";
 "until you can register a public name" = "múlva regisztrálhat nyilvános nevet";
+"%@ / month" = "%@ / hó";
