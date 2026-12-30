@@ -106,9 +106,9 @@ struct UserWallpaperEditor: View {
 
             if showMore {
                 let values = [
-                        (nil, "All modes"),
-                        (DefaultThemeMode.light, "Light mode"),
-                        (DefaultThemeMode.dark, "Dark mode")
+                        (nil, NSLocalizedString("All modes", comment: "theme mode")),
+                        (DefaultThemeMode.light, NSLocalizedString("Light mode", comment: "theme mode")),
+                        (DefaultThemeMode.dark, NSLocalizedString("Dark mode", comment: "theme mode"))
                 ]
                 Picker("Apply to", selection: $applyToMode) {
                     ForEach(values, id: \.0) { (_, text) in
@@ -313,9 +313,9 @@ struct ChatWallpaperEditor: View {
 
             if showMore {
                 let values = [
-                    (nil, "All modes"),
-                    (DefaultThemeMode.light, "Light mode"),
-                    (DefaultThemeMode.dark, "Dark mode")
+                    (nil, NSLocalizedString("All modes", comment: "theme mode")),
+                    (DefaultThemeMode.light, NSLocalizedString("Light mode", comment: "theme mode")),
+                    (DefaultThemeMode.dark, NSLocalizedString("Dark mode", comment: "theme mode"))
                 ]
                 Picker("Apply to", selection: $applyToMode) {
                     ForEach(values, id: \.0) { (_, text) in

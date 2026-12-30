@@ -618,7 +618,7 @@ struct UserAddressSettingsView: View {
                         }
                     }
             } else {
-                Text(String("Error opening address settings"))
+                Text("Error opening address settings")
             }
             if progressIndicator {
                 ProgressView().scaleEffect(2)

@@ -343,12 +343,12 @@ enum ToolbarMaterial: String, CaseIterable {
     
     var text: String {
         switch self {
-        case .bar: "System"
-        case .ultraThin: "Ultra thin"
-        case .thin: "Thin"
-        case .regular: "Regular"
-        case .thick: "Thick"
-        case .ultraThick: "Ultra thick"
+        case .bar: NSLocalizedString("System", comment: "toolbar material")
+        case .ultraThin: NSLocalizedString("Ultra thin", comment: "toolbar material")
+        case .thin: NSLocalizedString("Thin", comment: "toolbar material")
+        case .regular: NSLocalizedString("Regular", comment: "toolbar material")
+        case .thick: NSLocalizedString("Thick", comment: "toolbar material")
+        case .ultraThick: NSLocalizedString("Ultra thick", comment: "toolbar material")
         }
     }
 }

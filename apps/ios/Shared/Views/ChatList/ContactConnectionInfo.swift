@@ -66,17 +66,17 @@ struct ContactConnectionInfo: View {
                         let policies = invitePolicies(policy)
                         let used = policies.filter { $0.state == .used }.count
                         let status = xauXatPendingContactInviteStatus(policies)
-                        infoRow("Invite status", status)
+                        infoRow("Invite status", NSLocalizedString(status, comment: "invite status"))
                         if let policy {
                             if let expiresAt = policy.expiresAt {
                                 infoRow("Expires", expiresAt.formatted(date: .abbreviated, time: .shortened))
                             }
                             if let maximumUses = policy.maxUses {
-                                infoRow("Used", "\(used) of \(maximumUses)")
+                                infoRow("Used", "\(used)/\(maximumUses)")
                                 infoRow("Remaining", "\(max(0, maximumUses - used))")
                             }
-                            infoRow("Messages", policy.permissions?.messages == false ? "Blocked" : "Allowed")
-                            infoRow("Audio calls", policy.permissions?.calls == false ? "Blocked" : "Allowed")
+                            infoRow("Messages", xauXatPermissionText(policy.permissions?.messages))
+                            infoRow("Audio calls", xauXatPermissionText(policy.permissions?.calls))
                         }
                         if policies.isEmpty || policies.contains(where: { $0.state == .active }) {
                             let links = inviteConnectionLinks(policy, fallback: connLinkInv)

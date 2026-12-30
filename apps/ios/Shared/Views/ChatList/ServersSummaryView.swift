@@ -621,7 +621,7 @@ struct DetailedSMPStatsView: View {
             }
             Section("Connections") {
                 infoRow("Created", numOrDash(stats._connCreated))
-                infoRow("Secured", numOrDash(stats._connCreated))
+                infoRow("Secured", numOrDash(stats._connSecured))
                 infoRow("Completed", numOrDash(stats._connCompleted))
                 infoRowTwoValues("Deleted", "attempts", stats._connDeleted, stats._connDelAttempts)
                 infoRow("Deletion errors", numOrDash(stats._connDelErrs))
