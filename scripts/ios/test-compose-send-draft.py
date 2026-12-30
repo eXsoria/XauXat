@@ -104,6 +104,7 @@ final class Composer {
     var chat = Chat()
     let chatModel = Model()
     var saveLastDraft = true
+    var codeLockCode: String?
     var composeState = ComposeState(message: "draft")
     var textHandoff = ComposerTextHandoff()
     var selectedRange = NSRange()
@@ -194,6 +195,17 @@ for (sent, typed, saves, draft) in [(nil, "draft", true, "draft"), (nil, "draftn
     }
     check(left.chatModel.draft?.message == draft && (draft == nil || left.chatModel.draftChatId == left.chat.id),
           "leaving while " + (sent == nil ? "a rejected" : "an accepted") + " message is sent keeps " + (draft ?? "no draft"))
+}
+for result in [nil, 1] as [Int?] {
+    let protected = Composer()
+    protected.codeLockCode = "123456"
+    protected.send(result: result) {
+        protected.clearCurrentDraft()
+        protected.codeLockCode = nil
+        protected.textHandoff.leftText = "draftnext"
+    }
+    check(protected.chatModel.draft == nil && protected.chatModel.draftChatId == nil,
+          "closing a protected send never restores a plain draft")
 }
 let replaced = Composer()
 replaced.send(result: nil) { replaced.textHandoff.leftText = "draft"; replaced.chatModel.draft = ComposeState(message: "newer") }

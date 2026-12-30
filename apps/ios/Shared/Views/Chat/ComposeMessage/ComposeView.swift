@@ -1113,7 +1113,7 @@ struct ComposeView: View {
             }
         }
         .onDisappear {
-            textHandoff.leftText = composeState.message
+            textHandoff.leftText = codeLockCode == nil ? composeState.message : nil
             pendingTextSend = nil
             voiceRecordingViewVisible = false
             if voiceInteraction.active && !voiceInteraction.ready && voiceInteraction.phase != .finishing {
@@ -2386,6 +2386,8 @@ struct ComposeView: View {
         let submittedDraftRevision = !live && composeState.retryableMessageDraft ? chatModel.draftRevision : nil
         let submittingVaultItem = !live && chat.chatInfo.chatType == .local
         let submittedChatId = draftChatId(chat.id, chat.chatInfo.groupChatScope())
+        // Leaving the chat clears the code before the send can finish.
+        let protectedSubmission = codeLockCode != nil
         let submittedDraft = composeState
         let handoff = textHandoff
         let attachmentPreparationStarted = ProcessInfo.processInfo.systemUptime
@@ -2593,7 +2595,7 @@ struct ComposeView: View {
                 }
                 // The chat was closed before the send ended. Keep what was not
                 // sent as its draft, unless something newer took that place.
-                if let leftText = handoff.leftText, saveLastDraft, chatModel.draft == nil {
+                if !protectedSubmission, let leftText = handoff.leftText, saveLastDraft, chatModel.draft == nil {
                     var unsent = sent == nil ? submittedDraft : ComposeState()
                     unsent.message = sent == nil ? leftText : String(leftText.dropFirst(handoff.submitted?.count ?? leftText.count))
                     if !unsent.message.isEmpty || !unsent.noPreview {
