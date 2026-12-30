@@ -34,6 +34,8 @@ struct XauXatCaptureWarningView: View {
             .padding(24)
             .padding(.top, verticalSizeClass == .compact ? 0 : 40)
         }
+        // A folding iPhone keeps its status bar at one side: stay in the middle of the screen.
+        .ignoresSafeArea(.container, edges: .horizontal)
         // Beside a keyboard in landscape there is no room left for the warning.
         .ignoresSafeArea(.keyboard, edges: verticalSizeClass == .compact ? .all : [])
     }
