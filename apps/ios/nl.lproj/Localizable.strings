@@ -2383,6 +2383,7 @@ snd error text */
 "File: %@" = "Bestand: %@";
 
 /* No comment provided by engineer. */
+"File" = "Bestand";
 "Files" = "Bestanden";
 
 /* No comment provided by engineer. */

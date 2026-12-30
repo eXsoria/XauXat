@@ -3267,6 +3267,7 @@ server test failure */
 "File error" = "Tiedostovirhe";
 "File status" = "Tiedoston tila";
 "File status: %@" = "Tiedoston tila: %@";
+"File" = "Tiedosto";
 "Files" = "Tiedostot";
 "Finalize migration" = "Viimeistele migraatio";
 "Finalize migration on another device." = "Viimeistele migraatio toisella laitteella.";

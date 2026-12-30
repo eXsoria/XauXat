@@ -3796,6 +3796,7 @@ server test failure */
 "File not found - most likely file was deleted or cancelled." = "ファイルが見つかりません - 削除されたかキャンセルされた可能性があります。";
 "File status" = "ファイルステータス";
 "File status: %@" = "ファイルステータス： %@";
+"File" = "ファイル";
 "Files" = "ファイル";
 "Files and media are prohibited in this chat." = "このチャットではファイルやメディアは禁止されています。";
 "Files and media not allowed" = "ファイルとメディアは許可されていません";

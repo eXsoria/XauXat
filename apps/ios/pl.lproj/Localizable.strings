@@ -2483,6 +2483,7 @@ server test error */
 "File: %@" = "Plik: %@";
 
 /* No comment provided by engineer. */
+"File" = "Plik";
 "Files" = "Pliki";
 
 /* No comment provided by engineer. */

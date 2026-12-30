@@ -2870,6 +2870,7 @@ server test error */
 "File: %@" = "Archivo: %@";
 
 /* No comment provided by engineer. */
+"File" = "Archivo";
 "Files" = "Archivos";
 
 /* No comment provided by engineer. */

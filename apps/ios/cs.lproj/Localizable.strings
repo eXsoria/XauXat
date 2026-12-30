@@ -3828,6 +3828,7 @@ server test failure */
 "File not found - most likely file was deleted or cancelled." = "Soubor nebyl nalezen - s největší pravděpodobností byl soubor odstraněn nebo zrušen.";
 "File status" = "Status souboru";
 "File status: %@" = "Status souboru: %@";
+"File" = "Soubor";
 "Files" = "Soubory";
 "Files and media are prohibited in this chat." = "Soubory a média jsou zakázány v tomto chatu.";
 "Files and media not allowed" = "Soubory a média nejsou povoleny";
