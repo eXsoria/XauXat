@@ -35,8 +35,10 @@ func xauXatClearDuressSettings() {
 }
 
 func xauXatRequiresUnlockBeforeInitialization() -> Bool {
-    kcAppPassword.get() != nil &&
-        (kcSelfDestructPassword.get() != nil || kcDecoyPassword.get() != nil)
+    // A cold launch (including PushKit) must not choose a store while the
+    // Keychain cannot tell us whether the app PIN selects a profile.
+    guard (try? xauXatDecoyPINConfigured()) == false else { return true }
+    return kcAppPassword.get() != nil && kcSelfDestructPassword.get() != nil
 }
 
 enum XauXatDuressScope: String, CaseIterable, Identifiable {
