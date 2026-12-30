@@ -47,7 +47,17 @@ final class CXProvider {
         completion(failure)
     }
 }
-struct Invitation { let callUUID: String }
+struct Invitation {
+    struct Contact { let id: String }
+    let callUUID: String?
+    var contact = Contact(id: "1")
+    func matches(_ other: Invitation) -> Bool { callUUID == other.callUUID }
+}
+private var stored: [Invitation] = []
+func apiGetCallInvitations() async throws -> [Invitation] { stored }
+func apiRejectCall(_ contact: Invitation.Contact) async throws { stored = []; events.append("rejected") }
+func apiEndCall(_ contact: Invitation.Contact) async throws { stored = []; events.append("missed") }
+func beginBGTask() -> () -> Void { {} }
 struct User { let userId: Int }
 final class ChatModel {
     static let shared = ChatModel()
@@ -60,10 +70,10 @@ final class ChatModel {
 }
 enum State { case active, suspended, stopped }
 final class AppChatState { static let shared = AppChatState(); var value = State.suspended }
-enum Recovery { case unlockRequired, available }
+enum Recovery { case unlockRequired, available, running }
 func xauXatStorageScope() -> Int { scope }
 func xauXatStoragePromotionPending() -> Bool { false }
-func xauXatRecoverySessionState() -> Recovery { .available }
+func xauXatRecoverySessionState() -> Recovery { AppChatState.shared.value == .active ? .running : .available }
 func xauXatRequiresUnlockBeforeInitialization() -> Bool { pin }
 func isXauXatTorReady() -> Bool { routeReady }
 func xauXatAppIsForeground() -> Bool { false }
@@ -104,10 +114,10 @@ func startChat(refreshInvitations: Bool) throws {
 }
 func applyXauXatRecoveryConfiguration() throws -> Bool { events.append("configure"); return false }
 func startChatAndActivate(ifAllowed: () -> Bool, _ finish: () -> Void) {
-    if ifAllowed() { events.append("activate") }
+    if ifAllowed() { events.append("activate"); AppChatState.shared.value = .active }
     finish()
 }
-final class Answer { let callUUID = UUID(); func fulfill() {}; func fail() {} }
+final class Answer { let callUUID = UUID(); let isComplete = false; let timeoutDate = Date.distantFuture; func fulfill() {}; func fail() {} }
 extension CallController {
     func suspendOnEndCall() {}
     var fulfillOnConnect: Answer? { get { nil } set {} }
@@ -139,6 +149,11 @@ extension CallController {
         await Task.yield()
         precondition(events == ["reported", "completed"] && XauXatIncomingCallPolicy.filtered(filtered.uuidString.lowercased()))
         controller.provider.failure = nil
+        AppChatState.shared.value = .active
+        stored = [Invitation(callUUID: filtered.uuidString.lowercased())]
+        try await Task.sleep(nanoseconds: 1_200_000_000)
+        precondition(events.last == "missed", "a call silenced by Focus ends for the caller \(events)")
+        AppChatState.shared.value = .suspended
         _ = push(uuid: filtered)
         await Task.yield()
         precondition(events == ["anonymous", "ended", "completed"] && controller.provider.ended == filtered)
@@ -168,6 +183,7 @@ extension CallController {
             case "expiry": try await Task.sleep(nanoseconds: 200_000_000)
             default: break
             }
+            if scenario == "cancel" { stored = [Invitation(callUUID: uuid.uuidString.lowercased())] }
             verified?.resume()
             verified = nil
             if scenario == "cancel-handover" {
@@ -178,11 +194,19 @@ extension CallController {
                 onSuspend = nil
             }
             try await Task.sleep(nanoseconds: 10_000_000)
-            let steps = ["reported", "completed", "tor"] + (scenario == "ready" ? ["core", "activate"] : [])
+            let steps = ["reported", "completed", "tor"] + (scenario == "ready" || scenario == "cancel" ? ["core", "activate"] : [])
                 + (scenario == "cancel-handover" ? ["handover"] : [])
                 + (scenario == "local" ? ["reopen", "start", "activate"] : [])
             precondition(events == steps, "\(scenario) \(events)")
+            if scenario == "cancel" {
+                // The caller learns of a call that was declined before the chat opened.
+                try await Task.sleep(nanoseconds: 1_200_000_000)
+                precondition(events == steps + ["rejected"], "\(scenario) \(events)")
+                ChatModel.shared.chatInitialized = false
+                ChatModel.shared.currentUser = nil
+                ChatModel.shared.chatRunning = nil
+            }
         }
-        print("Cold push passed: launch registration, immediate report/completion, verified host Tor before core, cancellation, expiry, stop and identity gates.")
+        print("Cold push passed: launch registration, immediate report/completion, verified host Tor before core, cancelled and silenced calls end for the caller, expiry, stop and identity gates.")
     }
 }

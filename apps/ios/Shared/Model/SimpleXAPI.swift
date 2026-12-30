@@ -3977,7 +3977,10 @@ func processReceivedMsg(_ res: ChatEvent) async {
             break
         }
         await MainActor.run {
-            guard !XauXatIncomingCallPolicy.filtered(invitation.callUUID) else { return }
+            guard !XauXatIncomingCallPolicy.filtered(invitation.callUUID) else {
+                endFilteredCall(invitation)
+                return
+            }
             m.callInvitations[invitation.contact.id] = invitation
             scheduleIncomingCall(invitation)
         }
@@ -4029,8 +4032,18 @@ func processReceivedMsg(_ res: ChatEvent) async {
             } else if controller.activeCallInvitation?.contact.id == contact.id {
                 controller.activeCallInvitation = nil
             }
-            if let call = m.activeCall, call.contact.apiId == contact.apiId, CallManager.clearActiveCall(call) {
-                controller.reportCallRemoteEnded(call: call)
+            if let call = m.activeCall, call.contact.apiId == contact.apiId {
+                let unanswered = call.direction == .outgoing
+                    && (call.callState == .waitCapabilities || call.callState == .invitationSent)
+                if CallManager.clearActiveCall(call) {
+                    controller.reportCallRemoteEnded(call: call)
+                    if unanswered {
+                        AlertManager.shared.showAlertMsg(
+                            title: "Call not answered",
+                            message: "The other person declined the call or is not available."
+                        )
+                    }
+                }
             }
         }
     case .chatSuspended:
@@ -4307,6 +4320,7 @@ func refreshCallInvitations() async throws {
     await MainActor.run {
         guard m.callInvitationRevision == revision else { return }
         m.callInvitations = callsByChat(callInvitations)
+        callInvitations.filter { XauXatIncomingCallPolicy.filtered($0.callUUID) }.forEach(endFilteredCall)
         #if DEBUG
         XauXatDirectCallTest.shared.restoreIncomingInvitation()
         #endif
@@ -4326,6 +4340,7 @@ func justRefreshCallInvitations() async throws {
     await MainActor.run {
         guard ChatModel.shared.callInvitationRevision == revision else { return }
         ChatModel.shared.callInvitations = callsByChat(callInvitations)
+        callInvitations.filter { XauXatIncomingCallPolicy.filtered($0.callUUID) }.forEach(endFilteredCall)
         #if DEBUG
         XauXatDirectCallTest.shared.restoreIncomingInvitation()
         #endif
@@ -4338,6 +4353,14 @@ private func callsByChat(_ callInvitations: [RcvCallInvitation]) -> [ChatId: Rcv
     }.reduce(into: [ChatId: RcvCallInvitation]()) {
         result, inv in result[inv.contact.id] = inv
     }
+}
+
+/// iOS silenced this call, for example in Do Not Disturb. The caller would ring
+/// until the limit, so end it for them. Here it stays a missed call.
+@MainActor
+private func endFilteredCall(_ invitation: RcvCallInvitation) {
+    guard let uuid = invitation.callUUID.flatMap(UUID.init(uuidString:)) else { return }
+    CallController.shared.declineWhenReady(uuid, until: invitation.callTs.addingTimeInterval(180), unseen: true)
 }
 
 // PushKit reports directly in pushRegistry. Only coalesce app events and
@@ -4379,6 +4402,7 @@ func activateCall(_ callInvitation: RcvCallInvitation) {
                     let id = callInvitation.contact.id
                     guard m.callInvitations[id]?.matches(callInvitation) == true else { return }
                     m.callInvitations.removeValue(forKey: id)
+                    endFilteredCall(callInvitation)
                 }
             } else if CallController.allowsInAppFallback(after: error) {
                 DispatchQueue.main.async {

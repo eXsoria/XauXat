@@ -7,6 +7,7 @@ enum SignalingTests {
         let provider = CXProvider()
         let incoming = CXAnswerCallAction()
         controller.fulfillOnConnect = incoming
+        controller.answeringCall = incoming.callUUID
         controller.finishAnswer(for: UUID(), connected: true)
         controller.provider(provider, timedOutPerforming: CXAction())
         precondition(controller.canAnswer(incoming) && controller.callManager.ended.isEmpty)
@@ -15,10 +16,12 @@ enum SignalingTests {
         controller.provider(provider, timedOutPerforming: incoming)
         precondition(controller.fulfillOnConnect == nil && incoming.completions == 0)
         precondition(controller.callManager.ended == [incoming.callUUID.uuidString.lowercased()])
+        precondition(!controller.canAnswer(incoming))
 
         for connected in [true, false] {
             let active = CXAnswerCallAction()
             controller.fulfillOnConnect = active
+            controller.answeringCall = active.callUUID
             controller.finishAnswer(for: active.callUUID, connected: connected)
             controller.finishAnswer(for: active.callUUID, connected: connected)
             precondition(active.completions == 1 && active.fulfilled == connected)
@@ -26,11 +29,34 @@ enum SignalingTests {
         print("CallKit passed. Matching actions complete once, expired and unrelated actions remain untouched.")
     }
 
+    // A private route can take longer to open than CallKit waits for an answer.
+    @MainActor static func testSlowAnswer() async {
+        func answer(after seconds: TimeInterval) -> (Controller, CXAnswerCallAction) {
+            let controller = Controller(), action = CXAnswerCallAction()
+            action.timeoutDate = Date().addingTimeInterval(3 + seconds)
+            controller.fulfillOnConnect = action
+            controller.answeringCall = action.callUUID
+            controller.keepAnswerAlive(action)
+            return (controller, action)
+        }
+        let (slow, late) = answer(after: 0.05)
+        let (gone, ended) = answer(after: 0.05)
+        gone.finishAnswer(for: ended.callUUID, connected: false)
+        precondition(late.completions == 0 && ended.completions == 1 && !ended.fulfilled)
+        try? await Task.sleep(nanoseconds: 150_000_000)
+        precondition(late.completions == 1 && late.fulfilled && slow.canAnswer(late))
+        precondition(ended.completions == 1 && !ended.fulfilled)
+        slow.failAnswer(late)
+        precondition(slow.provider.failed == [late.callUUID] && slow.declined == [late.callUUID] && !slow.canAnswer(late))
+        print("Slow answer passed. CallKit keeps the call, and a later failure ends it on both devices.")
+    }
+
     static func main() async throws {
         try await verifyInvitations()
         try await verifyHeadlessCalls()
         await verifySuspendedAnswer()
         testCallKitTimeout()
+        await testSlowAnswer()
         let old = IceCandidates()
         let current = IceCandidates()
         let client = Client()
@@ -93,7 +119,11 @@ enum SignalingTests {
     }
 }
 
-final class CXProvider {}
+enum EndedReason { case failed }
+final class CXProvider {
+    var failed: [UUID] = []
+    func reportCall(with id: UUID, endedAt: Date?, reason: EndedReason) { failed.append(id) }
+}
 class CXAction {
     let uuid = UUID()
     var timeoutDate = Date.distantFuture
@@ -137,6 +167,7 @@ enum SessionState {
     var canRecover: Bool { self == .running || self == .suspended }
 }
 func xauXatStorageScope() -> Int { 0 }
+func xauXatRequiresUnlockBeforeInitialization() -> Bool { requiresPIN }
 func xauXatRecoverySessionState() -> SessionState {
     if requiresPIN { return .unlockRequired }
     if AppChatState.shared.value == .stopped { return .stopped }
@@ -163,6 +194,8 @@ private func verifySuspendedAnswer() async {
     let controller = Controller()
     let action = CXAnswerCallAction()
     controller.fulfillOnConnect = action
+    controller.answeringCall = action.callUUID
+    Controller.answerPreparationLimit = 0.03
     let resumed = await controller.waitUntilChatStarted(for: action)
     precondition(resumed && activations == 1 && storeOpen && controller.shouldSuspendChat)
 
@@ -181,17 +214,17 @@ private func verifySuspendedAnswer() async {
         ChatModel.shared.chatInitialized = initialized
         torVerified = verified
         requiresPIN = pin
-        action.timeoutDate = Date().addingTimeInterval(0.03)
         let allowed = await controller.waitUntilChatStarted(for: action)
         precondition(!allowed && !storeOpen && activations == 2)
+        precondition(NtfManager.shared.unlockRequests == (pin ? 1 : 0))
     }
     torVerified = true
     requiresPIN = false
-    action.timeoutDate = .distantFuture
+    Controller.answerPreparationLimit = 90
     delayHandover = true
     let pending = Task { await controller.waitUntilChatStarted(for: action) }
     while pendingHandover == nil { await Task.yield() }
-    controller.fulfillOnConnect = nil
+    controller.answeringCall = nil
     pendingHandover?()
     let cancelled = await pending.value
     precondition(!cancelled && !storeOpen && activations == 3)

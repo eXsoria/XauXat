@@ -70,6 +70,8 @@ func apiGetCallInvitations() async throws -> [RcvCallInvitation] {
 final class NtfManager {
     static let shared = NtfManager()
     func notifyCallInvitation(_ invitation: RcvCallInvitation) {}
+    var unlockRequests = 0
+    func notifyUnlockToAnswer() { unlockRequests += 1 }
 }
 final class CallController {
     static var enabled = true
@@ -77,6 +79,8 @@ final class CallController {
     static let shared = CallController()
     var endedByContact: [String] = []
     var answeredUUID: String?
+    var silenced: [UUID] = []
+    func declineWhenReady(_ uuid: UUID, until: Date?, unseen: Bool) { if unseen { silenced.append(uuid) } }
     func endCall(call: Active, completed: @escaping () -> Void) {
         endedByContact.append(call.contact.id)
         // The core addresses /_call end by contact and replaces that entry on a new invitation.
@@ -174,8 +178,11 @@ func verifyInvitations() async throws {
     delayed?(CXErrorCodeIncomingCallError(code: .filteredByDoNotDisturb))
     await withCheckedContinuation { cont in DispatchQueue.main.async { cont.resume() } }
     precondition(model.callInvitations["A"] == nil && controller.activeCallInvitation == nil)
+    let firstID = UUID(uuidString: first.callUUID!)!
+    precondition(controller.silenced == [firstID], "a silenced call must end for the caller")
     serverInvitations = [first]
     try await refreshCallInvitations()
+    precondition(controller.silenced == [firstID, firstID])
     await scheduleIncomingCall(first).value
     precondition(model.callInvitations["A"] == nil && controller.presentations == reports)
     var second = first

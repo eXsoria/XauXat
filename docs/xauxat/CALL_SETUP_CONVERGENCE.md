@@ -67,12 +67,25 @@ ringing tone. Neither was meant to end a call.
    A queued end also checks for a replacement before dispatch. The
    legacy end command cannot compare session IDs inside the core.
 
+## Answering and declining before the chat runs
+
+- An answer from the lock screen waits up to 90 seconds for the chat. CallKit's
+  own answer action is fulfilled shortly before its time limit, so iOS does not
+  end the call while the chat starts.
+- An app that needs its PIN does not start the chat for a call. The answered
+  call stays up for the same 90 seconds, with a notification that asks to
+  unlock. If the time runs out, the call ends on both devices.
+- A call declined before the chat runs is declined for the caller as soon as it
+  does. A call that Focus or blocking filters out ends for the caller too, and
+  stays a missed call for the callee.
+- The caller sees "Call not answered" when the other person declines or is not
+  available.
+- If iOS silences the call and the app never runs, only the caller's ringing
+  limit ends it.
+
 ## Unchanged
 
 - Calls stay audio only and relay only. No route, relay or ICE policy changed.
-- An app that needs its PIN does not start the chat for a call
-  (`unlockRequired`). The caller's ringing limit covers that case.
-- The CallKit answer still waits at most 30 seconds for the chat.
 - A connected call is handled by ICE recovery
   ([CALL_NETWORK_RECOVERY.md](CALL_NETWORK_RECOVERY.md)).
 
