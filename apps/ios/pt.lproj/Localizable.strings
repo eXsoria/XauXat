@@ -1899,7 +1899,7 @@
 "Destination server version of %1$@ is incompatible with forwarding server %2$@." = "A versão do servidor de destino de %1$@ é incompatível com o servidor de encaminhamento %2$@.";
 "Destroy after final failed attempt" = "Destruir após a última tentativa falhada";
 "Disable App Lock" = "Desativar bloqueio da app";
-"Disable masking" = "Desativar a camuflagem";
+"Disable masking" = "Desativar a máscara";
 "Disconnect desktop?" = "Desconectar o desktop?";
 "Document" = "Documento";
 "Don't save" = "Não guardar";
@@ -2069,8 +2069,8 @@
 "Local protection" = "Proteção local";
 "Locked conversations hide message previews and require the authentication mode selected in App Lock." = "As conversas trancadas ocultam as pré-visualizações das mensagens e exigem o método de autenticação escolhido em Bloqueio da aplicação.";
 "Low and discreet" = "Grave e discreta";
-"Mask my voice" = "Camuflar a minha voz";
-"Masking voice on this device…" = "A camuflar a voz neste dispositivo…";
+"Mask my voice" = "Mascarar a minha voz";
+"Masking voice on this device…" = "A mascarar a voz neste dispositivo…";
 "Maximum attempts" = "Número máximo de tentativas";
 "Maximum uses must be at least 1." = "O número máximo de utilizações tem de ser, pelo menos, 1.";
 "Member %@" = "Membro %@";
@@ -2307,8 +2307,8 @@
 "Send report" = "Enviar denúncia";
 "Send report to moderators?" = "Enviar a denúncia aos moderadores?";
 "Send the code separately from the invite link." = "Envia o código em separado do link de convite.";
-"Send voice message without Voice Mask?" = "Enviar a mensagem de voz sem camuflagem?";
-"Send without Voice Mask" = "Enviar sem camuflagem";
+"Send voice message without Voice Mask?" = "Enviar a mensagem de voz sem máscara?";
+"Send without Voice Mask" = "Enviar sem máscara";
 "Sending a link preview may reveal your IP address to the website. You can change this in Privacy settings later." = "Enviar a pré-visualização de um link pode revelar o teu endereço IP ao site. Podes alterar esta opção mais tarde nas definições de privacidade.";
 "Sending to relays" = "A enviar para os relays";
 "Sending…" = "A enviar…";
@@ -2413,7 +2413,7 @@
 "The recording is empty." = "A gravação está vazia.";
 "The sender will NOT be notified" = "O remetente NÃO será notificado";
 "The separate decoy profile, its conversations and local files will be permanently deleted. Your main environment is not affected." = "O perfil de disfarce, as suas conversas e os ficheiros locais serão apagados definitivamente. O perfil principal não será afetado.";
-"The voice mask could not be applied." = "Não foi possível camuflar a voz.";
+"The voice mask could not be applied." = "Não foi possível mascarar a voz.";
 "Then we moved online, and every platform asked for a piece of you - your name, your number, your friends. We accepted that the price of talking to others is letting someone know who we talk to. Every generation, people and tech, had it this way - telephone, email, messengers, social media. It seemed the only way possible." = "Depois passámos para a Internet e cada plataforma pediu um pedaço de ti: o teu nome, o teu número, os teus amigos. Aceitámos que o preço de falar com os outros é deixar que alguém saiba com quem falamos. Foi assim para todas as gerações, de pessoas e de tecnologia: telefone, e-mail, apps de mensagens, redes sociais. Parecia ser a única forma possível.";
 "There is another way. A network with no phone numbers. No usernames. No accounts. No user identities of any kind. A network that connects people and carries encrypted messages without knowing who is connected." = "Há outro caminho. Uma rede sem números de telefone. Sem nomes de utilizador. Sem contas. Sem identidades de utilizador de qualquer tipo. Uma rede que liga pessoas e transporta mensagens encriptadas sem saber quem está ligado.";
 "These authenticated restrictions are shown before the contact accepts the invite." = "Estas restrições autenticadas são mostradas antes de o contacto aceitar o convite.";
@@ -2505,10 +2505,10 @@
 "Verify name" = "Verificar nome";
 "Verify public names" = "Verificar nomes públicos";
 "Verifying Tor" = "A verificar o Tor";
-"Voice masked" = "Voz camuflada";
-"Voice masking is unavailable on the current audio route. Your microphone is muted until you disable masking or change route." = "Não foi possível ativar a camuflagem de voz. O microfone está silenciado para proteger a tua voz. Se desativares a camuflagem, a outra pessoa vai ouvir a tua voz natural.";
-"Voice masking unavailable" = "Camuflagem de voz indisponível";
-"Voice masking · XauXat Plus" = "Camuflagem de voz · XauXat Plus";
+"Voice masked" = "Voz mascarada";
+"Voice masking is unavailable on the current audio route. Your microphone is muted until you disable masking or change route." = "Não foi possível ativar a máscara de voz. O microfone está silenciado para proteger a tua voz. Se desativares a máscara, a outra pessoa vai ouvir a tua voz natural.";
+"Voice masking unavailable" = "Máscara de voz indisponível";
+"Voice masking · XauXat Plus" = "Máscara de voz · XauXat Plus";
 "Voice preset" = "Efeito de voz";
 "Wait" = "Aguardar";
 "Wait response" = "Aguardar resposta";
@@ -2579,7 +2579,7 @@
 "Your profile was changed. If you save it, the updated profile will be sent to all your contacts." = "Alteraste o teu perfil. Se o guardares, o perfil atualizado será enviado a todos os teus contactos.";
 "Your relay address" = "O endereço do teu relay";
 "Your relay name" = "O nome do teu relay";
-"Your voice can still identify you. For an extra layer of privacy, use the xauxat voice mask." = "A tua voz ainda te pode identificar. Para mais privacidade, usa a camuflagem de voz do XauXat.";
+"Your voice can still identify you. For an extra layer of privacy, use the xauxat voice mask." = "A tua voz ainda te pode identificar. Para mais privacidade, usa a máscara de voz do XauXat.";
 "above, then choose:" = "acima e escolhe:";
 "accepted %@" = "aceitou %@";
 "agreeing encryption for %@…" = "a acordar a encriptação para %@…";
@@ -2619,7 +2619,7 @@
 "subscriber" = "subscritor";
 "this contact" = "este contacto";
 "updated channel profile" = "atualizou o perfil do canal";
-"use voice mask" = "usar camuflagem de voz";
+"use voice mask" = "usar máscara de voz";
 "via %@" = "via %@";
 "xauxat voice mask" = "Mascarar voz";
 "you accepted this member" = "aceitaste este membro";
@@ -2868,8 +2868,8 @@
 "Unable to preview voice" = "Não foi possível reproduzir a pré-escuta";
 "Allow microphone access in Settings to test your voice." = "Permite o acesso ao microfone nas Definições para testares a tua voz.";
 "Record a short phrase and try again." = "Grava uma frase curta e tenta novamente.";
-"Voice masking" = "Camuflagem de voz";
-"Mask voice" = "Camuflar a voz";
+"Voice masking" = "Máscara de voz";
+"Mask voice" = "Mascarar a voz";
 "Choose a voice" = "Escolhe uma voz";
 "Previews are rendered and played only on this device. Veil is included with Free." = "A pré-escuta é processada e reproduzida apenas neste dispositivo. O plano Free inclui o Veil.";
 "Use this preset next time" = "Usar este filtro da próxima vez";
@@ -2971,9 +2971,9 @@
 "The other person declined the call or is not available." = "A outra pessoa recusou a chamada ou não está disponível.";
 "Open XauXat and enter your PIN to answer." = "Abre o XauXat e introduz o PIN para atender.";
 
-"Voice Mask on" = "Camuflagem de voz ativa";
-"Voice Mask off" = "Camuflagem de voz inativa";
-"Answer with voice mask" = "Atender com camuflagem de voz";
+"Voice Mask on" = "Máscara de voz ativa";
+"Voice Mask off" = "Máscara de voz inativa";
+"Answer with voice mask" = "Atender com máscara de voz";
 "Traffic" = "Trânsito";
 "Preparing media…" = "A preparar o conteúdo…";
 
