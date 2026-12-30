@@ -13,7 +13,6 @@ struct CallSettings: View {
     @EnvironmentObject var theme: AppTheme
     @AppStorage(DEFAULT_WEBRTC_POLICY_RELAY) private var webrtcPolicyRelay = true
     @AppStorage(GROUP_DEFAULT_CALL_KIT_ENABLED, store: groupDefaults) private var callKitEnabled = true
-    @AppStorage(GROUP_DEFAULT_CALL_WAKE_ALLOWED, store: groupDefaults) private var callWakeAllowed = true
     @AppStorage(DEFAULT_CALL_KIT_CALLS_IN_RECENTS) private var callKitCallsInRecents = false
     private let allowChangingCallsHistory = false
 
@@ -61,19 +60,6 @@ struct CallSettings: View {
                             Text("You can accept calls from lock screen, without device and app authentication.")
                         } else {
                             Text("Authentication is required before the call is connected, but you may miss calls.")
-                        }
-                    }
-
-                    if XauXatCallWakeClient.onion != nil {
-                        Section {
-                            Toggle("Ring when XauXat is closed", isOn: $callWakeAllowed)
-                            .disabled(!callKitEnabled)
-                            .onChange(of: callWakeAllowed) { _ in
-                                XauXatCallWakeManager.shared.callSettingsChanged()
-                            }
-                        } footer: {
-                            Text("Someone calling you can wake this iPhone through the XauXat call service and Apple. Neither learns who is calling or how many contacts you have. Instant notifications must be on. When this option is off, calls may arrive late or not at all while XauXat is closed.")
-                                .foregroundColor(theme.colors.secondary)
                         }
                     }
                 }

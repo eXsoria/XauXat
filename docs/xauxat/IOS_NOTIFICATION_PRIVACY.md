@@ -49,7 +49,8 @@ the device with a VoIP push. The feature is off in a build whose
 `XAUXAT_CALL_WAKE_ONION` is empty.
 
 A device registers only in Instant mode, with the iOS call interface on, in the
-primary profile and with `Ring when XauXat is closed` on in the call settings.
+primary profile and with `Ring when XauXat is closed` on in
+`Settings > Notifications`.
 Otherwise it asks the service to forget its token. The option concerns being
 rung: the device still rings contacts who chose to be.
 
