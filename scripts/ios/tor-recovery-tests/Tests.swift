@@ -11,6 +11,17 @@ import Tor
     func manager(timeout: UInt64 = 3_000_000_000, stall: UInt64 = 60_000_000_000) -> EmbeddedTorManager {
         EmbeddedTorManager(routeProbe: { port, _ in try await self.run(port) }, retryDelay: 0, startupTimeout: timeout, bootstrapStallTimeout: stall)
     }
+    /// The startup deadline passes once the first probe is running. A busy
+    /// runner can need longer than a short real deadline to get that far.
+    func managerExpiringDuringFirstProbe() -> EmbeddedTorManager {
+        EmbeddedTorManager(routeProbe: { port, _ in try await self.run(port) }, retryDelay: 0,
+                           startupTimeout: 4_000_000_000, bootstrapStallTimeout: 60_000_000_000,
+                           startupSleep: { timeout in
+                               guard self.calls == 0 else { return try await Task.sleep(nanoseconds: timeout) }
+                               while self.calls == 0 { try await Task.sleep(nanoseconds: 1_000_000) }
+                               try await Task.sleep(nanoseconds: 20_000_000)
+                           })
+    }
 }
 
 /// Advance the bootstrap clock explicitly. Host scheduling must not turn a
@@ -450,8 +461,8 @@ import Tor
             require(publishedTorPort == nil && TorTestState.threadStarts == 1, "Cold retry exhaustion must not publish a route or start another runtime")
         }
         reset()
-        let probe = ScriptedProbe(), manager = probe.manager(timeout: 200_000_000)
-        probe.handler = { _ in try await Task.sleep(nanoseconds: 1_000_000_000); return true }
+        let probe = ScriptedProbe(), manager = probe.managerExpiringDuringFirstProbe()
+        probe.handler = { _ in try await Task.sleep(nanoseconds: 60_000_000_000); return true }
         var result: Result<UInt16, Error>?
         manager.startRetrying(whileAvailable: { true }) { result = $0 }
         try await until { result != nil }
@@ -466,7 +477,7 @@ import Tor
         require(gates == 2 && gatedProbe.calls == 6, "Cold retries must recheck foreground/network availability after backoff")
         reset()
         let budgetProbe = ScriptedProbe()
-        let budgetManager = budgetProbe.manager(timeout: 200_000_000)
+        let budgetManager = budgetProbe.manager(timeout: 1_000_000_000)
         var budgetResult: Result<UInt16, Error>?
         var budgetFinished = false
         budgetProbe.handler = { _ in
@@ -898,7 +909,7 @@ import Tor
 
     static func deadlineCannotPublishLateSuccess() async throws {
         reset()
-        let probe = ScriptedProbe(), manager = probe.manager(timeout: 200_000_000)
+        let probe = ScriptedProbe(), manager = probe.managerExpiringDuringFirstProbe()
         var held: CheckedContinuation<Bool, Error>?
         probe.handler = { _ in try await withCheckedThrowingContinuation { held = $0 } }
         let task = Task { try await manager.ensureReady() }
@@ -923,7 +934,7 @@ import Tor
 
     static func deadlineCancelsOutstandingProbe() async throws {
         reset()
-        let probe = ScriptedProbe(), manager = probe.manager(timeout: 200_000_000)
+        let probe = ScriptedProbe(), manager = probe.managerExpiringDuringFirstProbe()
         var cancelled = false
         probe.handler = { _ in
             do { try await Task.sleep(nanoseconds: 10_000_000_000) }
