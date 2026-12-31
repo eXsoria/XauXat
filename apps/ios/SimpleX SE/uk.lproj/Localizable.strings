@@ -1,20 +1,20 @@
 
 /* Vault, invitation and privacy controls. */
-"Primary vault" = "Основне сховище";
-"Free includes 5 files. Remove files or use XauXat Plus to save more. You can still add text notes." = "Безкоштовний включає 5 файлів. Вилучити файли або скористатися XauXat Plus, щоб зберегти більше. Ви все ще можете додавати текстові нотатки.";
-"Vault file limit reached" = "Досягнуто обмеження на кількість файлів у сховищі";
+"Primary vault" = "Основний сейф";
+"Free includes 5 files. Remove files or use XauXat Plus to save more. You can still add text notes." = "Безкоштовний план включає 5 файлів. Видаліть файли або скористайтеся XauXat Plus, щоб зберігати більше. Текстові нотатки можна додавати й надалі.";
+"Vault file limit reached" = "Досягнуто ліміту файлів у сейфі";
 
 /* No comment provided by engineer. */
 "%@" = "%@";
 
 /* No comment provided by engineer. */
-"App is locked!" = "Додаток заблоковано!";
+"App is locked!" = "Застосунок заблоковано!";
 
 /* No comment provided by engineer. */
 "Cancel" = "Скасувати";
 
 /* No comment provided by engineer. */
-"Cannot access keychain to save database password" = "Не вдається отримати доступ до зв'язки ключів для збереження пароля до бази даних";
+"Cannot access keychain to save database password" = "Немає доступу до В’язки, щоб зберегти пароль бази даних";
 
 /* No comment provided by engineer. */
 "Cannot forward message" = "Неможливо переслати повідомлення";
@@ -23,22 +23,22 @@
 "Comment" = "Коментар";
 
 /* No comment provided by engineer. */
-"Currently maximum supported file size is %@." = "Наразі максимальний підтримуваний розмір файлу - %@.";
+"Currently maximum supported file size is %@." = "Наразі максимальний підтримуваний розмір файлу — %@.";
 
 /* No comment provided by engineer. */
-"Database downgrade required" = "Потрібне оновлення бази даних";
+"Database downgrade required" = "Потрібен перехід на старішу версію бази даних";
 
 /* No comment provided by engineer. */
-"Database encrypted!" = "База даних зашифрована!";
+"Database encrypted!" = "Базу даних зашифровано!";
 
 /* No comment provided by engineer. */
-"Database error" = "Помилка в базі даних";
+"Database error" = "Помилка бази даних";
 
 /* No comment provided by engineer. */
-"Database passphrase is different from saved in the keychain." = "Парольна фраза бази даних відрізняється від збереженої у в’язці ключів.";
+"Database passphrase is different from saved in the keychain." = "Парольна фраза бази даних відрізняється від збереженої у В’язці.";
 
 /* No comment provided by engineer. */
-"Database passphrase is required to open chat." = "Для відкриття чату потрібно ввести пароль до бази даних.";
+"Database passphrase is required to open chat." = "Щоб відкрити чат, потрібна парольна фраза бази даних.";
 
 /* No comment provided by engineer. */
 "Database upgrade required" = "Потрібне оновлення бази даних";
@@ -47,7 +47,7 @@
 "Error preparing file" = "Помилка підготовки файлу";
 
 /* No comment provided by engineer. */
-"Error preparing message" = "Повідомлення про підготовку до помилки";
+"Error preparing message" = "Помилка підготовки повідомлення";
 
 /* No comment provided by engineer. */
 "Error: %@" = "Помилка: %@";
@@ -62,7 +62,7 @@
 "Invalid migration confirmation" = "Недійсне підтвердження міграції";
 
 /* No comment provided by engineer. */
-"Keychain error" = "Помилка зв'язки ключів";
+"Keychain error" = "Помилка В’язки";
 
 /* No comment provided by engineer. */
 "Large file!" = "Великий файл!";
@@ -74,10 +74,10 @@
 "Ok" = "Гаразд";
 
 /* No comment provided by engineer. */
-"Open the app to downgrade the database." = "Відкрийте програму, щоб знизити версію бази даних.";
+"Open the app to downgrade the database." = "Відкрийте застосунок, щоб перейти на старішу версію бази даних.";
 
 /* No comment provided by engineer. */
-"Open the app to upgrade the database." = "Відкрийте програму, щоб оновити базу даних.";
+"Open the app to upgrade the database." = "Відкрийте застосунок, щоб оновити базу даних.";
 
 /* No comment provided by engineer. */
 "Passphrase" = "Парольна фраза";
@@ -86,16 +86,16 @@
 "Create a profile in XauXat first." = "Спочатку створіть профіль у XauXat.";
 
 /* No comment provided by engineer. */
-"Selected chat preferences prohibit this message." = "Вибрані налаштування чату забороняють це повідомлення.";
+"Selected chat preferences prohibit this message." = "Налаштування вибраного чату забороняють це повідомлення.";
 
 /* No comment provided by engineer. */
-"Sending a message takes longer than expected." = "Надсилання повідомлення займає більше часу, ніж очікувалося.";
+"Sending a message takes longer than expected." = "Надсилання триває довше, ніж очікувалося.";
 
 /* No comment provided by engineer. */
-"Sending message…" = "Надсилаю повідомлення…";
+"Sending message…" = "Надсилання повідомлення…";
 
 /* No comment provided by engineer. */
-"Share" = "Поділіться";
+"Share" = "Поділитися";
 
 /* No comment provided by engineer. */
 "Slow network?" = "Повільна мережа?";
@@ -107,9 +107,9 @@
 "Unsupported format" = "Непідтримуваний формат";
 
 /* No comment provided by engineer. */
-"Wait" = "Зачекай";
+"Wait" = "Зачекати";
 
 /* No comment provided by engineer. */
-"Wrong database passphrase" = "Неправильна ключова фраза до бази даних";
+"Wrong database passphrase" = "Неправильна парольна фраза бази даних";
 
 "Sharing is disabled. Open XauXat → Settings → Privacy & Security → App Lock." = "Поширення вимкнено. Відкрийте XauXat → Налаштування → Приватність і безпека → Блокування застосунку.";

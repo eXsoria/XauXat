@@ -11,7 +11,7 @@
 "new activity" = "nová aktivita";
 
 "%d new events" = "Nové události: %d";
-"From %d chat(s)" = "Z %d chatů";
+"From %d chat(s)" = "Počet chatů: %d";
 "From: %@" = "Od: %@";
 "New events" = "Nové události";
 "New messages" = "Nové zprávy";

@@ -1,4 +1,4 @@
-"Sharing is disabled. Open XauXat → Settings → Privacy & Security → App Lock." = "Sdílení je vypnuté. V XauXatu otevřete Nastavení → Soukromí a zabezpečení → Zámek aplikace.";
+"Sharing is disabled. Open XauXat → Settings → Privacy & Security → App Lock." = "Sdílení je vypnuté. V aplikaci XauXat otevřete Nastavení → Soukromí a zabezpečení → Zámek aplikace.";
 
 "Create a profile in XauXat first." = "Nejprve vytvořte profil v aplikaci XauXat.";
 
@@ -16,7 +16,7 @@
 "Sending message…" = "Odesílání zprávy…";
 "Wait" = "Počkat";
 "Ok" = "OK";
-"Passphrase" = "Heslo";
+"Passphrase" = "Přístupová fráze";
 "App is locked!" = "Aplikace je uzamčena!";
 "No active profile" = "Žádný aktivní profil";
 "Cannot forward message" = "Zprávu nelze přeposlat";
@@ -25,28 +25,28 @@
 "Error preparing message" = "Chyba při přípravě zprávy";
 "Error preparing file" = "Chyba při přípravě souboru";
 "%@" = "%@";
-"Cannot access keychain to save database password" = "Nelze získat přístup ke klíčence pro uložení hesla databáze";
-"Currently maximum supported file size is %@." = "Aktuálně maximální podporovaná velikost souboru je %@.";
+"Cannot access keychain to save database password" = "Kvůli uložení hesla databáze nelze získat přístup ke Klíčence";
+"Currently maximum supported file size is %@." = "Maximální podporovaná velikost souboru je aktuálně %@.";
 "Database encrypted!" = "Databáze zašifrována!";
 "Database error" = "Chyba databáze";
-"Database passphrase is different from saved in the keychain." = "Přístupové heslo databáze se liší od hesla uloženého v klíčence.";
+"Database passphrase is different from saved in the keychain." = "Přístupová fráze databáze se liší od té uložené v Klíčence.";
 "Database passphrase is required to open chat." = "Pro otevření chatu je vyžadována přístupová fráze databáze.";
 "Error: %@" = "Chyba: %@";
 "File error" = "Chyba souboru";
 "Incompatible database version" = "Nekompatibilní verze databáze";
 "Invalid migration confirmation" = "Neplatné potvrzení migrace";
-"Keychain error" = "Chyba klíčenky";
+"Keychain error" = "Chyba Klíčenky";
 "Large file!" = "Velký soubor!";
-"Selected chat preferences prohibit this message." = "Vybrané nastavení chatu zakazuje tuto zprávu.";
+"Selected chat preferences prohibit this message." = "Předvolby vybraného chatu tuto zprávu zakazují.";
 "Unknown database error: %@" = "Neznámá chyba databáze: %@";
-"Wrong database passphrase" = "Špatná přístupová fráze k databázi";
-"Open the app to downgrade the database." = "Otevřete aplikaci pro návrat ke starší verzi databáze.";
-"Database upgrade required" = "Databázi je nutné aktualizovat";
-"Sending a message takes longer than expected." = "Odesílání zprávy trvá déle než obvykle.";
-"Database downgrade required" = "Je nutný návrat ke starší verzi databáze";
-"Open the app to upgrade the database." = "Pro aktualizaci databáze otevřete aplikaci.";
+"Wrong database passphrase" = "Špatná přístupová fráze databáze";
+"Open the app to downgrade the database." = "Chcete-li přejít na starší verzi databáze, otevřete aplikaci.";
+"Database upgrade required" = "Je nutný přechod na novou verzi databáze";
+"Sending a message takes longer than expected." = "Odesílání zprávy trvá déle, než se čekalo.";
+"Database downgrade required" = "Je nutný přechod na starší verzi databáze";
+"Open the app to upgrade the database." = "Chcete-li přejít na novou verzi databáze, otevřete aplikaci.";
 
 /* Vault, invitation and privacy controls. */
 "Primary vault" = "Hlavní trezor";
-"Free includes 5 files. Remove files or use XauXat Plus to save more. You can still add text notes." = "Zdarma obsahuje 5 souborů. Odstraňte soubory nebo použijte XauXat Plus ušetřit více. Stále můžete přidávat textové poznámky.";
-"Vault file limit reached" = "Dosáhnuto limitu souborů úschovny";
+"Free includes 5 files. Remove files or use XauXat Plus to save more. You can still add text notes." = "Tarif zdarma zahrnuje 5 souborů. Odeberte soubory, nebo používejte XauXat Plus a ukládejte jich víc. Textové poznámky můžete přidávat dál.";
+"Vault file limit reached" = "Dosažen limit souborů v trezoru";
