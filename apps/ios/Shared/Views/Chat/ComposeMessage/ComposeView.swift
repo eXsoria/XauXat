@@ -1669,6 +1669,18 @@ struct ComposeView: View {
             && (voiceInteraction.active || composeState.voiceMaskingState != .unavailable)
     }
 
+    /// The mask as tall as the letters beside it. A menu shows images at their own
+    /// size and its closed row leaves no gap before the name, so the image has both.
+    private var voiceMaskGlyph: UIImage? {
+        guard let mask = UIImage(named: "xauxat-mask"), mask.size.height > 0 else { return nil }
+        let height = UIFont.preferredFont(forTextStyle: .body).capHeight
+        let size = CGSize(width: height * mask.size.width / mask.size.height, height: height)
+        let canvas = CGSize(width: size.width + height * 0.4, height: height)
+        return UIGraphicsImageRenderer(size: canvas).image { _ in
+            mask.draw(in: CGRect(origin: .zero, size: size))
+        }.withRenderingMode(.alwaysTemplate)
+    }
+
     private var voiceNoteSettings: some View {
         NavigationView {
             XauXatSettingsList(isForm: true) {
@@ -1679,7 +1691,14 @@ struct ComposeView: View {
                         ForEach(XauXatVoiceMaskPreset.allCases.filter {
                             !$0.requiresPlus || plusEntitlements.isAuthorized(for: .advancedVoiceMasking)
                         }) { preset in
-                            Text(preset.name).tag(preset)
+                            Group {
+                                if preset == .stealth, let mask = voiceMaskGlyph {
+                                    Label { Text(preset.name) } icon: { Image(uiImage: mask) }
+                                } else {
+                                    Text(preset.name)
+                                }
+                            }
+                            .tag(preset)
                         }
                     }
                     .pickerStyle(.menu)

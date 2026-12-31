@@ -2745,6 +2745,7 @@ server test error */
 "File: %@" = "Fichier : %@";
 
 /* No comment provided by engineer. */
+"File" = "Fichier";
 "Files" = "Fichiers";
 
 /* No comment provided by engineer. */

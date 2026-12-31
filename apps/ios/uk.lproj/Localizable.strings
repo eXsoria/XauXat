@@ -2544,6 +2544,7 @@ snd error text */
 "File: %@" = "Файл: %@";
 
 /* No comment provided by engineer. */
+"File" = "Файл";
 "Files" = "Файли";
 
 /* No comment provided by engineer. */

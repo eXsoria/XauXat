@@ -277,6 +277,37 @@ func xauXatCodeLockedPreviewText(_ text: String) -> String {
         : text
 }
 
+extension ChatItem {
+    /// One line describing the message, without file names or protected content.
+    func xauXatPreviewText(isChannel: Bool) -> String {
+        if xauXatIsAnyCodeLockedContent(content.text(isChannel: isChannel)) {
+            return xauXatCodeLockedPreviewText(content.text(isChannel: isChannel))
+        }
+        if content.text(isChannel: isChannel).isEmpty {
+            switch content.msgContent {
+            case .image: return NSLocalizedString("Photo", comment: "message preview")
+            case .xauXatImage: return NSLocalizedString("One-time photo", comment: "message preview")
+            case .video: return NSLocalizedString("Video", comment: "message preview")
+            case .file: return NSLocalizedString("File", comment: "message preview")
+            case let .voice(_, duration): return "\(NSLocalizedString("Voice message", comment: "message preview")) (\(durationText(duration)))"
+            default: break
+            }
+        }
+        return text(isChannel: isChannel)
+    }
+
+    /// The same description for VoiceOver, with deleted and secret text left out.
+    func xauXatSpokenText(isChannel: Bool) -> String {
+        if meta.itemDeleted != nil { return NSLocalizedString("marked deleted", comment: "marked deleted chat item preview text") }
+        if let formattedText, formattedText.contains(where: { if case .secret = $0.format { true } else { false } }) {
+            return formattedText.map { part in
+                if case .secret = part.format { NSLocalizedString("secret", comment: "spoken instead of hidden text") } else { part.text }
+            }.joined()
+        }
+        return xauXatPreviewText(isChannel: isChannel)
+    }
+}
+
 enum XauXatCodeLockedState: Equatable {
     case locked
     case unlocking

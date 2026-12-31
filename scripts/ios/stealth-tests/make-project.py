@@ -49,9 +49,12 @@ sources += [declaration(device, marker) for marker in (
 sources += [(call / "XauXatLLVCCapture.swift").read_text(encoding="utf-8")]
 sources += [declaration((call / "ActiveCallView.swift").read_text(encoding="utf-8"), "private struct XauXatRealtimeVoiceMaskingView:").replace("private struct", "struct", 1)]
 sources += [(compose / "VoicePreview.swift").read_text(encoding="utf-8").replace("import XauXatCore", "")]
+sources += [declaration(picker, "struct XauXatVoicePresetName:")]
 sources += [declaration(picker, "private struct XauXatVoiceMaskPickerView:").replace("private struct", "struct", 1)]
-settings = declaration((compose / "ComposeView.swift").read_text(encoding="utf-8"), "private var voiceNoteSettings:")
-sources += ["extension HarnessView {\n" + settings.replace("private var", "var", 1) + "\n}"]
+composer = (compose / "ComposeView.swift").read_text(encoding="utf-8")
+settings = [declaration(composer, marker).replace("private var", "var", 1)
+            for marker in ("private var voiceNoteSettings:", "private var voiceMaskGlyph:")]
+sources += ["extension HarnessView {\n" + "\n".join(settings) + "\n}"]
 (out / "Editor.swift").write_text("\n".join(sources), encoding="utf-8")
 
 # Reuse the existing small test-project layout, with actual Core ML resources.
@@ -65,6 +68,7 @@ assets.mkdir(exist_ok=True)
 (assets / "Contents.json").write_text('{"info":{"author":"xcode","version":1}}', encoding="utf-8")
 for name in ("CallAmbienceRain", "CallAmbienceTraffic"):
     shutil.copytree(root / f"apps/ios/Shared/Assets.xcassets/{name}.dataset", assets / f"{name}.dataset", dirs_exist_ok=True)
+shutil.copytree(root / "apps/ios/Shared/Assets.xcassets/xauxat-mask.imageset", assets / "xauxat-mask.imageset", dirs_exist_ok=True)
 resources = [(assets, "folder.assetcatalog"), (call / "LLVC-LICENSE.txt", "text")]
 if os.environ.get("STEALTH_TEST_MISSING_MODEL") != "1":
     resources += [(call / "XauXatLLVC.mlpackage", "folder.mlpackage")]

@@ -4555,6 +4555,7 @@ server test failure */
 "File not found - most likely file was deleted or cancelled." = "Файлът не е намерен - най-вероятно файлът е бил изтрит или отказан.";
 "File status" = "Файлов статус";
 "File status: %@" = "Файлов статус: %@";
+"File" = "Файл";
 "Files" = "Файлове";
 "Files and media are prohibited in this chat." = "Файлове и медията са забранени в този чат.";
 "For all moderators" = "За всички модератори";

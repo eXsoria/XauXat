@@ -23,6 +23,34 @@ func voiceMessageTime_(_ time: TimeInterval?) -> String {
     durationText(Int(time ?? 0))
 }
 
+/// A voice filter's name. Stealth has the XauXat mask before it, as tall as its
+/// capital letters at the given text size.
+struct XauXatVoicePresetName: View {
+    @Environment(\.colorScheme) private var colorScheme
+    @ScaledMetric private var maskHeight: CGFloat
+    private let preset: XauXatVoiceMaskPreset
+
+    init(_ preset: XauXatVoiceMaskPreset, size: CGFloat = 14, relativeTo style: Font.TextStyle = .subheadline) {
+        self.preset = preset
+        _maskHeight = ScaledMetric(wrappedValue: UIFont.systemFont(ofSize: size).capHeight, relativeTo: style)
+    }
+
+    var body: some View {
+        HStack(spacing: maskHeight * 0.5) {
+            if preset == .stealth {
+                Image("xauxat-mask")
+                    .renderingMode(.template)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(height: maskHeight)
+                    .foregroundColor(xauXatChampagne(colorScheme))
+                    .accessibilityHidden(true)
+            }
+            Text(preset.name)
+        }
+    }
+}
+
 struct ComposeVoiceView: View {
     @Environment(\.colorScheme) private var colorScheme
     @EnvironmentObject var chatModel: ChatModel
@@ -106,7 +134,7 @@ struct ComposeVoiceView: View {
                     Text("Mask voice")
                         .fontWeight(.medium)
                     Spacer()
-                    Text(preferredPreset.name)
+                    XauXatVoicePresetName(preferredPreset, size: 17, relativeTo: .body)
                         .foregroundColor(theme.colors.secondary)
                 }
                 .padding(.horizontal, 12)
@@ -132,7 +160,7 @@ struct ComposeVoiceView: View {
                 Text("Voice masked")
                     .fontWeight(.medium)
                 Spacer()
-                Text(preset.name)
+                XauXatVoicePresetName(preset, size: 17, relativeTo: .body)
                     .foregroundColor(theme.colors.secondary)
             }
             .foregroundColor(xauXatChampagne(colorScheme))
@@ -444,7 +472,7 @@ private struct XauXatVoiceMaskPickerView: View {
             } label: {
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 6) {
-                        Text(preset.name)
+                        XauXatVoicePresetName(preset)
                             .foregroundColor(.primary)
                         if preset.requiresPlus {
                             Text("Plus")

@@ -2828,6 +2828,7 @@ server test error */
 "File: %@" = "文件：%@";
 
 /* No comment provided by engineer. */
+"File" = "文件";
 "Files" = "文件";
 
 /* No comment provided by engineer. */

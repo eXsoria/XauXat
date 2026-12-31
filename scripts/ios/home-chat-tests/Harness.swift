@@ -56,6 +56,7 @@ struct ChatItem {
     struct Meta { var itemTs: Date }
     var meta = Meta(itemTs: Date(timeIntervalSince1970: 1_800_000_000))
     func text(isChannel: Bool) -> String { "deleted contact" }
+    func xauXatPreviewText(isChannel: Bool) -> String { text(isChannel: isChannel) }
 }
 struct ChatStats { var unreadCount = 0 }
 final class Chat: ObservableObject, Identifiable {

@@ -2496,6 +2496,7 @@ snd error text */
 "File: %@" = "Dosya: %@";
 
 /* No comment provided by engineer. */
+"File" = "Dosya";
 "Files" = "Dosyalar";
 
 /* No comment provided by engineer. */

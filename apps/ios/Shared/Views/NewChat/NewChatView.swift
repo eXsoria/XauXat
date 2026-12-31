@@ -348,17 +348,25 @@ struct NewChatView: View {
                         Text("INVITE LIFETIME")
                             .font(.system(size: 13, weight: .regular))
                             .foregroundStyle(secondary)
-                            .padding(.horizontal, 20)
+                            .padding(.horizontal, 40)
 
                         VStack(spacing: 0) {
-                            Picker("Expires", selection: $inviteLifetime) {
-                                ForEach(XauXatContactInviteLifetime.allCases) { lifetime in
-                                    Text(lifetime.label).tag(lifetime)
+                            // Outside a Form, a menu picker hides its label and shrinks to its value.
+                            HStack {
+                                Text("Expires")
+                                    .foregroundStyle(primary)
+                                    .accessibilityHidden(true)
+                                Spacer()
+                                Picker("Expires", selection: $inviteLifetime) {
+                                    ForEach(XauXatContactInviteLifetime.allCases) { lifetime in
+                                        Text(lifetime.label).tag(lifetime)
+                                    }
                                 }
+                                .labelsHidden()
+                                .tint(colorScheme == .dark ? champagne : primary)
                             }
-                            .foregroundStyle(primary)
-                            .tint(colorScheme == .dark ? champagne : primary)
-                            .padding(.horizontal, 20)
+                            .padding(.leading, 20)
+                            .padding(.trailing, 8)
                             .frame(minHeight: 50)
 
                             if inviteLifetime == .custom {
