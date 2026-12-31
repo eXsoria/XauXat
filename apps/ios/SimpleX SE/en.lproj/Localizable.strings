@@ -5,3 +5,10 @@
   Created by EP on 30/07/2024.
   Copyright © 2024 SimpleX Chat. All rights reserved.
 */
+"Cannot access keychain to save database password" = "Cannot access the Keychain to save the database passphrase";
+"Currently maximum supported file size is %@." = "The maximum supported file size is currently %@.";
+"Database passphrase is different from saved in the keychain." = "The database passphrase is different from the one saved in the Keychain.";
+"Database passphrase is required to open chat." = "The database passphrase is required to open chat.";
+"Ok" = "OK";
+"Selected chat preferences prohibit this message." = "The selected chat's preferences prohibit this message.";
+"Sending a message takes longer than expected." = "Sending the message is taking longer than expected.";
