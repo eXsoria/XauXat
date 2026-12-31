@@ -6214,6 +6214,9 @@ server test failure */
 /* time unit */
 "weeks" = "semaines";
 
+/* Screen shown instead of the app in screenshots and screen recordings. Keep the line break. */
+"What happens on XauXat, stays on XauXat." = "Ce qui se passe sur XauXat,\nreste sur XauXat.";
+
 /* No comment provided by engineer. */
 "Welcome %@!" = "Bienvenue %@ !";
 

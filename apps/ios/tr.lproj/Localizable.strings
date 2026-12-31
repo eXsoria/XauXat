@@ -5735,6 +5735,9 @@ alert title */
 /* time unit */
 "weeks" = "hafta";
 
+/* Screen shown instead of the app in screenshots and screen recordings. Keep the line break. */
+"What happens on XauXat, stays on XauXat." = "XauXat'ta olan,\nXauXat'ta kalır.";
+
 /* No comment provided by engineer. */
 "Welcome %@!" = "Hoş geldiniz, %@!";
 

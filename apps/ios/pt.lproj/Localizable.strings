@@ -1673,6 +1673,9 @@
 "Start chat to connect to support." = "Inicia o chat para contactares o apoio.";
 "Support & safety" = "Apoio e segurança";
 
+/* Screen shown instead of the app in screenshots and screen recordings. Keep the line break. */
+"What happens on XauXat, stays on XauXat." = "O que acontece no XauXat,\nfica no XauXat.";
+
 /* Additional localized strings for the iOS interface. */
 "%02d hrs %02d min %02d sec" = "%02d h %02d min %02d s";
 "%1$@ has a verified community badge that expired on %2$@." = "%1$@ tem um emblema de comunidade verificado que expirou a %2$@.";

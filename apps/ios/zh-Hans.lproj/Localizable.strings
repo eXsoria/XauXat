@@ -6560,6 +6560,9 @@ alert title */
 /* time unit */
 "weeks" = "周";
 
+/* Screen shown instead of the app in screenshots and screen recordings. Keep the line break. */
+"What happens on XauXat, stays on XauXat." = "在 XauXat 发生的事，\n只留在 XauXat。";
+
 /* No comment provided by engineer. */
 "Welcome %@!" = "欢迎，%@！";
 

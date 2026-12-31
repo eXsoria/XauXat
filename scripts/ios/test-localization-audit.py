@@ -32,6 +32,14 @@ class LocalizationAudit(unittest.TestCase):
             self.assertNotIn("apiGetVersion(", code)
             self.assertNotIn("Messaging core", code)
 
+    def test_capture_warning_keeps_its_two_lines(self):
+        for path in ios.glob("*.lproj/Localizable.strings"):
+            with self.subTest(locale=path.parent.stem):
+                warning = audit["catalog"](path)["What happens on XauXat, stays on XauXat."]
+                lines = warning.split("\n")
+                self.assertEqual(len(lines), 2)
+                self.assertTrue(all("XauXat" in line for line in lines))
+
     def test_brazilian_call_wake_notices(self):
         strings = audit["catalog"](ios / "pt-BR.lproj/Localizable.strings")
         for prefix in ("Ring when XauXat is closed", "Someone calling you can wake", "For calls to ring while"):

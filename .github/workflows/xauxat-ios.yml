@@ -91,6 +91,25 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  capture-shield:
+    name: Screenshot and screen recording shield
+    # The harness builds for uname -m and does not link the device core.
+    # Move these tests off the constrained Apple Silicon runner pool.
+    runs-on: macos-26-intel
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - run: bash scripts/ios/test-capture-shield.sh
+        env:
+          CAPTURE_SHIELD_TEST_OUTPUT: ${{ runner.temp }}/capture-shield-proof
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: XauXat-capture-shield-${{ github.sha }}
+          path: ${{ runner.temp }}/capture-shield-proof
+          if-no-files-found: error
+          retention-days: 7
+
   voice-recording:
     name: Voice recording gestures and AAC preview
     # The harness builds for uname -m and does not link the device core.
