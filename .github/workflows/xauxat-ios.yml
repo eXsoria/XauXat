@@ -189,6 +189,27 @@ jobs:
       - run: python3 scripts/ios/test-vault-file-alerts.py
       - run: bash scripts/ios/test-device-architectures.sh
 
+  composer-and-policy:
+    name: Message composer, call pool and policy checks
+    runs-on: macos-26-intel
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - run: python3 scripts/ios/test-compose-photo-send.py
+      - run: python3 scripts/ios/test-compose-send-draft.py
+      - run: python3 scripts/ios/test-compose-text-resume.py
+      - run: python3 scripts/ios/test-voice-send-retry.py
+      - run: bash scripts/ios/test-outbound-warning.sh
+      - run: python3 scripts/ios/test-simulator-fixture.py
+      - run: python3 scripts/ios/test-core-call-pool.py
+      - run: python3 scripts/ios/test-call-view-identity.py
+      - run: python3 scripts/ios/test-share-permission.py
+      - run: python3 scripts/ios/test-support-reports.py
+      - run: python3 scripts/ios/test-free-vault.py
+      - run: python3 scripts/ios/test-vault-setup.py
+      - run: python3 scripts/ios/test-desktop-retirement.py
+      - run: python3 scripts/ios/test-localization-audit.py
+
   kill-switch:
     name: Kill switch promotion and interruption recovery
     runs-on: ubuntu-24.04
