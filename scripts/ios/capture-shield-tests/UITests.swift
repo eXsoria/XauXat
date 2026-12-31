@@ -10,6 +10,7 @@ final class CaptureShieldTests: XCTestCase {
         app.launchArguments = ["-AppleLanguages", "(pt-PT)", "-AppleLocale", "pt_PT"]
         app.launch()
         XCTAssertTrue(app.staticTexts["private"].waitForExistence(timeout: 20))
+        waitForWarning(shown: false)
     }
 
     /// The warning in front of the app. The one behind the app is always there.
@@ -105,15 +106,40 @@ final class CaptureShieldTests: XCTestCase {
         snapshot("opened-while-recording")
     }
 
-    func testReturningDuringARecordingShowsTheWarning() {
-        app.buttons["Record once in the background"].tap()
+    private func backgroundAndReturn() {
         XCUIApplication(bundleIdentifier: "com.apple.Preferences").activate()
         let left = XCTNSPredicateExpectation(predicate: NSPredicate { [app] _, _ in
             [.runningBackground, .runningBackgroundSuspended].contains(app!.state)
         }, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [left], timeout: 10), .completed)
         app.activate()
+    }
+
+    func testReturningDuringARecordingShowsTheWarning() {
+        app.buttons["Record once in the background"].tap()
+        backgroundAndReturn()
         waitForWarning(shown: true)
         snapshot("returned-while-recording")
+    }
+
+    func testMissingSecureLayerKeepsContentCoveredUntilRetrySucceeds() {
+        app.terminate()
+        app.launchArguments += ["-MissingSecureLayerUntilBackground"]
+        app.launch()
+        XCTAssertTrue(warnings.firstMatch.waitForExistence(timeout: 10))
+        // Stay covered past the entire initial retry sequence. A warning behind
+        // the app alone would still leave the button tappable and the image magenta.
+        let exposed = XCTNSPredicateExpectation(predicate: NSPredicate { [app] _, _ in
+            let button = app!.buttons["Tap"]
+            return button.exists && button.isHittable
+        }, object: nil)
+        exposed.isInverted = true
+        XCTAssertEqual(XCTWaiter.wait(for: [exposed], timeout: 2), .completed)
+        snapshot("missing-secure-layer")
+
+        backgroundAndReturn()
+        waitForWarning(shown: false)
+        checkAppStillWorks(taps: 1)
+        snapshot("protected-after-retry")
     }
 }

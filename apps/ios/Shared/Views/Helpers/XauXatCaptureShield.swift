@@ -63,9 +63,13 @@ final class XauXatCaptureShield {
         return UIScreen.main.isCaptured
     }
 
+    // The test harness can simulate UIKit not having created the secure layer yet.
+    var secureLayerForField: @MainActor @Sendable (UITextField) -> CALayer? = { $0.subviews.first?.layer }
+
     private weak var scene: UIWindowScene?
-    private weak var protectedWindow: UIWindow?
+    private weak var appWindow: UIWindow?
     private var secureField: UITextField?
+    private var installation: Task<Void, Never>?
     private var warningBehind: UIWindow?
     private var warningInFront: UIWindow?
     private var screenshotWarning: Task<Void, Never>?
@@ -78,33 +82,75 @@ final class XauXatCaptureShield {
     }
 
     func protect(_ window: UIWindow) {
-        guard protectedWindow !== window, let scene = window.windowScene else { return }
         start()
-        self.scene = scene
-        protectedWindow = window
-        warningBehind = warningWindow(scene, level: .normal - 1)
-        warningBehind?.isHidden = false
-        excludeFromCaptures(window)
+        guard let scene = window.windowScene else {
+            // A window can be attached to the anchor before it has a scene.
+            appWindow = window
+            return
+        }
+        if appWindow !== window || self.scene !== scene {
+            installation?.cancel()
+            installation = nil
+            if self.scene !== scene {
+                warningInFront?.isHidden = true
+                warningInFront = nil
+            }
+            self.scene = scene
+            appWindow = window
+            secureField = nil
+        }
+        if warningBehind?.windowScene !== scene {
+            warningBehind = warningWindow(scene, level: .normal - 1)
+            warningBehind?.isHidden = false
+        }
         update()
     }
 
     private func sceneAppears(_ scene: UIWindowScene) {
+        if let window = appWindow, window.windowScene === scene {
+            protect(window)
+            return
+        }
         if self.scene == nil { self.scene = scene }
         update()
     }
 
-    private func excludeFromCaptures(_ window: UIWindow) {
+    private var isProtected: Bool {
+        guard let window = appWindow, let field = secureField, field.isSecureTextEntry,
+              let layer = field.subviews.first?.layer else { return false }
+        return window.layer.superlayer === layer
+    }
+
+    private func installIfNeeded() {
+        guard let window = appWindow, !isProtected, installation == nil else { return }
+        // Defer layer changes until UIKit has finished attaching the anchor. Keep
+        // the front window up even if every attempt fails. Activation retries.
+        installation = Task { [weak window] in
+            for delay: UInt64 in [0, 100_000_000, 500_000_000] {
+                if delay > 0 { try? await Task.sleep(nanoseconds: delay) }
+                guard !Task.isCancelled else { return }
+                guard let window, window === appWindow, window.windowScene === scene else { break }
+                if excludeFromCaptures(window) {
+                    installation = nil
+                    update()
+                    return
+                }
+            }
+            installation = nil
+            logger.error("XauXatCaptureShield: keeping content covered until protection is available")
+        }
+    }
+
+    private func excludeFromCaptures(_ window: UIWindow) -> Bool {
         let field = UITextField(frame: window.bounds)
         field.isSecureTextEntry = true
         field.isUserInteractionEnabled = false
         field.layoutIfNeeded()
-        guard let container = window.layer.superlayer, let secureLayer = field.subviews.first?.layer else {
-            logger.error("XauXatCaptureShield: the app window cannot be excluded from captures")
-            return
-        }
+        guard let container = window.layer.superlayer, let secureLayer = secureLayerForField(field) else { return false }
         container.addSublayer(field.layer)
         secureLayer.addSublayer(window.layer)
         secureField = field
+        return isProtected
     }
 
     private func observeCaptures() {
@@ -140,18 +186,20 @@ final class XauXatCaptureShield {
     }
 
     private func update() {
-        guard screenIsCaptured() || screenshotWarning != nil else {
+        installIfNeeded()
+        let captured = screenIsCaptured() || screenshotWarning != nil
+        guard captured || (appWindow != nil && !isProtected) else {
             warningInFront?.isHidden = true
             warningInFront = nil
             return
         }
         guard warningInFront == nil, let scene = scene else { return }
-        protectedWindow?.endEditing(true)
+        appWindow?.endEditing(true)
         let warning = warningWindow(scene, level: .alert + 1)
         warning.accessibilityViewIsModal = true
         warning.isHidden = false
         warningInFront = warning
-        UIAccessibility.post(notification: .screenChanged, argument: warning)
+        if captured { UIAccessibility.post(notification: .screenChanged, argument: warning) }
     }
 
     private func warningWindow(_ scene: UIWindowScene, level: UIWindow.Level) -> UIWindow {
@@ -169,10 +217,8 @@ struct XauXatCaptureShieldAnchor: UIViewRepresentable {
     final class Anchor: UIView {
         override func didMoveToWindow() {
             super.didMoveToWindow()
-            // The window's layers must not move while UIKit is attaching this view.
-            DispatchQueue.main.async { [weak self] in
-                if let window = self?.window { XauXatCaptureShield.shared.protect(window) }
-            }
+            // Cover the very first frame. Only the layer transfer is deferred.
+            if let window { XauXatCaptureShield.shared.protect(window) }
         }
     }
 
