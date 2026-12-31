@@ -5,11 +5,15 @@ temp=$(mktemp -d)
 out=${EXPRESSION_TEST_OUTPUT:-"$temp/proof"}
 mkdir -p "$out"
 udid=""
-cleanup() {
+shutdown_simulator() {
   if [[ -n "$udid" ]]; then
     xcrun simctl shutdown "$udid" || true
     xcrun simctl delete "$udid" || true
+    udid=""
   fi
+}
+cleanup() {
+  shutdown_simulator
   rm -rf "$temp"
 }
 trap cleanup EXIT
@@ -32,13 +36,31 @@ sys.exit("No installed iOS runtime supports the iPhone 14 Pro test fixture")
 udid=$(xcrun simctl create XauXat-Expressions "$type" "$runtime")
 xcrun simctl boot "$udid"
 xcrun simctl bootstatus "$udid" -b
-set +e
-xcodebuild -project "$temp/project/ExpressionsHarness.xcodeproj" -scheme ExpressionsHarness \
-  -destination "platform=iOS Simulator,id=$udid" -parallel-testing-enabled NO \
-  -derivedDataPath "$temp/build" -resultBundlePath "$out/Expressions.xcresult" \
-  test-without-building CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$out/tests.log"
-result=${PIPESTATUS[0]}
-set -e
+run_tests() {
+  xcodebuild -project "$temp/project/ExpressionsHarness.xcodeproj" -scheme ExpressionsHarness \
+    -destination "platform=iOS Simulator,id=$udid" -parallel-testing-enabled NO \
+    -derivedDataPath "$temp/build" -resultBundlePath "$out/Expressions.xcresult" \
+    test-without-building CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$out/tests.log"
+  return "${PIPESTATUS[0]}"
+}
+
+result=0
+run_tests || result=$?
+if (( result != 0 )) &&
+    grep -Eq 'Timed out waiting for AX loaded notification|Timed out while loading Accessibility' "$out/tests.log" &&
+    ! grep -Fq "Test Case '-[" "$out/tests.log"; then
+  # The XCTest daemon failed before running a test. Keep its diagnostics and retry once.
+  mv "$out/tests.log" "$out/first-attempt-tests.log"
+  if [[ -d "$out/Expressions.xcresult" ]]; then
+    mv "$out/Expressions.xcresult" "$out/ExpressionsFirstAttempt.xcresult"
+  fi
+  shutdown_simulator
+  udid=$(xcrun simctl create XauXat-Expressions "$type" "$runtime")
+  xcrun simctl boot "$udid"
+  xcrun simctl bootstatus "$udid" -b
+  result=0
+  run_tests || result=$?
+fi
 if [[ -d "$out/Expressions.xcresult" ]]; then
   xcrun xcresulttool export attachments --path "$out/Expressions.xcresult" --output-path "$out/screenshots" || true
 fi
