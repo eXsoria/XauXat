@@ -61,7 +61,7 @@ let logger = Logger()
         fatalError("Timed out waiting for production network adapter")
     }
     static func main() async throws {
-        let observer = NetworkObserver.shared, f = Fixture.shared
+        let observer = NetworkObserver(wifiGatewayGrace: 0.2), f = Fixture.shared
         observer.startMonitor()
         try await until { NWPathMonitor.current != nil }
         let monitor = NWPathMonitor.current!
@@ -136,9 +136,58 @@ let logger = Logger()
         try await until { f.commands == 9 }
         require(f.invalidations == invalidations + 3 && f.families.last == true, "Interface and address family changes require recovery")
         try await cellularUpdatesAfterResume(monitor, f)
+        try await wifiGatewayGaps(monitor, f)
+        withExtendedLifetime(observer) {}
         f.manager.setOutboundPending(false)
         f.manager.pause()
         print("Production network observer regression checks passed: \(checks)")
+    }
+
+    static func wifiGatewayGaps(_ monitor: NWPathMonitor, _ f: Fixture) async throws {
+        let initialCommands = f.commands
+        let known = NWPath(.satisfied, .wifi, route: 10)
+        let gap = NWPath(.satisfied, .wifi, route: 10, gateways: [])
+        monitor.emit(known)
+        try await until { f.commands == initialCommands + 1 }
+        let invalidations = f.invalidations, commands = f.commands
+        // Build 383 reported two online Wi-Fi changes six seconds apart.
+        // Test a missing gateway as one possible explanation, without assuming
+        // that an outstanding delivery means the receiving sessions failed.
+        f.clock += 22
+        monitor.emit(gap)
+        monitor.emit(gap)
+        f.clock += 6
+        monitor.emit(known)
+        try await until { f.manager.diagnosticText.contains("wifi_gateway_restored") }
+        try await Task.sleep(nanoseconds: 300_000_000)
+        require(f.commands == commands && f.invalidations == invalidations,
+                "Restoring the same Wi-Fi gateway must preserve Tor, including after the stale timer fires")
+        require(f.manager.diagnosticText.contains("outbound_pending=true") && f.manager.diagnosticText.contains("subscription_scan=true"),
+                "Leave the native outbox intact and check subscriptions")
+        monitor.emit(gap)
+        monitor.emit(NWPath(.satisfied, .wifi, route: 11))
+        try await until { f.commands == commands + 1 }
+        require(f.invalidations == invalidations + 1 && f.manager.diagnosticText.contains("wifi_gateway_changed"),
+                "An empty list cannot hide a new gateway")
+        monitor.emit(gap)
+        try await until { f.commands == commands + 2 }
+        require(f.invalidations == invalidations + 2 && f.manager.diagnosticText.contains("wifi_gateway_timeout"),
+                "A sustained loss of gateway hints must still recover")
+        monitor.emit(known)
+        try await until { f.commands == commands + 3 }
+        monitor.emit(gap)
+        monitor.emit(NWPath(.unsatisfied, .wifi, route: 10, gateways: []))
+        try await until { !ChatModel.shared.networkInfo.online }
+        try await Task.sleep(nanoseconds: 300_000_000)
+        require(!ChatModel.shared.networkInfo.online && f.commands == commands + 3 && f.invalidations == invalidations + 4,
+                "Offline must cancel the pending gateway timer without reviving an obsolete online path")
+        monitor.emit(known)
+        try await until { f.commands == commands + 4 }
+        let beforeDelay = f.invalidations
+        monitor.emit(gap, thenAfterBlocking: 0.3, restore: known)
+        try await until { f.commands >= commands + 5 }
+        require(f.invalidations == beforeDelay + 1 && f.commands == commands + 5,
+                "A restoration processed after the deadline must recover once even if the timer is still queued")
     }
 
     static func cellularUpdatesAfterResume(_ monitor: NWPathMonitor, _ f: Fixture) async throws {
