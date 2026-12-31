@@ -612,8 +612,8 @@ contactDeletion md ct ci ci' = ChatItemDeletion (ctItem ci) (ctItem <$> ci')
     ctItem = AChatItem SCTDirect md (DirectChat ct)
 
 updateCallItemStatus :: User -> Contact -> Call -> WebRTCCallStatus -> Maybe MessageId -> CM ()
-updateCallItemStatus user ct@Contact {contactId} Call {chatItemId} receivedStatus msgId_ = do
-  aciContent_ <- callStatusItemContent user ct chatItemId receivedStatus
+updateCallItemStatus user ct@Contact {contactId} call@Call {chatItemId} receivedStatus msgId_ = do
+  aciContent_ <- callStatusItemContent user ct call receivedStatus
   forM_ aciContent_ $ \aciContent -> do
     timed_ <- callTimed ct aciContent
     updateDirectChatItemView user ct chatItemId aciContent False False timed_ msgId_
@@ -625,12 +625,13 @@ updateDirectChatItemView user ct chatItemId (ACIContent msgDir ciContent) edited
   ci' <- withStore $ \db -> updateDirectChatItem db user ct chatItemId ciContent edited live timed_ msgId_
   toView $ CEvtChatItemUpdated user (AChatItem SCTDirect msgDir (DirectChat ct) ci')
 
-callStatusItemContent :: User -> Contact -> ChatItemId -> WebRTCCallStatus -> CM (Maybe ACIContent)
-callStatusItemContent user Contact {contactId} chatItemId receivedStatus = do
-  CChatItem msgDir ChatItem {meta = CIMeta {updatedAt}, content} <-
+callStatusItemContent :: User -> Contact -> Call -> WebRTCCallStatus -> CM (Maybe ACIContent)
+callStatusItemContent user Contact {contactId} Call {chatItemId, connectedTs} receivedStatus = do
+  CChatItem msgDir ChatItem {content} <-
     withStore $ \db -> getDirectChatItem db user contactId chatItemId
   ts <- liftIO getCurrentTime
-  let callDuration :: Int = nominalDiffTimeToSeconds (ts `diffUTCTime` updatedAt) `div'` 1
+  -- item updatedAt can't be used here: it does not change when the call is connected, but it does when item delivery status changes
+  let callDuration :: Int = maybe 0 (\connectedTs' -> nominalDiffTimeToSeconds (ts `diffUTCTime` connectedTs') `div'` 1) connectedTs
       callStatus = case content of
         CISndCall st _ -> Just st
         CIRcvCall st _ -> Just st

@@ -1471,7 +1471,7 @@ processChatCommand cxt nm = \case
               callState = CallInvitationSent {localCallType = callType, localDhPrivKey = snd <$> dhKeyPair}
           (msg, _) <- sendDirectContactMessage user ct (XCallInv callId invitation)
           ci <- saveSndChatItem user (CDDirectSnd ct) msg (CISndCall CISCallPending 0)
-          let call' = Call {contactId, callId, callUUID, chatItemId = chatItemId' ci, callState, callTs = chatItemTs' ci}
+          let call' = Call {contactId, callId, callUUID, chatItemId = chatItemId' ci, callState, callTs = chatItemTs' ci, connectedTs = Nothing}
           call_ <- atomically $ TM.lookupInsert contactId call' calls
           forM_ call_ $ \call -> updateCallItemStatus user ct call WCSDisconnected Nothing
           toView $ CEvtNewChatItems user [AChatItem SCTDirect SMDSnd (DirectChat ct) ci]
@@ -1557,8 +1557,12 @@ processChatCommand cxt nm = \case
         contact <- getContact db cxt user contactId
         pure RcvCallInvitation {user, contact, callType = peerCallType, sharedKey, callUUID, wireCallUUID = callUUIDFromCallId callId, callTs}
   APICallStatus contactId receivedStatus ->
-    withCurrentCall contactId $ \user ct call ->
-      updateCallItemStatus user ct call receivedStatus Nothing $> Just call
+    withCurrentCall contactId $ \user ct call@Call {connectedTs} -> do
+      ts <- liftIO getCurrentTime
+      updateCallItemStatus user ct call receivedStatus Nothing
+      pure $ Just $ case receivedStatus of
+        WCSConnected -> call {connectedTs = connectedTs <|> Just ts}
+        _ -> call
   APIUpdateProfile userId profile -> withUserId userId (`updateProfile` profile)
   APISetUserDomain userId domain_ -> withUserId userId $ \user@User {profile = p@LocalProfile {contactLink, contactDomain}} ->
     if (claimDomain <$> contactDomain) == domain_
