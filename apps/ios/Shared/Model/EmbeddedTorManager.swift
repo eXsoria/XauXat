@@ -1604,9 +1604,10 @@ enum TorSOCKSProbeError: LocalizedError, Equatable {
 
     var errorDescription: String? {
         switch self {
-        case let .failed(stage): "Private connection failed while \(stage.rawValue)."
-        case let .timedOut(stage): "Private connection timed out while \(stage.rawValue)."
-        case let .rejected(code): "Tor could not reach the messaging relay (SOCKS reply \(code)). The network or Tor route may be unavailable."
+        // Fixed sentences, so the opening screen can translate them. The stage
+        // and the SOCKS reply are in the diagnostic code.
+        case .failed, .timedOut: "The Tor SOCKS route could not reach a messaging relay."
+        case .rejected: "Tor could not reach the messaging relay. The network or Tor route may be unavailable."
         }
     }
 }

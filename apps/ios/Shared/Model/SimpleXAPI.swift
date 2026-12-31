@@ -4507,11 +4507,19 @@ private struct UserResponse: Decodable {
 
 private func showClientNotice(_ server: String, _ preset: Bool, _ expiresAt: Date?) {
     DispatchQueue.main.async {
-        var message = "Server: \(server).\nConditions of use violation notice received from \(preset ? "preset" : "this") server.\nNo IDs shared, see How it works."
+        var message = String.localizedStringWithFormat(
+            preset
+                ? NSLocalizedString("Server: %@.\nConditions of use violation notice received from preset server.\nNo IDs shared, see How it works.", comment: "alert message")
+                : NSLocalizedString("Server: %@.\nConditions of use violation notice received from this server.\nNo IDs shared, see How it works.", comment: "alert message"),
+            server
+        )
         if let expiresAt {
-            message += "\n\nNew addresses can be created after \(expiresAt.formatted(date: .abbreviated, time: .shortened))."
+            message += "\n\n" + String.localizedStringWithFormat(
+                NSLocalizedString("New addresses can be created after %@.", comment: "alert message"),
+                expiresAt.formatted(date: .abbreviated, time: .shortened)
+            )
         }
-        showAlert("Not allowed", message: message) {
+        showAlert(NSLocalizedString("Not allowed", comment: "alert title"), message: message) {
             let howItWorks = UIAlertAction(title: NSLocalizedString("How it works", comment: "alert button"), style: .default, handler: { _ in
                 UIApplication.shared.open(contentModerationPostLink)
             })

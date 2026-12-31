@@ -693,7 +693,7 @@ struct GroupMemberInfoView: View {
         Button(role: .destructive) {
             showRemoveMemberAlert(groupInfo, mem, dismiss: dismiss)
         } label: {
-            let text = mem.memberRole == .relay ? "Remove relay"
+            let text: LocalizedStringKey = mem.memberRole == .relay ? "Remove relay"
                 : groupInfo.useRelays ? "Remove subscriber"
                 : "Remove member"
             Label(text, systemImage: "trash")

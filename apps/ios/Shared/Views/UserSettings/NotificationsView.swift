@@ -129,7 +129,7 @@ struct NotificationsView: View {
                 notificationMode = m.notificationMode
                 ntfAlert = .error(
                     title: "Notifications remain off",
-                    error: "Allow notifications in iOS Settings before enabling them in XauXat."
+                    error: NSLocalizedString("Allow notifications in iOS Settings before enabling them in XauXat.", comment: "notification mode error")
                 )
             }
         }

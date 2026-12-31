@@ -4351,7 +4351,7 @@ struct XauXatTorDiagnosticsView: View {
         case .idle: "Not run"
         case .checking: "Checking"
         case .verified: "Passed"
-        case .blocked: "Blocked"
+        case .blocked: "Connection blocked"
         case .failed: "Failed"
         }
     }

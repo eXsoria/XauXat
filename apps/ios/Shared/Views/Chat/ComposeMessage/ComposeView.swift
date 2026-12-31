@@ -1964,10 +1964,10 @@ struct ComposeView: View {
     }
 
     private var codeLockStatusText: String {
-        guard let maximum = codeLockMaxAttempts else { return "Protected · unlimited attempts" }
+        guard let maximum = codeLockMaxAttempts else { return NSLocalizedString("Protected · unlimited attempts", comment: "code lock status") }
         return codeLockDestroyOnExhaustion
-            ? "Protected · destroys after \(maximum) attempts"
-            : "Protected · \(maximum) attempts"
+            ? String.localizedStringWithFormat(NSLocalizedString("Protected · destroys after %d attempts", comment: "code lock status"), maximum)
+            : String.localizedStringWithFormat(NSLocalizedString("Protected · %d attempts", comment: "code lock status"), maximum)
     }
 
     private func sendMemberContactInvitation() {
@@ -3369,7 +3369,7 @@ private struct XauXatCodeLockSetupView: View {
                         }
                 } footer: {
                     Text(destroyOnExhaustion
-                        ? "After the final failed attempt, this device permanently loses access to the content."
+                        ? "After the final failed attempt, the recipient's device permanently loses access to the content."
                         : "Failed attempts are stored securely on the recipient's device and survive app restarts.")
                 }
 

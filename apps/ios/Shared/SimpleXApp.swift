@@ -543,7 +543,8 @@ final class XauXatPlusEntitlements: ObservableObject, XauXatPlusAuthorizing {
     var productID: String { XauXatPlusConfiguration.productID }
 
     var displayPrice: String {
-        product.map { "\($0.displayPrice) / month" } ?? "€2.99 / month"
+        let price = product?.displayPrice ?? Decimal(string: "2.99")!.formatted(.currency(code: "EUR"))
+        return String.localizedStringWithFormat(NSLocalizedString("%@ / month", comment: "XauXat Plus price"), price)
     }
 
     var hasAccess: Bool {

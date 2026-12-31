@@ -524,7 +524,7 @@ struct DatabaseView: View {
                 await operationEnded(.error(title: NSLocalizedString("Error deleting chat database", comment: "alert title"), error: responseError(error)), progressIndicator, alert)
             }
         } else {
-            showAlert("Error accessing database file")
+            showAlert(NSLocalizedString("Error accessing database file", comment: "alert title"))
         }
         return false
     }

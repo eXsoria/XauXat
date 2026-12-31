@@ -3581,7 +3581,7 @@ public struct ChatItem: Identifiable, Decodable, Hashable {
 
     public func text(isChannel: Bool) -> String {
         switch (content.text(isChannel: isChannel), content.msgContent, file) {
-        case let ("", .some(.voice(_, duration)), _): return "Voice message (\(durationText(duration)))"
+        case let ("", .some(.voice(_, duration)), _): return String.localizedStringWithFormat(NSLocalizedString("Voice message (%@)", comment: "message preview"), durationText(duration))
         case let ("", _, .some(file)): return file.fileName
         default: return content.text(isChannel: isChannel)
         }
