@@ -4,7 +4,8 @@ typealias Recovery = XauXatConnectionRecoveryManager
 enum StorageScope { case primary, decoy }
 var storageScope = StorageScope.primary
 func xauXatStorageScope() -> StorageScope { storageScope }
-func resumePendingNotificationRegistration() {}
+var registrationResumes = 0
+func resumePendingNotificationRegistration() { registrationResumes += 1 }
 func xauXatRequiresUnlockBeforeInitialization() -> Bool { kcDecoyPassword.get() != nil }
 var initializations = 0
 func initChatAndMigrate(start: Bool) { precondition(!start); initializations += 1; ChatModel.shared.chatInitialized = true }
@@ -111,6 +112,16 @@ func initChatAndMigrate(start: Bool) { precondition(!start); initializations += 
                 "Same-store unlock reuses the controller/profile without another initialization")
         require(storageScope == .primary && ChatModel.shared.currentUser?.userId == 1, "Unlock recovery cannot switch profile or store")
         f.manager.pause()
+
+        // With a decoy PIN the scene callback stops at the lock, so a chat that
+        // kept running is resumed from here.
+        let running = reset()
+        setAppState(.active); setChatStoreOpen(true); torReady = true
+        registrationResumes = 0
+        AuthSuccessHarness().complete()
+        try await until { running.reconnects == 1 }
+        require(registrationResumes == 1, "Unlocking a running session resumes registrations")
+        running.manager.pause()
 
         for change in 0..<8 {
             let f = reset()

@@ -176,7 +176,7 @@ extension Call {
                     }
                     call.invitationMonitor = monitor
                     do {
-                        try await apiSendCallInvitation(call.contact, callType)
+                        try await apiSendCallInvitation(call.contact, callType, callUUID: call.callUUID)
                         XauXatCallTiming.mark("invitation.queued")
                     } catch {
                         monitor.cancel()
@@ -192,6 +192,7 @@ extension Call {
                         return
                     }
                     if call.callState == .waitCapabilities { call.callState = .invitationSent }
+                    CallController.shared.ringClosedApp(call)
                     call.localCapabilities = capabilities
                     if call.hasVideo && !AVAudioSession.sharedInstance().hasExternalAudioDevice() {
                         try? AVAudioSession.sharedInstance().setCategory(.playback, options: [.allowBluetooth, .allowAirPlay, .allowBluetoothA2DP])
@@ -797,10 +798,12 @@ private struct XauXatRealtimeVoiceMaskingView: View {
         NavigationView {
             XauXatSettingsList(isForm: true) {
                 Section {
-                    Toggle("Stealth", isOn: Binding(
+                    Toggle(isOn: Binding(
                         get: { voiceMasking.llvcEnabled },
                         set: voiceMasking.setLLVCEnabled
-                    ))
+                    )) {
+                        XauXatVoicePresetName(.stealth)
+                    }
                     .accessibilityIdentifier("call.stealth.enabled")
                 } footer: {
                     Text("Processed locally on your iPhone.")

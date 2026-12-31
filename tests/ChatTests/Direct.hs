@@ -25,6 +25,7 @@ import qualified Data.ByteString.Char8 as B
 import qualified Data.ByteString.Lazy.Char8 as LB
 import Data.List (intercalate)
 import qualified Data.Text as T
+import Data.Time.Clock (getCurrentTime)
 import GHC.Clock (getMonotonicTimeNSec)
 import Simplex.Chat.AppSettings (defaultAppSettings)
 import qualified Simplex.Chat.AppSettings as AS
@@ -103,6 +104,7 @@ chatDirectTests = do
     it "connect, fully asynchronous (when clients are never simultaneously online)" $ testFullAsyncFast
   describe "webrtc calls api" $ do
     it "negotiate call" testNegotiateCall
+    it "negotiate call with ringing delay, log only connected time" testCallDurationConnectedOnly
     it "call invitation with caller id" testCallInvitationId
     it "reject call invitation with invalid caller id" testCallInvitationInvalidId
     it "notify caller when an invitation is rejected" testRejectCall
@@ -1372,6 +1374,51 @@ testNegotiateCall =
     alice <## "call with bob ended"
     expectEnded alice 1 "outgoing"
 
+testCallDurationConnectedOnly :: HasCallStack => TestParams -> IO ()
+testCallDurationConnectedOnly =
+  withTestOutput $ testChat2 aliceProfile bobProfile $ \alice bob -> do
+    connectUsers alice bob
+    alice ##> ("/_call invite @2 " <> serialize testCallType)
+    alice <## "ok"
+    bob <## "alice wants to connect with you via WebRTC video call (e2e encrypted)"
+    repeatM_ 3 $ getTermLine bob
+    -- ringing
+    threadDelay 3000000
+    bob ##> ("/_call offer @2 " <> serialize testWebRTCCallOffer)
+    bob <## "ok"
+    alice <## "bob accepted your WebRTC video call (e2e encrypted)"
+    repeatM_ 3 $ getTermLine alice
+    alice ##> ("/_call answer @2 " <> serialize testWebRTCSession)
+    alice <## "ok"
+    bob <## "alice continued the WebRTC call"
+    repeatM_ 3 $ getTermLine bob
+    -- connecting
+    threadDelay 3000000
+    beforeConnect <- getMonotonicTimeNSec
+    forM_ [alice, bob] $ \cc -> do
+      cc ##> "/_call status @2 connected"
+      cc <## "ok"
+    threadDelay 2100000
+    forM_ [alice, bob] $ \cc -> do
+      -- neither a repeated status nor a delivery status update of the call item restarts the duration
+      cc ##> "/_call status @2 connected"
+      cc <## "ok"
+      ts <- getCurrentTime
+      withCCTransaction cc $ \db -> DB.execute db "UPDATE chat_items SET updated_at = ?" (Only ts)
+    alice ##> "/_call end @2"
+    alice <## "ok"
+    bob <## "call with alice ended"
+    threadDelay 100000
+    -- the upper bound is measured, so that the test does not depend on the runner speed
+    let expectConnectedTime cc item = do
+          cc ##> "/_get chat @2 count=1"
+          history <- chat <$> getTermLine cc
+          afterRead <- getMonotonicTimeNSec
+          let elapsed = fromIntegral ((afterRead - beforeConnect) `div` 1000000000)
+          history `shouldSatisfy` (`elem` [[item $ T.unpack $ durationText seconds] | seconds <- [2 .. elapsed]])
+    expectConnectedTime alice $ \d -> (1, "outgoing call: ended " <> d)
+    expectConnectedTime bob $ \d -> (0, "incoming call: ended " <> d)
+
 testCallInvitationId :: HasCallStack => TestParams -> IO ()
 testCallInvitationId =
   withTestOutput $ testChat2 aliceProfile bobProfile $ \alice bob -> do
@@ -1388,6 +1435,13 @@ testCallInvitationId =
     case callUUIDs of
       [(native, wire)] -> do
         callUUIDFromCallId wire `shouldBe` Just "0f8fad5b-d9cb-469f-a165-70867728950e"
+        -- Late work for a different local UUID cannot end this invitation.
+        forM_ ["missed", "rejected"] $ \reason -> do
+          bob ##> ("/_call dismiss @2 " <> reason <> " 0f8fad5b-d9cb-469f-a165-70867728950e")
+          bob <## "no call in progress"
+        bob ##> ("/_call dismiss @2 missed " <> T.unpack native)
+        bob <## "ok"
+        alice <## "call with bob ended"
         T.length native `shouldBe` 36
         (native /= "0f8fad5b-d9cb-469f-a165-70867728950e") `shouldBe` True
       _ -> expectationFailure "expected one local UUID"

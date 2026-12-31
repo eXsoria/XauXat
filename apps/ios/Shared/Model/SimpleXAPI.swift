@@ -548,11 +548,23 @@ func proxyDestinationErrorAlertMessage(proxyServer: String, destServer: String) 
     String.localizedStringWithFormat(NSLocalizedString("Forwarding server %@ failed to connect to destination server %@. Please try later.", comment: "alert message"), serverHostname(proxyServer), serverHostname(destServer))
 }
 
+private let xauXatCoreQueue = DispatchQueue(label: "pt.exsoria.xauxat.core", qos: .userInitiated, attributes: .concurrent)
+
+/// Runs a core call that blocks its thread until the core answers. Swift's own
+/// pool has one thread per processor core, so a few calls waiting for the
+/// network there would keep every other task, such as a new message, from
+/// starting at all.
+func xauXatCoreCall<T>(_ call: @escaping () -> T) async -> T {
+    await withCheckedContinuation { cont in
+        xauXatCoreQueue.async { cont.resume(returning: call()) }
+    }
+}
+
 // Spec: spec/api.md#chatApiSendCmd
 @inline(__always)
 func chatApiSendCmd<R: ChatAPIResult>(_ cmd: ChatCommand, bgTask: Bool = true, bgDelay: Double? = nil, ctrl: chat_ctrl? = nil, retryNum: Int32 = 0, log: Bool = true) async -> APIResult<R> {
-    await withCheckedContinuation { cont in
-        cont.resume(returning: chatApiSendCmdSync(cmd, bgTask: bgTask, bgDelay: bgDelay, ctrl: ctrl, retryNum: retryNum, log: log))
+    await xauXatCoreCall {
+        chatApiSendCmdSync(cmd, bgTask: bgTask, bgDelay: bgDelay, ctrl: ctrl, retryNum: retryNum, log: log)
     }
 }
 
@@ -567,12 +579,8 @@ func apiResult<R: ChatAPIResult>(_ res: APIResult<R>) throws -> R {
 
 // Spec: spec/api.md#chatRecvMsg
 func chatRecvMsg(_ ctrl: chat_ctrl? = nil) async -> APIResult<ChatEvent>? {
-    await withCheckedContinuation { cont in
-        _  = withBGTask(bgDelay: msgDelay) { () -> APIResult<ChatEvent>? in
-            let evt: APIResult<ChatEvent>? = recvSimpleXMsg(ctrl)
-            cont.resume(returning: evt)
-            return evt
-        }
+    await xauXatCoreCall {
+        withBGTask(bgDelay: msgDelay) { recvSimpleXMsg(ctrl) }
     }
 }
 
@@ -667,10 +675,18 @@ func setUserPrivacy_(_ cmd: ChatCommand) async throws -> User {
     throw r.unexpected
 }
 
-func apiDeleteUser(_ userId: Int64, _ delSMPQueues: Bool, viewPwd: String?) async throws {
+/// The core lists the contacts of the active user only. A caller that has to
+/// activate another user first passes the contacts it listed before that.
+func apiDeleteUser(_ userId: Int64, _ delSMPQueues: Bool, viewPwd: String?, contacts: [Contact]? = nil) async throws {
     let expressions = getAppFilesDirectory().appendingPathComponent("expressions-\(userId)", isDirectory: true)
     let scope = xauXatStorageScope()
+    let contacts = if let contacts { contacts } else { await apiListContactsForDeletion(userId) }
     try await sendCommandOkResp(.apiDeleteUser(userId: userId, delSMPQueues: delSMPQueues, viewPwd: viewPwd))
+    await MainActor.run {
+        for contact in contacts {
+            XauXatCallWakeManager.shared.contactRemoved(chatId: contact.id, scope: scope)
+        }
+    }
     try? FileManager.default.removeItem(at: expressions)
     xauXatRemoveExpressionLibraryKey(userID: userId, scope: scope)
     do {
@@ -690,6 +706,12 @@ func apiDeleteUser(_ userId: Int64, _ delSMPQueues: Bool, viewPwd: String?) asyn
     } catch {
         logger.error("Could not remove deleted profile's vault PIN")
     }
+}
+
+/// Empty if the contacts cannot be listed, which must not prevent the deletion.
+func apiListContactsForDeletion(_ userId: Int64) async -> [Contact] {
+    let r: ChatResponse1? = try? await chatSendCmd(.apiListContacts(userId: userId))
+    return if case let .contactsList(_, contacts)? = r { contacts } else { [] }
 }
 
 func apiStartChat(ctrl: chat_ctrl? = nil) throws -> Bool {
@@ -1378,13 +1400,21 @@ func refreshNotificationSettings() async {
     (m.savedToken, m.tokenStatus, m.notificationMode, m.notificationServer) = result
 }
 
+/// Every path that makes the session usable again after a return to the
+/// foreground ends here: the scene callback, or unlocking if a PIN selects the
+/// profile. Call wake retries here what failed earlier; a deferred notification
+/// pass reaches it by itself.
 @MainActor
 func resumePendingNotificationRegistration() {
     if ChatModel.shared.notificationRegistrationPending {
         reconcileXauXatNotificationRegistration()
+    } else if xauXatAppIsForeground(), xauXatRecoverySessionState() == .running, isXauXatTorReady() {
+        XauXatCallWakeManager.shared.returnedToForeground()
     }
 }
 
+/// Call wake depends on the notification mode. It reconciles at the end of every
+/// pass that settles the mode, not of one that is deferred, superseded or retried.
 func reconcileXauXatNotificationRegistration(token: DeviceToken? = nil, retryAttempt: Int = 0) {
     Task { @MainActor in
         let m = ChatModel.shared
@@ -1413,17 +1443,25 @@ func reconcileXauXatNotificationRegistration(token: DeviceToken? = nil, retryAtt
         if mode != .off && currentToken == nil {
             m.notificationMode = mode
             m.notificationRegistrationError = nil
+            XauXatCallWakeManager.shared.reconcile()
             return
         }
         if mode == .off && m.savedToken == nil {
             m.notificationMode = .off
             m.tokenRegistered = false
             m.notificationRegistrationError = nil
+            XauXatCallWakeManager.shared.reconcile()
             return
         }
 
         m.notificationRegistrationInFlight = true
-        defer { m.notificationRegistrationInFlight = false }
+        defer {
+            m.notificationRegistrationInFlight = false
+            // A profile opened during this pass had its own pass refused.
+            if scope != xauXatStorageScope(), m.chatRunning == true {
+                reconcileXauXatNotificationRegistration()
+            }
+        }
         if mode != .off, m.tokenRegistered, !tokenChanged, let currentToken {
             let result = await readNotificationToken()
             guard available() else { return }
@@ -1437,7 +1475,10 @@ func reconcileXauXatNotificationRegistration(token: DeviceToken? = nil, retryAtt
                 return
             }
             if registeredMode == mode, status?.workingToken == true,
-               registeredToken?.cmdString == currentToken.cmdString { return }
+               registeredToken?.cmdString == currentToken.cmdString {
+                XauXatCallWakeManager.shared.reconcile()
+                return
+            }
         }
         m.notificationRegistrationError = nil
         logger.debug("reconcileXauXatNotificationRegistration \(mode.rawValue), attempt \(retryAttempt + 1)")
@@ -1482,6 +1523,8 @@ func reconcileXauXatNotificationRegistration(token: DeviceToken? = nil, retryAtt
                       m.tokenRegistered == false,
                       retryAttempt < maxXauXatNotificationRegistrationRetries {
                 scheduleXauXatNotificationRegistrationRetry(retryAttempt: retryAttempt + 1)
+            } else {
+                XauXatCallWakeManager.shared.reconcile()
             }
         } catch {
             guard available() else { return }
@@ -1494,6 +1537,8 @@ func reconcileXauXatNotificationRegistration(token: DeviceToken? = nil, retryAtt
                 reconcileXauXatNotificationRegistration()
             } else if retryAttempt < maxXauXatNotificationRegistrationRetries {
                 scheduleXauXatNotificationRegistrationRetry(retryAttempt: retryAttempt + 1)
+            } else {
+                XauXatCallWakeManager.shared.reconcile()
             }
         }
     }
@@ -2180,6 +2225,15 @@ private func forgetConversationProtection(_ id: String, scope: XauXatStorageScop
     } catch { logger.error("Could not remove deleted conversation protection") }
 }
 
+// Deleting only the messages keeps the contact, which may still call.
+@MainActor
+private func forgetCallWakeKeys(_ chatId: String, scope: XauXatStorageScope, chatDeleteMode: ChatDeleteMode) {
+    switch chatDeleteMode {
+    case .full, .entity: XauXatCallWakeManager.shared.contactRemoved(chatId: chatId, scope: scope)
+    case .messages: break
+    }
+}
+
 func apiDeleteChat(type: ChatType, id: Int64, chatDeleteMode: ChatDeleteMode = .full(notify: true)) async throws {
     let chatId = type.rawValue + id.description
     let scope = xauXatStorageScope()
@@ -2188,6 +2242,7 @@ func apiDeleteChat(type: ChatType, id: Int64, chatDeleteMode: ChatDeleteMode = .
     let r: ChatResponse1 = try await chatSendCmd(.apiDeleteChat(type: type, id: id, chatDeleteMode: chatDeleteMode), bgTask: false)
     if case .direct = type, case .contactDeleted = r {
         if case .full = chatDeleteMode { forgetConversationProtection(chatId, scope: scope) }
+        await forgetCallWakeKeys(chatId, scope: scope, chatDeleteMode: chatDeleteMode)
         return
     }
     if case .contactConnection = type, case .contactConnectionDeleted = r { return }
@@ -2213,6 +2268,7 @@ func apiDeleteContact(id: Int64, chatDeleteMode: ChatDeleteMode = .full(notify: 
     let r: ChatResponse1 = try await chatSendCmd(.apiDeleteChat(type: type, id: id, chatDeleteMode: chatDeleteMode), bgTask: false)
     if case let .contactDeleted(_, contact) = r {
         if case .full = chatDeleteMode { forgetConversationProtection(chatId, scope: scope) }
+        await forgetCallWakeKeys(chatId, scope: scope, chatDeleteMode: chatDeleteMode)
         return contact
     }
     throw r.unexpected
@@ -2765,8 +2821,10 @@ func rejectContactRequest(_ contactRequestId: Int64, dismissToChatList: Bool = f
     }
 }
 
-func apiSendCallInvitation(_ contact: Contact, _ callType: CallType) async throws {
-    try await sendCallCommand(contact) { .apiSendCallInvitation(contact: $0, callType: callType) }
+/// `callUUID` reaches the contact with the invitation, so that its phone recognises
+/// a ring of the call wake service as the same call.
+func apiSendCallInvitation(_ contact: Contact, _ callType: CallType, callUUID: String?) async throws {
+    try await sendCallCommand(contact) { .apiSendCallInvitation(contact: $0, callType: callType, callUUID: callUUID) }
 }
 
 func apiRejectCall(_ contact: Contact) async throws {
@@ -2789,8 +2847,17 @@ func apiSendCallExtraInfo(_ contact: Contact, _ rtcIceCandidates: String) async 
     try await sendCallCommand(contact) { .apiSendCallExtraInfo(contact: $0, extraInfo: extraInfo) }
 }
 
+func apiDismissCall(_ contact: Contact, uuid: UUID, missed: Bool) async throws {
+    try await sendCallCommand(contact) { .apiDismissCall(contact: $0, uuid: uuid, missed: missed) }
+}
+
 func apiEndCall(_ contact: Contact) async throws {
     try await sendCallCommand(contact) { .apiEndCall(contact: $0) }
+}
+
+/// `ringKey` is the public key this device signs its ring requests with.
+func apiSendCallRingKey(_ contact: Contact, _ ringKey: String) async throws {
+    try await sendCommandOkResp(.apiSendCallRingKey(contact: contact, ringKey: ringKey))
 }
 
 func apiGetCallInvitationsSync() throws -> [RcvCallInvitation] {
@@ -3514,7 +3581,7 @@ class ChatReceiver {
         let deadline = ProcessInfo.processInfo.systemUptime + 0.25
         for _ in 0..<32 {
             guard receiveLock.withLock({ receiveMessages }) else { return }
-            if let msg: APIResult<ChatEvent> = recvSimpleXMsg() {
+            if let msg: APIResult<ChatEvent> = await xauXatCoreCall({ recvSimpleXMsg() }) {
                 receiveLock.withLock { _lastMsgTime = .now }
                 Task { await TerminalItems.shared.addResult(msg) }
                 switch msg {
@@ -3546,11 +3613,13 @@ func processReceivedMsg(_ res: ChatEvent) async {
     logger.debug("processReceivedMsg: \(res.responseType)")
     switch res {
     case let .contactDeletedByContact(user, contact):
+        let scope = xauXatStorageScope()
         if active(user) && contact.directOrUsed {
             await MainActor.run {
                 m.updateContact(contact)
             }
         }
+        await XauXatCallWakeManager.shared.contactRemoved(chatId: contact.id, scope: scope)
     case let .contactConnected(user, contact, _):
         if await rejectExpiredContactInvite(contact) { return }
         markContactInviteUsed(contact)
@@ -3566,6 +3635,7 @@ func processReceivedMsg(_ res: ChatEvent) async {
                     m.chatAgentConnId = conn.agentConnId
                     m.chatSubStatus = .active
                 }
+                XauXatCallWakeManager.shared.contactReady(contact)
             }
         }
         if contact.directOrUsed {
@@ -3594,6 +3664,7 @@ func processReceivedMsg(_ res: ChatEvent) async {
                     m.replaceConnReqView(conn.id, contact.id)
                     m.removeChat(conn.id)
                 }
+                XauXatCallWakeManager.shared.contactReady(contact)
             }
         }
     case let .receivedContactRequest(user, contactRequest, chat_):
@@ -3977,7 +4048,11 @@ func processReceivedMsg(_ res: ChatEvent) async {
             break
         }
         await MainActor.run {
-            guard !XauXatIncomingCallPolicy.filtered(invitation.callUUID) else { return }
+            guard !XauXatIncomingCallPolicy.filtered(invitation.callUUID) else {
+                endFilteredCall(invitation)
+                return
+            }
+            guard let invitation = CallController.shared.adoptInvitation(invitation) else { return }
             m.callInvitations[invitation.contact.id] = invitation
             scheduleIncomingCall(invitation)
         }
@@ -4029,9 +4104,24 @@ func processReceivedMsg(_ res: ChatEvent) async {
             } else if controller.activeCallInvitation?.contact.id == contact.id {
                 controller.activeCallInvitation = nil
             }
-            if let call = m.activeCall, call.contact.apiId == contact.apiId, CallManager.clearActiveCall(call) {
-                controller.reportCallRemoteEnded(call: call)
+            if let call = m.activeCall, call.contact.apiId == contact.apiId {
+                let unanswered = call.direction == .outgoing
+                    && (call.callState == .waitCapabilities || call.callState == .invitationSent)
+                if CallManager.clearActiveCall(call) {
+                    controller.reportCallRemoteEnded(call: call)
+                    if unanswered {
+                        AlertManager.shared.showAlertMsg(
+                            title: "Call not answered",
+                            message: "The other person declined the call or is not available."
+                        )
+                    }
+                }
             }
+        }
+    case let .callRingKey(_, contact, ringKey):
+        let callsAllowed = xauXatContactInvitePermissions(contact).calls
+        if xauXatCallWakeStorePeerKey(chatId: contact.id, ringKey: ringKey, callsAllowed: callsAllowed) {
+            await XauXatCallWakeManager.shared.peerKeyStored()
         }
     case .chatSuspended:
         chatSuspended()
@@ -4307,6 +4397,7 @@ func refreshCallInvitations() async throws {
     await MainActor.run {
         guard m.callInvitationRevision == revision else { return }
         m.callInvitations = callsByChat(callInvitations)
+        callInvitations.filter { XauXatIncomingCallPolicy.filtered($0.callUUID) }.forEach(endFilteredCall)
         #if DEBUG
         XauXatDirectCallTest.shared.restoreIncomingInvitation()
         #endif
@@ -4326,6 +4417,7 @@ func justRefreshCallInvitations() async throws {
     await MainActor.run {
         guard ChatModel.shared.callInvitationRevision == revision else { return }
         ChatModel.shared.callInvitations = callsByChat(callInvitations)
+        callInvitations.filter { XauXatIncomingCallPolicy.filtered($0.callUUID) }.forEach(endFilteredCall)
         #if DEBUG
         XauXatDirectCallTest.shared.restoreIncomingInvitation()
         #endif
@@ -4335,9 +4427,17 @@ func justRefreshCallInvitations() async throws {
 private func callsByChat(_ callInvitations: [RcvCallInvitation]) -> [ChatId: RcvCallInvitation] {
     callInvitations.filter {
         xauXatContactInvitePermissions($0.contact).calls && !XauXatIncomingCallPolicy.filtered($0.callUUID)
-    }.reduce(into: [ChatId: RcvCallInvitation]()) {
+    }.compactMap(CallController.shared.adoptInvitation).reduce(into: [ChatId: RcvCallInvitation]()) {
         result, inv in result[inv.contact.id] = inv
     }
+}
+
+/// iOS silenced this call, for example in Do Not Disturb. The caller would ring
+/// until the limit, so end it for them. Here it stays a missed call.
+@MainActor
+private func endFilteredCall(_ invitation: RcvCallInvitation) {
+    guard let uuid = (invitation.coreCallUUID ?? invitation.callUUID).flatMap(UUID.init(uuidString:)) else { return }
+    CallController.shared.declineWhenReady(uuid, until: invitation.callTs.addingTimeInterval(180), unseen: true)
 }
 
 // PushKit reports directly in pushRegistry. Only coalesce app events and
@@ -4379,6 +4479,7 @@ func activateCall(_ callInvitation: RcvCallInvitation) {
                     let id = callInvitation.contact.id
                     guard m.callInvitations[id]?.matches(callInvitation) == true else { return }
                     m.callInvitations.removeValue(forKey: id)
+                    endFilteredCall(callInvitation)
                 }
             } else if CallController.allowsInAppFallback(after: error) {
                 DispatchQueue.main.async {
@@ -4386,6 +4487,7 @@ func activateCall(_ callInvitation: RcvCallInvitation) {
                     guard m.callInvitations[id]?.matches(callInvitation) == true else { return }
                     guard !XauXatIncomingCallPolicy.filtered(callInvitation.callUUID) else { return }
                     var fallback = callInvitation
+                    fallback.coreCallUUID = callInvitation.coreCallUUID ?? callInvitation.callUUID
                     fallback.callUUID = nil
                     m.callInvitations[id] = fallback
                     CallController.shared.presentIncomingCallInApp(fallback)
@@ -4405,11 +4507,19 @@ private struct UserResponse: Decodable {
 
 private func showClientNotice(_ server: String, _ preset: Bool, _ expiresAt: Date?) {
     DispatchQueue.main.async {
-        var message = "Server: \(server).\nConditions of use violation notice received from \(preset ? "preset" : "this") server.\nNo IDs shared, see How it works."
+        var message = String.localizedStringWithFormat(
+            preset
+                ? NSLocalizedString("Server: %@.\nConditions of use violation notice received from preset server.\nNo IDs shared, see How it works.", comment: "alert message")
+                : NSLocalizedString("Server: %@.\nConditions of use violation notice received from this server.\nNo IDs shared, see How it works.", comment: "alert message"),
+            server
+        )
         if let expiresAt {
-            message += "\n\nNew addresses can be created after \(expiresAt.formatted(date: .abbreviated, time: .shortened))."
+            message += "\n\n" + String.localizedStringWithFormat(
+                NSLocalizedString("New addresses can be created after %@.", comment: "alert message"),
+                expiresAt.formatted(date: .abbreviated, time: .shortened)
+            )
         }
-        showAlert("Not allowed", message: message) {
+        showAlert(NSLocalizedString("Not allowed", comment: "alert title"), message: message) {
             let howItWorks = UIAlertAction(title: NSLocalizedString("How it works", comment: "alert button"), style: .default, handler: { _ in
                 UIApplication.shared.open(contentModerationPostLink)
             })

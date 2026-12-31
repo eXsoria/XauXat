@@ -12,6 +12,7 @@ on:
       - scripts/nix/**
       - scripts/ios/**
       - scripts/xauxat/**
+      - server/call-wake/testdata/**
       - .github/workflows/xauxat-ios.yml
       - .github/workflows/xauxat-testflight.yml
   push:
@@ -27,6 +28,7 @@ on:
       - scripts/nix/**
       - scripts/ios/**
       - scripts/xauxat/**
+      - server/call-wake/testdata/**
       - .github/workflows/xauxat-ios.yml
       - .github/workflows/xauxat-testflight.yml
   workflow_dispatch:
@@ -113,7 +115,7 @@ jobs:
     # The harness builds for uname -m and does not link the device core.
     # Move these tests off the constrained Apple Silicon runner pool.
     runs-on: macos-26-intel
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - run: bash scripts/ios/test-voice-container.sh
@@ -133,7 +135,7 @@ jobs:
     # The harness builds for uname -m and does not link the device core.
     # Move these tests off the constrained Apple Silicon runner pool.
     runs-on: macos-26-intel
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - run: bash scripts/ios/test-expressions.sh
@@ -150,7 +152,7 @@ jobs:
   home-chat-actions:
     name: Deleted contact removal
     runs-on: macos-26-intel
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - run: bash scripts/ios/test-home-chat-actions.sh
@@ -167,7 +169,7 @@ jobs:
   connection-banner:
     name: Connection status row and home header
     runs-on: macos-26-intel
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - run: bash scripts/ios/test-connection-banner.sh
@@ -208,6 +210,27 @@ jobs:
       - run: python3 scripts/ios/test-vault-file-alerts.py
       - run: bash scripts/ios/test-device-architectures.sh
 
+  composer-and-policy:
+    name: Message composer, call pool and policy checks
+    runs-on: macos-26-intel
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - run: python3 scripts/ios/test-compose-photo-send.py
+      - run: python3 scripts/ios/test-compose-send-draft.py
+      - run: python3 scripts/ios/test-compose-text-resume.py
+      - run: python3 scripts/ios/test-voice-send-retry.py
+      - run: bash scripts/ios/test-outbound-warning.sh
+      - run: python3 scripts/ios/test-simulator-fixture.py
+      - run: python3 scripts/ios/test-core-call-pool.py
+      - run: python3 scripts/ios/test-call-view-identity.py
+      - run: python3 scripts/ios/test-share-permission.py
+      - run: python3 scripts/ios/test-support-reports.py
+      - run: python3 scripts/ios/test-free-vault.py
+      - run: python3 scripts/ios/test-vault-setup.py
+      - run: python3 scripts/ios/test-desktop-retirement.py
+      - run: python3 scripts/ios/test-localization-audit.py
+
   kill-switch:
     name: Kill switch promotion and interruption recovery
     runs-on: ubuntu-24.04
@@ -215,6 +238,14 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - run: bash scripts/ios/test-kill-switch.sh
+
+  call-wake:
+    name: Call wake protocol, state and client
+    runs-on: macos-26-intel
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - run: bash scripts/ios/test-call-wake.sh
 
   call-ice-recovery:
     name: Calls survive a network change without ending

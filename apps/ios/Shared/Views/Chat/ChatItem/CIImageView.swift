@@ -349,7 +349,7 @@ struct CIImageView: View {
     }
 
     private func imageView(_ img: UIImage) -> some View {
-        let w = xauXatIsSticker(chatItem) ? min(maxWidth, 180) : (img.size.width <= img.size.height ? maxWidth * 0.75 : maxWidth)
+        let w = xauXatIsSticker(chatItem) ? min(maxWidth, 180) * min(1, img.size.width / max(1, img.size.height)) : (img.size.width <= img.size.height ? maxWidth * 0.75 : maxWidth)
         return ZStack(alignment: .topTrailing) {
             if img.imageData == nil {
                 Image(uiImage: img)

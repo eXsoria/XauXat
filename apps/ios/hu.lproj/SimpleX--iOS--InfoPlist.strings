@@ -2,7 +2,7 @@
 "CFBundleName" = "XauXat";
 
 /* Privacy - Camera Usage Description */
-"NSCameraUsageDescription" = "A XauXatnek hozzáférésre van szüksége a kamerához a QR-kódok beolvasásához, hogy kapcsolódhasson más felhasználókhoz és videohívásokhoz.";
+"NSCameraUsageDescription" = "A XauXatnak hozzáférésre van szüksége a kamerához a QR-kódok beolvasásához, hogy más felhasználókhoz kapcsolódhasson, valamint a videóhívásokhoz.";
 
 /* Privacy - Face ID Usage Description */
 "NSFaceIDUsageDescription" = "A XauXat Face ID-t használ a helyi hitelesítéshez";
@@ -11,8 +11,8 @@
 "NSLocalNetworkUsageDescription" = "A XauXat helyi hálózati hozzáférést használ, hogy lehetővé tegye a felhasználói csevegési profil használatát számítógépen keresztül ugyanazon a hálózaton.";
 
 /* Privacy - Microphone Usage Description */
-"NSMicrophoneUsageDescription" = "A XauXatnek hozzáférésre van szüksége a mikrofonhoz a hang- és videohívásokhoz, valamint hangüzenetek rögzítéséhez.";
+"NSMicrophoneUsageDescription" = "A XauXatnak hozzáférésre van szüksége a mikrofonhoz a hang- és videóhívásokhoz, valamint a hangüzenetek rögzítéséhez.";
 
 /* Privacy - Photo Library Additions Usage Description */
-"NSPhotoLibraryAddUsageDescription" = "A XauXatnek hozzáférésre van szüksége a galériához a rögzített és fogadott média mentéséhez";
+"NSPhotoLibraryAddUsageDescription" = "A XauXatnak hozzáférésre van szüksége a fotókönyvtárhoz a készített és fogadott médiatartalmak mentéséhez";
 

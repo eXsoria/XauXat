@@ -142,6 +142,8 @@ struct ComposeState {
             result.photoSendMode = photoSendMode
             result.allowOneTimePhotoSave = allowOneTimePhotoSave
         }
+        result.inProgress = inProgress
+        result.progressByTimeout = progressByTimeout
         return result
     }
 
@@ -709,6 +711,7 @@ struct ComposeView: View {
     @AppStorage(GROUP_DEFAULT_PRIVACY_LINK_PREVIEWS_SHOW_ALERT, store: groupDefaults) private var linkPreviewsShowAlert = true
     @State private var pendingTextSend: UUID?
     @State private var updatingCompose = false
+    @State private var textHandoff = ComposerTextHandoff()
     @State private var relayListExpanded = false
     @StateObject private var channelRelaysModel = ChannelRelaysModel.shared
 
@@ -965,6 +968,13 @@ struct ComposeView: View {
                 clearState()
             }
         }
+        .onChange(of: chatModel.draftChatId) { draftId in
+            // A message sent from an earlier visit to this chat came back.
+            if draftId == draftChatId(chat.id, chat.chatInfo.groupChatScope()), composeState.empty,
+               codeLockCode == nil, let draft = chatModel.draft {
+                composeState = draft
+            }
+        }
         .onChange(of: composeState.inProgress) { inProgress in
             if inProgress {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
@@ -1103,6 +1113,7 @@ struct ComposeView: View {
             }
         }
         .onDisappear {
+            textHandoff.leftText = codeLockCode == nil ? composeState.message : nil
             pendingTextSend = nil
             voiceRecordingViewVisible = false
             if voiceInteraction.active && !voiceInteraction.ready && voiceInteraction.phase != .finishing {
@@ -1178,6 +1189,7 @@ struct ComposeView: View {
             }
         }
         .onAppear {
+            textHandoff.leftText = nil
             voiceRecordingViewVisible = true
             if case let .voicePreview(fileName, duration) = composeState.preview {
                 voiceMessageRecordingTime = TimeInterval(duration)
@@ -1557,7 +1569,8 @@ struct ComposeView: View {
                     voiceSendOnFinish = true
                     finishVoiceMessageRecording()
                 },
-                sendButtonColor: composerIconColor
+                sendButtonColor: composerIconColor,
+                textHandoff: textHandoff
             )
             .disabled(!chat.chatInfo.sendMsgEnabled || expressionSending)
 
@@ -1656,6 +1669,18 @@ struct ComposeView: View {
             && (voiceInteraction.active || composeState.voiceMaskingState != .unavailable)
     }
 
+    /// The mask as tall as the letters beside it. A menu shows images at their own
+    /// size and its closed row leaves no gap before the name, so the image has both.
+    private var voiceMaskGlyph: UIImage? {
+        guard let mask = UIImage(named: "xauxat-mask"), mask.size.height > 0 else { return nil }
+        let height = UIFont.preferredFont(forTextStyle: .body).capHeight
+        let size = CGSize(width: height * mask.size.width / mask.size.height, height: height)
+        let canvas = CGSize(width: size.width + height * 0.4, height: height)
+        return UIGraphicsImageRenderer(size: canvas).image { _ in
+            mask.draw(in: CGRect(origin: .zero, size: size))
+        }.withRenderingMode(.alwaysTemplate)
+    }
+
     private var voiceNoteSettings: some View {
         NavigationView {
             XauXatSettingsList(isForm: true) {
@@ -1666,7 +1691,14 @@ struct ComposeView: View {
                         ForEach(XauXatVoiceMaskPreset.allCases.filter {
                             !$0.requiresPlus || plusEntitlements.isAuthorized(for: .advancedVoiceMasking)
                         }) { preset in
-                            Text(preset.name).tag(preset)
+                            Group {
+                                if preset == .stealth, let mask = voiceMaskGlyph {
+                                    Label { Text(preset.name) } icon: { Image(uiImage: mask) }
+                                } else {
+                                    Text(preset.name)
+                                }
+                            }
+                            .tag(preset)
                         }
                     }
                     .pickerStyle(.menu)
@@ -1932,10 +1964,10 @@ struct ComposeView: View {
     }
 
     private var codeLockStatusText: String {
-        guard let maximum = codeLockMaxAttempts else { return "Protected · unlimited attempts" }
+        guard let maximum = codeLockMaxAttempts else { return NSLocalizedString("Protected · unlimited attempts", comment: "code lock status") }
         return codeLockDestroyOnExhaustion
-            ? "Protected · destroys after \(maximum) attempts"
-            : "Protected · \(maximum) attempts"
+            ? String.localizedStringWithFormat(NSLocalizedString("Protected · destroys after %d attempts", comment: "code lock status"), maximum)
+            : String.localizedStringWithFormat(NSLocalizedString("Protected · %d attempts", comment: "code lock status"), maximum)
     }
 
     private func sendMemberContactInvitation() {
@@ -2373,6 +2405,10 @@ struct ComposeView: View {
         let submittedDraftRevision = !live && composeState.retryableMessageDraft ? chatModel.draftRevision : nil
         let submittingVaultItem = !live && chat.chatInfo.chatType == .local
         let submittedChatId = draftChatId(chat.id, chat.chatInfo.groupChatScope())
+        // Leaving the chat clears the code before the send can finish.
+        let protectedSubmission = codeLockCode != nil
+        let submittedDraft = composeState
+        let handoff = textHandoff
         let attachmentPreparationStarted = ProcessInfo.processInfo.systemUptime
         let voiceDraftFileName = composeState.voiceMessageRecordingFileName
         var sent: ChatItem?
@@ -2418,7 +2454,7 @@ struct ComposeView: View {
         let mentions = codeLockCode == nil ? composeState.memberMentions : [:]
         if !live {
             if liveMessage != nil { composeState = composeState.copy(liveMessage: nil) }
-            await sending()
+            await sending(handingOff: text == nil && allowsTypingWhileSending ? msgText : nil)
         }
         if case let .forwardingItems(chatItems, fromChatInfo) = composeState.contextItem {
             sent = await forwardItems(chatItems, fromChatInfo, ttl).last
@@ -2442,7 +2478,8 @@ struct ComposeView: View {
             case .noPreview:
                 sent = await send(protectedText ?? .text(msgText), quoted: quoted, live: live, ttl: ttl, mentions: mentions, sign: sign)
             case .linkPreview:
-                sent = await send(checkLinkPreview(), quoted: quoted, live: live, ttl: ttl, mentions: mentions, sign: sign)
+                // The field may already hold the next message, so send the submitted text.
+                sent = await send(checkLinkPreview_(msgText.trimmingCharacters(in: .whitespacesAndNewlines)), quoted: quoted, live: live, ttl: ttl, mentions: mentions, sign: sign)
             case let .chatLinkPreview(chatLink, ownerSig):
                 let linkStr = chatLink.connLinkStr
                 let text = msgText.isEmpty ? linkStr : msgText + "\n" + linkStr
@@ -2570,9 +2607,20 @@ struct ComposeView: View {
             }
         }
         await MainActor.run {
+            defer { textHandoff.cancel() }
             if let submittedDraftRevision {
                 if sent != nil, chatModel.draftRevision == submittedDraftRevision {
                     clearCurrentDraft(for: submittedChatId)
+                }
+                // The chat was closed before the send ended. Keep what was not
+                // sent as its draft, unless something newer took that place.
+                if !protectedSubmission, let leftText = handoff.leftText, saveLastDraft, chatModel.draft == nil {
+                    var unsent = sent == nil ? submittedDraft : ComposeState()
+                    unsent.message = sent == nil ? leftText : String(leftText.dropFirst(handoff.submitted?.count ?? leftText.count))
+                    if !unsent.message.isEmpty || !unsent.noPreview {
+                        chatModel.draft = unsent
+                        chatModel.draftChatId = submittedChatId
+                    }
                 }
                 guard submittedChatId == draftChatId(chat.id, chat.chatInfo.groupChatScope()) else { return }
                 guard sent != nil else {
@@ -2589,7 +2637,12 @@ struct ComposeView: View {
                 return
             }
             let wasForwarding = composeState.forwarding
+            let typedWhileSending = textHandoff.finish(composeState.message)
             clearState(live: live)
+            if !typedWhileSending.isEmpty {
+                composeState.message = typedWhileSending
+                selectedRange = NSRange(location: typedWhileSending.utf16.count, length: 0)
+            }
             if wasForwarding,
                chatModel.draftChatId == draftChatId(chat.chatInfo.id, chat.chatInfo.groupChatScope()),
                let draft = chatModel.draft {
@@ -2824,8 +2877,20 @@ struct ComposeView: View {
         }
     }
 
-    func sending() async {
-        await MainActor.run { composeState.inProgress = true }
+    func sending(handingOff submitted: String? = nil) async {
+        await MainActor.run {
+            if let submitted { textHandoff.begin(submitted) }
+            composeState.inProgress = true
+        }
+    }
+
+    // Only a plain text message can be told apart from what is typed after it.
+    private var allowsTypingWhileSending: Bool {
+        guard composeState.liveMessage == nil, !composeState.editing, !composeState.forwarding else { return false }
+        switch composeState.preview {
+        case .noPreview, .linkPreview: return true
+        default: return false
+        }
     }
 
     // Spec: spec/client/compose.md#startVoiceMessageRecording
@@ -3304,7 +3369,7 @@ private struct XauXatCodeLockSetupView: View {
                         }
                 } footer: {
                     Text(destroyOnExhaustion
-                        ? "After the final failed attempt, this device permanently loses access to the content."
+                        ? "After the final failed attempt, the recipient's device permanently loses access to the content."
                         : "Failed attempts are stored securely on the recipient's device and survive app restarts.")
                 }
 

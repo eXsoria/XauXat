@@ -83,6 +83,7 @@ func xauXatRecordStartup(_ event: String, capturedScene: String) {}
 final class ChatModel {
     static let shared = ChatModel()
     var migrationState: Int?
+    var chatDbChanged = false
     var chatDbEncrypted = false, chatDbStatus: DBMigrationResult?
     var conditions = 0
     var chatInitialized = false, ctrlInitInProgress = false
@@ -125,7 +126,7 @@ var migrationCalls = 0, migrations = 0
 func hasDatabase() -> Bool { databaseExists }
 func xauXatRequiresUnlockBeforeInitialization() -> Bool { alternatePIN }
 func isXauXatTorReady() -> Bool { torReady }
-func initializeChat(start: Bool, confirmStart: Bool, refreshInvitations: Bool) throws {
+func initializeChat(start: Bool, confirmStart: Bool = false, refreshInvitations: Bool = true) throws {
     localStarts.append(start)
     try initializeChatProduction(start: start, confirmStart: confirmStart, refreshInvitations: refreshInvitations)
 }
@@ -176,7 +177,30 @@ func apiStartChat() throws -> Bool {
     return true
 }
 func withAnimation(_ body: () -> Void) { body() }
-func reconcileXauXatNotificationRegistration(token: String?) {}
+// Production ends a settled pass by reconciling call wake; see
+// notification-reconciliation-tests.swift.
+var notificationReconciliations = 0
+func reconcileXauXatNotificationRegistration(token: String?) { notificationReconciliations += 1 }
+@MainActor final class XauXatCallWakeManager {
+    static let shared = XauXatCallWakeManager()
+    var reconciliations = 0
+    func reconcile() {
+        precondition(ChatModel.shared.chatRunning == true, "call wake skips a pass while the chat is stopped")
+        reconciliations += 1
+    }
+}
+struct Binding<Value> {
+    let get: () -> Value
+    let set: (Value) -> Void
+    var wrappedValue: Value {
+        get { get() }
+        nonmutating set { set(newValue) }
+    }
+}
+func resetChatCtrl() {}
+func dismissAllSheets(animated: Bool) {}
+var startAlerts = 0
+func showAlert(_ title: String, message: String) { startAlerts += 1 }
 func xauXatSetNotificationModeIntent(_ mode: NotificationsMode) {}
 func apiCreateActiveUser(_ profile: Profile) throws -> Int {
     precondition(!UserDefaults.standard.bool(forKey: DEFAULT_XAUXAT_EMPTY_SETUP), "Clear empty-store eligibility before profile creation")
@@ -250,7 +274,36 @@ func responseError(_ error: Error) -> String { String(describing: error) }
         UIApplication.shared.applicationState = .active
         AppSheetState.shared.scenePhaseActive = true
     }
+    static func startFromDatabaseSettings() async throws {
+        reset()
+        let m = ChatModel.shared
+        var running = false, busy = false
+        let runChat = Binding(get: { running }, set: { running = $0 })
+        let progress = Binding(get: { busy }, set: { busy = $0 })
+        func counts() -> [Int] { [XauXatCallWakeManager.shared.reconciliations, notificationReconciliations] }
+        XauXatCallWakeManager.shared.reconciliations = 0
+        notificationReconciliations = 0
+
+        m.chatRunning = false
+        coreStartSucceeds = false
+        DatabaseHarness.startChat(runChat, progress)
+        expect(counts() == [0, 0] && !running && startAlerts == 1, "a failed start does not reconcile call wake")
+        coreStartSucceeds = true
+        DatabaseHarness.startChat(runChat, progress)
+        expect(m.chatRunning == true && running && counts() == [1, 0], "starting an unchanged database reconciles call wake")
+        // Turning the switch on from code runs the same function again.
+        DatabaseHarness.startChat(runChat, progress)
+        expect(counts() == [1, 0], "one start reconciles call wake once")
+
+        databaseExists = true; nativeUser = 1; torReady = true
+        m.chatRunning = false; m.chatDbChanged = true; coreRunning = false
+        DatabaseHarness.startChat(runChat, progress)
+        try await Task.sleep(nanoseconds: 1_300_000_000)
+        expect(!m.chatDbChanged && m.chatRunning == true && counts() == [1, 1],
+               "starting a changed database leaves call wake to the notification reconciler")
+    }
     static func main() async throws {
+        try await startFromDatabaseSettings()
         try failedInitializationCanRetryInTheSameProcess()
         reset()
         databaseExists = true

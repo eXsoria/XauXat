@@ -60,22 +60,68 @@ final class AvatarEditorTests: XCTestCase {
         }
     }
 
-    func testStickerCropSavesSquareAfterPanAndZoom() {
-        app.launch()
+    private func openSticker() {
         app.buttons["Edit sticker"].tap()
         assertControls()
-        XCTAssertEqual(app.buttons["avatar.confirm"].label, "Use as Sticker")
-        let middle = app.coordinate(withNormalizedOffset: CGVector(dx: 0.53, dy: 0.55))
-        let top = app.coordinate(withNormalizedOffset: CGVector(dx: 0.48, dy: 0.47))
-        app.pinch(withScale: 1.7, velocity: 1)
-        middle.press(forDuration: 0.1, thenDragTo: top)
-        app.buttons["avatar.confirm"].tap()
-        XCTAssertTrue(app.staticTexts["Sticker 512"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons["avatar.confirm"].label, "Save sticker")
+        // The buttons must stay clear of the Dynamic Island.
+        XCTAssertGreaterThan(app.buttons["avatar.confirm"].frame.minY, app.frame.height * 0.75)
+        XCTAssertGreaterThan(app.buttons["avatar.cancel"].frame.minY, app.frame.height * 0.75)
+    }
 
-        app.buttons["Edit sticker"].tap()
+    private func saveSticker() -> String {
+        app.buttons["avatar.confirm"].tap()
+        let result = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Sticker '")).firstMatch
+        XCTAssertTrue(result.waitForExistence(timeout: 5))
+        return String(result.label.dropFirst("Sticker ".count))
+    }
+
+    private func size(_ sticker: String) -> (width: Int, height: Int) {
+        let sides = sticker.split(separator: " ")[0].split(separator: "x").compactMap { Int($0) }
+        return (sides[0], sides[1])
+    }
+
+    private func dragHandle(_ x: CGFloat, _ y: CGFloat, by vector: CGVector) {
+        let handle = app.otherElements["sticker.area"].coordinate(withNormalizedOffset: CGVector(dx: x, dy: y))
+        handle.press(forDuration: 0.1, thenDragTo: handle.withOffset(vector))
+    }
+
+    func testStickerAreaTakesTheChosenShapeAndSize() {
+        app.launch()
+        openSticker()
+        let initial = app.otherElements["sticker.area"].frame
+        dragHandle(0.5, 1, by: CGVector(dx: 0, dy: -initial.height * 0.4))
+        let flat = app.otherElements["sticker.area"].frame
+        XCTAssertLessThan(flat.height, initial.height * 0.75)
+        XCTAssertEqual(flat.width, initial.width, accuracy: 2)
+        dragHandle(0.5, 0.5, by: CGVector(dx: 0, dy: 40))
+        let moved = app.otherElements["sticker.area"].frame
+        XCTAssertEqual(moved.height, flat.height, accuracy: 2)
+        XCTAssertGreaterThan(moved.minY, flat.minY + 20)
+        snapshot("sticker-free-shape")
+        var saved = size(saveSticker())
+        XCTAssertGreaterThan(Double(saved.width), Double(saved.height) * 1.25)
+
+        openSticker()
+        app.buttons["Square"].tap()
+        dragHandle(1, 1, by: CGVector(dx: -60, dy: -20))
+        saved = size(saveSticker())
+        XCTAssertEqual(saved.width, saved.height)
+
+        openSticker()
+        app.buttons["Circle"].tap()
+        snapshot("sticker-circle")
+        XCTAssertTrue(saveSticker().hasSuffix(" round"))
+    }
+
+    func testStickerCanBeCancelled() {
+        app.launch()
+        openSticker()
+        // The area cannot leave the picture or reach the buttons.
+        dragHandle(1, 1, by: CGVector(dx: 300, dy: 600))
         assertControls()
         app.buttons["avatar.cancel"].tap()
-        XCTAssertTrue(app.staticTexts["Sticker 512"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Sticker 0"].waitForExistence(timeout: 5))
     }
 
     func testLibraryAndPasteCanConfirm() {

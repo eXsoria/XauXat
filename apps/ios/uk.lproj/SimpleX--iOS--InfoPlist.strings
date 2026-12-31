@@ -2,17 +2,17 @@
 "CFBundleName" = "XauXat";
 
 /* Privacy - Camera Usage Description */
-"NSCameraUsageDescription" = "XauXat потребує доступу до камери, щоб сканувати QR-коди для з'єднання з іншими користувачами та для відеодзвінків.";
+"NSCameraUsageDescription" = "XauXat потрібен доступ до камери, щоб сканувати QR-коди для з’єднання з іншими користувачами та здійснювати відеодзвінки.";
 
 /* Privacy - Face ID Usage Description */
 "NSFaceIDUsageDescription" = "XauXat використовує Face ID для локальної автентифікації";
 
 /* Privacy - Local Network Usage Description */
-"NSLocalNetworkUsageDescription" = "XauXat використовує доступ до локальної мережі, щоб дозволити користувачеві користуватися профілем чату через десктопну програму в тій же мережі.";
+"NSLocalNetworkUsageDescription" = "XauXat використовує доступ до локальної мережі, щоб профілем чату можна було користуватися в застосунку на комп’ютері в тій самій мережі.";
 
 /* Privacy - Microphone Usage Description */
-"NSMicrophoneUsageDescription" = "XauXat потребує доступу до мікрофона для аудіо та відео дзвінків, а також для запису голосових повідомлень.";
+"NSMicrophoneUsageDescription" = "XauXat потрібен доступ до мікрофона для аудіо- та відеодзвінків і записування голосових повідомлень.";
 
 /* Privacy - Photo Library Additions Usage Description */
-"NSPhotoLibraryAddUsageDescription" = "XauXat потребує доступу до фототеки для збереження захоплених та отриманих медіафайлів";
+"NSPhotoLibraryAddUsageDescription" = "XauXat потрібен доступ до фототеки, щоб зберігати зняті та отримані медіафайли";
 

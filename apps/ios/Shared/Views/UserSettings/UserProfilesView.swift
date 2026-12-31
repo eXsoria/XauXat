@@ -331,8 +331,9 @@ struct UserProfilesView: View {
             if user.activeUser {
                 ChatModel.shared.removeWallpaperFilesFromAllChats(user)
                 if let newActive = m.users.first(where: { u in !u.user.activeUser && !u.user.hidden }) {
+                    let contacts = await apiListContactsForDeletion(user.userId)
                     try await changeActiveUserAsync_(newActive.user.userId, viewPwd: nil)
-                    try await deleteUser()
+                    try await deleteUser(contacts: contacts)
                 } else {
                     // Deleting the last visible user while having hidden one(s)
                     try await deleteUser()
@@ -354,8 +355,8 @@ struct UserProfilesView: View {
             }
         }
 
-        func deleteUser() async throws {
-            try await apiDeleteUser(user.userId, delSMPQueues, viewPwd: viewPwd)
+        func deleteUser(contacts: [Contact]? = nil) async throws {
+            try await apiDeleteUser(user.userId, delSMPQueues, viewPwd: viewPwd, contacts: contacts)
             _ = xauXatRemoveProtectedProfilePassword(user.userId)
             removeWallpaperFilesFromTheme(user.uiThemes)
             await MainActor.run { withAnimation { m.removeUser(user) } }

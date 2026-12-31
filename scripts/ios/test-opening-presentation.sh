@@ -75,6 +75,12 @@ final class Key {
 let kcAppPassword = Key()
 let kcSelfDestructPassword = Key()
 let kcDecoyPassword = Key()
+var decoyReadFailed = false
+enum KeyReadError: Error { case unavailable }
+func xauXatDecoyPINConfigured() throws -> Bool {
+    if decoyReadFailed { throw KeyReadError.unavailable }
+    return kcDecoyPassword.value != nil
+}
 var checks = 0
 func expect(_ condition: Bool, _ name: String) {
     precondition(condition, name)
@@ -308,7 +314,13 @@ checks_source = r'''
         expect(initializations == 1 && chatModel.chatInitialized, "system success releases deferred primary startup")
         expect(recoveredAfterInitialization, "deferred unlock must resume after selecting the profile")
         kcAppPassword.value = nil
-        expect(!xauXatRequiresUnlockBeforeInitialization(), "alternate PIN without app PIN does not defer startup")
+        expect(!xauXatRequiresUnlockBeforeInitialization(), "duress PIN without app PIN does not defer startup")
+        decoyReadFailed = true
+        expect(xauXatRequiresUnlockBeforeInitialization(), "an unreadable decoy PIN blocks automatic store selection")
+        decoyReadFailed = false
+        kcDecoyPassword.value = "test-only-decoy"
+        expect(xauXatRequiresUnlockBeforeInitialization(), "decoy still requires selection if app PIN is unavailable")
+        kcDecoyPassword.value = nil
         kcSelfDestructPassword.value = nil
         chatModel.chatDbStatus = .ok
         chatModel.onboardingStage = .onboardingComplete

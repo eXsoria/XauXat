@@ -1,8 +1,8 @@
 /* notification body */
-"%d new events" = "%d новых сообщений";
+"%d new events" = "Новых событий: %d";
 
 /* notification body */
-"From %d chat(s)" = "Из %d чатов";
+"From %d chat(s)" = "Из чатов: %d";
 
 /* notification body */
 "From: %@" = "От: %@";
@@ -14,5 +14,5 @@
 "New messages" = "Новые сообщения";
 
 /* XauXat */
-"XauXat call" = "Вызов XauXat";
+"XauXat call" = "Звонок XauXat";
 "new activity" = "новая активность";

@@ -47,8 +47,15 @@ class CallController: NSObject, CXProviderDelegate, PKPushRegistryDelegate, Obse
     // One live call per provider. Retain its UUID for a late native end action.
     private var lastNativeCallUUID: UUID?
     private var fulfillOnConnect: CXAnswerCallAction?
+    // The call the user accepted, until its audio connects or it ends. CallKit
+    // may already have its answer, see keepAnswerAlive.
+    private var answeringCall: UUID?
     private var pendingPushes: [UUID: Date] = [:]
+    // Calls that ended here before the chat could tell the caller, and until
+    // when the caller can still be ringing.
+    private var pendingDeclines: [UUID: Date] = [:]
     private var reportingInvitations = Set<UUID>()
+    private var systemCalls = XauXatSystemCalls()
 
     // PKPushRegistry is used from notification service extension
     private let registry = PKPushRegistry(queue: nil)
@@ -64,7 +71,9 @@ class CallController: NSObject, CXProviderDelegate, PKPushRegistryDelegate, Obse
         logger.debug("CallController.providerDidReset")
         _ = WebRTCClient.callKitAudioChanged(AVAudioSession.sharedInstance(), active: false)
         fulfillOnConnect = nil
+        answeringCall = nil
         pendingPushes.removeAll()
+        systemCalls = XauXatSystemCalls()
         lastNativeCallUUID = nil
     }
 
@@ -84,11 +93,13 @@ class CallController: NSObject, CXProviderDelegate, PKPushRegistryDelegate, Obse
     func provider(_ provider: CXProvider, perform action: CXAnswerCallAction) {
         logger.debug("CallController.provider CXAnswerCallAction")
         fulfillOnConnect = action
+        answeringCall = action.callUUID
+        keepAnswerAlive(action)
         Task { @MainActor in
             let chatIsReady = await waitUntilChatStarted(for: action)
             guard canAnswer(action) else { return }
             if !chatIsReady {
-                finishAnswer(for: action.callUUID, connected: false)
+                failAnswer(action)
                 return
             }
             let callUUID = action.callUUID.uuidString.lowercased()
@@ -96,25 +107,58 @@ class CallController: NSObject, CXProviderDelegate, PKPushRegistryDelegate, Obse
                 try? await justRefreshCallInvitations()
             }
             guard canAnswer(action) else { return }
+            // A ring of the call wake service can be ahead of the invitation.
+            while systemCalls.awaited(action.callUUID) != nil, pendingPushes[action.callUUID].map({ $0 > Date() }) == true {
+                do { try await Task.sleep(nanoseconds: 250_000_000) } catch { return }
+                guard canAnswer(action) else { return }
+            }
             // CallKit activates lock-screen audio after WebRTC connects.
             if callManager.answerIncomingCall(callUUID: callUUID) {
                 lastNativeCallUUID = action.callUUID
             } else {
-                finishAnswer(for: action.callUUID, connected: false)
+                failAnswer(action)
             }
         }
+    }
+
+    // CallKit reports a failed call when an answer outlives its time limit, and
+    // a private route can need longer than that. Take the call just before.
+    private func keepAnswerAlive(_ action: CXAnswerCallAction) {
+        let delay = max(0, action.timeoutDate.timeIntervalSinceNow - 3)
+        DispatchQueue.main.asyncAfter(deadline: .now() + min(delay, 60)) { [weak self] in
+            guard let self, self.canAnswer(action), self.fulfillOnConnect === action, !action.isComplete else { return }
+            self.fulfillOnConnect = nil
+            action.fulfill()
+        }
+    }
+
+    // The accepted call cannot start on this device.
+    @MainActor
+    private func failAnswer(_ action: CXAnswerCallAction) {
+        let expires = pendingPushes[action.callUUID]
+        let taken = action.isComplete
+        rememberDecline(action.callUUID)
+        finishAnswer(for: action.callUUID, connected: false)
+        if taken { provider.reportCall(with: action.callUUID, endedAt: nil, reason: .failed) }
+        declineWhenReady(action.callUUID, until: expires)
     }
 
     // Spec: spec/services/calls.md#CXEndCallAction
     func provider(_ provider: CXProvider, perform action: CXEndCallAction) {
         logger.debug("CallController.provider CXEndCallAction")
-        let reportedPush = pendingPushes[action.callUUID] != nil
+        let expires = pendingPushes[action.callUUID]
+        let answering = answeringCall == action.callUUID
+        rememberDecline(action.callUUID)
         finishAnswer(for: action.callUUID, connected: false)
         callManager.endCall(callUUID: action.callUUID.uuidString.lowercased()) { ok in
-            if ok || reportedPush || self.lastNativeCallUUID == action.callUUID {
+            if ok || answering || expires != nil || self.lastNativeCallUUID == action.callUUID {
                 action.fulfill()
             } else {
                 action.fail()
+            }
+            // The call ended before this device had its invitation.
+            if !ok && (answering || expires != nil) {
+                self.declineWhenReady(action.callUUID, until: expires)
             }
             self.suspendOnEndCall()
         }
@@ -133,8 +177,13 @@ class CallController: NSObject, CXProviderDelegate, PKPushRegistryDelegate, Obse
         logger.debug("timed out: \(String(describing: action))")
         if let answer = fulfillOnConnect, answer.uuid == action.uuid {
             fulfillOnConnect = nil
-            pendingPushes.removeValue(forKey: answer.callUUID)
-            callManager.endCall(callUUID: answer.callUUID.uuidString.lowercased()) { _ in }
+            rememberDecline(answer.callUUID)
+            systemCalls.close(answer.callUUID)
+            answeringCall = nil
+            let expires = pendingPushes.removeValue(forKey: answer.callUUID)
+            callManager.endCall(callUUID: answer.callUUID.uuidString.lowercased()) { ok in
+                if !ok { self.declineWhenReady(answer.callUUID, until: expires) }
+            }
         }
     }
 
@@ -153,7 +202,8 @@ class CallController: NSObject, CXProviderDelegate, PKPushRegistryDelegate, Obse
             Task { @MainActor in
                 for i in 0 ... 3 {
                     try? await Task.sleep(nanoseconds: UInt64(i) * 300_000000)
-                    guard let callAtActivation, ChatModel.shared.activeCall === callAtActivation,
+                    // An answer taken early activates audio before its call exists.
+                    guard callAtActivation == nil || ChatModel.shared.activeCall === callAtActivation,
                           WebRTCClient.callKitAudioActive else { return }
                     if let preferred = audioSession.preferredInputDevice() {
                         try? audioSession.setPreferredInput(preferred)
@@ -176,12 +226,13 @@ class CallController: NSObject, CXProviderDelegate, PKPushRegistryDelegate, Obse
     }
 
     func suspendOnEndCall() {
-        if shouldSuspendChat {
+        if shouldSuspendChat && pendingDeclines.isEmpty {
             // The delay allows to accept the second call before suspending a chat
             // see `.onChange(of: scenePhase)` in SimpleXApp
             DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
                 logger.debug("CallController: shouldSuspendChat \(String(describing: self?.shouldSuspendChat))")
-                if ChatModel.shared.activeCall == nil && self?.shouldSuspendChat == true {
+                if ChatModel.shared.activeCall == nil && self?.shouldSuspendChat == true && self?.pendingDeclines.isEmpty == true
+                    && self?.answeringCall == nil {
                     self?.shouldSuspendChat = false
                     suspendChat()
                     BGManager.shared.schedule()
@@ -190,16 +241,27 @@ class CallController: NSObject, CXProviderDelegate, PKPushRegistryDelegate, Obse
         }
     }
 
+    // The caller gives up a setup state after the same time.
+    private static let answerPreparationLimit: TimeInterval = 90
+
     @MainActor
     private func waitUntilChatStarted(for action: CXAnswerCallAction) async -> Bool {
-        let deadline = min(action.timeoutDate, Date().addingTimeInterval(30))
+        let deadline = Date().addingTimeInterval(Self.answerPreparationLimit)
         var requestedActivation = false
+        var requestedUnlock = false
         let model = ChatModel.shared
         while canAnswer(action), Date() < deadline {
             let state = AppChatState.shared.value
-            if state == .stopped || xauXatRecoverySessionState() == .unlockRequired { return false }
+            if state == .stopped { return false }
             if let expiry = pendingPushes[action.callUUID], expiry <= Date() { return false }
-            if model.chatInitialized, model.chatRunning == true {
+            // Only the PIN opens this chat. Hold the call while the user enters it.
+            if xauXatRecoverySessionState() == .unlockRequired
+                || (!model.chatInitialized && xauXatRequiresUnlockBeforeInitialization()) {
+                if !requestedUnlock && !xauXatAppIsForeground() {
+                    requestedUnlock = true
+                    NtfManager.shared.notifyUnlockToAnswer()
+                }
+            } else if model.chatInitialized, model.chatRunning == true {
                 if state == .active && isChatStoreOpen() { return true }
                 // A foreground invitation can reach CallKit without a PushKit wake.
                 if pendingPushes[action.callUUID] == nil, !requestedActivation, state != .activating,
@@ -223,6 +285,14 @@ class CallController: NSObject, CXProviderDelegate, PKPushRegistryDelegate, Obse
     @objc(pushRegistry:didUpdatePushCredentials:forType:)
     func pushRegistry(_ registry: PKPushRegistry, didUpdate pushCredentials: PKPushCredentials, for type: PKPushType) {
         logger.debug("CallController: didUpdate push credentials for type \(type.rawValue)")
+        guard type == .voIP else { return }
+        let token = pushCredentials.token
+        Task { @MainActor in XauXatCallWakeManager.shared.pushTokenUpdated(token) }
+    }
+
+    func pushRegistry(_ registry: PKPushRegistry, didInvalidatePushTokenFor type: PKPushType) {
+        guard type == .voIP else { return }
+        Task { @MainActor in XauXatCallWakeManager.shared.pushTokenUpdated(nil) }
     }
 
     // Spec: spec/services/calls.md#pushRegistryDidReceive
@@ -232,11 +302,33 @@ class CallController: NSObject, CXProviderDelegate, PKPushRegistryDelegate, Obse
             completion()
             return
         }
+        let allowed = AppChatState.shared.value != .stopped && xauXatStorageScope() == .primary
+            // The service can still deliver a push while /forget is pending.
+            && (xauXatNotificationModeIntent() ?? ChatModel.shared.notificationMode) == .instant
+            && CallController.useCallKit() && xauXatCallWakeAllowedGroupDefault.get()
+        if let wake = xauXatCallWakeDisposition(payload.dictionaryPayload, state: xauXatCallWakeState(), allowed: allowed, now: Date()) {
+            reportWakeCall(wake, completion)
+            return
+        }
+        // The service may have announced this call before the extension did.
+        let localUUID = (payload.dictionaryPayload["callUUID"] as? String).flatMap(UUID.init(uuidString:))
+        let wire = (payload.dictionaryPayload["wireCallUUID"] as? String).flatMap(UUID.init(uuidString:))
+        var shownUUID = localUUID
+        if let chatId = payload.dictionaryPayload["contactId"] as? String, let localUUID, let wire {
+            switch systemCalls.match(chatId: chatId, wire: wire) {
+            case let .live(uuid):
+                shownUUID = systemCalls.invitationArrived(chatId: chatId, wire: wire, coreUUID: localUUID) ?? uuid
+            case .closed:
+                self.reportExpiredCall(payload: payload, completion)
+                return
+            case nil:
+                systemCalls.add(localUUID, chatId: chatId, wire: wire, awaitsInvitation: false)
+            }
+        }
         // A delayed VoIP push still has to be reported to CallKit. If iOS
         // already filtered this exact invitation, keep its UUID and close
         // it immediately, without reusing the caller's repeat-call handle.
-        if let id = payload.dictionaryPayload["callUUID"] as? String,
-           let uuid = UUID(uuidString: id), XauXatIncomingCallPolicy.filtered(id) {
+        if let uuid = shownUUID, XauXatIncomingCallPolicy.filtered(uuid.uuidString.lowercased()) {
             provider.reportNewIncomingCall(with: uuid, update: CXCallUpdate()) { error in
                 if error == nil {
                     self.provider.reportCall(with: uuid, endedAt: nil, reason: .remoteEnded)
@@ -253,12 +345,12 @@ class CallController: NSObject, CXProviderDelegate, PKPushRegistryDelegate, Obse
         let m = ChatModel.shared
         if let contactId = payload.dictionaryPayload["contactId"] as? String,
            let displayName = payload.dictionaryPayload["displayName"] as? String,
-           let callUUID = payload.dictionaryPayload["callUUID"] as? String,
-           let uuid = UUID(uuidString: callUUID),
+           let uuid = shownUUID,
            let callTsInterval = payload.dictionaryPayload["callTs"] as? TimeInterval,
            let mediaStr = payload.dictionaryPayload["media"] as? String,
            let media = CallMediaType(rawValue: mediaStr) {
             let update = self.cxCallUpdate(contactId, displayName, media)
+            let callUUID = uuid.uuidString.lowercased()
             let callTs = Date(timeIntervalSince1970: callTsInterval)
             if callTs.timeIntervalSinceNow >= -180 {
                 logger.debug("CallController: report pushkit call via CallKit")
@@ -272,6 +364,9 @@ class CallController: NSObject, CXProviderDelegate, PKPushRegistryDelegate, Obse
                         guard self.pendingPushes[uuid] == expires else { return }
                         if let error, !Self.alreadyReported(error) {
                             self.pendingPushes.removeValue(forKey: uuid)
+                            if XauXatIncomingCallPolicy.filtered(callUUID) {
+                                self.declineWhenReady(uuid, until: expires, unseen: true)
+                            }
                             guard m.callInvitations[contactId]?.callUUID == callUUID else { return }
                             m.callInvitations.removeValue(forKey: contactId)
                         } else {
@@ -289,6 +384,105 @@ class CallController: NSObject, CXProviderDelegate, PKPushRegistryDelegate, Obse
         }
     }
 
+    /// Shows a call announced by the call wake service. The invitation follows over
+    /// the chat: without it, the call ends by itself.
+    private func reportWakeCall(_ wake: XauXatCallWakeDisposition, _ completion: @escaping () -> Void) {
+        let name = NSLocalizedString("XauXat call", comment: "private callkit banner")
+        guard case let .ring(chatId, wire, expires) = wake else {
+            self.reportExpiredCall(update: self.cxCallUpdate("", name, .audio), completion)
+            return
+        }
+        let update = self.cxCallUpdate(chatId, name, .audio)
+        switch systemCalls.match(chatId: chatId, wire: wire) {
+        case let .live(uuid):
+            // iOS wants every push reported, also one for a call it already shows.
+            provider.reportNewIncomingCall(with: uuid, update: update) { _ in completion() }
+            return
+        case .closed:
+            self.reportExpiredCall(update: update, completion)
+            return
+        case nil: break
+        }
+        let uuid = UUID()
+        systemCalls.add(uuid, chatId: chatId, wire: wire, awaitsInvitation: true)
+        pendingPushes = pendingPushes.filter { $0.value > Date() }
+        pendingPushes[uuid] = expires
+        provider.reportNewIncomingCall(with: uuid, update: update) { error in
+            XauXatIncomingCallPolicy.record(error, id: uuid.uuidString.lowercased())
+            completion()
+            Task { @MainActor in
+                guard self.pendingPushes[uuid] == expires else { return }
+                if error != nil {
+                    // Closed as filtered by iOS: the invitation keeps this identifier.
+                    self.pendingPushes.removeValue(forKey: uuid)
+                    return
+                }
+                Task { @MainActor in await self.endWakeCall(uuid, expires: expires) }
+                await self.prepareChatForPush(uuid, expires: expires)
+            }
+        }
+    }
+
+    /// Ends a call whose invitation did not arrive in time.
+    @MainActor
+    private func endWakeCall(_ uuid: UUID, expires: Date) async {
+        try? await Task.sleep(nanoseconds: UInt64(max(0, expires.timeIntervalSinceNow) * 1_000_000_000))
+        guard systemCalls.awaited(uuid) != nil else { return }
+        finishAnswer(for: uuid, connected: false)
+        provider.reportCall(with: uuid, endedAt: nil, reason: .unanswered)
+        suspendOnEndCall()
+    }
+
+    /// Gives an invitation the identifier under which iOS already shows its call.
+    /// Nil if the user declined that call before the invitation arrived.
+    @MainActor
+    func adoptInvitation(_ invitation: RcvCallInvitation) -> RcvCallInvitation? {
+        guard let wire = invitation.wireCallUUID.flatMap(UUID.init(uuidString:)) else { return invitation }
+        let chatId = invitation.contact.id
+        let coreUUID = (invitation.coreCallUUID ?? invitation.callUUID).flatMap(UUID.init(uuidString:))
+        if XauXatIncomingCallPolicy.declined(chatId: chatId, wire: wire) {
+            if let coreUUID {
+                Task { try? await apiDismissCall(invitation.contact, uuid: coreUUID, missed: false) }
+            }
+            return nil
+        }
+        guard let uuid = systemCalls.invitationArrived(chatId: chatId, wire: wire, coreUUID: coreUUID) else { return invitation }
+        var shown = invitation
+        shown.coreCallUUID = invitation.coreCallUUID ?? invitation.callUUID
+        shown.callUUID = uuid.uuidString.lowercased()
+        guard !XauXatIncomingCallPolicy.filtered(shown.callUUID) else {
+            if let coreUUID {
+                Task { try? await apiDismissCall(invitation.contact, uuid: coreUUID, missed: true) }
+            }
+            return nil
+        }
+        // From here on the call lives as long as any other one.
+        if pendingPushes[uuid] != nil {
+            pendingPushes[uuid] = min(invitation.callTs, Date()).addingTimeInterval(180)
+        }
+        return shown
+    }
+
+    /// A call can be declined before its invitation arrives, which must then neither
+    /// ring again here nor through the notification extension.
+    private func rememberDecline(_ uuid: UUID) {
+        guard let call = systemCalls.awaited(uuid) else { return }
+        XauXatIncomingCallPolicy.decline(chatId: call.chatId, wire: call.wire)
+    }
+
+    /// Asks the contact's phone to ring, should the app be closed there.
+    @MainActor
+    func ringClosedApp(_ call: Call) {
+        guard let uuid = call.callUUID.flatMap(UUID.init(uuidString:)) else { return }
+        #if DEBUG
+        if XauXatDirectCallTest.shared.usesDirectSignaling(for: call.contact) { return }
+        #endif
+        XauXatCallWakeManager.shared.ring(call.contact, call: uuid) { [weak call] in
+            guard let call, ChatModel.shared.activeCall === call else { return false }
+            return call.callState == .invitationSent
+        }
+    }
+
     @MainActor
     private func prepareChatForPush(_ uuid: UUID, expires: Date) async {
         let model = ChatModel.shared
@@ -296,7 +490,7 @@ class CallController: NSObject, CXProviderDelegate, PKPushRegistryDelegate, Obse
         var userId = model.currentUser?.userId
         func canPrepare() -> Bool {
             if let answer = fulfillOnConnect, answer.callUUID == uuid, !canAnswer(answer) { return false }
-            return pendingPushes[uuid] == expires && Date() < expires && AppChatState.shared.value != .stopped
+            return (pendingPushes[uuid] ?? pendingDeclines[uuid]) == expires && Date() < expires && AppChatState.shared.value != .stopped
                 && xauXatStorageScope() == scope && model.currentUser?.userId == userId
                 && !model.ctrlInitInProgress && model.migrationState == nil && !xauXatStoragePromotionPending()
                 && xauXatRecoverySessionState() != .unlockRequired
@@ -381,9 +575,13 @@ class CallController: NSObject, CXProviderDelegate, PKPushRegistryDelegate, Obse
                 let update = cxCallUpdate(invitation: invitation)
                 // PushKit owns any pending report. A restored snapshot must
                 // not count as a second call while iOS evaluates the first.
-                guard pendingPushes[uuid].map({ $0 > Date() }) != true,
+                guard pendingPushes[uuid].map({ $0 > Date() }) != true, pendingDeclines[uuid] == nil,
                       !XauXatIncomingCallPolicy.filtered(callUUID),
                       reportingInvitations.insert(uuid).inserted else { return }
+                if let wire = invitation.wireCallUUID.flatMap(UUID.init(uuidString:)),
+                   systemCalls.match(chatId: invitation.contact.id, wire: wire) != .live(uuid) {
+                    systemCalls.add(uuid, chatId: invitation.contact.id, wire: wire, awaitsInvitation: false)
+                }
                 provider.reportNewIncomingCall(with: uuid, update: update) { error in
                     Task { @MainActor in
                         self.reportingInvitations.remove(uuid)
@@ -423,15 +621,54 @@ class CallController: NSObject, CXProviderDelegate, PKPushRegistryDelegate, Obse
     }
 
     private func canAnswer(_ action: CXAnswerCallAction) -> Bool {
-        fulfillOnConnect?.uuid == action.uuid && !action.isComplete && action.timeoutDate > Date()
+        answeringCall == action.callUUID
     }
 
     private func finishAnswer(for callUUID: UUID, connected: Bool) {
         pendingPushes.removeValue(forKey: callUUID)
-        guard let action = fulfillOnConnect, action.callUUID == callUUID else { return }
-        guard canAnswer(action) else { return }
+        if !connected { systemCalls.close(callUUID) }
+        if answeringCall == callUUID { answeringCall = nil }
+        guard let action = fulfillOnConnect, action.callUUID == callUUID,
+              !action.isComplete, action.timeoutDate > Date() else { return }
         fulfillOnConnect = nil
         if connected { action.fulfill() } else { action.fail() }
+    }
+
+    /// Tells the caller that this call ended here as soon as the chat can send,
+    /// so that they do not keep ringing. `unseen` calls stay missed calls.
+    func declineWhenReady(_ uuid: UUID, until expires: Date? = nil, unseen: Bool = false) {
+        guard pendingDeclines[uuid] == nil else { return }
+        let expires = expires ?? Date().addingTimeInterval(180)
+        pendingDeclines[uuid] = expires
+        let endTask = beginBGTask()
+        Task { @MainActor in
+            defer {
+                pendingDeclines[uuid] = nil
+                suspendOnEndCall()
+                endTask()
+            }
+            while Date() < expires {
+                if xauXatRecoverySessionState() == .running, let invitations = try? await apiGetCallInvitations(),
+                   let invitation = invitations.first(where: { candidate in
+                       guard let native = candidate.callUUID.flatMap(UUID.init(uuidString:)) else { return false }
+                       return systemCalls.matches(uuid, coreUUID: native, chatId: candidate.contact.id,
+                                                  wire: candidate.wireCallUUID.flatMap(UUID.init(uuidString:)))
+                   }), let native = invitation.callUUID.flatMap(UUID.init(uuidString:)) {
+                    let model = ChatModel.shared
+                    if let shown = model.callInvitations[invitation.contact.id],
+                       (shown.coreCallUUID ?? shown.callUUID) == invitation.callUUID {
+                        model.callInvitations.removeValue(forKey: invitation.contact.id)
+                    }
+                    do {
+                        try await apiDismissCall(invitation.contact, uuid: native, missed: unseen)
+                        return
+                    } catch {
+                        logger.error("CallController: could not tell the caller that the call ended: \(responseError(error))")
+                    }
+                }
+                do { try await Task.sleep(nanoseconds: 1_000_000_000) } catch { return }
+            }
+        }
     }
 
     func reportIncomingCall(call: Call, connectedAt dateConnected: Date?) {

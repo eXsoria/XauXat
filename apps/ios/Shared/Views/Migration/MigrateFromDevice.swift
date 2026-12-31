@@ -537,7 +537,7 @@ struct MigrateFromDevice: View {
                             migrationState = .linkShown(fileId: fileTransferMeta.fileId, link: data.addToLink(link: rcvURIs[0]), archivePath: archivePath, ctrl: ctrl)
                         }
                     case .result(.sndFileError):
-                        alert = .error(title: "Upload failed", error: "Check your internet connection and try again")
+                        alert = .error(title: "Upload failed", error: NSLocalizedString("Check your internet connection and try again", comment: "migration error"))
                         migrationState = .uploadFailed(totalBytes: totalBytes, archivePath: archivePath)
                     default:
                         logger.debug("unsupported event: \(msg.responseType)")

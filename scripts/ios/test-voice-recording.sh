@@ -32,20 +32,35 @@ xcodebuild -list -json -project "$temp/project/VoiceHarness.xcodeproj" > "$out/p
 xcodebuild -project "$temp/project/VoiceHarness.xcodeproj" -scheme VoiceHarness \
   -destination 'generic/platform=iOS Simulator' -parallel-testing-enabled NO \
   -derivedDataPath "$temp/build" build-for-testing ARCHS="$(uname -m)" ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$out/build.log"
-runtime=${VOICE_TEST_RUNTIME:-$(xcrun simctl list runtimes available --json | python3 -c 'import json,sys; r=[r for r in json.load(sys.stdin)["runtimes"] if r["name"].startswith("iOS")]; print(max(r,key=lambda x:tuple(map(int,x["version"].split("."))))["identifier"])')}
-type=${VOICE_TEST_DEVICE_TYPE:-com.apple.CoreSimulator.SimDeviceType.iPhone-14-Pro}
+fixture=$(python3 "$root/scripts/ios/simulator-fixture.py" "iPhone 14 Pro" "${VOICE_TEST_RUNTIME:-}" "${VOICE_TEST_DEVICE_TYPE:-}")
+read -r runtime type <<< "$fixture"
 udid=$(xcrun simctl create XauXat-Voice "$type" "$runtime")
-xcrun simctl boot "$udid"
-xcrun simctl bootstatus "$udid" -b
-xcrun simctl install "$udid" "$temp/build/Build/Products/Debug-iphonesimulator/VoiceHarness.app"
-xcrun simctl privacy "$udid" grant microphone pt.exsoria.voice-harness
-set +e
-xcodebuild -project "$temp/project/VoiceHarness.xcodeproj" -scheme VoiceHarness \
-  -destination "platform=iOS Simulator,id=$udid" -parallel-testing-enabled NO \
-  -derivedDataPath "$temp/build" -resultBundlePath "$out/VoiceRecording.xcresult" \
-  test-without-building CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$out/tests.log"
-result=${PIPESTATUS[0]}
-set -e
+run_tests() {
+  xcrun simctl boot "$udid" &&
+    xcrun simctl bootstatus "$udid" -b &&
+    xcrun simctl install "$udid" "$temp/build/Build/Products/Debug-iphonesimulator/VoiceHarness.app" &&
+    xcrun simctl privacy "$udid" grant microphone pt.exsoria.voice-harness || return
+  xcodebuild -project "$temp/project/VoiceHarness.xcodeproj" -scheme VoiceHarness \
+    -destination "platform=iOS Simulator,id=$udid" -parallel-testing-enabled NO \
+    -derivedDataPath "$temp/build" -resultBundlePath "$out/VoiceRecording.xcresult" \
+    test-without-building CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$out/tests.log"
+  return "${PIPESTATUS[0]}"
+}
+
+result=0
+run_tests || result=$?
+if (( result != 0 )) &&
+    grep -Eqs 'before establishing connection|Timed out waiting for AX loaded notification|Timed out while loading Accessibility' "$out/tests.log" &&
+    ! grep -Fqs "Test Case '-[" "$out/tests.log"; then
+  # The test runner died before running a test. Keep its diagnostics and retry once.
+  mv "$out/tests.log" "$out/first-attempt-tests.log"
+  if [[ -d "$out/VoiceRecording.xcresult" ]]; then
+    mv "$out/VoiceRecording.xcresult" "$out/VoiceRecordingFirstAttempt.xcresult"
+  fi
+  xcrun simctl shutdown "$udid" || true
+  result=0
+  run_tests || result=$?
+fi
 if [[ -d "$out/VoiceRecording.xcresult" ]]; then
   xcrun xcresulttool export attachments --path "$out/VoiceRecording.xcresult" --output-path "$out/screenshots" || true
 fi

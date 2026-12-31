@@ -79,8 +79,8 @@ struct ChatListNavLink: View {
                 invalidJSONPreview(json)
             }
         }
-        .onChange(of: inProgress) { inProgress in
-            if inProgress {
+        .onChange(of: inProgress) { started in
+            if started {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
                     progressByTimeout = inProgress
                 }

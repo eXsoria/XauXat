@@ -90,6 +90,8 @@ func processReceivedMsg(_ event: Int) async {
     }
 }
 """
+# The reader waits for the core on its own queue.
+swift += section(api, "private let xauXatCoreQueue", "// Spec: spec/api.md#chatApiSendCmd\n")
 swift += section(api, "class ChatReceiver {", "// Spec: spec/api.md#processReceivedMsg")
 swift += """
 @main @MainActor enum Tests {

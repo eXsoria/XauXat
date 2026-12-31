@@ -13,12 +13,35 @@ import sys
 
 FILTERING = "com.apple.developer.usernotifications.filtering"
 SERVER_KEY = "XauXatNotificationServerBase64"
+CALL_WAKE_KEY = "XauXatCallWakeOnion"
 ROOT = Path(__file__).resolve().parents[2]
 
 
 def read_plist(path):
     with path.open("rb") as stream:
         return plistlib.load(stream)
+
+
+def validate_onion(host):
+    """Check the identity of a v3 onion host given without its suffix."""
+    identity = base64.b32decode(host.upper())
+    checksum = hashlib.sha3_256(b".onion checksum" + identity[:32] + bytes([3])).digest()[:2]
+    if identity[34] != 3 or identity[32:34] != checksum:
+        raise ValueError("invalid onion v3 checksum or version")
+
+
+def validate_call_wake(host):
+    """An empty address turns the feature off. The app also turns it off, without
+    a word, when the address is wrong."""
+    if not host:
+        return
+    match = re.fullmatch(r"([a-z2-7]{56})[.]onion", host)
+    if not match:
+        raise ValueError("call wake service must be a v3 onion host without scheme or port")
+    try:
+        validate_onion(match[1])
+    except (ValueError, binascii.Error) as error:
+        raise ValueError("invalid call wake onion address") from error
 
 
 def validate_server(encoded):
@@ -34,10 +57,7 @@ def validate_server(encoded):
         fingerprint = base64.urlsafe_b64decode(match[1])
         if base64.urlsafe_b64encode(fingerprint).decode() != match[1]:
             raise ValueError("invalid CA fingerprint")
-        identity = base64.b32decode(match[2].upper())
-        checksum = hashlib.sha3_256(b".onion checksum" + identity[:32] + bytes([3])).digest()[:2]
-        if identity[34] != 3 or identity[32:34] != checksum:
-            raise ValueError("invalid onion v3 checksum or version")
+        validate_onion(match[2])
     except (ValueError, UnicodeError, binascii.Error) as error:
         raise ValueError("invalid NTF onion v3 address or CA fingerprint") from error
     return address
@@ -76,9 +96,19 @@ def release_server():
     return validate_server(setting[1])
 
 
+def release_call_wake():
+    config = (ROOT / "apps/ios/Release.xcconfig").read_text()
+    setting = re.search(r"^XAUXAT_CALL_WAKE_ONION[ \t]*=[ \t]*(.*?)[ \t]*$", config, re.MULTILINE)
+    if setting is None:
+        raise ValueError("Release call wake setting is missing")
+    validate_call_wake(setting[1])
+    return setting[1]
+
+
 def verify_source():
     verify_profile_settings((ROOT / "apps/ios/SimpleX.xcodeproj/project.pbxproj").read_text())
     address = release_server()
+    release_call_wake()
     entitlements = read_plist(ROOT / "apps/ios/SimpleX NSE/SimpleX NSE.entitlements")
     if entitlements.get(FILTERING) is not True:
         raise ValueError("NSE source entitlement must enable notification filtering")
@@ -107,6 +137,10 @@ def verify_app(app, require_configured, signed, production):
         address = validate_server(settings[0])
         if production and address != release_server():
             raise ValueError("production notification endpoint differs from Release.xcconfig")
+    call_wake = read_plist(app / "Info.plist").get(CALL_WAKE_KEY, "")
+    validate_call_wake(call_wake)
+    if production and call_wake != release_call_wake():
+        raise ValueError("production call wake address differs from Release.xcconfig")
     if signed:
         main_entitlements = signed_entitlements(app)
         nse_entitlements = signed_entitlements(nse)

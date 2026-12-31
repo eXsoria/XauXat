@@ -41,9 +41,9 @@ sys.exit("No installed iOS runtime supports the " + wanted + " test fixture")
 ' "$1"
 }
 
-boot_simulator() {
-  udid=$(xcrun simctl create "XauXat-Connection-Banner" "$2" "$1")
-  xcrun simctl boot "$udid"
+boot_once() {
+  udid=$(xcrun simctl create "XauXat-Connection-Banner" "$2" "$1") || return
+  xcrun simctl boot "$udid" || return
   python3 - "$udid" "$3" <<'PY'
 import subprocess
 import sys
@@ -54,6 +54,14 @@ with open(sys.argv[2], "w") as log:
     except subprocess.TimeoutExpired:
         raise SystemExit("Simulator boot did not finish within ten minutes; see the boot log")
 PY
+}
+
+boot_simulator() {
+  boot_once "$@" && return
+  # A busy runner can leave a simulator stuck while it boots. Try a new one once.
+  if [[ -f "$3" ]]; then mv "$3" "${3%.log}-stuck.log"; fi
+  shutdown_simulator
+  boot_once "$@"
 }
 
 run_tests() {

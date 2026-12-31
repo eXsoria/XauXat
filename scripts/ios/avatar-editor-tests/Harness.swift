@@ -64,6 +64,14 @@ struct LibraryImagePicker: View {
     }
 }
 
+private func clearCorner(_ image: UIImage) -> Bool {
+    var pixel: [UInt8] = [0, 0, 0, 0]
+    let context = CGContext(data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    context.draw(image.cgImage!, in: CGRect(x: 0, y: 1 - image.cgImage!.height, width: image.cgImage!.width, height: image.cgImage!.height))
+    return pixel[3] == 0
+}
+
 struct Harness: View {
     @State private var showCamera = false
     @State private var showLibrary = false
@@ -71,7 +79,7 @@ struct Harness: View {
     @State private var saved: UIImage?
     @State private var saveCount = 0
     @State private var cropSticker = false
-    @State private var stickerPixels = 0
+    @State private var stickerPixels = "0"
 
     var body: some View {
         NavigationView {
@@ -92,10 +100,8 @@ struct Harness: View {
                 }
             }
             .fullScreenCover(isPresented: $cropSticker) {
-                XauXatAvatarEditor(image: fixtureImage(), cropShape: .square, onCancel: { cropSticker = false }) { image in
-                    if let pixels = image.cgImage, pixels.width == pixels.height {
-                        stickerPixels = pixels.width
-                    }
+                XauXatStickerEditor(image: fixtureImage(), onCancel: { cropSticker = false }) { image in
+                    if let pixels = image.cgImage { stickerPixels = "\(pixels.width)x\(pixels.height)\(clearCorner(image) ? " round" : "")" }
                     cropSticker = false
                 }
             }

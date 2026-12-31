@@ -2745,6 +2745,7 @@ server test error */
 "File: %@" = "Fichier : %@";
 
 /* No comment provided by engineer. */
+"File" = "Fichier";
 "Files" = "Fichiers";
 
 /* No comment provided by engineer. */
@@ -6347,6 +6348,10 @@ server test failure */
 
 /* No comment provided by engineer. */
 "You can accept calls from lock screen, without device and app authentication." = "Vous pouvez accepter des appels à partir de l'écran de verrouillage, sans authentification de l'appareil ou de l'application.";
+
+"Ring when XauXat is closed" = "Sonner quand XauXat est fermé";
+"Someone calling you can wake this iPhone through the XauXat call service and Apple. Neither learns who is calling or how many contacts you have. When this option is off, calls may arrive late or not at all while XauXat is closed." = "La personne qui vous appelle peut réveiller cet iPhone via le service d’appel de XauXat et Apple. Aucun des deux ne sait qui appelle ni combien de contacts vous avez. Si cette option est désactivée, les appels peuvent arriver en retard, ou pas du tout, lorsque XauXat est fermé.";
+"For calls to ring while XauXat is closed, the XauXat call service receives this device's Apple call token and a set of anonymous keys, padded so that it does not show how many contacts you have. It sees when a call alert is sent, but not who is calling. The alert is encrypted, so Apple cannot read it. You can turn this off in Settings, under Notifications." = "Pour que les appels sonnent quand XauXat est fermé, le service d’appel de XauXat reçoit le jeton d’appel attribué par Apple à cet appareil et un ensemble de clés anonymes, complété pour ne pas révéler combien de contacts vous avez. Il voit quand une alerte d’appel est envoyée, mais pas qui appelle. L’alerte est chiffrée : Apple ne peut pas la lire. Vous pouvez désactiver cette fonction dans Paramètres, sous Notifications.";
 
 /* No comment provided by engineer. */
 "You can change it in Appearance settings." = "Vous pouvez choisir de le modifier dans les paramètres d'apparence.";

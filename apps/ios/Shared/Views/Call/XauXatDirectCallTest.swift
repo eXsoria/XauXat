@@ -147,11 +147,12 @@ final class XauXatDirectCallTest {
         let cmd = command(peer)
         switch cmd {
         case .apiSendCallInvitation, .apiRejectCall, .apiSendCallOffer, .apiSendCallAnswer,
-             .apiSendCallExtraInfo, .apiEndCall, .apiCallStatus:
+             .apiSendCallExtraInfo, .apiEndCall, .apiDismissCall, .apiCallStatus:
             XauXatCallTiming.mark("direct.\(cmd.cmdType)")
             try await sendOK(cmd, control)
             if case .apiEndCall = cmd { incoming = nil }
             if case .apiRejectCall = cmd { incoming = nil }
+            if case .apiDismissCall = cmd { incoming = nil }
             return true
         default: throw RuntimeError("Command is outside the dedicated call protocol")
         }

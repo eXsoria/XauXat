@@ -10,43 +10,43 @@
   Copyright © 2024 SimpleX Chat. All rights reserved.
 */
 
-"Share" = "Споделяне";
+"Share" = "Сподели";
 "Cancel" = "Отказ";
 "Comment" = "Коментар";
 "Sending message…" = "Изпращане на съобщение…";
 "Wait" = "Изчакай";
-"Ok" = "ОК";
+"Ok" = "OK";
 "Passphrase" = "Парола";
 "App is locked!" = "Приложението е заключено!";
 "No active profile" = "Няма активен профил";
 "Cannot forward message" = "Съобщението не може да бъде препратено";
 "Unsupported format" = "Неподдържан формат";
 "Slow network?" = "Бавна мрежа?";
-"Error preparing message" = "Грешка при подготовката на съобщението";
-"Error preparing file" = "Грешка при подготовката на файла";
+"Error preparing message" = "Грешка при подготовка на съобщението";
+"Error preparing file" = "Грешка при подготовка на файла";
 "%@" = "%@";
-"Cannot access keychain to save database password" = "Няма достъп до Keychain за запазване на паролата за базата данни";
+"Cannot access keychain to save database password" = "Няма достъп до Ключодържател за запазване на паролата за базата данни";
 "Currently maximum supported file size is %@." = "В момента максималният поддържан размер на файла е %@.";
 "Database encrypted!" = "Базата данни е криптирана!";
 "Database error" = "Грешка в базата данни";
-"Database passphrase is different from saved in the keychain." = "Паролата на базата данни е различна от записаната в Keychain.";
-"Database passphrase is required to open chat." = "Изисква се паролата за базата данни, за да се отвори чата.";
+"Database passphrase is different from saved in the keychain." = "Паролата на базата данни е различна от записаната в Ключодържател.";
+"Database passphrase is required to open chat." = "За да се отвори чатът, е необходима паролата за базата данни.";
 "Error: %@" = "Грешка: %@";
-"File error" = "Файлова грешка";
+"File error" = "Грешка във файла";
 "Incompatible database version" = "Несъвместима версия на базата данни";
-"Invalid migration confirmation" = "Невалидно потвърждение за мигриране";
-"Keychain error" = "Keychain грешка";
+"Invalid migration confirmation" = "Невалидно потвърждение за миграция";
+"Keychain error" = "Грешка в Ключодържател";
 "Large file!" = "Голям файл!";
-"Selected chat preferences prohibit this message." = "Избраните чат настройки забраняват това съобщение.";
+"Selected chat preferences prohibit this message." = "Предпочитанията за избрания чат забраняват това съобщение.";
 "Unknown database error: %@" = "Неизвестна грешка в базата данни: %@";
 "Wrong database passphrase" = "Грешна парола за базата данни";
-"Open the app to downgrade the database." = "Отворете приложението за връщане на предишната версия на базата данни.";
-"Database upgrade required" = "Нужно е обновяване на базата данни";
+"Open the app to downgrade the database." = "Отворете приложението, за да върнете базата данни към по-стара версия.";
+"Database upgrade required" = "Необходимо е надграждане на базата данни";
 "Sending a message takes longer than expected." = "Изпращането отнема повече време от очакваното.";
-"Database downgrade required" = "Нужно е връщане на предишната версия на базата данни";
-"Open the app to upgrade the database." = "Отворете приложението за обновяване на базата данни.";
+"Database downgrade required" = "Необходимо е връщане на базата данни към по-стара версия";
+"Open the app to upgrade the database." = "Отворете приложението, за да надградите базата данни.";
 
 /* Vault, invitation and privacy controls. */
-"Primary vault" = "Основно хранилище";
-"Free includes 5 files. Remove files or use XauXat Plus to save more. You can still add text notes." = "Безплатният план включва 5 файла. Изтрийте файлове или използвайте XauXat Plus за повече. Може да добавяте текстови бележки.";
-"Vault file limit reached" = "Лимитът на файловете в хранилището е достигнат";
+"Primary vault" = "Основен сейф";
+"Free includes 5 files. Remove files or use XauXat Plus to save more. You can still add text notes." = "Безплатният план включва 5 файла. Премахнете файлове или използвайте XauXat Plus, за да запазвате повече. Все още можете да добавяте текстови бележки.";
+"Vault file limit reached" = "Лимитът на файловете в сейфа е достигнат";

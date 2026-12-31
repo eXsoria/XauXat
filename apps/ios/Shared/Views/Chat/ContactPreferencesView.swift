@@ -23,7 +23,7 @@ struct ContactPreferencesView: View {
         let user: User = chatModel.currentUser!
 
         VStack {
-            List {
+            XauXatSettingsList {
                 timedMessagesFeatureSection()
                 featureSection(.fullDelete, user.fullPreferences.fullDelete.allow, contact.mergedPreferences.fullDelete, $featuresAllowed.fullDelete)
                 featureSection(.reactions, user.fullPreferences.reactions.allow, contact.mergedPreferences.reactions, $featuresAllowed.reactions)

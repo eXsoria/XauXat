@@ -2,14 +2,15 @@
 "CFBundleName" = "XauXat";
 
 /* Privacy - Camera Usage Description */
-"NSCameraUsageDescription" = "XauXat ต้องการการเข้าถึงกล้องเพื่อสแกนรหัสคิวอาร์เพื่อเชื่อมต่อกับผู้ใช้รายอื่นและสำหรับการโทรวิดีโอ";
+"NSCameraUsageDescription" = "XauXat ต้องเข้าถึงกล้องเพื่อสแกนคิวอาร์โค้ดสำหรับเชื่อมต่อกับผู้ใช้คนอื่น และเพื่อใช้ในวิดีโอคอล";
 
 /* Privacy - Face ID Usage Description */
-"NSFaceIDUsageDescription" = "XauXat ใช้ Face ID สำหรับการรับรองความถูกต้องในเครื่อง";
+"NSFaceIDUsageDescription" = "XauXat ใช้ Face ID เพื่อยืนยันตัวตนในเครื่อง";
 
 /* Privacy - Microphone Usage Description */
-"NSMicrophoneUsageDescription" = "XauXat ต้องการการเข้าถึงไมโครโฟนสำหรับการโทรด้วยเสียงและวิดีโอ และเพื่อบันทึกข้อความเสียง";
+"NSMicrophoneUsageDescription" = "XauXat ต้องเข้าถึงไมโครโฟนเพื่อโทรด้วยเสียงและวิดีโอ และเพื่อบันทึกข้อความเสียง";
 
 /* Privacy - Photo Library Additions Usage Description */
-"NSPhotoLibraryAddUsageDescription" = "XauXat ต้องการเข้าถึง Photo Library เพื่อบันทึกสื่อที่ถ่ายและได้รับ";
+"NSPhotoLibraryAddUsageDescription" = "XauXat ต้องเข้าถึงคลังรูปภาพเพื่อบันทึกสื่อที่ถ่ายและที่ได้รับ";
 
+"NSLocalNetworkUsageDescription" = "XauXat ใช้การเข้าถึงเครือข่ายท้องถิ่นเพื่อให้คุณใช้โปรไฟล์แชทผ่านแอปเดสก์ท็อปบนเครือข่ายเดียวกันได้";

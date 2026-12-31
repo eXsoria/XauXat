@@ -12,6 +12,18 @@ final class HomeChatTests: XCTestCase {
     private var row: XCUIElement { app.buttons["xauxat.chat.@7"] }
     private var result: XCUIElement { app.staticTexts["delete.result"] }
 
+    /// On a busy runner the first tap can land before the field takes the
+    /// keyboard, and typing then fails.
+    private func focus(_ field: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        let focused = NSPredicate(format: "hasKeyboardFocus == true")
+        for _ in 0..<2 {
+            field.tap()
+            let wait = expectation(for: focused, evaluatedWith: field)
+            if XCTWaiter.wait(for: [wait], timeout: 5) == .completed { return }
+        }
+        XCTFail("The field did not take the keyboard", file: file, line: line)
+    }
+
     func testArchivePINSettings() {
         for (flags, button, expected) in [
             (["archive-options"], "xauxat.archive.useAppPIN", "app"),
@@ -86,14 +98,22 @@ final class HomeChatTests: XCTestCase {
         add(attachment)
     }
 
+    /// On a slow simulator the menu can still be closing and take the first tap.
+    private func selectAllAndDelete() {
+        let selectAll = app.buttons["Select all"], delete = app.buttons["Delete (2)"]
+        XCTAssertTrue(selectAll.waitForExistence(timeout: 5))
+        selectAll.tap()
+        if !delete.waitForExistence(timeout: 5) { selectAll.tap() }
+        XCTAssertTrue(delete.waitForExistence(timeout: 5), "Select all must select both chats")
+        delete.tap()
+    }
+
     private func selectEverything() {
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         row.press(forDuration: 1.0)
         XCTAssertTrue(app.buttons["Select more"].waitForExistence(timeout: 5))
         app.buttons["Select more"].tap()
-        XCTAssertTrue(app.buttons["Select all"].waitForExistence(timeout: 5))
-        app.buttons["Select all"].tap()
-        app.buttons["Delete (2)"].tap()
+        selectAllAndDelete()
         XCTAssertTrue(app.alerts["Delete selected items?"].waitForExistence(timeout: 5))
         app.alerts.buttons["Delete"].tap()
         XCTAssertTrue(app.buttons["Accept PIN"].waitForExistence(timeout: 5))
@@ -141,8 +161,7 @@ final class HomeChatTests: XCTestCase {
         XCTAssertTrue(app.buttons["@7"].waitForExistence(timeout: 5))
         app.buttons["@7"].press(forDuration: 1.0)
         app.buttons["Select more"].tap()
-        app.buttons["Select all"].tap()
-        app.buttons["Delete (2)"].tap()
+        selectAllAndDelete()
         app.alerts.buttons["Delete"].tap()
         XCTAssertTrue(app.buttons["Accept PIN"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.staticTexts["pin.count"].label, "Prompts 1, deletions 0, clears 0")
@@ -446,7 +465,7 @@ final class HomeChatTests: XCTestCase {
         let search = app.textFields["Search groups"]
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         let hidden = app.buttons["xauxat.hiddenGroup.#8"]
-        search.tap()
+        focus(search)
         search.typeText("012345")
         XCTAssertFalse(hidden.exists)
         search.typeText("\n")
@@ -471,7 +490,7 @@ final class HomeChatTests: XCTestCase {
         let search = app.textFields["Search conversations"]
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["xauxat.search.archive"].exists)
-        search.tap()
+        focus(search)
         search.typeText("GROUP")
         XCTAssertTrue(app.staticTexts["No conversations match your search."].waitForExistence(timeout: 5))
     }
@@ -490,7 +509,7 @@ final class HomeChatTests: XCTestCase {
                     withVelocity: .slow, thenHoldForDuration: 0.1)
         let search = app.textFields["Search groups"]
         XCTAssertTrue(search.waitForExistence(timeout: 5))
-        search.tap()
+        focus(search)
         search.typeText("GROUP")
         XCTAssertTrue(group.exists)
         for id in ["@7", "*7", "#8", "#9", "#10", "#11"] {

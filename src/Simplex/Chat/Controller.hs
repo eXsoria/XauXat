@@ -418,6 +418,7 @@ data ChatCommand
   | APISendCallAnswer ContactId WebRTCSession
   | APISendCallExtraInfo ContactId WebRTCExtraInfo
   | APIEndCall ContactId
+  | APIDismissCall ContactId Bool UUID -- missed by iOS or explicitly rejected, local invitation UUID
   | APISendCallRingKey ContactId Text
   | APIGetCallInvitations
   | APICallStatus ContactId WebRTCCallStatus

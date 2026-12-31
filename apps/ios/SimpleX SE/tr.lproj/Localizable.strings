@@ -1,20 +1,20 @@
 
 /* Vault, invitation and privacy controls. */
 "Primary vault" = "Ana kasa";
-"Free includes 5 files. Remove files or use XauXat Plus to save more. You can still add text notes." = "Bedava 5 dosya içerir. Dosyaları kaldırın veya daha fazlasını saklamak için XauXat Plus kullanın. Hâlâ metin notları ekleyebilirsiniz.";
-"Vault file limit reached" = "Kapı dosya limitine ulaşıldı";
+"Free includes 5 files. Remove files or use XauXat Plus to save more. You can still add text notes." = "Ücretsiz plan 5 dosya içerir. Daha fazlasını kaydetmek için dosya kaldırın veya XauXat Plus kullanın. Metin notu eklemeye devam edebilirsiniz.";
+"Vault file limit reached" = "Kasanın dosya sınırına ulaşıldı";
 
 /* No comment provided by engineer. */
 "%@" = "%@";
 
 /* No comment provided by engineer. */
-"App is locked!" = "Uygulama kilitlendi!";
+"App is locked!" = "Uygulama kilitli!";
 
 /* No comment provided by engineer. */
-"Cancel" = "İptal et";
+"Cancel" = "Vazgeç";
 
 /* No comment provided by engineer. */
-"Cannot access keychain to save database password" = "Veritabanı şifresini kaydetmek için Anahtar Zinciri'ne erişilemiyor";
+"Cannot access keychain to save database password" = "Veritabanı parolasını kaydetmek için Anahtar Zinciri'ne erişilemiyor";
 
 /* No comment provided by engineer. */
 "Cannot forward message" = "Mesaj iletilemiyor";
@@ -23,10 +23,10 @@
 "Comment" = "Yorum";
 
 /* No comment provided by engineer. */
-"Currently maximum supported file size is %@." = "Şu anki maksimum desteklenen dosya boyutu %@ kadardır.";
+"Currently maximum supported file size is %@." = "Şu anda desteklenen en büyük dosya boyutu: %@.";
 
 /* No comment provided by engineer. */
-"Database downgrade required" = "Veritabanı sürüm düşürme gerekli";
+"Database downgrade required" = "Veritabanı sürümünün düşürülmesi gerekiyor";
 
 /* No comment provided by engineer. */
 "Database encrypted!" = "Veritabanı şifrelendi!";
@@ -35,13 +35,13 @@
 "Database error" = "Veritabanı hatası";
 
 /* No comment provided by engineer. */
-"Database passphrase is different from saved in the keychain." = "Veritabanı parolası Anahtar Zinciri'nde kayıtlı olandan farklıdır.";
+"Database passphrase is different from saved in the keychain." = "Veritabanı parolası, Anahtar Zinciri'nde kayıtlı olandan farklı.";
 
 /* No comment provided by engineer. */
-"Database passphrase is required to open chat." = "Konuşmayı açmak için veri tabanı parolası gerekli.";
+"Database passphrase is required to open chat." = "Sohbeti açmak için veritabanı parolası gerekiyor.";
 
 /* No comment provided by engineer. */
-"Database upgrade required" = "Veritabanı yükseltmesi gerekli";
+"Database upgrade required" = "Veritabanı sürümünün yükseltilmesi gerekiyor";
 
 /* No comment provided by engineer. */
 "Error preparing file" = "Dosya hazırlanırken hata oluştu";
@@ -59,16 +59,16 @@
 "Incompatible database version" = "Uyumsuz veritabanı sürümü";
 
 /* No comment provided by engineer. */
-"Invalid migration confirmation" = "Geçerli olmayan taşıma onayı";
+"Invalid migration confirmation" = "Geçersiz geçiş onayı";
 
 /* No comment provided by engineer. */
-"Keychain error" = "Anahtarlık hatası";
+"Keychain error" = "Anahtar Zinciri hatası";
 
 /* No comment provided by engineer. */
 "Large file!" = "Büyük dosya!";
 
 /* No comment provided by engineer. */
-"No active profile" = "Aktif profil yok";
+"No active profile" = "Etkin profil yok";
 
 /* No comment provided by engineer. */
 "Ok" = "Tamam";
@@ -77,19 +77,19 @@
 "Open the app to downgrade the database." = "Veritabanının sürümünü düşürmek için uygulamayı açın.";
 
 /* No comment provided by engineer. */
-"Open the app to upgrade the database." = "Veritabanını güncellemek için uygulamayı açın.";
+"Open the app to upgrade the database." = "Veritabanının sürümünü yükseltmek için uygulamayı açın.";
 
 /* No comment provided by engineer. */
 "Passphrase" = "Parola";
 
 /* No comment provided by engineer. */
-"Create a profile in XauXat first." = "Önce XauXat’ta bir profil oluşturun.";
+"Create a profile in XauXat first." = "Önce XauXat'ta bir profil oluşturun.";
 
 /* No comment provided by engineer. */
-"Selected chat preferences prohibit this message." = "Seçilen sohbet tercihleri bu mesajı yasakladı.";
+"Selected chat preferences prohibit this message." = "Seçilen sohbetin tercihleri bu mesaja izin vermiyor.";
 
 /* No comment provided by engineer. */
-"Sending a message takes longer than expected." = "Mesaj göndermek beklenenden daha uzun sürüyor.";
+"Sending a message takes longer than expected." = "Mesajın gönderilmesi beklenenden uzun sürüyor.";
 
 /* No comment provided by engineer. */
 "Sending message…" = "Mesaj gönderiliyor…";
@@ -104,12 +104,12 @@
 "Unknown database error: %@" = "Bilinmeyen veritabanı hatası: %@";
 
 /* No comment provided by engineer. */
-"Unsupported format" = "Desteklenmeyen format";
+"Unsupported format" = "Desteklenmeyen biçim";
 
 /* No comment provided by engineer. */
-"Wait" = "Bekleyin";
+"Wait" = "Bekle";
 
 /* No comment provided by engineer. */
 "Wrong database passphrase" = "Yanlış veritabanı parolası";
 
-"Sharing is disabled. Open XauXat → Settings → Privacy & Security → App Lock." = "Paylaşım kapalı. XauXat → Ayarlar → Gizlilik ve güvenlik → Uygulama kilidi bölümünü açın.";
+"Sharing is disabled. Open XauXat → Settings → Privacy & Security → App Lock." = "Paylaşım kapalı. XauXat → Ayarlar → Gizlilik ve güvenlik → Uygulama Kilidi bölümünü açın.";

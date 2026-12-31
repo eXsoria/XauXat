@@ -1,0 +1,5 @@
+"NSCameraUsageDescription" = "O XauXat usa a câmera para escanear códigos QR e capturar imagens.";
+"NSFaceIDUsageDescription" = "O XauXat usa o Face ID para autenticação local.";
+"NSLocalNetworkUsageDescription" = "O XauXat usa a rede local quando você conecta o perfil ao app para computador.";
+"NSMicrophoneUsageDescription" = "O XauXat usa o microfone em chamadas de áudio e mensagens de voz.";
+"NSPhotoLibraryAddUsageDescription" = "O XauXat precisa de acesso à biblioteca de fotos quando você escolhe salvar imagens ou vídeos capturados ou recebidos.";

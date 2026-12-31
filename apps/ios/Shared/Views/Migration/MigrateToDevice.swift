@@ -148,6 +148,7 @@ struct MigrateToDevice: View {
                 if case .archiveImportFailed = migrationState {
                     // Original database is not exist, nothing is setup correctly for showing to a user yet. Return to clean state
                     deleteAppDatabaseAndFiles()
+                    XauXatCallWakeManager.shared.databaseReplaced()
                     initChatAndMigrate()
                 } else if case let .downloadProgress(_, _, fileId, _, _, ctrl) = migrationState, let ctrl {
                     await stopArchiveDownloading(fileId, ctrl)
@@ -204,11 +205,11 @@ struct MigrateToDevice: View {
                             if strHasSimplexFileLink(link.trimmingCharacters(in: .whitespaces)) {
                                 migrationState = .linkDownloading(link: link.trimmingCharacters(in: .whitespaces))
                             } else {
-            alert = .error(title: "Invalid link", error: "The text you pasted is not a valid migration link.")
+            alert = .error(title: "Invalid link", error: NSLocalizedString("The text you pasted is not a valid migration link.", comment: "migration error"))
                             }
                         case let .failure(e):
                             logger.error("processQRCode QR code error: \(e.localizedDescription)")
-            alert = .error(title: "Invalid link", error: "The text you pasted is not a valid migration link.")
+            alert = .error(title: "Invalid link", error: NSLocalizedString("The text you pasted is not a valid migration link.", comment: "migration error"))
                         }
                     }
                 }
@@ -231,7 +232,7 @@ struct MigrateToDevice: View {
                 if strHasSimplexFileLink(str.trimmingCharacters(in: .whitespaces)) {
                     migrationState = .linkDownloading(link: str.trimmingCharacters(in: .whitespaces))
                 } else {
-            alert = .error(title: "Invalid link", error: "The text you pasted is not a valid migration link.")
+            alert = .error(title: "Invalid link", error: NSLocalizedString("The text you pasted is not a valid migration link.", comment: "migration error"))
                 }
             }
         } label: {
@@ -468,10 +469,10 @@ struct MigrateToDevice: View {
                             }
                         }
                     case .result(.rcvFileError):
-                        alert = .error(title: "Download failed", error: "File was deleted or link is invalid")
+                        alert = .error(title: "Download failed", error: NSLocalizedString("File was deleted or link is invalid", comment: "migration error"))
                         migrationState = .downloadFailed(totalBytes: totalBytes, link: link, archivePath: archivePath)
                     case .error(.error(.noRcvFileUser)):
-                        alert = .error(title: "Download failed", error: "File was deleted or link is invalid")
+                        alert = .error(title: "Download failed", error: NSLocalizedString("File was deleted or link is invalid", comment: "migration error"))
                         migrationState = .downloadFailed(totalBytes: totalBytes, link: link, archivePath: archivePath)
                     default:
                         logger.debug("unsupported event: \(msg.responseType)")
@@ -500,6 +501,7 @@ struct MigrateToDevice: View {
                     try await stopChatAsync()
                 }
                 try await apiDeleteStorage()
+                XauXatCallWakeManager.shared.databaseReplaced()
                 try? FileManager.default.createDirectory(at: getWallpaperDirectory(), withIntermediateDirectories: true)
                 do {
                     let config = ArchiveConfig(archivePath: archivePath)

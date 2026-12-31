@@ -348,17 +348,25 @@ struct NewChatView: View {
                         Text("INVITE LIFETIME")
                             .font(.system(size: 13, weight: .regular))
                             .foregroundStyle(secondary)
-                            .padding(.horizontal, 20)
+                            .padding(.horizontal, 40)
 
                         VStack(spacing: 0) {
-                            Picker("Expires", selection: $inviteLifetime) {
-                                ForEach(XauXatContactInviteLifetime.allCases) { lifetime in
-                                    Text(lifetime.label).tag(lifetime)
+                            // Outside a Form, a menu picker hides its label and shrinks to its value.
+                            HStack {
+                                Text("Expires")
+                                    .foregroundStyle(primary)
+                                    .accessibilityHidden(true)
+                                Spacer()
+                                Picker("Expires", selection: $inviteLifetime) {
+                                    ForEach(XauXatContactInviteLifetime.allCases) { lifetime in
+                                        Text(lifetime.label).tag(lifetime)
+                                    }
                                 }
+                                .labelsHidden()
+                                .tint(colorScheme == .dark ? champagne : primary)
                             }
-                            .foregroundStyle(primary)
-                            .tint(colorScheme == .dark ? champagne : primary)
-                            .padding(.horizontal, 20)
+                            .padding(.leading, 20)
+                            .padding(.trailing, 8)
                             .frame(minHeight: 50)
 
                             if inviteLifetime == .custom {
@@ -904,16 +912,16 @@ private struct InviteView: View {
         XauXatSettingsList {
             if let policy = observedPolicy {
                 Section {
-                    infoRow("Invite status", inviteStatus)
+                    infoRow("Invite status", NSLocalizedString(inviteStatus, comment: "invite status"))
                     if let expiresAt = policy.expiresAt {
                         infoRow("Expires", expiresAt.formatted(date: .abbreviated, time: .shortened))
                     }
                     if let maximumUses = policy.maxUses {
-                        infoRow("Used", "\(consumedUses) of \(maximumUses)")
+                        infoRow("Used", "\(consumedUses)/\(maximumUses)")
                         infoRow("Remaining", "\(max(0, maximumUses - consumedUses))")
                     }
-                    infoRow("Messages", policy.permissions?.messages == false ? "Blocked" : "Allowed")
-                    infoRow("Audio calls", policy.permissions?.calls == false ? "Blocked" : "Allowed")
+                    infoRow("Messages", xauXatPermissionText(policy.permissions?.messages))
+                    infoRow("Audio calls", xauXatPermissionText(policy.permissions?.calls))
                 }
             }
 
@@ -2060,7 +2068,9 @@ private func showPrepareGroupAlert(
                     }
                 } catch let error {
                     logger.error("showPrepareGroupAlert apiPrepareGroup error: \(error.localizedDescription)")
-                    showAlert(NSLocalizedString(isChannel ? "Error opening channel" : "Error opening group", comment: "alert title"), message: responseError(error))
+                    showAlert(isChannel
+                        ? NSLocalizedString("Error opening channel", comment: "alert title")
+                        : NSLocalizedString("Error opening group", comment: "alert title"), message: responseError(error))
                     await MainActor.run {
                         cleanup?()
                     }

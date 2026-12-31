@@ -58,6 +58,7 @@ for marker in [
     "public func xauXatRemoveProtectedProfiles(", "public func xauXatRemoveProtectedProfilePasswords(",
     "private func contactInvitePolicyRecoveryURL(", "public func xauXatRemoveContactInvitePolicies(",
     "public func xauXatRemoveGroupAccessPolicies(", "public func xauXatRemoveOneTimeGroupInvites(",
+    "public func xauXatRemoveCallWakeState(",
 ]:
     parts.append(declaration(keychain, marker))
 group_view = (root / "apps/ios/Shared/Views/Chat/Group/GroupLinkView.swift").read_text(encoding="utf-8")

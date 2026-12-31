@@ -1,6 +1,6 @@
-"Sharing is disabled. Open XauXat → Settings → Privacy & Security → App Lock." = "共有はオフです。XauXat の「設定」→「プライバシーとセキュリティ」→「アプリロック」を開いてください。";
+"Sharing is disabled. Open XauXat → Settings → Privacy & Security → App Lock." = "共有はオフです。XauXatの「設定」→「プライバシーとセキュリティ」→「アプリロック」を開いてください。";
 
-"Create a profile in XauXat first." = "まず XauXat でプロフィールを作成してください。";
+"Create a profile in XauXat first." = "まずXauXatでプロフィールを作成してください。";
 
 /* 
   Localizable.strings
@@ -14,39 +14,39 @@
 "Cancel" = "キャンセル";
 "Comment" = "コメント";
 "Sending message…" = "メッセージを送信中…";
-"Wait" = "待機";
+"Wait" = "待つ";
 "Ok" = "OK";
 "Passphrase" = "パスフレーズ";
 "App is locked!" = "アプリはロックされています！";
-"No active profile" = "有効なプロフィールがありません";
+"No active profile" = "アクティブなプロフィールがありません";
 "Cannot forward message" = "メッセージを転送できません";
 "Unsupported format" = "未対応の形式";
 "Slow network?" = "ネットワークが遅いですか？";
-"Error preparing message" = "メッセージの準備中にエラーが発生しました";
-"Error preparing file" = "ファイルの準備中にエラーが発生しました";
+"Error preparing message" = "メッセージを準備できませんでした";
+"Error preparing file" = "ファイルを準備できませんでした";
 "%@" = "%@";
 "Cannot access keychain to save database password" = "データベースのパスワードを保存するためのキーチェーンにアクセスできません";
-"Currently maximum supported file size is %@." = "現在サポートされている最大ファイルサイズは %@.";
-"Database encrypted!" = "データベースは暗号化済み！";
+"Currently maximum supported file size is %@." = "現在対応している最大ファイルサイズは%@です。";
+"Database encrypted!" = "データベースは暗号化されています！";
 "Database error" = "データベースエラー";
-"Database passphrase is different from saved in the keychain." = "データベースのパスフレーズはキーチェーンに保存されているものと異なります。";
+"Database passphrase is different from saved in the keychain." = "データベースのパスフレーズが、キーチェーンに保存されているものと異なります。";
 "Database passphrase is required to open chat." = "チャットを開くにはデータベースのパスフレーズが必要です。";
-"Error: %@" = "エラー : %@";
+"Error: %@" = "エラー: %@";
 "File error" = "ファイルエラー";
-"Incompatible database version" = "データベースのバージョンと互換性がない";
-"Invalid migration confirmation" = "データ移行の確認が正しくない";
-"Keychain error" = "キーチェーンのエラー";
-"Large file!" = "大きなファイル！";
-"Selected chat preferences prohibit this message." = "選択したチャットの設定によりこのメッセージは禁止されています。";
+"Incompatible database version" = "データベースのバージョンに互換性がありません";
+"Invalid migration confirmation" = "移行の確認が無効です";
+"Keychain error" = "キーチェーンエラー";
+"Large file!" = "ファイルが大きすぎます！";
+"Selected chat preferences prohibit this message." = "選択したチャットの設定により、このメッセージは禁止されています。";
 "Unknown database error: %@" = "不明なデータベースエラー: %@";
 "Wrong database passphrase" = "データベースのパスフレーズが違います";
-"Open the app to downgrade the database." = "アプリを開いてデータベースを以前のバージョンに戻してください。";
-"Database upgrade required" = "データベースの更新が必要です";
+"Open the app to downgrade the database." = "データベースをダウングレードするには、アプリを開いてください。";
+"Database upgrade required" = "データベースのアップグレードが必要です";
 "Sending a message takes longer than expected." = "メッセージの送信に通常より時間がかかっています。";
-"Database downgrade required" = "データベースを以前のバージョンに戻す必要があります";
-"Open the app to upgrade the database." = "アプリを開いてデータベースを更新してください。";
+"Database downgrade required" = "データベースのダウングレードが必要です";
+"Open the app to upgrade the database." = "データベースをアップグレードするには、アプリを開いてください。";
 
 /* Vault, invitation and privacy controls. */
 "Primary vault" = "メインの保管庫";
-"Free includes 5 files. Remove files or use XauXat Plus to save more. You can still add text notes." = "無料は5ファイルを含む。 ファイルを削除するか、より多くの保存を行うために XauXat Plus を使用してください。 テキストメモを追加できます。";
-"Vault file limit reached" = "Vault ファイルの制限に達しました";
+"Free includes 5 files. Remove files or use XauXat Plus to save more. You can still add text notes." = "無料プランでは5件までファイルを保存できます。さらに保存するには、ファイルを削除するかXauXat Plusをご利用ください。テキストメモは引き続き追加できます。";
+"Vault file limit reached" = "保管庫のファイル数が上限に達しました";

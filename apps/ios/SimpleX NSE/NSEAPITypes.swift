@@ -6,6 +6,7 @@
 //  Copyright © 2025 SimpleX Chat. All rights reserved.
 //
 
+import Foundation
 import XauXatCore
 
 enum NSEChatCommand: ChatCmdProtocol {
@@ -20,6 +21,7 @@ enum NSEChatCommand: ChatCmdProtocol {
     case apiGetConnNtfMessages(connMsgReqs: [ConnMsgReq])
     case receiveFile(fileId: Int64, userApprovedRelays: Bool, encrypted: Bool?, inline: Bool?)
     case setFileToReceive(fileId: Int64, userApprovedRelays: Bool, encrypted: Bool?)
+    case apiDismissCall(contactId: Int64, uuid: UUID)
     
     var cmdString: String {
         switch self {
@@ -35,6 +37,7 @@ enum NSEChatCommand: ChatCmdProtocol {
         case let .apiGetConnNtfMessages(connMsgReqs): return "/_ntf conn messages \(connMsgReqs.map { $0.cmdString }.joined(separator: ","))"
         case let .receiveFile(fileId, userApprovedRelays, encrypt, inline): return "/freceive \(fileId)\(onOffParam("approved_relays", userApprovedRelays))\(onOffParam("encrypt", encrypt))\(onOffParam("inline", inline))"
         case let .setFileToReceive(fileId, userApprovedRelays, encrypt): return "/_set_file_to_receive \(fileId)\(onOffParam("approved_relays", userApprovedRelays))\(onOffParam("encrypt", encrypt))"
+        case let .apiDismissCall(contactId, uuid): return "/_call dismiss @\(contactId) missed \(uuid.uuidString.lowercased())"
         }
     }
 
@@ -94,6 +97,7 @@ enum NSEChatEvent: Decodable, ChatAPIResult {
     case sndFileRcvCancelled(user: UserRef, chatItem_: AChatItem?, sndFileTransfer: SndFileTransfer)
     case callInvitation(callInvitation: RcvCallInvitation)
     case callEnded(user: UserRef, contact: Contact)
+    case callRingKey(user: UserRef, contact: Contact, ringKey: String)
     case ntfMessage(user: UserRef, connEntity: ConnectionEntity, ntfMessage: NtfMsgAckInfo)
     
     var responseType: String {
@@ -107,6 +111,7 @@ enum NSEChatEvent: Decodable, ChatAPIResult {
         case .sndFileRcvCancelled: "sndFileRcvCancelled"
         case .callInvitation: "callInvitation"
         case .callEnded: "callEnded"
+        case .callRingKey: "callRingKey"
         case .ntfMessage: "ntfMessage"
         }
     }
@@ -124,6 +129,7 @@ enum NSEChatEvent: Decodable, ChatAPIResult {
         case let .sndFileRcvCancelled(u, chatItem, _): return withUser(u, String(describing: chatItem))
         case let .callInvitation(inv): return String(describing: inv)
         case .callEnded: return noDetails
+        case .callRingKey: return noDetails
         case let .ntfMessage(u, connEntity, ntfMessage): return withUser(u, "connEntity: \(String(describing: connEntity))\nntfMessage: \(String(describing: ntfMessage))")
         }
     }    

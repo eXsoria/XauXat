@@ -57,6 +57,14 @@ class NotificationConfigurationTests(unittest.TestCase):
         self.assertEqual(config.validate_server(ENCODED), ADDRESS)
         self.assertEqual(config.release_server(), ADDRESS)
 
+    def test_call_wake_address(self):
+        config.validate_call_wake("")
+        config.validate_call_wake(ONION)
+        for bad in ("$(XAUXAT_CALL_WAKE_ONION)", "example.com", ONION + ":80", "http://" + ONION,
+                    ONION.upper(), "a" + ONION[1:], ONION[1:]):
+            with self.assertRaisesRegex(ValueError, "call wake"):
+                config.validate_call_wake(bad)
+
     def test_production_override_cannot_change_pinned_ca(self):
         changed = base64.b64encode(ADDRESS.replace("Q__L", "A__L").encode()).decode()
         with tempfile.TemporaryDirectory() as directory:

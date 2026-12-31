@@ -6,6 +6,9 @@ struct UploadContent {}
 struct FixtureTimePreference { func get() -> Int? { nil } }
 let customDisappearingMessageTimeDefault = FixtureTimePreference()
 
+// The text field is an adapter here, so nothing is handed over while sending.
+final class ComposerTextHandoff {}
+
 struct NativeTextEditor: View {
     static let minHeight: CGFloat = 44
     @Binding var text: String
@@ -17,6 +20,7 @@ struct NativeTextEditor: View {
     @Binding var selectedRange: NSRange
     let onImagesAdded: ([UploadContent]) -> Void
     var blocksInput = false
+    var handoff: ComposerTextHandoff?
     var body: some View {
         Text(placeholder ?? "")
             .foregroundColor(.secondary)

@@ -34,6 +34,8 @@ text += declaration(app_path, "private func startPreparedProfileIfReady()") + "\
 text += "func resumeChatAfterTor() { try! startChat() }\n"
 text += declaration(app_path, "private func initializeNewInstallation()") + "\n}\n"
 text += "extension ChatModel {\n" + declaration("apps/ios/Shared/Model/ChatModel.swift", "var localChatReady: Bool") + "\n}\n"
+text += "\n@MainActor enum DatabaseHarness {\n"
+text += declaration("apps/ios/Shared/Views/Database/DatabaseView.swift", "static func startChat(") + "\n}\n"
 text += "\n@MainActor final class SetupHarness {\n"
 text += "let chatModel = ChatModel.shared\nvar scenePhase: Phase = .active\n"
 text += "var validName = true, validPIN = true, isCompleting = false, profileCreated = false\n"

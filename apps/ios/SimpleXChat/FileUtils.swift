@@ -141,6 +141,7 @@ public func deleteDecoyStorage() {
     _ = xauXatRemoveHiddenChats(.decoy)
     _ = xauXatRemoveProtectedProfiles(.decoy)
     _ = xauXatRemoveProtectedProfilePasswords(.decoy)
+    _ = xauXatRemoveCallWakeState(.decoy)
 }
 
 // Spec: spec/database.md#DB_FILE_PREFIX
@@ -190,6 +191,7 @@ public func deleteAppDatabaseAndFiles() {
     _ = kcDatabasePassword.remove()
     if !hasDatabase() { xauXatRemoveVaultPINs(xauXatStorageScope()) }
     _ = xauXatRemoveContactInvitePolicies(xauXatStorageScope())
+    _ = xauXatRemoveCallWakeState(xauXatStorageScope())
     storeDBPassphraseGroupDefault.set(true)
 }
 
@@ -306,6 +308,7 @@ public func destroyXauXatStorage(_ scope: XauXatStorageScope) -> Bool {
     _ = xauXatRemoveProtectedProfiles(scope)
     _ = xauXatRemoveProtectedProfilePasswords(scope)
     _ = xauXatRemoveContactInvitePolicies(scope)
+    _ = xauXatRemoveCallWakeState(scope)
     _ = xauXatRemoveGroupAccessPolicies(scope)
     _ = xauXatRemoveOneTimeGroupInvites(scope)
 

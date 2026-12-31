@@ -39,6 +39,10 @@ final class XauXatLLVCCapture {
     private let work: DispatchSourceUserDataAdd
     private let onFailure: (UInt64, XauXatMaskFailure) -> Void
     private let hardwareChunk: Int
+    // 44.1 kHz has no whole number of samples in a model chunk. Its resamplers
+    // return a varying count, collected in `reducedSamples`.
+    private let wholeChunks: Bool
+    private var reducedSamples: [Float] = []
     private let channels: Int
     private let capture: AVAudioPCMBuffer
     private let reduced: AVAudioPCMBuffer
@@ -53,6 +57,10 @@ final class XauXatLLVCCapture {
     private var ready = false
     private var primed = false
     private var failed = false
+    private var renderCount = 0
+    // Recently lost microphone frames, reduced while capture keeps up.
+    private var lostFrames = 0
+    private let lossLimit: Int
 
     // Only the worker accesses the model inputs and streaming state.
     // Core ML requires each MLModel instance to be used on one queue at a time.
@@ -65,18 +73,20 @@ final class XauXatLLVCCapture {
 
     init?(format: AVAudioFormat, channels: Int, onFailure: @escaping (UInt64, XauXatMaskFailure) -> Void) {
         let rate = format.sampleRate
-        // shortcut: cover the built-in 48 kHz route and 16 kHz PCM, extend after the first device test.
-        guard (rate == 48000 || rate == 16000), format.commonFormat == .pcmFormatFloat32, !format.isInterleaved,
+        // Bluetooth calls use 8, 16 or 24 kHz, wired and built-in routes 44.1 or 48 kHz.
+        guard rate >= 8000, rate <= 96000, format.commonFormat == .pcmFormatFloat32, !format.isInterleaved,
               let hardware = AVAudioFormat(standardFormatWithSampleRate: rate, channels: 1),
               let model = AVAudioFormat(standardFormatWithSampleRate: 16000, channels: 1),
               let uplinkFormat = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: rate, channels: 1, interleaved: true) else {
             return nil
         }
-        let frames = Int(rate / 16000) * Self.chunk
+        let frames = Int(rate * Double(Self.chunk) / 16000)
+        let wholeChunks = Double(frames) * 16000 == rate * Double(Self.chunk)
+        let spare = wholeChunks ? 0 : 64
         guard let capture = AVAudioPCMBuffer(pcmFormat: hardware, frameCapacity: AVAudioFrameCount(frames)),
-              let reduced = AVAudioPCMBuffer(pcmFormat: model, frameCapacity: AVAudioFrameCount(Self.chunk)),
+              let reduced = AVAudioPCMBuffer(pcmFormat: model, frameCapacity: AVAudioFrameCount(Self.chunk + spare)),
               let converted = AVAudioPCMBuffer(pcmFormat: model, frameCapacity: AVAudioFrameCount(Self.chunk)),
-              let uplink = AVAudioPCMBuffer(pcmFormat: uplinkFormat, frameCapacity: AVAudioFrameCount(frames)),
+              let uplink = AVAudioPCMBuffer(pcmFormat: uplinkFormat, frameCapacity: AVAudioFrameCount(frames + spare)),
               let upsample = AVAudioConverter(from: model, to: uplinkFormat) else { return nil }
         let downsample = rate == 16000 ? nil : AVAudioConverter(from: hardware, to: model)
         guard rate == 16000 || downsample != nil else { return nil }
@@ -89,11 +99,13 @@ final class XauXatLLVCCapture {
         self.downsample = downsample
         self.upsample = upsample
         self.hardwareChunk = frames
+        self.wholeChunks = wholeChunks
+        lossLimit = Int(rate * 3)
         self.channels = channels
         self.onFailure = onFailure
         send = UnsafeMutablePointer<Int16>.allocate(capacity: Self.sendCapacity)
-        input = Ring(capacity: frames * 8, zero: 0)
-        output = Ring(capacity: frames * 8, zero: 0)
+        input = Ring(capacity: max(frames * 16, 4096), zero: 0)
+        output = Ring(capacity: max(frames * 16, 4096), zero: 0)
         work = DispatchSource.makeUserDataAddSource(queue: DispatchQueue(label: "pt.exsoria.xauxat.llvc", qos: .userInitiated))
         work.setEventHandler { [weak self] in self?.drain() }
         work.activate()
@@ -117,9 +129,11 @@ final class XauXatLLVCCapture {
                 ready = false
                 primed = false
                 failed = false
+                lostFrames = 0
                 input.clear()
                 output.clear()
             }
+            renderCount = count
             if ready && !failed {
                 if output.count >= (primed ? count : max(count, 2 * hardwareChunk)) {
                     primed = true
@@ -130,7 +144,15 @@ final class XauXatLLVCCapture {
                 } else {
                     primed = false
                 }
-                if input.space >= count {
+                // A busy phone can hold the worker for a moment. Lose that
+                // moment, never the call: only a lasting backlog is a failure.
+                if input.space < count {
+                    lostFrames += input.count
+                    input.clear()
+                } else {
+                    lostFrames = max(0, lostFrames - count / 10)
+                }
+                if input.space >= count && lostFrames < lossLimit {
                     for index in 0..<count { input.push(samples[index]) }
                 } else {
                     failed = true
@@ -155,6 +177,11 @@ final class XauXatLLVCCapture {
             if overrun { throw Failure.overrun }
             let model = try loadModel()
             if workerGeneration != active {
+                // The first prediction of a new model is slow. Take it on
+                // silence, before the microphone starts to fill the buffers.
+                try reset(model)
+                reduced.floatChannelData![0].update(repeating: 0, count: Self.chunk)
+                try convertVoice(model, samples: reduced.floatChannelData![0], destination: converted.floatChannelData![0])
                 try reset(model)
                 workerGeneration = active
                 lock.lock()
@@ -171,15 +198,14 @@ final class XauXatLLVCCapture {
                 for index in 0..<hardwareChunk { source[index] = input.pop() }
                 lock.unlock()
                 capture.frameLength = AVAudioFrameCount(hardwareChunk)
-                try process(model)
+                let frames = try process(model)
                 let samples = uplink.int16ChannelData![0]
                 lock.lock()
                 if generation == active && !failed {
-                    guard output.space >= hardwareChunk else {
-                        lock.unlock()
-                        throw Failure.overrun
-                    }
-                    for index in 0..<hardwareChunk { output.push(samples[index]) }
+                    // After a stall, drop the oldest audio instead of adding delay.
+                    let limit = min(output.space + output.count, max(6 * hardwareChunk, 2 * renderCount + hardwareChunk))
+                    while output.count > 0, output.count + frames > limit { _ = output.pop() }
+                    for index in 0..<frames { output.push(samples[index]) }
                 }
                 lock.unlock()
             }
@@ -224,9 +250,23 @@ final class XauXatLLVCCapture {
         context = [Float](repeating: 0, count: Self.context)
         downsample?.reset()
         upsample.reset()
+        reducedSamples.removeAll(keepingCapacity: true)
     }
 
-    private func process(_ model: MLModel) throws {
+    /// Fills `uplink` and returns its number of frames.
+    private func process(_ model: MLModel) throws -> Int {
+        if !wholeChunks, let downsample {
+            try resample(downsample, from: capture, to: reduced)
+            reducedSamples += UnsafeBufferPointer(start: reduced.floatChannelData![0], count: Int(reduced.frameLength))
+            guard reducedSamples.count >= Self.chunk else { return 0 }
+            try reducedSamples.withUnsafeBufferPointer {
+                try convertVoice(model, samples: $0.baseAddress!, destination: converted.floatChannelData![0])
+            }
+            reducedSamples.removeFirst(Self.chunk)
+            converted.frameLength = AVAudioFrameCount(Self.chunk)
+            try resample(upsample, from: converted, to: uplink)
+            return Int(uplink.frameLength)
+        }
         if let downsample {
             try resample(downsample, from: capture, to: reduced, frames: Self.chunk)
         }
@@ -234,6 +274,7 @@ final class XauXatLLVCCapture {
         try convertVoice(model, samples: samples, destination: converted.floatChannelData![0])
         converted.frameLength = AVAudioFrameCount(Self.chunk)
         try resample(upsample, from: converted, to: uplink, frames: hardwareChunk)
+        return hardwareChunk
     }
 
     private func convertVoice(_ model: MLModel, samples: UnsafePointer<Float>, destination: UnsafeMutablePointer<Float>) throws {
@@ -290,7 +331,7 @@ final class XauXatLLVCCapture {
         }
     }
 
-    private func resample(_ converter: AVAudioConverter, from input: AVAudioPCMBuffer, to output: AVAudioPCMBuffer, frames: Int) throws {
+    private func resample(_ converter: AVAudioConverter, from input: AVAudioPCMBuffer, to output: AVAudioPCMBuffer, frames: Int? = nil) throws {
         output.frameLength = 0
         var provided = false
         var error: NSError?
@@ -301,7 +342,7 @@ final class XauXatLLVCCapture {
             return input
         }
         if let error { throw error }
-        guard status != .error, output.frameLength == frames else { throw Failure.samples }
+        guard status != .error, frames.map({ output.frameLength == $0 }) ?? true else { throw Failure.samples }
     }
 
     private struct Ring<Sample> {

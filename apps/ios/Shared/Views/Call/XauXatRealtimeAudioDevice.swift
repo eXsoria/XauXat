@@ -237,7 +237,10 @@ final class XauXatRealtimeAudioDevice: NSObject, RTCAudioDevice {
             return maskingGeneration
         }
         guard let failedGeneration else { return }
-        DispatchQueue.main.async {
+        // The microphone is already silent. While the route is still settling,
+        // checkEngineStart retries for 5.3 s and usually succeeds, so only ask
+        // the user about a failure that remains.
+        DispatchQueue.main.asyncAfter(deadline: .now() + (reason.retriesStart ? 6 : 0)) {
             let current = self.currentMaskingState()
             guard current.generation == failedGeneration, current.failed, !current.suspended else { return }
             XauXatRealtimeVoiceMasking.shared.reportFailure(reason,

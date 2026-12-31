@@ -20,7 +20,7 @@ locked = between(source, "private func saveXauXatCodeLockedAudio(", "private fun
 batch = between(source, "func send(_ msgs: [ComposedMessage]", "func forwardItems(")
 sections = {
     "protected-source-cleanup": between(locked.split("guard let protectedFile = saveFile(", 1)[1], ") else { return nil }", "return protectedFile"),
-    "prepare-voice-file": "func voiceCryptoFile(" + between(source, "func voiceCryptoFile(", "func send(_ reportReason:"),
+    "prepare-voice-file": "func voiceCryptoFile(" + between(source, "func voiceCryptoFile(", "func send(_ mc:"),
     "failed-send-cleanup": "for msg in msgs {" + between(batch, "for msg in msgs {", "return []"),
     "voice-preview-branch": between(source, "case let .voicePreview(recordingFileName, duration):\n", "case let .filePreview(_, file):"),
 }

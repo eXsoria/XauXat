@@ -40,6 +40,13 @@ class LocalizationAudit(unittest.TestCase):
                 self.assertEqual(len(lines), 2)
                 self.assertTrue(all("XauXat" in line for line in lines))
 
+    def test_brazilian_call_wake_notices(self):
+        strings = audit["catalog"](ios / "pt-BR.lproj/Localizable.strings")
+        for prefix in ("Ring when XauXat is closed", "Someone calling you can wake", "For calls to ring while"):
+            key, = [k for k in strings if k.startswith(prefix)]
+            self.assertTrue(strings[key].strip())
+            self.assertNotEqual(strings[key], key)
+
     def test_japanese_pin_advice(self):
         strings = audit["catalog"](ios / "ja.lproj/Localizable.strings")
         key = ("Short PINs are easy to guess. Use 12 digits with at least four different digits. "

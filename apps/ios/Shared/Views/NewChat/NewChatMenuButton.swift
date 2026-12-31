@@ -160,7 +160,7 @@ struct NewChatSheet: View {
                 chatPredicate: contactListChatPredicate,
                 searchMode: $searchMode,
                 searchText: $searchText,
-                header: "Your Contacts",
+                header: NSLocalizedString("Your Contacts", comment: "contact list"),
                 searchFocussed: $searchFocussed,
                 searchShowingSimplexLink: $searchShowingSimplexLink,
                 searchChatFilteredBySimplexLink: $searchChatFilteredBySimplexLink,
@@ -268,7 +268,7 @@ struct ContactsList: View {
         }
     }
     
-    private func noResultSection(text: String) -> some View {
+    private func noResultSection(text: LocalizedStringKey) -> some View {
         Section {
             Text(text)
                 .foregroundColor(theme.colors.secondary)

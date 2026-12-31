@@ -10,6 +10,12 @@
 import SwiftUI
 @preconcurrency import XauXatCore
 
+func xauXatPermissionText(_ allowed: Bool?) -> String {
+    allowed == false
+        ? NSLocalizedString("Blocked", comment: "invite permission")
+        : NSLocalizedString("Allowed", comment: "invite permission")
+}
+
 func infoRow(_ title: LocalizedStringKey, _ value: String) -> some View {
     HStack {
         Text(title)
@@ -304,7 +310,9 @@ struct ChatInfoView: View {
 
                     if let conn = contact.activeConn {
                         Section {
-                            infoRow(Text(String("E2E encryption")), conn.connPQEnabled ? "Quantum resistant" : "Standard")
+                            infoRow("E2E encryption", conn.connPQEnabled
+                                ? NSLocalizedString("Quantum resistant", comment: "end-to-end encryption type")
+                                : NSLocalizedString("Standard", comment: "end-to-end encryption type"))
                         }
                     }
 
