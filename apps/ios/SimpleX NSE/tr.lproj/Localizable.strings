@@ -1,11 +1,11 @@
 /* notification body */
-"%d new events" = "%d yeni olaylar";
+"%d new events" = "%d yeni olay";
 
 /* notification body */
-"From %d chat(s)" = "%d 'dan sohbetler";
+"From %d chat(s)" = "%d sohbetten";
 
 /* notification body */
-"From: %@" = "Şuradan: %@@";
+"From: %@" = "Gönderen: %@";
 
 /* notification */
 "New events" = "Yeni etkinlikler";
