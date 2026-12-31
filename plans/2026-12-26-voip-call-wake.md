@@ -2,6 +2,12 @@
 
 > Atualização do contrato (#308). O recetor cria sempre um `callUUID` local aleatório para o CallKit. O evento e `/_call get` expõem separadamente `wireCallUUID` opcional. Para associar o aviso ao convite, verificar também a conta, o contacto e a chave do aviso. Nunca usar o valor remoto sozinho como identidade nem como UUID do sistema. Esta regra substitui as instruções de reutilização abaixo.
 
+> Alteração de privacidade (30/12/2026), antes de haver qualquer app a usar o serviço. Substitui o que estiver abaixo sobre `cap/add`, `cap/remove`, o corpo do push e os limites associados. O protocolo atual está em `server/call-wake/README.md`.
+> - `POST /v1/caps` troca a lista inteira de chaves de toque. A lista tem sempre 64, 128, 256 ou 512 chaves, por ordem, e a app completa-a com chaves falsas.
+> - Quem liga substitui a sua chave depois de a usar, no máximo uma vez por dia.
+> - `register` leva também `push_key`. O serviço cifra o push para essa chave, e a Apple só vê um bloco de tamanho fixo.
+> - Uma opção nas Definições desliga o toque. A app pede então ao serviço que esqueça o registo.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Fazer o iPhone tocar de imediato numa chamada recebida, através de um push `voip` próprio, sem depender do arranque do Tor dentro da extensão de notificações.

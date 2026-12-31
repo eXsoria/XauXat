@@ -3,7 +3,12 @@ package api
 import (
 	"bytes"
 	"context"
+	"crypto/aes"
+	"crypto/cipher"
+	"crypto/ecdh"
 	"crypto/ed25519"
+	"crypto/hkdf"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -14,6 +19,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -40,15 +46,16 @@ type vectorKey struct {
 type vectors struct {
 	Reg        vectorKey `json:"reg"`
 	Ring       vectorKey `json:"ring"`
+	RingKeys   string    `json:"ring_keys"`
+	Push       vectorKey `json:"push"`
 	Token      string    `json:"token"`
 	Env        string    `json:"env"`
 	Call       string    `json:"call"`
 	TS         int64     `json:"ts"`
 	Signatures struct {
-		Register  string `json:"register"`
-		CapAdd    string `json:"cap_add"`
-		CapRemove string `json:"cap_remove"`
-		Ring      string `json:"ring"`
+		Register string `json:"register"`
+		Caps     string `json:"caps"`
+		Ring     string `json:"ring"`
 	} `json:"signatures"`
 }
 
@@ -86,7 +93,8 @@ type harness struct {
 	handler http.Handler
 	regKey  ed25519.PrivateKey
 	ringKey ed25519.PrivateKey
-	now     int64 // the clock of the service and its limiters, in Unix seconds
+	allowed map[string][]ed25519.PublicKey // ring keys by registration id
+	now     int64                          // the clock of the service and its limiters, in Unix seconds
 }
 
 func newHarness(t *testing.T) *harness {
@@ -95,7 +103,7 @@ func newHarness(t *testing.T) *harness {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := &harness{t: t, pusher: &fakePusher{}, now: testNow}
+	h := &harness{t: t, pusher: &fakePusher{}, allowed: map[string][]ed25519.PublicKey{}, now: testNow}
 	if err := json.Unmarshal(data, &h.v); err != nil {
 		t.Fatal(err)
 	}
@@ -163,18 +171,14 @@ func (h *harness) expect(res *httptest.ResponseRecorder, status int, code string
 	}
 }
 
-// vectorRegister, vectorCapAdd and vectorRing are the requests of the shared
+// vectorRegister, vectorCaps and vectorRing are the requests of the shared
 // test vectors, signatures included.
 func (h *harness) vectorRegister() map[string]any {
-	return map[string]any{"reg_key": h.v.Reg.Key, "token": h.v.Token, "env": h.v.Env, "ts": h.v.TS, "sig": h.v.Signatures.Register}
+	return map[string]any{"reg_key": h.v.Reg.Key, "token": h.v.Token, "env": h.v.Env, "push_key": h.v.Push.Key, "ts": h.v.TS, "sig": h.v.Signatures.Register}
 }
 
-func (h *harness) vectorCapAdd() map[string]any {
-	return map[string]any{"reg": h.v.Reg.ID, "ring_key": h.v.Ring.Key, "ts": h.v.TS, "sig": h.v.Signatures.CapAdd}
-}
-
-func (h *harness) vectorCapRemove() map[string]any {
-	return map[string]any{"reg": h.v.Reg.ID, "cap": h.v.Ring.ID, "ts": h.v.TS, "sig": h.v.Signatures.CapRemove}
+func (h *harness) vectorCaps() map[string]any {
+	return map[string]any{"reg": h.v.Reg.ID, "ring_keys": h.v.RingKeys, "ts": h.v.TS, "sig": h.v.Signatures.Caps}
 }
 
 func (h *harness) vectorRing() map[string]any {
@@ -187,21 +191,43 @@ func (h *harness) ringRequest(call string, ts int64) map[string]any {
 
 func (h *harness) registerRequest(key ed25519.PrivateKey, token string, ts int64) map[string]any {
 	encoded, pub := publicKey(key)
-	return map[string]any{"reg_key": encoded, "token": token, "env": h.v.Env, "ts": ts,
-		"sig": sign(key, wire.RegisterMsg(wire.ID(pub), token, h.v.Env, ts))}
+	return map[string]any{"reg_key": encoded, "token": token, "env": h.v.Env, "push_key": h.v.Push.Key, "ts": ts,
+		"sig": sign(key, wire.RegisterMsg(wire.ID(pub), token, h.v.Env, h.v.Push.Key, ts))}
 }
 
-func (h *harness) capAddRequest(ringKey ed25519.PrivateKey, ts int64) map[string]any {
-	encoded, pub := publicKey(ringKey)
-	return map[string]any{"reg": h.v.Reg.ID, "ring_key": encoded, "ts": ts,
-		"sig": sign(h.regKey, wire.CapAddMsg(h.v.Reg.ID, wire.ID(pub), encoded, ts))}
+// capsRequest is signed by device and allows the given ring keys, filled up to
+// count with others.
+func (h *harness) capsRequest(device ed25519.PrivateKey, count int, ts int64, ringKeys ...ed25519.PrivateKey) map[string]any {
+	keys := make([][]byte, 0, count)
+	for _, key := range ringKeys {
+		_, pub := publicKey(key)
+		keys = append(keys, pub)
+	}
+	for i := len(keys); i < count; i++ {
+		_, pub := publicKey(deviceKey(100_000 + i))
+		keys = append(keys, pub)
+	}
+	slices.SortFunc(keys, bytes.Compare)
+	joined := base64.RawURLEncoding.EncodeToString(bytes.Join(keys, nil))
+	_, pub := publicKey(device)
+	return map[string]any{"reg": wire.ID(pub), "ring_keys": joined, "ts": ts,
+		"sig": sign(device, wire.CapsMsg(wire.ID(pub), joined, ts))}
+}
+
+func (h *harness) pushKey() []byte {
+	h.t.Helper()
+	key, err := wire.DecodePushKey(h.v.Push.Key)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	return key
 }
 
 // setUp registers the vector device and allows the vector ring key.
 func (h *harness) setUp() {
 	h.t.Helper()
 	h.expect(h.post("/v1/register", h.vectorRegister()), 201, "")
-	h.expect(h.post("/v1/cap/add", h.vectorCapAdd()), 204, "")
+	h.expect(h.post("/v1/caps", h.vectorCaps()), 204, "")
 }
 
 func (h *harness) expectPushes(n int) {
@@ -228,9 +254,95 @@ func TestRegisterThenRingPushesSignedPayload(t *testing.T) {
 		t.Errorf("push context deadline in %v, want 15s", got.deadline)
 	}
 	want := fmt.Sprintf(`{"v":1,"cap":"%s","call":"%s","ts":%d,"sig":"%s"}`, h.v.Ring.ID, h.v.Call, h.v.TS, h.v.Signatures.Ring)
-	if string(got.payload) != want {
-		t.Errorf("payload = %s, want %s", got.payload, want)
+	if opened := h.open(got.payload); opened != want {
+		t.Errorf("payload holds %s, want %s", opened, want)
 	}
+}
+
+// open decrypts a push as the device does, without the code of the service.
+func (h *harness) open(payload []byte) string {
+	h.t.Helper()
+	var push struct {
+		V   int    `json:"v"`
+		Box string `json:"box"`
+	}
+	dec := json.NewDecoder(bytes.NewReader(payload))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&push); err != nil || push.V != 1 {
+		h.t.Fatalf("push = %s: %v", payload, err)
+	}
+	box, err := base64.RawURLEncoding.DecodeString(push.Box)
+	if err != nil || len(box) < 32 {
+		h.t.Fatalf("box: %v", err)
+	}
+	seed, err := base64.RawURLEncoding.DecodeString(h.v.Push.Seed)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	device, err := ecdh.X25519().NewPrivateKey(seed)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	sender, err := ecdh.X25519().NewPublicKey(box[:32])
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	secret, err := device.ECDH(sender)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	info := "xauxat-call-wake/v1/push\n" + string(box[:32]) + string(device.PublicKey().Bytes())
+	material, err := hkdf.Key(sha256.New, secret, nil, info, 44)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	block, err := aes.NewCipher(material[:32])
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	gcm, err := cipher.NewGCM(block)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	opened, err := gcm.Open(nil, material[32:], box[32:], nil)
+	if err != nil {
+		h.t.Fatalf("the device cannot open the push: %v", err)
+	}
+	return string(opened)
+}
+
+func TestPushesCannotBeLinked(t *testing.T) {
+	h := newHarness(t)
+	h.setUp()
+	h.expect(h.ringWith(h.ringKey, 1), 202, "")
+	h.expect(h.ringWith(h.ringKey, 2), 202, "")
+	h.expectPushes(2)
+	a, b := h.pusher.calls[0].payload, h.pusher.calls[1].payload
+	if len(a) != len(b) {
+		t.Errorf("pushes of %d and %d bytes", len(a), len(b))
+	}
+	for _, payload := range [][]byte{a, b} {
+		for name, secret := range map[string]string{"cap": h.v.Ring.ID, "call": "00000000-0000", "ring key": h.v.Ring.Key} {
+			if bytes.Contains(payload, []byte(secret)) {
+				t.Errorf("Apple can read the %s", name)
+			}
+		}
+	}
+}
+
+func TestRegisterChangesPushKey(t *testing.T) {
+	h := newHarness(t)
+	h.setUp()
+	// A new key with the same token has to be written, however recent the last one.
+	key, err := ecdh.X25519().NewPrivateKey(bytes.Repeat([]byte{8}, 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.v.Push.Seed = base64.RawURLEncoding.EncodeToString(key.Bytes())
+	h.v.Push.Key = base64.RawURLEncoding.EncodeToString(key.PublicKey().Bytes())
+	h.expect(h.post("/v1/register", h.registerRequest(h.regKey, h.v.Token, testNow)), 204, "")
+	h.expect(h.post("/v1/ring", h.vectorRing()), 202, "")
+	h.open(h.pusher.calls[0].payload)
 }
 
 func TestRingUnknownCap(t *testing.T) {
@@ -353,7 +465,7 @@ func TestRingPushFailure(t *testing.T) {
 func TestRegisterRejectsMismatchedSignature(t *testing.T) {
 	h := newHarness(t)
 	body := h.vectorRegister()
-	body["sig"] = sign(h.ringKey, wire.RegisterMsg(h.v.Reg.ID, h.v.Token, h.v.Env, h.v.TS))
+	body["sig"] = sign(h.ringKey, wire.RegisterMsg(h.v.Reg.ID, h.v.Token, h.v.Env, h.v.Push.Key, h.v.TS))
 	h.expect(h.post("/v1/register", body), 403, "bad_signature")
 }
 
@@ -374,59 +486,58 @@ func TestRegisterStoreFull(t *testing.T) {
 	h.expect(h.post("/v1/register", h.registerRequest(h.ringKey, other, testNow)), 503, "full")
 }
 
-func TestCapAddUnknownRegistration(t *testing.T) {
+func TestCapsUnknownRegistration(t *testing.T) {
 	h := newHarness(t)
-	h.expect(h.post("/v1/cap/add", h.vectorCapAdd()), 404, "unknown_registration")
+	h.expect(h.post("/v1/caps", h.vectorCaps()), 404, "unknown_registration")
 }
 
-func TestCapAddRejectsBadSignatureAndStale(t *testing.T) {
+func TestCapsRejectsBadSignatureAndStale(t *testing.T) {
 	h := newHarness(t)
 	h.expect(h.post("/v1/register", h.vectorRegister()), 201, "")
-	body := h.vectorCapAdd()
+	body := h.vectorCaps()
 	body["sig"] = h.v.Signatures.Register
-	h.expect(h.post("/v1/cap/add", body), 403, "bad_signature")
-	h.expect(h.post("/v1/cap/add", h.capAddRequest(h.ringKey, testNow-301)), 400, "stale")
-	h.expect(h.post("/v1/ring", h.vectorRing()), 404, "unknown_cap")
-}
-
-func TestCapAddLimit(t *testing.T) {
-	h := newHarness(t)
-	h.expect(h.post("/v1/register", h.vectorRegister()), 201, "")
-	for i := range 511 {
-		_, pub := publicKey(ed25519.NewKeyFromSeed(fmt.Appendf(nil, "%032d", i)))
-		err := h.store.AddCapability(store.Capability{ID: wire.ID(pub), Reg: h.v.Reg.ID, RingKey: pub}, 512)
-		if err != nil {
-			t.Fatal(err)
-		}
+	h.expect(h.post("/v1/caps", body), 403, "bad_signature")
+	// The signature covers the keys.
+	body = h.vectorCaps()
+	body["ring_keys"] = h.capsRequest(h.regKey, 64, testNow)["ring_keys"]
+	h.expect(h.post("/v1/caps", body), 403, "bad_signature")
+	for _, ts := range []int64{testNow - 301, testNow + 301} {
+		h.expect(h.post("/v1/caps", h.capsRequest(h.regKey, 64, ts, h.ringKey)), 400, "stale")
 	}
-	// The 512th, still allowed, goes through the API.
-	h.expect(h.post("/v1/cap/add", h.capAddRequest(h.ringKey, testNow)), 204, "")
-	extra := ed25519.NewKeyFromSeed(bytes.Repeat([]byte{9}, ed25519.SeedSize))
-	h.expect(h.post("/v1/cap/add", h.capAddRequest(extra, testNow)), 409, "cap_limit")
-}
-
-func TestCapRemoveThenRing(t *testing.T) {
-	h := newHarness(t)
-	h.setUp()
-	h.expect(h.post("/v1/cap/remove", h.vectorCapRemove()), 204, "")
 	h.expect(h.post("/v1/ring", h.vectorRing()), 404, "unknown_cap")
 }
 
-func TestCapRemoveRejects(t *testing.T) {
+func TestCapsReplaceTheSet(t *testing.T) {
 	h := newHarness(t)
-	// Nothing can be verified without a registration.
-	h.expect(h.post("/v1/cap/remove", h.vectorCapRemove()), 403, "bad_signature")
-
 	h.setUp()
-	body := h.vectorCapRemove()
-	body["sig"] = h.v.Signatures.CapAdd
-	h.expect(h.post("/v1/cap/remove", body), 403, "bad_signature")
+	added := deviceKey(1)
+	h.expect(h.post("/v1/caps", h.capsRequest(h.regKey, 64, testNow, added)), 204, "")
+	h.expect(h.ringWith(h.ringKey, 1), 404, "unknown_cap")
+	h.expect(h.ringWith(added, 2), 202, "")
+	// Up to the largest set.
+	h.expect(h.post("/v1/caps", h.capsRequest(h.regKey, 512, testNow, added, h.ringKey)), 204, "")
+	h.expect(h.ringWith(h.ringKey, 3), 202, "")
+}
 
-	ts := int64(testNow - 301)
-	body = h.vectorCapRemove()
-	body["ts"], body["sig"] = ts, sign(h.regKey, wire.CapRemoveMsg(h.v.Reg.ID, h.v.Ring.ID, ts))
-	h.expect(h.post("/v1/cap/remove", body), 400, "stale")
+func TestCapsOnlyInFixedSizes(t *testing.T) {
+	h := newHarness(t)
+	h.setUp()
+	for _, count := range []int{1, 63, 65, 511} {
+		h.expect(h.post("/v1/caps", h.capsRequest(h.regKey, count, testNow, h.ringKey)), 400, "invalid")
+	}
 	h.expect(h.post("/v1/ring", h.vectorRing()), 202, "")
+}
+
+func TestCapsPerRegistrationLimit(t *testing.T) {
+	h := newHarness(t)
+	h.setUp()
+	for range 5 {
+		h.expect(h.post("/v1/caps", h.capsRequest(h.regKey, 64, h.now, h.ringKey)), 204, "")
+	}
+	h.expect(h.post("/v1/caps", h.capsRequest(h.regKey, 64, h.now)), 429, "rate_limited")
+	h.expect(h.ringWith(h.ringKey, 1), 202, "")
+	h.now += 61
+	h.expect(h.post("/v1/caps", h.capsRequest(h.regKey, 64, h.now)), 204, "")
 }
 
 func TestForgetAlways204(t *testing.T) {
@@ -442,11 +553,10 @@ func TestInvalidRequests(t *testing.T) {
 	h := newHarness(t)
 	h.setUp()
 	requests := map[string]map[string]any{
-		"/v1/register":   h.vectorRegister(),
-		"/v1/forget":     {"token": h.v.Token},
-		"/v1/cap/add":    h.vectorCapAdd(),
-		"/v1/cap/remove": h.vectorCapRemove(),
-		"/v1/ring":       h.vectorRing(),
+		"/v1/register": h.vectorRegister(),
+		"/v1/forget":   {"token": h.v.Token},
+		"/v1/caps":     h.vectorCaps(),
+		"/v1/ring":     h.vectorRing(),
 	}
 	// Each of these is wrong for every field: missing, null, the wrong type or
 	// badly formatted.
@@ -492,9 +602,10 @@ func TestInvalidRequests(t *testing.T) {
 
 func TestBodyTooLarge(t *testing.T) {
 	h := newHarness(t)
-	for _, path := range []string{"/v1/register", "/v1/forget", "/v1/cap/add", "/v1/cap/remove", "/v1/ring"} {
+	for _, path := range []string{"/v1/register", "/v1/forget", "/v1/ring"} {
 		h.expect(h.do(http.MethodPost, path, strings.Repeat(" ", 2049)), 413, "too_large")
 	}
+	h.expect(h.do(http.MethodPost, "/v1/caps", strings.Repeat(" ", 24*1024+1)), 413, "too_large")
 	// 2048 bytes is within the limit.
 	body := `{"token":"` + h.v.Token + `"}`
 	h.expect(h.do(http.MethodPost, "/v1/forget", body+strings.Repeat(" ", 2048-len(body))), 204, "")
@@ -502,7 +613,7 @@ func TestBodyTooLarge(t *testing.T) {
 
 func TestOnlyPostAndHealth(t *testing.T) {
 	h := newHarness(t)
-	for _, path := range []string{"/v1/register", "/v1/forget", "/v1/cap/add", "/v1/cap/remove", "/v1/ring"} {
+	for _, path := range []string{"/v1/register", "/v1/forget", "/v1/caps", "/v1/ring"} {
 		res := h.do(http.MethodGet, path, "")
 		h.expect(res, 405, "method_not_allowed")
 		if got := res.Header().Get("Allow"); got != "POST" {
@@ -529,11 +640,10 @@ func TestStoreFailureIsInternal(t *testing.T) {
 	h := newHarness(t)
 	h.store.Close()
 	for path, body := range map[string]map[string]any{
-		"/v1/register":   h.vectorRegister(),
-		"/v1/forget":     {"token": h.v.Token},
-		"/v1/cap/add":    h.vectorCapAdd(),
-		"/v1/cap/remove": h.vectorCapRemove(),
-		"/v1/ring":       h.vectorRing(),
+		"/v1/register": h.vectorRegister(),
+		"/v1/forget":   {"token": h.v.Token},
+		"/v1/caps":     h.vectorCaps(),
+		"/v1/ring":     h.vectorRing(),
 	} {
 		h.expect(h.post(path, body), 500, "internal")
 	}
@@ -557,7 +667,7 @@ func TestNothingSensitiveLogged(t *testing.T) {
 	out := logged.String()
 	for name, secret := range map[string]string{
 		"token": h.v.Token, "reg": h.v.Reg.ID, "cap": h.v.Ring.ID, "call": h.v.Call,
-		"register sig": h.v.Signatures.Register, "cap add sig": h.v.Signatures.CapAdd, "ring sig": h.v.Signatures.Ring,
+		"register sig": h.v.Signatures.Register, "caps sig": h.v.Signatures.Caps, "ring keys": h.v.RingKeys, "push key": h.v.Push.Key, "ring sig": h.v.Signatures.Ring,
 		"reg key": h.v.Reg.Key, "ring key": h.v.Ring.Key,
 	} {
 		if strings.Contains(out, secret) {
@@ -566,7 +676,7 @@ func TestNothingSensitiveLogged(t *testing.T) {
 	}
 
 	want := []string{
-		"POST /v1/register 201", "POST /v1/cap/add 204", "POST /v1/ring 202", "POST /v1/ring 202",
+		"POST /v1/register 201", "POST /v1/caps 204", "POST /v1/ring 202", "POST /v1/ring 202",
 		"POST /v1/forget 204", "POST /v1/register 400", "POST other 404", "other /v1/ring 405",
 	}
 	lines := strings.Split(strings.TrimSuffix(out, "\n"), "\n")
@@ -596,9 +706,10 @@ func (h *harness) addRingKeys(reg string, first, n int) []ed25519.PrivateKey {
 	for i := range keys {
 		keys[i] = deviceKey(first + i)
 		_, pub := publicKey(keys[i])
-		if err := h.store.AddCapability(store.Capability{ID: wire.ID(pub), Reg: reg, RingKey: pub}, 512); err != nil {
-			h.t.Fatal(err)
-		}
+		h.allowed[reg] = append(h.allowed[reg], pub)
+	}
+	if err := h.store.SetCapabilities(reg, h.allowed[reg]); err != nil {
+		h.t.Fatal(err)
 	}
 	return keys
 }
@@ -646,8 +757,8 @@ func TestUnchangedRefreshDoesNotWrite(t *testing.T) {
 	register := func(token, env string, status int) {
 		t.Helper()
 		encoded, pub := publicKey(h.regKey)
-		h.expect(h.post("/v1/register", map[string]any{"reg_key": encoded, "token": token, "env": env, "ts": h.now,
-			"sig": sign(h.regKey, wire.RegisterMsg(wire.ID(pub), token, env, h.now))}), status, "")
+		h.expect(h.post("/v1/register", map[string]any{"reg_key": encoded, "token": token, "env": env, "push_key": h.v.Push.Key, "ts": h.now,
+			"sig": sign(h.regKey, wire.RegisterMsg(wire.ID(pub), token, env, h.v.Push.Key, h.now))}), status, "")
 	}
 	// expectStored checks the record; Updated moves on every write.
 	expectStored := func(token, env string, updated int64) {
@@ -697,7 +808,7 @@ func (h *harness) ringKeysOfSevenDevices() [][]ed25519.PrivateKey {
 	var keys [][]ed25519.PrivateKey
 	for device := range 7 {
 		_, pub := publicKey(deviceKey(1000 + device))
-		reg := store.Registration{ID: wire.ID(pub), Key: pub, Token: testToken(device), Env: "sandbox", Updated: time.Unix(h.now, 0)}
+		reg := store.Registration{ID: wire.ID(pub), Key: pub, Token: testToken(device), Env: "sandbox", PushKey: h.pushKey(), Updated: time.Unix(h.now, 0)}
 		if _, err := h.store.PutRegistration(reg, 100); err != nil {
 			h.t.Fatal(err)
 		}
@@ -719,22 +830,21 @@ func TestRingGlobalLimit(t *testing.T) {
 	h.expectPushes(60)
 }
 
-func TestCapAddGlobalLimit(t *testing.T) {
+func TestCapsGlobalLimit(t *testing.T) {
 	h := newHarness(t)
-	h.expect(h.post("/v1/register", h.vectorRegister()), 201, "")
-	add := func(n int) *httptest.ResponseRecorder {
-		return h.post("/v1/cap/add", h.capAddRequest(deviceKey(n), h.now))
+	for device := range 101 {
+		_, pub := publicKey(deviceKey(device))
+		reg := store.Registration{ID: wire.ID(pub), Key: pub, Token: testToken(device), Env: "sandbox", PushKey: h.pushKey(), Updated: time.Unix(h.now, 0)}
+		if _, err := h.store.PutRegistration(reg, 200); err != nil {
+			t.Fatal(err)
+		}
 	}
-	for i := range 100 {
-		h.expect(add(i), 204, "")
+	for device := range 100 {
+		h.expect(h.post("/v1/caps", h.capsRequest(deviceKey(device), 64, h.now)), 204, "")
 	}
-	h.expect(add(100), 429, "rate_limited")
-	_, pub := publicKey(deviceKey(100))
-	if _, _, ok, err := h.store.Capability(wire.ID(pub)); ok || err != nil {
-		t.Errorf("limited capability: stored = %v, err = %v", ok, err)
-	}
+	h.expect(h.post("/v1/caps", h.capsRequest(deviceKey(100), 64, h.now)), 429, "rate_limited")
 	h.now += 61
-	h.expect(add(100), 204, "")
+	h.expect(h.post("/v1/caps", h.capsRequest(deviceKey(100), 64, h.now)), 204, "")
 }
 
 func TestRejectedRingsSpendNoBudget(t *testing.T) {

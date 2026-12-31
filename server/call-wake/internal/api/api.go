@@ -26,10 +26,10 @@ import (
 // Fixed values of the protocol.
 const (
 	maxBody          = 2048
-	registrySkew     = 300 // seconds a signed registry request may be off by
-	ringSkew         = 120 // seconds a ring may be off by
-	pushLifetime     = 60  // seconds after ts that APNs may still deliver
-	maxCapabilities  = 512 // per registration
+	maxCapsBody      = 24 * 1024 // a full set of ring keys
+	registrySkew     = 300       // seconds a signed registry request may be off by
+	ringSkew         = 120       // seconds a ring may be off by
+	pushLifetime     = 60        // seconds after ts that APNs may still deliver
 	maxRegistrations = 200_000
 
 	pushTimeout = 15 * time.Second
@@ -42,8 +42,10 @@ const (
 const (
 	creationsPerMinute    = 20        // new registrations, all callers
 	creationsPerHour      = 300       // new registrations, all callers
-	capAddsPerMinute      = 100       // capability additions, all callers
-	capAddsPerHour        = 6000      // capability additions, all callers
+	capSetsPerMinute      = 100       // sets of ring keys, all callers
+	capSetsPerHour        = 3000      // sets of ring keys, all callers
+	deviceCapSetsPerMin   = 6         // sets of ring keys of one registration
+	deviceCapSetsPerHour  = 30        // sets of ring keys of one registration
 	devicePushesPerMinute = 10        // pushes to one registration
 	devicePushesPerHour   = 60        // pushes to one registration
 	pushesPerMinute       = 60        // pushes, all registrations
@@ -61,7 +63,6 @@ const (
 	codeMethodNotAllowed    = "method_not_allowed"
 	codeUnknownRegistration = "unknown_registration"
 	codeUnknownCap          = "unknown_cap"
-	codeCapLimit            = "cap_limit"
 	codeFull                = "full"
 	codeRateLimited         = "rate_limited"
 	codePushFailed          = "push_failed"
@@ -82,7 +83,8 @@ type server struct {
 	maxRegistrations int // a field so that tests can fill the store
 
 	creations    *limit.Ring
-	capAdds      *limit.Ring
+	capSets      *limit.Ring
+	deviceSets   *limit.Ring // keyed by registration id
 	devicePushes *limit.Ring // keyed by registration id
 	allPushes    *limit.Ring
 	spent        atomic.Uint64 // numbers the events of the limiters above
@@ -95,7 +97,8 @@ func New(st *store.Store, lim *limit.Ring, push Pusher, now func() time.Time) ht
 	return &server{
 		store: st, limiter: lim, pusher: push, now: now, maxRegistrations: maxRegistrations,
 		creations:    budget(creationsPerMinute, creationsPerHour),
-		capAdds:      budget(capAddsPerMinute, capAddsPerHour),
+		capSets:      budget(capSetsPerMinute, capSetsPerHour),
+		deviceSets:   budget(deviceCapSetsPerMin, deviceCapSetsPerHour),
 		devicePushes: budget(devicePushesPerMinute, devicePushesPerHour),
 		allPushes:    budget(pushesPerMinute, pushesPerHour),
 	}
@@ -131,15 +134,15 @@ var (
 type route struct {
 	method string
 	handle func(*server, context.Context, []byte) reply // nil for the health check
+	limit  int64                                        // bytes of body, maxBody if zero
 }
 
 var routes = map[string]route{
-	"/v1/register":   {http.MethodPost, (*server).register},
-	"/v1/forget":     {http.MethodPost, (*server).forget},
-	"/v1/cap/add":    {http.MethodPost, (*server).capAdd},
-	"/v1/cap/remove": {http.MethodPost, (*server).capRemove},
-	"/v1/ring":       {http.MethodPost, (*server).ring},
-	"/healthz":       {method: http.MethodGet},
+	"/v1/register": {method: http.MethodPost, handle: (*server).register},
+	"/v1/forget":   {method: http.MethodPost, handle: (*server).forget},
+	"/v1/caps":     {method: http.MethodPost, handle: (*server).caps, limit: maxCapsBody},
+	"/v1/ring":     {method: http.MethodPost, handle: (*server).ring},
+	"/healthz":     {method: http.MethodGet},
 }
 
 func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -171,7 +174,11 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) serve(w http.ResponseWriter, r *http.Request, rt route) reply {
-	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBody))
+	bodyLimit := rt.limit
+	if bodyLimit == 0 {
+		bodyLimit = maxBody
+	}
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, bodyLimit))
 	if err != nil {
 		var tooLarge *http.MaxBytesError
 		if errors.As(err, &tooLarge) {
@@ -201,6 +208,7 @@ func (s *server) register(_ context.Context, body []byte) reply {
 		RegKey string `json:"reg_key"`
 		Token  string `json:"token"`
 		Env    string `json:"env"`
+		Push   string `json:"push_key"`
 		TS     *int64 `json:"ts"`
 		Sig    string `json:"sig"`
 	}
@@ -209,11 +217,12 @@ func (s *server) register(_ context.Context, body []byte) reply {
 	}
 	key, keyErr := wire.DecodeKey(req.RegKey)
 	sig, sigErr := wire.DecodeSig(req.Sig)
-	if keyErr != nil || sigErr != nil || !wire.ValidToken(req.Token) || !wire.ValidEnv(req.Env) {
+	pushKey, pushErr := wire.DecodePushKey(req.Push)
+	if keyErr != nil || sigErr != nil || pushErr != nil || !wire.ValidToken(req.Token) || !wire.ValidEnv(req.Env) {
 		return invalid
 	}
 	id := wire.ID(key)
-	if !ed25519.Verify(key, wire.RegisterMsg(id, req.Token, req.Env, *req.TS), sig) {
+	if !ed25519.Verify(key, wire.RegisterMsg(id, req.Token, req.Env, req.Push, *req.TS), sig) {
 		return forbidden
 	}
 	if s.skewed(*req.TS, registrySkew) {
@@ -230,11 +239,12 @@ func (s *server) register(_ context.Context, body []byte) reply {
 	}
 	// Apps register on every launch; rewriting the same record costs a disk
 	// write and gains nothing.
-	if exists && old.Token == req.Token && old.Env == req.Env && s.now().Sub(old.Updated) < refreshInterval {
+	if exists && old.Token == req.Token && old.Env == req.Env && bytes.Equal(old.PushKey, pushKey) &&
+		s.now().Sub(old.Updated) < refreshInterval {
 		return noContent
 	}
 	isNew, err := s.store.PutRegistration(store.Registration{
-		ID: id, Key: key, Token: req.Token, Env: req.Env, Updated: s.now(),
+		ID: id, Key: key, Token: req.Token, Env: req.Env, PushKey: pushKey, Updated: s.now(),
 	}, s.maxRegistrations)
 	switch {
 	case errors.Is(err, store.ErrFull):
@@ -260,19 +270,22 @@ func (s *server) forget(_ context.Context, body []byte) reply {
 	return noContent
 }
 
-func (s *server) capAdd(_ context.Context, body []byte) reply {
+// caps replaces the ring keys of a registration. The app always sends a whole
+// set of a fixed size, so the service cannot follow one contact's key from one
+// set to the next, nor tell it from the keys that only fill up the set.
+func (s *server) caps(_ context.Context, body []byte) reply {
 	var req struct {
-		Reg     string `json:"reg"`
-		RingKey string `json:"ring_key"`
-		TS      *int64 `json:"ts"`
-		Sig     string `json:"sig"`
+		Reg      string `json:"reg"`
+		RingKeys string `json:"ring_keys"`
+		TS       *int64 `json:"ts"`
+		Sig      string `json:"sig"`
 	}
 	if !parse(body, &req) || req.TS == nil {
 		return invalid
 	}
-	ringKey, keyErr := wire.DecodeKey(req.RingKey)
+	ringKeys, keysErr := wire.DecodeRingKeys(req.RingKeys)
 	sig, sigErr := wire.DecodeSig(req.Sig)
-	if keyErr != nil || sigErr != nil || !validID(req.Reg) {
+	if keysErr != nil || sigErr != nil || !validID(req.Reg) {
 		return invalid
 	}
 	reg, ok, err := s.store.Registration(req.Reg)
@@ -282,20 +295,17 @@ func (s *server) capAdd(_ context.Context, body []byte) reply {
 	if !ok {
 		return unknownReg
 	}
-	id := wire.ID(ringKey)
-	if !ed25519.Verify(reg.Key, wire.CapAddMsg(req.Reg, id, req.RingKey, *req.TS), sig) {
+	if !ed25519.Verify(reg.Key, wire.CapsMsg(req.Reg, req.RingKeys, *req.TS), sig) {
 		return forbidden
 	}
 	if s.skewed(*req.TS, registrySkew) {
 		return stale
 	}
-	if !s.spend(s.capAdds, "") {
+	if !s.spend(s.deviceSets, req.Reg) || !s.spend(s.capSets, "") {
 		return rateLimited
 	}
-	err = s.store.AddCapability(store.Capability{ID: id, Reg: req.Reg, RingKey: ringKey}, maxCapabilities)
+	err = s.store.SetCapabilities(req.Reg, ringKeys)
 	switch {
-	case errors.Is(err, store.ErrCapLimit):
-		return reply{http.StatusConflict, codeCapLimit}
 	case errors.Is(err, store.ErrUnknownRegistration):
 		return unknownReg
 	case err != nil:
@@ -304,39 +314,15 @@ func (s *server) capAdd(_ context.Context, body []byte) reply {
 	return noContent
 }
 
-func (s *server) capRemove(_ context.Context, body []byte) reply {
-	var req struct {
-		Reg string `json:"reg"`
-		Cap string `json:"cap"`
-		TS  *int64 `json:"ts"`
-		Sig string `json:"sig"`
-	}
-	if !parse(body, &req) || req.TS == nil {
-		return invalid
-	}
-	sig, sigErr := wire.DecodeSig(req.Sig)
-	if sigErr != nil || !validID(req.Reg) || !validID(req.Cap) {
-		return invalid
-	}
-	reg, ok, err := s.store.Registration(req.Reg)
-	if err != nil {
-		return internalErr
-	}
-	// Without a registration there is no key that could verify the request.
-	if !ok || !ed25519.Verify(reg.Key, wire.CapRemoveMsg(req.Reg, req.Cap, *req.TS), sig) {
-		return forbidden
-	}
-	if s.skewed(*req.TS, registrySkew) {
-		return stale
-	}
-	if s.store.RemoveCapability(req.Reg, req.Cap) != nil {
-		return internalErr
-	}
-	return noContent
+// pushPayload is the body of the VoIP push. Apple sees nothing else: Box holds a
+// ringPayload that only the device can read. Every field of a ringPayload has a
+// fixed length, so all boxes have the same size.
+type pushPayload struct {
+	V   int    `json:"v"`
+	Box string `json:"box"`
 }
 
-// ringPayload is the body of the VoIP push: the signed ring request, which the
-// device verifies again. The field order is part of the protocol.
+// ringPayload is the signed ring request, which the device verifies again.
 type ringPayload struct {
 	V    int    `json:"v"`
 	Cap  string `json:"cap"`
@@ -400,7 +386,15 @@ func (s *server) ring(ctx context.Context, body []byte) reply {
 		return rateLimited
 	}
 
-	payload, err := json.Marshal(ringPayload{V: 1, Cap: req.Cap, Call: req.Call, TS: *req.TS, Sig: req.Sig})
+	ring, err := json.Marshal(ringPayload{V: 1, Cap: req.Cap, Call: req.Call, TS: *req.TS, Sig: req.Sig})
+	if err != nil {
+		return internalErr
+	}
+	box, err := wire.SealPush(reg.PushKey, ring)
+	if err != nil {
+		return internalErr
+	}
+	payload, err := json.Marshal(pushPayload{V: 1, Box: box})
 	if err != nil {
 		return internalErr
 	}
