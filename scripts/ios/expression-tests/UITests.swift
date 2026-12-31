@@ -34,18 +34,32 @@ final class ExpressionUITests: XCTestCase {
         proof(app, "privacy-checks")
     }
 
-    func testStickerTrayRecentsAndFavorites() {
-        let app = launch()
-        proof(app, "sticker-tray")
-        let sticker = app.buttons["Send sticker 👍"]
-        let hittable = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in sticker.isHittable }, object: nil)
-        XCTAssertEqual(XCTWaiter.wait(for: [hittable], timeout: 10), .completed)
-        sticker.press(forDuration: 2.0)
-        // Native context menus can expose menu items rather than buttons.
-        let addFavorite = app.descendants(matching: .any).matching(NSPredicate(
+    // Native context menus can expose menu items rather than buttons.
+    func favoriteMenuItem(_ app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(
             format: "identifier == %@ OR label == %@", "expression.favorite", "Add to Favorites"
         )).firstMatch
-        XCTAssertTrue(addFavorite.waitForExistence(timeout: 15))
+    }
+
+    func testStickerTrayRecentsAndFavorites() {
+        var app = launch()
+        proof(app, "sticker-tray")
+        var sticker = app.buttons["Send sticker 👍"]
+        var addFavorite = favoriteMenuItem(app)
+        // On an overloaded simulator iOS can open the menu later than the finger
+        // is lifted, and the press counts as a tap. Start again with a longer one.
+        for (attempt, duration) in [2.0, 5.0, 10.0].enumerated() {
+            if attempt > 0 {
+                app = launch()
+                sticker = app.buttons["Send sticker 👍"]
+                addFavorite = favoriteMenuItem(app)
+            }
+            let hittable = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in sticker.isHittable }, object: nil)
+            XCTAssertEqual(XCTWaiter.wait(for: [hittable], timeout: 10), .completed)
+            sticker.press(forDuration: duration)
+            if addFavorite.waitForExistence(timeout: 15) { break }
+        }
+        XCTAssertTrue(addFavorite.exists, "A long press must open the sticker menu")
         let menuHittable = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             addFavorite.exists && addFavorite.isHittable
         }, object: nil)
