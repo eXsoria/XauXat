@@ -190,7 +190,8 @@ final class VoiceRecordingTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Sent 0"].exists)
     }
     func testResumedRecordingHonorsTheTotalDurationLimit() {
-        app.launchArguments.append("short-limit")
+        // Leave a slow runner time to pause before the limit is reached.
+        app.launchArguments.append("resume-limit")
         openRecorder()
         // Measure the first segment in captured media, independent of how
         // much of a cold two-second hold would go to audio preparation.
@@ -199,11 +200,11 @@ final class VoiceRecordingTests: XCTestCase {
         preview()
         let first = Double(app.staticTexts["voice.playable"].label.split(separator: " ").last!)!
         XCTAssertGreaterThan(first, 1)
-        XCTAssertLessThan(first, 6)
+        XCTAssertLessThan(first, 19, "The first segment must leave room to resume")
         app.buttons["voice.resume"].tap()
         preview(canResume: false)
         let duration = Double(app.staticTexts["voice.playable"].label.split(separator: " ").last!)!
-        XCTAssertEqual(duration, 6, accuracy: 0.3, "Pausing cannot reset the total recording limit")
+        XCTAssertEqual(duration, 20, accuracy: 0.3, "Pausing cannot reset the total recording limit")
     }
     func testPermissionGrantedAfterFingerReleasedDoesNotStartRecording() {
         app.resetAuthorizationStatus(for: .microphone)
