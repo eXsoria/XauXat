@@ -232,6 +232,16 @@ class NtfManager: NSObject, UNUserNotificationCenterDelegate, ObservableObject {
         addNotification(createCallInvitationNtf(invitation, 0, mediaOverride: .audio))
     }
 
+    /// An answered call waits for the PIN. Name nobody, the device may be locked.
+    func notifyUnlockToAnswer() {
+        let content = UNMutableNotificationContent()
+        content.title = NSLocalizedString("XauXat call", comment: "hidden conversation callkit banner")
+        content.body = NSLocalizedString("Open XauXat and enter your PIN to answer.", comment: "notification")
+        content.sound = .default
+        content.interruptionLevel = .timeSensitive
+        addNotification(content)
+    }
+
     private func isXauXatProtectedProfile(_ user: any UserLike) -> Bool {
         if let user = user as? User, user.hidden { return true }
         return ChatModel.shared.xauXatIsProtectedProfile(user.userId) || xauXatIsProfileProtected(user.userId)

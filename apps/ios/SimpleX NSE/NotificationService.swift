@@ -28,6 +28,12 @@ private let receiptGrace: TimeInterval = 2
 
 let fastNSESuspendSchedule: SuspendSchedule = (1, 1)
 
+// Time to send the end of a silenced call, over a Tor route that may be new.
+private let filteredCallSendTime: TimeInterval = 8
+
+// iOS stops the extension about 30 seconds after it received the notification.
+private let extensionTimeLimit: TimeInterval = 27
+
 // Spec: spec/services/notifications.md#NSENotificationData
 public enum NSENotificationData {
     case connectionEvent(_ user: User, _ connEntity: ConnectionEntity)
@@ -329,6 +335,7 @@ struct NotificationEntity {
 class NotificationService: UNNotificationServiceExtension {
     private let deliveryLock = NSLock()
     private var waitingForReceipts = false
+    private var receivedAt = Date()
     var contentHandler: ((UNNotificationContent) -> Void)?
     // served as notification if no message attempts (msgBestAttemptNtf) could be produced
     var serviceBestAttemptNtf: UNMutableNotificationContent?
@@ -343,6 +350,7 @@ class NotificationService: UNNotificationServiceExtension {
     // Spec: spec/services/notifications.md#didReceive
     override func didReceive(_ request: UNNotificationRequest, withContentHandler contentHandler: @escaping (UNNotificationContent) -> Void) {
         logger.debug("DEBUGGING: NotificationService.didReceive")
+        receivedAt = Date()
         let receivedNtf = if let ntf_ = request.content.mutableCopy() as? UNMutableNotificationContent { ntf_ } else { UNMutableNotificationContent() }
         setServiceBestAttemptNtf(receivedNtf)
         self.contentHandler = contentHandler
@@ -727,6 +735,25 @@ class NotificationService: UNNotificationServiceExtension {
         deliverNotification(handler, callInv)
     }
 
+    /// iOS silenced this call, for example in Do Not Disturb, and will not run
+    /// the app for it. End it from here, or the caller rings until the limit.
+    /// It stays a missed call on this device.
+    private func endFilteredCall(_ contactId: Int64, callUUID: String?, completion: @escaping () -> Void) {
+        guard let uuid = callUUID.flatMap(UUID.init(uuidString:)),
+              Date().timeIntervalSince(receivedAt) + filteredCallSendTime < extensionTimeLimit,
+              appStateGroupDefault.get().inactive else { return completion() }
+        DispatchQueue.global(qos: .userInitiated).async {
+            // The core was closed to hand the call over. Open it again, and close
+            // it before iOS can freeze the extension.
+            let thread = NSEThreads.shared.newThread()
+            if startChat(thread, self) == .ok, apiDismissCall(contactId, uuid: uuid) {
+                Thread.sleep(forTimeInterval: filteredCallSendTime)
+            }
+            if NSEThreads.shared.endThread(thread) { finishIdleNSE() }
+            completion()
+        }
+    }
+
     private func deliverNotification(_ handler: @escaping (UNNotificationContent) -> Void, _ callInv: RcvCallInvitation?) {
         if let serviceNtf = serviceBestAttemptNtf {
             serviceBestAttemptNtf = nil
@@ -752,7 +779,9 @@ class NotificationService: UNNotificationServiceExtension {
                         logger.debug("NotificationService: incoming call report completed, success: \(error == nil)")
                         let filtered = XauXatIncomingCallPolicy.record(error, id: callInv.callUUID)
                         let duplicate = (error as? CXErrorCodeIncomingCallError)?.code == .callUUIDAlreadyExists
-                        if error == nil || filtered || duplicate || XauXatIncomingCallPolicy.filtered(callInv.callUUID) {
+                        if filtered {
+                            self.endFilteredCall(callInv.contact.contactId, callUUID: callInv.callUUID) { handler(UNMutableNotificationContent()) }
+                        } else if error == nil || duplicate || XauXatIncomingCallPolicy.filtered(callInv.callUUID) {
                             handler(UNMutableNotificationContent())
                         } else {
                             handler(createCallInvitationNtf(callInv, self.badgeCount, mediaOverride: .audio))
@@ -1273,6 +1302,13 @@ func apiSuspendChat(timeoutMicroseconds: Int) -> Bool {
     let r: APIResult<NSEChatResponse> = sendSimpleXCmd(NSEChatCommand.apiSuspendChat(timeoutMicroseconds: timeoutMicroseconds))
     if case .result(.cmdOk) = r { return true }
     logger.error("NotificationService: chat suspension failed")
+    return false
+}
+
+func apiDismissCall(_ contactId: Int64, uuid: UUID) -> Bool {
+    let r: APIResult<NSEChatResponse> = sendSimpleXCmd(NSEChatCommand.apiDismissCall(contactId: contactId, uuid: uuid))
+    if case .result(.cmdOk) = r { return true }
+    logger.error("NotificationService: could not end a silenced call")
     return false
 }
 

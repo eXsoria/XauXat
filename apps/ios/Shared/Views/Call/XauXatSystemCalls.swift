@@ -18,6 +18,7 @@ struct XauXatSystemCalls {
         var live = true
         /// Whether only the service announced the call so far.
         var awaitsInvitation: Bool
+        var coreUUID: UUID?
     }
 
     enum Match: Equatable {
@@ -38,13 +39,14 @@ struct XauXatSystemCalls {
         entries = entries.filter {
             now.timeIntervalSince($0.value.added) < Self.lifetime && !($0.value.chatId == chatId && $0.value.wire == wire)
         }
-        entries[uuid] = Entry(chatId: chatId, wire: wire, added: now, awaitsInvitation: awaitsInvitation)
+        entries[uuid] = Entry(chatId: chatId, wire: wire, added: now, awaitsInvitation: awaitsInvitation, coreUUID: awaitsInvitation ? nil : uuid)
     }
 
     /// The identifier under which iOS shows the call of this invitation, if it does.
-    mutating func invitationArrived(chatId: String, wire: UUID) -> UUID? {
+    mutating func invitationArrived(chatId: String, wire: UUID, coreUUID: UUID?) -> UUID? {
         guard case let .live(uuid)? = match(chatId: chatId, wire: wire) else { return nil }
         entries[uuid]?.awaitsInvitation = false
+        if let coreUUID, entries[uuid]?.coreUUID == nil { entries[uuid]?.coreUUID = coreUUID }
         return uuid
     }
 
@@ -52,6 +54,14 @@ struct XauXatSystemCalls {
     func awaited(_ uuid: UUID) -> (chatId: String, wire: UUID)? {
         guard let entry = entries[uuid], entry.live, entry.awaitsInvitation else { return nil }
         return (entry.chatId, entry.wire)
+    }
+
+    /// Match a deferred dismissal against the core snapshot, even after CallKit closed.
+    func matches(_ uuid: UUID, coreUUID: UUID, chatId: String, wire: UUID?) -> Bool {
+        guard let entry = entries[uuid] else { return uuid == coreUUID }
+        guard entry.chatId == chatId else { return false }
+        if let known = entry.coreUUID { return known == coreUUID }
+        return entry.wire == wire
     }
 
     mutating func close(_ uuid: UUID) {

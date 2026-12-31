@@ -104,6 +104,9 @@ public struct RcvCallInvitation: Decodable {
     public var sharedKey: String?
     /// Made on this device. It identifies the call to iOS.
     public var callUUID: String?
+    /// Retained when CallKit displays a different UUID or falls back to in-app UI.
+    /// This is assigned locally and never decoded from the peer.
+    public var coreCallUUID: String? = nil
     /// The call's identifier on both phones. The contact chose it, so it is only
     /// compared for calls of the same contact.
     public var wireCallUUID: String?

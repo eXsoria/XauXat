@@ -171,6 +171,7 @@ enum ChatCommand: ChatCmdProtocol {
     case apiSendCallAnswer(contact: Contact, answer: WebRTCSession)
     case apiSendCallExtraInfo(contact: Contact, extraInfo: WebRTCExtraInfo)
     case apiEndCall(contact: Contact)
+    case apiDismissCall(contact: Contact, uuid: UUID, missed: Bool)
     case apiSendCallRingKey(contact: Contact, ringKey: String)
     case apiGetCallInvitations
     case apiCallStatus(contact: Contact, callStatus: WebRTCCallStatus)
@@ -392,6 +393,7 @@ enum ChatCommand: ChatCmdProtocol {
             case let .apiSendCallOffer(contact, callOffer): return "/_call offer @\(contact.apiId) \(encodeJSON(callOffer))"
             case let .apiSendCallAnswer(contact, answer): return "/_call answer @\(contact.apiId) \(encodeJSON(answer))"
             case let .apiSendCallExtraInfo(contact, extraInfo): return "/_call extra @\(contact.apiId) \(encodeJSON(extraInfo))"
+            case let .apiDismissCall(contact, uuid, missed): return "/_call dismiss @\(contact.apiId) \(missed ? "missed" : "rejected") \(uuid.uuidString.lowercased())"
             case let .apiEndCall(contact): return "/_call end @\(contact.apiId)"
             case let .apiSendCallRingKey(contact, ringKey): return "/_call ring_key @\(contact.apiId) \(ringKey)"
             case .apiGetCallInvitations: return "/_call get"
@@ -577,6 +579,7 @@ enum ChatCommand: ChatCmdProtocol {
             case .apiSendCallAnswer: return "apiSendCallAnswer"
             case .apiSendCallExtraInfo: return "apiSendCallExtraInfo"
             case .apiEndCall: return "apiEndCall"
+            case .apiDismissCall: return "apiDismissCall"
             case .apiSendCallRingKey: return "apiSendCallRingKey"
             case .apiGetCallInvitations: return "apiGetCallInvitations"
             case .apiCallStatus: return "apiCallStatus"

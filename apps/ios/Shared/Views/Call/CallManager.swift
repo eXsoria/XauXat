@@ -165,20 +165,12 @@ class CallManager {
         Task {
             XauXatCallTiming.mark("reject.sending")
             do {
-                #if DEBUG
-                if UserDefaults.standard.bool(forKey: "xauxatLegacyReject") {
-                    // The prebuilt iOS core only sends XCallEnd for /_call end.
-                    try await apiEndCall(invitation.contact)
-                } else {
-                    try await apiRejectCall(invitation.contact)
-                }
-                #else
-                try await apiRejectCall(invitation.contact)
-                #endif
+                guard let uuid = (invitation.coreCallUUID ?? invitation.callUUID).flatMap(UUID.init(uuidString:)) else { return }
+                try await apiDismissCall(invitation.contact, uuid: uuid, missed: false)
                 XauXatCallTiming.mark("reject.queued")
             } catch {
                 XauXatCallTiming.mark("reject.failed")
-                logger.error("CallController.provider apiRejectCall error: \(responseError(error))")
+                logger.error("CallController.provider apiDismissCall error: \(responseError(error))")
             }
         }
     }
