@@ -1487,7 +1487,7 @@ final class EmbeddedTorManager: ObservableObject {
     /// nil for any other error, which keeps the caller's own wording.
     func torFailureMessage(for error: Error) -> String? {
         guard error is EmbeddedTorError || error is TorSOCKSProbeError else { return nil }
-        return failureMessage(for: error)
+        return NSLocalizedString(failureMessage(for: error), comment: "Tor connection failure")
     }
 
     // A cancellation, a stopped runtime and backup protection have their own,

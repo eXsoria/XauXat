@@ -73,7 +73,7 @@ struct CIMetaView: View {
             paleColor: onlyOverrides ? nil : paleMetaColor,
             colorMode: invertedMaterial && !onlyOverrides ? .invertedMaterial : .normal,
             onlyOverrides: onlyOverrides,
-            showStatus: showStatus,
+            showStatus: showStatus && chat.chatInfo.xauXatDeliversMessages,
             showEdited: showEdited,
             showViaProxy: showSentViaProxy,
             showTimesamp: showTimestamp,
@@ -246,6 +246,13 @@ func xauXatDeliveryStatusText(_ status: CIStatus) -> String? {
         NSLocalizedString("Delivery failed", comment: "outbound message delivery status")
     case .rcvNew, .rcvRead, .invalid:
         nil
+    }
+}
+
+extension ChatInfo {
+    /// Vault notes never leave the device, but the core keeps them as new outgoing messages.
+    var xauXatDeliversMessages: Bool {
+        if case .local = self { false } else { true }
     }
 }
 

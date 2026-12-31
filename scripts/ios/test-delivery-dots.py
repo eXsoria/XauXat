@@ -21,7 +21,9 @@ swift = "import Foundation\n"
 swift += section(types, "public enum CIStatus:", "    public var id: String") + "}\n"
 swift += section(types, "public enum MsgReceiptStatus:", "public enum GroupSndStatus:")
 swift += section(types, "public enum FileProtocol:", "    public var id: String") + "}\n"
-swift += section(meta, "private enum DeliveryDotTiming", "enum MetaColorMode")
+swift += section(meta, "private enum DeliveryDotTiming", "extension ChatInfo")
+swift += "enum ChatInfo { case direct, local }\n"
+swift += section(meta, "extension ChatInfo {", "enum MetaColorMode")
 swift += "typealias LocalizedStringKey = String\nstruct Recovery {\n"
 swift += section(recovery, "    enum State:", "    struct Relay:")
 swift += "    var state: State\n"
@@ -88,6 +90,7 @@ precondition(bubble.visible == nil)
 bubble = Bubble()
 bubble.chatItem.localNote = true
 precondition(bubble.visible == nil)
+precondition(ChatInfo.direct.xauXatDeliversMessages && !ChatInfo.local.xauXatDeliversMessages)
 
 // The relay and the audio transfer can finish in either order.
 var voice = ChatItem()

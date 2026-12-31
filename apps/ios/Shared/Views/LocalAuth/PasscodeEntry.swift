@@ -122,6 +122,8 @@ struct PasscodeEntry: View {
             cancel?()
         } label: {
             Text(cancel == nil ? "" : "Cancel")
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
                 .font(.system(size: 16, weight: .medium))
                 .frame(width: size, height: size)
                 .contentShape(Circle())
