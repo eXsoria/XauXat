@@ -61,6 +61,21 @@ if (( result != 0 )) &&
   result=0
   run_tests || result=$?
 fi
+permission_test=testPermissionGrantedAfterFingerReleasedDoesNotStartRecording
+if (( result != 0 )) &&
+    [[ $(grep -Ec "^Test Case .* failed \(" "$out/tests.log") == 1 ]] &&
+    grep -Eq "^Test Case .* $permission_test\]' failed \(" "$out/tests.log" &&
+    grep -Eq "error: .* $permission_test\] : .*Timed out while resetting authorization status" "$out/tests.log" &&
+    ! grep -Fq 'Restarting after' "$out/tests.log"; then
+  # The simulator did not reset the microphone permission in time, so this test
+  # never opened the app. Every other test passed: run this one again, once.
+  result=0
+  xcodebuild -project "$temp/project/VoiceHarness.xcodeproj" -scheme VoiceHarness \
+    -destination "platform=iOS Simulator,id=$udid" -parallel-testing-enabled NO \
+    -derivedDataPath "$temp/build" -resultBundlePath "$out/VoicePermissionRetry.xcresult" \
+    -only-testing:"VoiceHarnessUITests/VoiceRecordingTests/$permission_test" \
+    test-without-building CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$out/permission-retry-tests.log" || result=$?
+fi
 if [[ -d "$out/VoiceRecording.xcresult" ]]; then
   xcrun xcresulttool export attachments --path "$out/VoiceRecording.xcresult" --output-path "$out/screenshots" || true
 fi

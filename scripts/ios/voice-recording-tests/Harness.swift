@@ -2,7 +2,8 @@ import SwiftUI
 import AVFoundation
 import OSLog
 
-let MAX_VOICE_MESSAGE_LENGTH: TimeInterval = CommandLine.arguments.contains("short-limit") ? 6 : 120
+let MAX_VOICE_MESSAGE_LENGTH: TimeInterval = CommandLine.arguments.contains("short-limit") ? 6
+    : CommandLine.arguments.contains("resume-limit") ? 20 : 120
 let logger = Logger(subsystem: "pt.exsoria.voice-harness", category: "recording")
 func getAppFilePath(_ name: String) -> URL { FileManager.default.temporaryDirectory.appendingPathComponent(name) }
 func excludeFromSystemBackup(_ url: URL) -> Bool { true }

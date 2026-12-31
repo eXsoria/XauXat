@@ -74,9 +74,21 @@ final class HomeChatTests: XCTestCase {
         let start = app.coordinate(withNormalizedOffset: .zero)
             .withOffset(CGVector(dx: frame.minX + 0.9 * frame.width, dy: frame.midY))
         let end = start.withOffset(CGVector(dx: -0.8 * frame.width, dy: 0))
-        start.press(forDuration: 0.2, thenDragTo: end,
-                    withVelocity: .slow, thenHoldForDuration: 0.3)
         let action = swipeAction("destructive", on: chatID)
+        let menuItem = app.buttons["Select more"]
+        func swipe() {
+            start.press(forDuration: 0.2, thenDragTo: end,
+                        withVelocity: .slow, thenHoldForDuration: 0.3)
+        }
+        swipe()
+        waitUntil { (action.exists && action.isHittable) || menuItem.exists }
+        if menuItem.exists {
+            // On a slow runner the press before the drag can last long enough
+            // to open the row's menu. Close it and swipe once more.
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.97)).tap()
+            waitUntil { !menuItem.exists && row.isHittable }
+            swipe()
+        }
         waitUntil { action.exists && action.isHittable }
     }
 
