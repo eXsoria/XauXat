@@ -35,8 +35,10 @@ func xauXatClearDuressSettings() {
 }
 
 func xauXatRequiresUnlockBeforeInitialization() -> Bool {
-    kcAppPassword.get() != nil &&
-        (kcSelfDestructPassword.get() != nil || kcDecoyPassword.get() != nil)
+    // A cold launch (including PushKit) must not choose a store while the
+    // Keychain cannot tell us whether the app PIN selects a profile.
+    guard (try? xauXatDecoyPINConfigured()) == false else { return true }
+    return kcAppPassword.get() != nil && kcSelfDestructPassword.get() != nil
 }
 
 enum XauXatDuressScope: String, CaseIterable, Identifiable {
@@ -164,7 +166,14 @@ func authenticate(title: LocalizedStringKey? = nil, reason: String, selfDestruct
     logger.debug("DEBUGGING: authenticate")
     // When a decoy profile exists, app unlock always asks for a PIN. Face ID or
     // the device passcode cannot choose which local database should be opened.
-    if selfDestruct, kcDecoyPassword.get() != nil {
+    let hasDecoy: Bool
+    do {
+        hasDecoy = selfDestruct ? try xauXatDecoyPINConfigured() : false
+    } catch {
+        completed(.failed(authError: NSLocalizedString("No app password", comment: "Authentication unavailable")))
+        return
+    }
+    if hasDecoy {
         if let password = kcAppPassword.get() {
             DispatchQueue.main.async {
                 ChatModel.shared.laRequest = LocalAuthRequest(
@@ -177,7 +186,8 @@ func authenticate(title: LocalizedStringKey? = nil, reason: String, selfDestruct
                 )
             }
         } else {
-            completed(.unavailable(authError: NSLocalizedString("No app password", comment: "Authentication unavailable")))
+            // The device passcode cannot choose between the main and decoy profiles.
+            completed(.failed(authError: NSLocalizedString("No app password", comment: "Authentication unavailable")))
         }
         return
     }
@@ -196,7 +206,20 @@ func authenticate(title: LocalizedStringKey? = nil, reason: String, selfDestruct
                 )
             }
         } else {
-            completed(.unavailable(authError: NSLocalizedString("No app password", comment: "Authentication unavailable")))
+            authenticateWithoutAppPIN(reason, completed)
+        }
+    }
+}
+
+/// The app PIN is required but cannot be read. Never treat that as "no lock":
+/// the device owner has to authenticate, and the lock stays on.
+private func authenticateWithoutAppPIN(_ reason: String, _ completed: @escaping (LAResult) -> Void) {
+    logger.error("authenticate: app PIN is required but not available")
+    systemAuthenticate(reason) { result in
+        if case let .unavailable(authError) = result {
+            completed(.failed(authError: authError))
+        } else {
+            completed(result)
         }
     }
 }

@@ -205,6 +205,15 @@ public let kcSelfDestructPassword = KeyChainItem(forKey: SELF_DESTRUCT_PASSWORD_
 
 public let kcDecoyPassword = KeyChainItem(forKey: DECOY_PASSWORD_ITEM)
 
+/// Only a confirmed missing item permits system authentication at app unlock.
+public func xauXatDecoyPINConfigured() throws -> Bool {
+    xauXatStorageRolesLock.lock()
+    defer { xauXatStorageRolesLock.unlock() }
+    guard let key = xauXatResolvedKeychainName(DECOY_PASSWORD_ITEM) else { throw VaultStorageError.unavailable }
+    return try readItemData(forKey: key) != nil
+}
+
+
 private let kcPrimaryConversationLocks = KeyChainItem(forKey: PRIMARY_CONVERSATION_LOCKS_ITEM)
 private let kcDecoyConversationLocks = KeyChainItem(forKey: DECOY_CONVERSATION_LOCKS_ITEM)
 private let kcPrimaryHiddenChats = KeyChainItem(forKey: PRIMARY_HIDDEN_CHATS_ITEM)

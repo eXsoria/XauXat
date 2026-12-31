@@ -12,6 +12,18 @@ final class HomeChatTests: XCTestCase {
     private var row: XCUIElement { app.buttons["xauxat.chat.@7"] }
     private var result: XCUIElement { app.staticTexts["delete.result"] }
 
+    /// On a busy runner the first tap can land before the field takes the
+    /// keyboard, and typing then fails.
+    private func focus(_ field: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        let focused = NSPredicate(format: "hasKeyboardFocus == true")
+        for _ in 0..<2 {
+            field.tap()
+            let wait = expectation(for: focused, evaluatedWith: field)
+            if XCTWaiter.wait(for: [wait], timeout: 5) == .completed { return }
+        }
+        XCTFail("The field did not take the keyboard", file: file, line: line)
+    }
+
     func testArchivePINSettings() {
         for (flags, button, expected) in [
             (["archive-options"], "xauxat.archive.useAppPIN", "app"),
@@ -446,7 +458,7 @@ final class HomeChatTests: XCTestCase {
         let search = app.textFields["Search groups"]
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         let hidden = app.buttons["xauxat.hiddenGroup.#8"]
-        search.tap()
+        focus(search)
         search.typeText("012345")
         XCTAssertFalse(hidden.exists)
         search.typeText("\n")
@@ -471,7 +483,7 @@ final class HomeChatTests: XCTestCase {
         let search = app.textFields["Search conversations"]
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["xauxat.search.archive"].exists)
-        search.tap()
+        focus(search)
         search.typeText("GROUP")
         XCTAssertTrue(app.staticTexts["No conversations match your search."].waitForExistence(timeout: 5))
     }
@@ -490,7 +502,7 @@ final class HomeChatTests: XCTestCase {
                     withVelocity: .slow, thenHoldForDuration: 0.1)
         let search = app.textFields["Search groups"]
         XCTAssertTrue(search.waitForExistence(timeout: 5))
-        search.tap()
+        focus(search)
         search.typeText("GROUP")
         XCTAssertTrue(group.exists)
         for id in ["@7", "*7", "#8", "#9", "#10", "#11"] {
