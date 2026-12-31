@@ -1,5 +1,5 @@
 /* notification body */
-"%d new events" = "%d evento(s) nuevo(s)";
+"%d new events" = "Eventos nuevos: %d";
 
 /* notification body */
 "From %d chat(s)" = "De %d chat(s)";
