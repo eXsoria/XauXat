@@ -46,4 +46,14 @@ public final class NWPathMonitor {
         Self.currentMonitor = self
     }
     public func emit(_ path: NWPath) { queue!.async { self.pathUpdateHandler?(path) } }
+
+    // Keep the restoration ahead of the timer in the serial queue, but
+    // deliver it after the grace period. This models a busy observer.
+    public func emit(_ path: NWPath, thenAfterBlocking delay: TimeInterval, restore: NWPath) {
+        queue!.async {
+            self.pathUpdateHandler?(path)
+            Thread.sleep(forTimeInterval: delay)
+            self.pathUpdateHandler?(restore)
+        }
+    }
 }

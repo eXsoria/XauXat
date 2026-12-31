@@ -181,6 +181,13 @@ let logger = Logger()
         try await Task.sleep(nanoseconds: 300_000_000)
         require(!ChatModel.shared.networkInfo.online && f.commands == commands + 3 && f.invalidations == invalidations + 4,
                 "Offline must cancel the pending gateway timer without reviving an obsolete online path")
+        monitor.emit(known)
+        try await until { f.commands == commands + 4 }
+        let beforeDelay = f.invalidations
+        monitor.emit(gap, thenAfterBlocking: 0.3, restore: known)
+        try await until { f.commands >= commands + 5 }
+        require(f.invalidations == beforeDelay + 1 && f.commands == commands + 5,
+                "A restoration processed after the deadline must recover once even if the timer is still queued")
     }
 
     static func cellularUpdatesAfterResume(_ monitor: NWPathMonitor, _ f: Fixture) async throws {
