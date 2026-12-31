@@ -11,6 +11,43 @@ import SwiftyGif
 import XauXatCore
 import PhotosUI
 
+/// Keeps what is typed while a text message is being sent.
+/// The submitted text cannot be edited until the send ends; only the text after it can.
+final class ComposerTextHandoff {
+    fileprivate weak var field: CustomUITextField?
+    fileprivate(set) var submitted: String?
+
+    /// The text in the field when the chat was closed, or nil while it is open.
+    var leftText: String?
+
+    /// The send has ended, but the view was not redrawn yet and still counts as disabled.
+    fileprivate(set) var settling = false
+
+    fileprivate var acceptsTyping: Bool { submitted != nil || settling }
+
+    func begin(_ text: String) { submitted = text }
+
+    func cancel() {
+        if submitted != nil { settling = true }
+        submitted = nil
+    }
+
+    /// Removes the sent text from the field and returns what was typed after it.
+    func finish(_ current: String) -> String {
+        guard let submitted else { return "" }
+        cancel()
+        let shown = field?.text ?? current
+        guard shown.hasPrefix(submitted) else { return "" }
+        let rest = String(shown.dropFirst(submitted.count))
+        field?.replaceText(rest)
+        return rest
+    }
+
+    fileprivate func allowsChange(_ range: NSRange) -> Bool {
+        submitted.map { range.location >= $0.utf16.count } ?? true
+    }
+}
+
 struct NativeTextEditor: UIViewRepresentable {
     @Binding var text: String
     @Binding var disableEditing: Bool
@@ -21,6 +58,7 @@ struct NativeTextEditor: UIViewRepresentable {
     @Binding var selectedRange: NSRange
     let onImagesAdded: ([UploadContent]) -> Void
     var blocksInput = false
+    var handoff: ComposerTextHandoff?
 
     static let minHeight: CGFloat = 39
 
@@ -28,12 +66,15 @@ struct NativeTextEditor: UIViewRepresentable {
         let field = CustomUITextField(parent: self, height: _height)
         field.backgroundColor = .clear
         field.blocksInput = blocksInput
+        field.handoff = handoff
+        handoff?.field = field
         field.text = text
         field.textAlignment = alignment(text)
         field.autocapitalizationType = .sentences
         field.setOnTextChangedListener { [weak field] newText, images in
             guard let field, !field.blocksInput else { return }
-            if !disableEditing {
+            if !disableEditing || handoff?.acceptsTyping == true {
+                field.typedTexts.append(newText)
                 text = newText
                 field.textAlignment = alignment(text)
                 field.updateFont()
@@ -62,13 +103,22 @@ struct NativeTextEditor: UIViewRepresentable {
     
     func updateUIView(_ field: CustomUITextField, context: Context) {
         field.blocksInput = blocksInput
-        if field.markedTextRange == nil && field.text != text {
-            field.text = text
-            field.textAlignment = alignment(text)
-            field.updateFont()
-            field.updateHeight(updateBindingNow: false)
-            field.placeholder = text.isEmpty ? placeholder : ""
+        if !disableEditing { handoff?.settling = false }
+        if field.text == text {
+            field.typedTexts = [text]
+        } else if field.typedTexts.contains(text) {
+            // This redraw started before the latest key press. Applying it would erase
+            // what was typed since, so compare again once the state has caught up.
+            let latest = _text
+            DispatchQueue.main.async { [weak field] in
+                guard let field else { return }
+                let value = latest.wrappedValue
+                field.typedTexts = [value]
+                if field.markedTextRange == nil && field.text != value { show(value, in: field) }
+            }
+            return
         }
+        if field.markedTextRange == nil && field.text != text { show(text, in: field) }
         if field.placeholder != placeholder {
             field.placeholder = text.isEmpty ? placeholder : ""
         }
@@ -86,6 +136,17 @@ struct NativeTextEditor: UIViewRepresentable {
 //                }
 //            }
 //        }
+    }
+}
+
+extension NativeTextEditor {
+    private func show(_ value: String, in field: CustomUITextField) {
+        field.typedTexts = [value]
+        field.text = value
+        field.textAlignment = alignment(value)
+        field.updateFont()
+        field.updateHeight(updateBindingNow: false)
+        field.placeholder = value.isEmpty ? placeholder : ""
     }
 }
 
@@ -114,7 +175,20 @@ class CustomUITextField: UITextView, UITextViewDelegate {
     }
 
     func textView(_ textView: UITextView, shouldChangeTextIn range: NSRange, replacementText text: String) -> Bool {
-        !blocksInput
+        return !blocksInput && handoff?.allowsChange(range) != false
+    }
+
+    var handoff: ComposerTextHandoff?
+    /// The last text the view and the field agreed on, and those typed since.
+    var typedTexts: [String] = []
+
+    func replaceText(_ newText: String) {
+        typedTexts = [newText]
+        text = newText
+        selectedRange = NSRange(location: newText.utf16.count, length: 0)
+        placeholderLabel.isHidden = blocksInput || !newText.isEmpty
+        updateFont()
+        updateHeight()
     }
 
     private let placeholderLabel: UILabel = UILabel()

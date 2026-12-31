@@ -548,11 +548,23 @@ func proxyDestinationErrorAlertMessage(proxyServer: String, destServer: String) 
     String.localizedStringWithFormat(NSLocalizedString("Forwarding server %@ failed to connect to destination server %@. Please try later.", comment: "alert message"), serverHostname(proxyServer), serverHostname(destServer))
 }
 
+private let xauXatCoreQueue = DispatchQueue(label: "pt.exsoria.xauxat.core", qos: .userInitiated, attributes: .concurrent)
+
+/// Runs a core call that blocks its thread until the core answers. Swift's own
+/// pool has one thread per processor core, so a few calls waiting for the
+/// network there would keep every other task, such as a new message, from
+/// starting at all.
+func xauXatCoreCall<T>(_ call: @escaping () -> T) async -> T {
+    await withCheckedContinuation { cont in
+        xauXatCoreQueue.async { cont.resume(returning: call()) }
+    }
+}
+
 // Spec: spec/api.md#chatApiSendCmd
 @inline(__always)
 func chatApiSendCmd<R: ChatAPIResult>(_ cmd: ChatCommand, bgTask: Bool = true, bgDelay: Double? = nil, ctrl: chat_ctrl? = nil, retryNum: Int32 = 0, log: Bool = true) async -> APIResult<R> {
-    await withCheckedContinuation { cont in
-        cont.resume(returning: chatApiSendCmdSync(cmd, bgTask: bgTask, bgDelay: bgDelay, ctrl: ctrl, retryNum: retryNum, log: log))
+    await xauXatCoreCall {
+        chatApiSendCmdSync(cmd, bgTask: bgTask, bgDelay: bgDelay, ctrl: ctrl, retryNum: retryNum, log: log)
     }
 }
 
@@ -567,12 +579,8 @@ func apiResult<R: ChatAPIResult>(_ res: APIResult<R>) throws -> R {
 
 // Spec: spec/api.md#chatRecvMsg
 func chatRecvMsg(_ ctrl: chat_ctrl? = nil) async -> APIResult<ChatEvent>? {
-    await withCheckedContinuation { cont in
-        _  = withBGTask(bgDelay: msgDelay) { () -> APIResult<ChatEvent>? in
-            let evt: APIResult<ChatEvent>? = recvSimpleXMsg(ctrl)
-            cont.resume(returning: evt)
-            return evt
-        }
+    await xauXatCoreCall {
+        withBGTask(bgDelay: msgDelay) { recvSimpleXMsg(ctrl) }
     }
 }
 
@@ -3514,7 +3522,7 @@ class ChatReceiver {
         let deadline = ProcessInfo.processInfo.systemUptime + 0.25
         for _ in 0..<32 {
             guard receiveLock.withLock({ receiveMessages }) else { return }
-            if let msg: APIResult<ChatEvent> = recvSimpleXMsg() {
+            if let msg: APIResult<ChatEvent> = await xauXatCoreCall({ recvSimpleXMsg() }) {
                 receiveLock.withLock { _lastMsgTime = .now }
                 Task { await TerminalItems.shared.addResult(msg) }
                 switch msg {
