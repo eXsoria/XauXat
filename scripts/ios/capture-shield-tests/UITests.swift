@@ -66,7 +66,8 @@ final class CaptureShieldTests: XCTestCase {
         checkAppStillWorks(taps: 2)
         let message = app.textFields["message"]
         message.tap()
-        message.typeText("Ola")
+        // Return closes the keyboard: in landscape on a small iPhone it leaves no room for the buttons.
+        message.typeText("Ola\n")
         XCTAssertEqual(message.value as? String, "Ola")
         // An iPhone app does not rotate on an iPad or on the outer screen of a folding iPhone.
         let screen = XCUIScreen.main.screenshot().image.size
