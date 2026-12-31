@@ -282,7 +282,17 @@ route hints. The trace records the network type only, so matching hints are
 a test assumption. The test also checks that a healthy native summary clears
 the scan and that interface, IP family and availability changes still recover.
 
-Changed route hints, offline transitions and network type changes still
+When an online Wi-Fi path loses its entire gateway list but keeps the same
+interface and IP family hints, the observer retains the last known path for
+up to eight seconds. Repeated empty lists do not extend the deadline.
+Restoring the same gateways checks subscriptions without restarting running
+sessions. A different gateway, changed link hints, loss of connectivity or
+expiry of the grace period goes through normal recovery. The journal only
+records the kind of change. Build 383 recorded two Wi-Fi changes six seconds
+apart without their cause. The observer test covers a temporary omission
+as one possible cause.
+
+Other changed route hints, offline transitions and network type changes still
 invalidate freshness. Availability changes are forwarded to the core. Global
 recovery waits for the new path to settle. Old monitor callbacks
 are discarded. Profile/offline/epoch/cancellation checks are repeated after

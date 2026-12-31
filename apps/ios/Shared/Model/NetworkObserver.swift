@@ -18,6 +18,12 @@ class NetworkObserver {
     private var prevPath: NWPath?
     private var monitor: NWPathMonitor?
     private var monitorGeneration = UUID()
+    private let wifiGatewayGrace: TimeInterval
+    private var gatewayGap: (id: UUID, path: NWPath)?
+
+    init(wifiGatewayGrace: TimeInterval = 8) {
+        self.wifiGatewayGrace = wifiGatewayGrace
+    }
 
     func startMonitor() {
         queue.async { [self] in
@@ -26,6 +32,7 @@ class NetworkObserver {
             monitorGeneration = generation
             prevInfo = nil
             prevPath = nil
+            gatewayGap = nil
             let mon = NWPathMonitor()
             mon.pathUpdateHandler = { [weak self] path in
                 guard let self, self.monitorGeneration == generation else { return }
@@ -48,16 +55,39 @@ class NetworkObserver {
         }
     }
 
-    private func networkPathChanged(path: NWPath) {
+    private func networkPathChanged(path: NWPath, gatewayDeadline: Bool = false) {
         let info = UserNetworkInfo(
             networkType: networkTypeFromPath(path),
             online: path.status == .satisfied
         )
         let infoChanged = prevInfo != info
-        let pathChanged = prevPath != path
-        let matchingRoute = pathChanged && !infoChanged && info.online
+        let sameLink = !infoChanged && info.online && prevPath.map { sameLinkHints($0, path) } == true
+        // An online Wi-Fi snapshot can temporarily omit its gateways. Compare
+        // the next snapshot with the last known route, not the empty list.
+        // Never defer an offline, interface, IP family or known gateway change.
+        if !gatewayDeadline, sameLink, info.networkType == .wifi,
+           prevPath?.gateways.isEmpty == false, path.gateways.isEmpty {
+            if gatewayGap != nil {
+                gatewayGap?.path = path
+                return // Do not move the original deadline.
+            }
+            let id = UUID()
+            gatewayGap = (id, path)
+            DispatchQueue.main.async {
+                XauXatConnectionRecoveryManager.shared.wifiChange(.gatewayMissing)
+            }
+            queue.asyncAfter(deadline: .now() + wifiGatewayGrace) { [weak self] in
+                guard let self, let gap = self.gatewayGap, gap.id == id else { return }
+                self.networkPathChanged(path: gap.path, gatewayDeadline: true)
+            }
+            return
+        }
+        let hadGap = gatewayGap != nil
+        let pathChanged = prevPath != path || hadGap
+        gatewayGap = nil
+        let matchingRoute = pathChanged && sameLink
             && (info.networkType == .wifi || info.networkType == .cellular)
-            && prevPath.map { sameRouteHints($0, path) } == true
+            && prevPath.map { Set($0.gateways) == Set(path.gateways) } == true
         let ipv6Only = path.supportsIPv6 && !path.supportsIPv4
         prevInfo = info
         prevPath = path
@@ -71,6 +101,12 @@ class NetworkObserver {
             default: network = .other
             }
             if pathChanged {
+                if network == .wifi, !infoChanged, info.online, hadGap || !matchingRoute {
+                    let recovery = XauXatConnectionRecoveryManager.shared
+                    if gatewayDeadline { recovery.wifiChange(.gatewayTimeout) }
+                    else if matchingRoute { recovery.wifiChange(.gatewayRestored) }
+                    else { recovery.wifiChange(sameLink ? .gatewayChanged : .linkChanged) }
+                }
                 XauXatConnectionRecoveryManager.shared.networkChanged(
                     online: info.online, network: network, ipv6Only: ipv6Only, matchingRoute: matchingRoute
                 )
@@ -90,13 +126,13 @@ class NetworkObserver {
     // NWPath equality includes more than the route. An update with matching
     // hints still merits a subscription check (two networks can share a
     // gateway). Keep the endpoints local to this comparison.
-    private func sameRouteHints(_ old: NWPath, _ new: NWPath) -> Bool {
+    private func sameLinkHints(_ old: NWPath, _ new: NWPath) -> Bool {
         func interfaces(_ path: NWPath) -> Set<Int> {
             Set(path.availableInterfaces.filter { path.usesInterfaceType($0.type) }.map(\.index))
         }
         return old.supportsIPv4 == new.supportsIPv4 && old.supportsIPv6 == new.supportsIPv6
             && old.usesInterfaceType(.other) == new.usesInterfaceType(.other)
-            && interfaces(old) == interfaces(new) && Set(old.gateways) == Set(new.gateways)
+            && interfaces(old) == interfaces(new)
     }
 
     private func networkTypeFromPath(_ path: NWPath) -> UserNetworkType {

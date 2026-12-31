@@ -834,6 +834,16 @@ final class XauXatConnectionRecoveryManager: ObservableObject {
 
     func networkUnchanged() { unchangedPathUpdates += 1 }
 
+    enum WiFiChange: String {
+        case gatewayMissing = "wifi_gateway_missing", gatewayRestored = "wifi_gateway_restored"
+        case gatewayTimeout = "wifi_gateway_timeout", gatewayChanged = "wifi_gateway_changed"
+        case linkChanged = "wifi_link_changed"
+    }
+
+    func wifiChange(_ change: WiFiChange) {
+        record(.networkChange, change.rawValue)
+    }
+
     /// Only the latest settled generation may reconfigure/reconnect the core.
     func networkChanged(online: Bool, network: Network = .unknown, ipv6Only: Bool = false,
                         matchingRoute: Bool = false) {
