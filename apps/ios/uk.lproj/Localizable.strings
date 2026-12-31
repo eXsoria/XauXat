@@ -5873,6 +5873,10 @@ alert title */
 /* No comment provided by engineer. */
 "You can accept calls from lock screen, without device and app authentication." = "Ви можете приймати дзвінки з екрана блокування без автентифікації пристрою та програми.";
 
+"Ring when XauXat is closed" = "Дзвонити, коли XauXat закрито";
+"Someone calling you can wake this iPhone through the XauXat call service and Apple. Neither learns who is calling or how many contacts you have. When this option is off, calls may arrive late or not at all while XauXat is closed." = "Той, хто вам телефонує, може розбудити цей iPhone через службу викликів XauXat і Apple. Жодна з них не дізнається, хто телефонує та скільки у вас контактів. Якщо цей параметр вимкнено, а XauXat закрито, виклики можуть надходити із запізненням або не надходити зовсім.";
+"For calls to ring while XauXat is closed, the XauXat call service receives this device's Apple call token and a set of anonymous keys, padded so that it does not show how many contacts you have. It sees when a call alert is sent, but not who is calling. The alert is encrypted, so Apple cannot read it. You can turn this off in Settings, under Notifications." = "Щоб виклики надходили, коли XauXat закрито, служба викликів XauXat отримує токен викликів Apple цього пристрою та набір анонімних ключів, доповнений так, щоб не розкривати, скільки у вас контактів. Служба бачить, коли надсилається сповіщення про виклик, але не бачить, хто телефонує. Сповіщення зашифроване, тож Apple не може його прочитати. Це можна вимкнути в налаштуваннях, у розділі «Сповіщення».";
+
 /* No comment provided by engineer. */
 "You can change it in Appearance settings." = "Ви можете змінити його в налаштуваннях зовнішнього вигляду.";
 

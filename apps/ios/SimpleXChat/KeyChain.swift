@@ -41,6 +41,8 @@ private let PRIMARY_ONE_TIME_GROUP_INVITES_ITEM: String = "oneTimeGroupInvites"
 private let DECOY_ONE_TIME_GROUP_INVITES_ITEM: String = "oneTimeGroupInvites.localProfile"
 private let GROUP_ACCESS_ATTEMPTS_PREFIX: String = "groupAccessAttempts"
 private let GROUP_ACCESS_EXPIRED_PREFIX: String = "groupAccessExpired"
+private let PRIMARY_CALL_WAKE_ITEM: String = "callWake"
+private let DECOY_CALL_WAKE_ITEM: String = "callWake.localProfile"
 
 public enum XauXatStorageScope: Sendable {
     case primary
@@ -116,7 +118,7 @@ private func xauXatResolvedKeychainName(_ key: String) -> String? {
         DATABASE_PASSWORD_ITEM, PRIMARY_VAULT_PINS_ITEM, PRIMARY_CONVERSATION_LOCKS_ITEM, PRIMARY_HIDDEN_CHATS_ITEM,
         PRIMARY_PROTECTED_PROFILES_ITEM, PRIMARY_PROTECTED_PROFILE_PASSWORDS_ITEM,
         PRIMARY_CONTACT_INVITE_POLICIES_ITEM, PRIMARY_EXPIRED_CONTACT_INVITE_ENVELOPES_ITEM,
-        PRIMARY_GROUP_ACCESS_POLICIES_ITEM, PRIMARY_ONE_TIME_GROUP_INVITES_ITEM
+        PRIMARY_GROUP_ACCESS_POLICIES_ITEM, PRIMARY_ONE_TIME_GROUP_INVITES_ITEM, PRIMARY_CALL_WAKE_ITEM
     ]
     func scopedName(_ base: String, _ slot: String) -> String {
         switch slot {
@@ -228,6 +230,9 @@ private let kcPrimaryGroupAccessPolicies = KeyChainItem(forKey: PRIMARY_GROUP_AC
 private let kcDecoyGroupAccessPolicies = KeyChainItem(forKey: DECOY_GROUP_ACCESS_POLICIES_ITEM)
 private let kcPrimaryOneTimeGroupInvites = KeyChainItem(forKey: PRIMARY_ONE_TIME_GROUP_INVITES_ITEM)
 private let kcDecoyOneTimeGroupInvites = KeyChainItem(forKey: DECOY_ONE_TIME_GROUP_INVITES_ITEM)
+private let kcPrimaryCallWake = KeyChainItem(forKey: PRIMARY_CALL_WAKE_ITEM)
+private let kcDecoyCallWake = KeyChainItem(forKey: DECOY_CALL_WAKE_ITEM)
+private let xauXatCallWakeLock = NSLock()
 private let xauXatContactInvitePoliciesLock = NSLock()
 private let xauXatExpiredContactInviteEnvelopesLock = NSLock()
 private let xauXatGroupAccessPoliciesLock = NSLock()
@@ -742,6 +747,70 @@ public func xauXatContactInvitePolicies(at observedAt: Date = .now) -> [XauXatCo
     }
     if changed { _ = writeXauXatContactInvitePolicies(policies) }
     return Array(policies.values)
+}
+
+private var kcCallWake: KeyChainItem {
+    xauXatStorageScope() == .decoy ? kcDecoyCallWake : kcPrimaryCallWake
+}
+
+// Returns nil when the Keychain cannot be read, so that an update never
+// overwrites a state it has not seen.
+private func readXauXatCallWakeState(_ item: KeyChainItem) -> XauXatCallWakeState? {
+    xauXatStorageRolesLock.lock()
+    defer { xauXatStorageRolesLock.unlock() }
+    guard let key = xauXatResolvedKeychainName(item.forKey) else { return nil }
+    do {
+        guard let data = try readItemData(forKey: key) else { return XauXatCallWakeState() }
+        return (try? JSONDecoder().decode(XauXatCallWakeState.self, from: data)) ?? XauXatCallWakeState()
+    } catch { return nil }
+}
+
+private func writeXauXatCallWakeState(_ state: XauXatCallWakeState, to item: KeyChainItem) {
+    if state == XauXatCallWakeState() {
+        _ = item.remove()
+    } else if let data = try? JSONEncoder().encode(state),
+              let value = String(data: data, encoding: .utf8) {
+        _ = item.set(value)
+    }
+}
+
+/// The call wake state of the active profile, empty if none can be read.
+public func xauXatCallWakeState() -> XauXatCallWakeState {
+    xauXatCallWakeLock.lock()
+    defer { xauXatCallWakeLock.unlock() }
+    return readXauXatCallWakeState(kcCallWake) ?? XauXatCallWakeState()
+}
+
+/// Reads the state, applies `body` and saves any change under one lock. The lock
+/// is not reentrant: `body` must not call the call wake accessors.
+///
+/// A change is lost, without error, if the Keychain cannot be read or written.
+/// Known limitation: the lock is per process, so when the app and the
+/// notification extension update at the same time the last write wins.
+public func xauXatCallWakeUpdate<T>(_ body: (inout XauXatCallWakeState) -> T) -> T {
+    xauXatCallWakeLock.lock()
+    defer { xauXatCallWakeLock.unlock() }
+    // The profile may change while `body` runs: save to the one that was read.
+    let item = kcCallWake
+    let stored = readXauXatCallWakeState(item)
+    var state = stored ?? XauXatCallWakeState()
+    let result = body(&state)
+    if let stored, state != stored { writeXauXatCallWakeState(state, to: item) }
+    return result
+}
+
+public func xauXatCallWakeIncoming(cap: String) -> XauXatCallWakeState.Incoming? {
+    xauXatCallWakeState().peer(cap: cap)
+}
+
+@discardableResult
+public func xauXatRemoveCallWakeState(_ scope: XauXatStorageScope) -> Bool {
+    xauXatCallWakeLock.lock()
+    defer { xauXatCallWakeLock.unlock() }
+    return switch scope {
+    case .primary: kcPrimaryCallWake.remove()
+    case .decoy: kcDecoyCallWake.remove()
+    }
 }
 
 public enum XauXatContactInviteEnvelopeResult: Sendable {

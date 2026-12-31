@@ -2656,6 +2656,11 @@
 "Clear vault?" = "Limpar o cofre?";
 "Change vault PIN" = "Alterar PIN do cofre";
 "Authenticate to set up your vault PIN" = "Autentica-te para definir o PIN do cofre";
+
+"Ring when XauXat is closed" = "Tocar com o XauXat fechado";
+"Someone calling you can wake this iPhone through the XauXat call service and Apple. Neither learns who is calling or how many contacts you have. When this option is off, calls may arrive late or not at all while XauXat is closed." = "Quem te liga pode acordar este iPhone através do serviço de chamadas do XauXat e da Apple. Nenhum dos dois fica a saber quem está a ligar nem quantos contactos tens. Com esta opção desligada, as chamadas podem chegar tarde ou não chegar enquanto o XauXat estiver fechado.";
+"For calls to ring while XauXat is closed, the XauXat call service receives this device's Apple call token and a set of anonymous keys, padded so that it does not show how many contacts you have. It sees when a call alert is sent, but not who is calling. The alert is encrypted, so Apple cannot read it. You can turn this off in Settings, under Notifications." = "Para que as chamadas toquem com o XauXat fechado, o serviço de chamadas do XauXat recebe o identificador de chamadas que a Apple deu a este dispositivo e um conjunto de chaves anónimas, completado para não revelar quantos contactos tens. O serviço vê quando é enviado um aviso de chamada, mas não quem está a ligar. O aviso vai encriptado e a Apple não o consegue ler. Podes desligar isto em Definições, Notificações.";
+
 "Current vault PIN" = "PIN atual do cofre";
 "Enter vault PIN" = "Introduz o PIN do cofre";
 "New vault PIN" = "Novo PIN do cofre";

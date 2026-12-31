@@ -2951,6 +2951,10 @@ server test failure */
 /* No comment provided by engineer. */
 "You can accept calls from lock screen, without device and app authentication." = "คุณสามารถรับสายจากหน้าจอล็อกโดยไม่ต้องมีการตรวจสอบสิทธิ์อุปกรณ์และแอป";
 
+"Ring when XauXat is closed" = "ให้มีเสียงเรียกเข้าเมื่อปิด XauXat";
+"Someone calling you can wake this iPhone through the XauXat call service and Apple. Neither learns who is calling or how many contacts you have. When this option is off, calls may arrive late or not at all while XauXat is closed." = "ผู้ที่โทรหาคุณสามารถปลุก iPhone เครื่องนี้ผ่านบริการโทรของ XauXat และ Apple ทั้งสองฝ่ายจะไม่รู้ว่าใครโทรมาหรือคุณมีผู้ติดต่อกี่คน เมื่อปิดตัวเลือกนี้ สายเรียกเข้าอาจมาช้าหรือไม่มาเลยขณะที่ XauXat ปิดอยู่";
+"For calls to ring while XauXat is closed, the XauXat call service receives this device's Apple call token and a set of anonymous keys, padded so that it does not show how many contacts you have. It sees when a call alert is sent, but not who is calling. The alert is encrypted, so Apple cannot read it. You can turn this off in Settings, under Notifications." = "เพื่อให้มีเสียงเรียกเข้าขณะที่ XauXat ปิดอยู่ บริการโทรของ XauXat จะได้รับโทเค็นการโทรของ Apple สำหรับอุปกรณ์นี้และชุดกุญแจที่ไม่ระบุตัวตน ซึ่งเติมให้ครบจำนวนเพื่อไม่ให้รู้ว่าคุณมีผู้ติดต่อกี่คน บริการจะเห็นว่ามีการส่งการแจ้งเตือนสายเรียกเข้าเมื่อใด แต่ไม่เห็นว่าใครโทรมา การแจ้งเตือนถูกเข้ารหัสไว้ Apple จึงอ่านไม่ได้ คุณปิดได้ในการตั้งค่า ส่วนการแจ้งเตือน";
+
 /* No comment provided by engineer. */
 "You can create it later" = "คุณสามารถสร้างได้ในภายหลัง";
 

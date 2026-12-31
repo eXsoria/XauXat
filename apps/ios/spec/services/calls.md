@@ -145,8 +145,9 @@ The app waits 120 ms before presenting an invitation from the event stream or a 
 
 ```
 1. User initiates call
-   └── apiSendCallInvitation(contact:, callType:)
+   └── apiSendCallInvitation(contact:, callType:, callUUID:)
        └── Sends CallInvitation via SMP to contact
+   └── XauXatCallWakeManager.ring(contact, call:) rings the contact's closed app
 
 2. Callee accepts, sends SDP offer
    └── ChatEvent.callOffer received
@@ -183,11 +184,17 @@ The app waits 120 ms before presenting an invitation from the event stream or a 
 5. P2P connection established
 ```
 
+### One call, several announcements
+
+A call can reach the callee's phone through the call wake service, the notification extension and the invitation, in any order. The core gives each invitation a random local `callUUID` and passes on the caller's identifier as `wireCallUUID`. `XauXatSystemCalls` matches the announcements by contact and `wireCallUUID`, so that CallKit shows one call. The caller's identifier is never used as the system's.
+
+`xauXatCallWakeDisposition` opens the push and checks the contact's signature. iOS requires a call for every VoIP push, so one that is invalid, late or unwanted is reported and ended at once. A valid ring that no invitation follows within 90 seconds ends as unanswered. A call declined before its invitation arrives is remembered for the notification extension, and the caller is told once the invitation is there.
+
 ### API Commands
 
 | Command | Direction | Purpose |
 |---------|-----------|---------|
-| `apiSendCallInvitation(contact:, callType:)` | Caller -> Callee | Initiate call |
+| `apiSendCallInvitation(contact:, callType:, callUUID:)` | Caller -> Callee | Initiate call |
 | `apiRejectCall(contact:)` | Callee -> Caller | Reject call |
 | `apiSendCallOffer(contact:, callOffer:)` | Callee -> Caller | Send SDP offer |
 | `apiSendCallAnswer(contact:, answer:)` | Caller -> Callee | Send SDP answer |

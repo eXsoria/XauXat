@@ -3225,6 +3225,7 @@ private struct XauXatNotificationsView: View {
     @State private var mode = ChatModel.shared.notificationMode
     @State private var errorMessage: String?
     @State private var proposedMode: NotificationsMode?
+    @AppStorage(GROUP_DEFAULT_CALL_WAKE_ALLOWED, store: groupDefaults) private var ringsWhenClosed = true
 
     private var palette: XauXatPalette { XauXatPalette(colorScheme) }
     private let modes: [NotificationsMode] = [.off, .instant, .periodic]
@@ -3266,6 +3267,30 @@ private struct XauXatNotificationsView: View {
                 }
                 .padding(.horizontal, 5)
                 .padding(.top, 10)
+            }
+
+            if mode == .instant && XauXatCallWakeClient.onion != nil && CallController.useCallKit() {
+                XauXatSettingsCard(palette: palette) {
+                    XauXatToggleRow(
+                        palette: palette,
+                        symbol: "phone.arrow.down.left",
+                        title: "Ring when XauXat is closed",
+                        subtitle: nil,
+                        isOn: $ringsWhenClosed,
+                        showSeparator: false
+                    )
+                }
+                .padding(.top, 24)
+                .onChange(of: ringsWhenClosed) { _ in
+                    XauXatCallWakeManager.shared.callSettingsChanged()
+                }
+
+                Text("Someone calling you can wake this iPhone through the XauXat call service and Apple. Neither learns who is calling or how many contacts you have. When this option is off, calls may arrive late or not at all while XauXat is closed.")
+                    .font(.system(size: 11, weight: .regular, design: .default))
+                    .foregroundStyle(palette.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 5)
+                    .padding(.top, 10)
             }
         }
         .navigationTitle("Notifications")

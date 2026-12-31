@@ -130,6 +130,8 @@ class AppDelegate: NSObject, UIApplicationDelegate {
             _ = xauXatRemoveProtectedProfiles(.decoy)
             _ = xauXatRemoveProtectedProfilePasswords(.primary)
             _ = xauXatRemoveProtectedProfilePasswords(.decoy)
+            _ = xauXatRemoveCallWakeState(.primary)
+            _ = xauXatRemoveCallWakeState(.decoy)
         }
     }
 

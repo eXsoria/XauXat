@@ -165,13 +165,14 @@ enum ChatCommand: ChatCmdProtocol {
     case apiAcceptContact(incognito: Bool, contactReqId: Int64)
     case apiRejectContact(contactReqId: Int64)
     // WebRTC calls
-    case apiSendCallInvitation(contact: Contact, callType: CallType)
+    case apiSendCallInvitation(contact: Contact, callType: CallType, callUUID: String?)
     case apiRejectCall(contact: Contact)
     case apiSendCallOffer(contact: Contact, callOffer: WebRTCCallOffer)
     case apiSendCallAnswer(contact: Contact, answer: WebRTCSession)
     case apiSendCallExtraInfo(contact: Contact, extraInfo: WebRTCExtraInfo)
     case apiEndCall(contact: Contact)
     case apiDismissCall(contact: Contact, uuid: UUID, missed: Bool)
+    case apiSendCallRingKey(contact: Contact, ringKey: String)
     case apiGetCallInvitations
     case apiCallStatus(contact: Contact, callStatus: WebRTCCallStatus)
     // WebRTC calls /
@@ -385,13 +386,16 @@ enum ChatCommand: ChatCmdProtocol {
             case let .apiVerifyGroupDomain(groupId): return "/_verify domain #\(groupId)"
             case let .apiAcceptContact(incognito, contactReqId): return "/_accept incognito=\(onOff(incognito)) \(contactReqId)"
             case let .apiRejectContact(contactReqId): return "/_reject \(contactReqId)"
-            case let .apiSendCallInvitation(contact, callType): return "/_call invite @\(contact.apiId) \(encodeJSON(callType))"
+            case let .apiSendCallInvitation(contact, callType, callUUID):
+                let id = callUUID.map { "id=\($0) " } ?? ""
+                return "/_call invite @\(contact.apiId) \(id)\(encodeJSON(callType))"
             case let .apiRejectCall(contact): return "/_call reject @\(contact.apiId)"
             case let .apiSendCallOffer(contact, callOffer): return "/_call offer @\(contact.apiId) \(encodeJSON(callOffer))"
             case let .apiSendCallAnswer(contact, answer): return "/_call answer @\(contact.apiId) \(encodeJSON(answer))"
             case let .apiSendCallExtraInfo(contact, extraInfo): return "/_call extra @\(contact.apiId) \(encodeJSON(extraInfo))"
             case let .apiDismissCall(contact, uuid, missed): return "/_call dismiss @\(contact.apiId) \(missed ? "missed" : "rejected") \(uuid.uuidString.lowercased())"
             case let .apiEndCall(contact): return "/_call end @\(contact.apiId)"
+            case let .apiSendCallRingKey(contact, ringKey): return "/_call ring_key @\(contact.apiId) \(ringKey)"
             case .apiGetCallInvitations: return "/_call get"
             case let .apiCallStatus(contact, callStatus): return "/_call status @\(contact.apiId) \(callStatus.rawValue)"
             case let .apiChatRead(type, id, scope): return "/_read chat \(ref(type, id, scope: scope))"
@@ -576,6 +580,7 @@ enum ChatCommand: ChatCmdProtocol {
             case .apiSendCallExtraInfo: return "apiSendCallExtraInfo"
             case .apiEndCall: return "apiEndCall"
             case .apiDismissCall: return "apiDismissCall"
+            case .apiSendCallRingKey: return "apiSendCallRingKey"
             case .apiGetCallInvitations: return "apiGetCallInvitations"
             case .apiCallStatus: return "apiCallStatus"
             case .apiChatRead: return "apiChatRead"
@@ -643,6 +648,8 @@ enum ChatCommand: ChatCmdProtocol {
             return .apiDeleteUser(userId: userId, delSMPQueues: delSMPQueues, viewPwd: obfuscate(viewPwd))
         case let .testStorageEncryption(key):
             return .testStorageEncryption(key: obfuscate(key))
+        case let .apiSendCallRingKey(contact, ringKey):
+            return .apiSendCallRingKey(contact: contact, ringKey: obfuscate(ringKey))
         default: return self
         }
     }
@@ -1186,6 +1193,7 @@ enum ChatEvent: Decodable, ChatAPIResult {
     case callAnswer(user: UserRef, contact: Contact, answer: WebRTCSession)
     case callExtraInfo(user: UserRef, contact: Contact, extraInfo: WebRTCExtraInfo)
     case callEnded(user: UserRef, contact: Contact)
+    case callRingKey(user: UserRef, contact: Contact, ringKey: String)
     case contactDisabled(user: UserRef, contact: Contact)
     // notification marker
     case ntfMessage(user: UserRef, connEntity: ConnectionEntity, ntfMessage: NtfMsgAckInfo)
@@ -1262,6 +1270,7 @@ enum ChatEvent: Decodable, ChatAPIResult {
         case .callAnswer: "callAnswer"
         case .callExtraInfo: "callExtraInfo"
         case .callEnded: "callEnded"
+        case .callRingKey: "callRingKey"
         case .contactDisabled: "contactDisabled"
         case .ntfMessage: "ntfMessage"
         case .remoteCtrlFound: "remoteCtrlFound"
@@ -1345,6 +1354,7 @@ enum ChatEvent: Decodable, ChatAPIResult {
         case let .callAnswer(u, contact, answer): return withUser(u, "contact: \(contact.id)\nanswer: \(String(describing: answer))")
         case let .callExtraInfo(u, contact, extraInfo): return withUser(u, "contact: \(contact.id)\nextraInfo: \(String(describing: extraInfo))")
         case let .callEnded(u, contact): return withUser(u, "contact: \(contact.id)")
+        case let .callRingKey(u, contact, _): return withUser(u, "contact: \(contact.id)")
         case let .contactDisabled(u, contact): return withUser(u, String(describing: contact))
         case let .ntfMessage(u, connEntity, ntfMessage): return withUser(u, "connEntity: \(String(describing: connEntity))\nntfMessage: \(String(describing: ntfMessage))")
         case let .remoteCtrlFound(remoteCtrl, ctrlAppInfo_, appVersion, compatible): return "remoteCtrl:\n\(String(describing: remoteCtrl))\nctrlAppInfo_:\n\(String(describing: ctrlAppInfo_))\nappVersion: \(appVersion)\ncompatible: \(compatible)"

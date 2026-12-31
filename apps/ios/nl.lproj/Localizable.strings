@@ -5570,6 +5570,10 @@ server test failure */
 /* No comment provided by engineer. */
 "You can accept calls from lock screen, without device and app authentication." = "U kunt oproepen van het vergrendelingsscherm accepteren, zonder apparaat- en app-verificatie.";
 
+"Ring when XauXat is closed" = "Overgaan als XauXat gesloten is";
+"Someone calling you can wake this iPhone through the XauXat call service and Apple. Neither learns who is calling or how many contacts you have. When this option is off, calls may arrive late or not at all while XauXat is closed." = "Wie je belt, kan deze iPhone wekken via de XauXat-oproepdienst en Apple. Geen van beide weet wie er belt of hoeveel contacten je hebt. Als deze optie uit staat, kunnen oproepen te laat of helemaal niet binnenkomen terwijl XauXat gesloten is.";
+"For calls to ring while XauXat is closed, the XauXat call service receives this device's Apple call token and a set of anonymous keys, padded so that it does not show how many contacts you have. It sees when a call alert is sent, but not who is calling. The alert is encrypted, so Apple cannot read it. You can turn this off in Settings, under Notifications." = "Om oproepen te laten overgaan terwijl XauXat gesloten is, ontvangt de XauXat-oproepdienst het Apple-oproeptoken van dit apparaat en een set anonieme sleutels, aangevuld zodat niet te zien is hoeveel contacten je hebt. De dienst ziet wanneer een oproepmelding wordt verstuurd, maar niet wie er belt. De melding is versleuteld, dus Apple kan die niet lezen. Je kunt dit uitzetten in de instellingen, onder Meldingen.";
+
 /* No comment provided by engineer. */
 "You can change it in Appearance settings." = "U kunt dit wijzigen in de instellingen onder uiterlijk.";
 

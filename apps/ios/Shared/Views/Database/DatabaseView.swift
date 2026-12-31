@@ -449,10 +449,13 @@ struct DatabaseView: View {
             do {
                 _ = try apiStartChat()
                 runChat.wrappedValue = true
+                let started = m.chatRunning != true
                 m.chatRunning = true
                 ChatReceiver.shared.start()
                 chatLastStartGroupDefault.set(Date.now)
                 AppChatState.shared.set(.active)
+                // Setting runChat can call this again for a chat that already runs.
+                if started { XauXatCallWakeManager.shared.reconcile() }
             } catch let error {
                 runChat.wrappedValue = false
                 showAlert(NSLocalizedString("Error starting chat", comment: ""), message: responseError(error))
@@ -500,6 +503,7 @@ struct DatabaseView: View {
             }
             do {
                 try await apiDeleteStorage()
+                XauXatCallWakeManager.shared.databaseReplaced()
                 try? FileManager.default.createDirectory(at: getWallpaperDirectory(), withIntermediateDirectories: true)
                 do {
                     let config = ArchiveConfig(archivePath: archivePath.path)
@@ -648,7 +652,10 @@ func archiveErrorsText(_ errs: [ArchiveError]) -> String {
 func stopChatAsync() async throws {
     try await apiStopChat()
     ChatReceiver.shared.stop()
-    await MainActor.run { ChatModel.shared.chatRunning = false }
+    await MainActor.run {
+        ChatModel.shared.chatRunning = false
+        XauXatCallWakeManager.shared.chatStopped()
+    }
     AppChatState.shared.set(.stopped)
 }
 
@@ -657,6 +664,7 @@ func deleteChatAsync() async throws {
     _ = kcDatabasePassword.remove()
     storeDBPassphraseGroupDefault.set(true)
     deleteAppDatabaseAndFiles()
+    await XauXatCallWakeManager.shared.databaseReplaced()
     // Clean state so when creating new user the app will start chat automatically (see CreateProfile:createProfile())
     DispatchQueue.main.async {
         ChatModel.shared.users = []

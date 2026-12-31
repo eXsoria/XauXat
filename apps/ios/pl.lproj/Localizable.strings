@@ -5926,6 +5926,10 @@ alert title */
 /* No comment provided by engineer. */
 "You can accept calls from lock screen, without device and app authentication." = "Możesz przyjmować połączenia z ekranu blokady, bez uwierzytelniania urządzenia i aplikacji.";
 
+"Ring when XauXat is closed" = "Dzwoń, gdy XauXat jest zamknięty";
+"Someone calling you can wake this iPhone through the XauXat call service and Apple. Neither learns who is calling or how many contacts you have. When this option is off, calls may arrive late or not at all while XauXat is closed." = "Osoba, która do Ciebie dzwoni, może wybudzić tego iPhone’a przez usługę połączeń XauXat i Apple. Żadna z nich nie wie, kto dzwoni ani ile masz kontaktów. Gdy ta opcja jest wyłączona, a XauXat jest zamknięty, połączenia mogą docierać z opóźnieniem lub wcale.";
+"For calls to ring while XauXat is closed, the XauXat call service receives this device's Apple call token and a set of anonymous keys, padded so that it does not show how many contacts you have. It sees when a call alert is sent, but not who is calling. The alert is encrypted, so Apple cannot read it. You can turn this off in Settings, under Notifications." = "Aby połączenia dzwoniły, gdy XauXat jest zamknięty, usługa połączeń XauXat otrzymuje token połączeń Apple tego urządzenia oraz zestaw anonimowych kluczy, uzupełniony tak, by nie ujawniał liczby Twoich kontaktów. Usługa widzi, kiedy wysyłany jest alert o połączeniu, ale nie wie, kto dzwoni. Alert jest zaszyfrowany, więc Apple nie może go odczytać. Możesz to wyłączyć w ustawieniach, w sekcji Powiadomienia.";
+
 /* No comment provided by engineer. */
 "You can change it in Appearance settings." = "Możesz to zmienić w ustawieniach wyglądu.";
 

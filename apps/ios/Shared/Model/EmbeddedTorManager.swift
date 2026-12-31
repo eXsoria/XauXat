@@ -1663,6 +1663,13 @@ enum TorSOCKSProbe {
     }
 
     static func run(port: UInt16, timeout timeoutInterval: TimeInterval, host: String, relayPort: UInt16) async throws -> Bool {
+        try await open(port: port, timeout: timeoutInterval, host: host, relayPort: relayPort).cancel()
+        return true
+    }
+
+    /// Opens a tunnel to `host` through Tor's SOCKS port. The caller owns the
+    /// returned connection and must cancel it; a failed opening leaves none.
+    static func open(port: UInt16, timeout timeoutInterval: TimeInterval, host: String, relayPort: UInt16) async throws -> NWConnection {
         guard let endpointPort = NWEndpoint.Port(rawValue: port) else {
             throw EmbeddedTorError.invalidSocksPort
         }
@@ -1670,10 +1677,7 @@ enum TorSOCKSProbe {
         let expires = DispatchTime.now() + timeoutInterval
         let timeout = DispatchWorkItem { connection.cancel() }
         queue.asyncAfter(deadline: .now() + timeoutInterval, execute: timeout)
-        defer {
-            timeout.cancel()
-            connection.cancel()
-        }
+        defer { timeout.cancel() }
         var stage = TorSOCKSProbeError.Stage.localSocket
         do {
             return try await withTaskCancellationHandler {
@@ -1709,11 +1713,12 @@ enum TorSOCKSProbe {
                     throw TorSOCKSProbeError.failed(.destination)
                 }
 
-                return true
+                return connection
             } onCancel: {
                 connection.cancel()
             }
         } catch {
+            connection.cancel()
             if Task.isCancelled { throw CancellationError() }
             if DispatchTime.now() >= expires { throw TorSOCKSProbeError.timedOut(stage) }
             if let error = error as? TorSOCKSProbeError { throw error }
@@ -1740,7 +1745,7 @@ enum TorSOCKSProbe {
         }
     }
 
-    private static func send(_ data: Data, on connection: NWConnection) async throws {
+    static func send(_ data: Data, on connection: NWConnection) async throws {
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             connection.send(content: data, completion: .contentProcessed { error in
                 if let error {
@@ -1749,6 +1754,33 @@ enum TorSOCKSProbe {
                     continuation.resume()
                 }
             })
+        }
+    }
+
+    /// Reads until the peer closes the stream or `limit` bytes have arrived.
+    /// Has no timeout of its own: `forceCancel()` on the connection makes it
+    /// throw. A plain `cancel()` ends a pending read like a peer that closed.
+    static func receiveAll(from connection: NWConnection, limit: Int) async throws -> Data {
+        var data = Data()
+        while data.count < limit {
+            let (next, ended) = try await receiveChunk(maximum: limit - data.count, from: connection)
+            data.append(next)
+            if ended { break }
+        }
+        return data
+    }
+
+    private static func receiveChunk(maximum: Int, from connection: NWConnection) async throws -> (data: Data, ended: Bool) {
+        try await withCheckedThrowingContinuation { continuation in
+            connection.receive(minimumIncompleteLength: 1, maximumLength: maximum) { data, _, isComplete, error in
+                if let error {
+                    continuation.resume(throwing: error)
+                } else if data != nil || isComplete {
+                    continuation.resume(returning: (data ?? Data(), isComplete))
+                } else {
+                    continuation.resume(throwing: EmbeddedTorError.checkFailed)
+                }
+            }
         }
     }
 

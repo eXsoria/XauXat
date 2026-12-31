@@ -1,5 +1,7 @@
 // NTF onion v3 address and pinned CA fingerprint. No APNs credentials.
 XAUXAT_NTF_SERVER_B64 = bnRmOi8vUV9fTDNLT08xT3FlN18zQ2dnMHE2bXdwVkU2UmQyRkFBR2RHV1plZ21qUT1AcHUzdXozZ2h2aHYybTR5b255Ynpnc3RzeGh0NGJ2a3c3Z2pnYTJ3YWV4ZmQyaGNycGo2NjY0aWQub25pb246ODQ0Mw==
+// Call wake onion v3 host. Filled in once the service is deployed; empty disables the feature.
+XAUXAT_CALL_WAKE_ONION =
 // Public native support address; contains no credentials or chat history.
 XAUXAT_SUPPORT_CONTACT_B64 = aHR0cHM6Ly9zbXA1LnNpbXBsZXguaW0vYSN0ZHVHOTVoYmNCLTA2dEJwNXk5YzRrOHFQb05scmtOclI5MHdkWm5zLWJZ
 #include? "Local.xcconfig"

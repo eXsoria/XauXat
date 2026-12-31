@@ -151,6 +151,8 @@ import Tor
         try await cancelledStartupGetsNoHint()
         try await stoppedRuntimeKeepsItsOwnMessage()
         try await realSOCKSProbeCases()
+        try await openedTunnelCarriesOneExchange()
+        try await failedTunnelLeavesNoConnection()
         print("Tor recovery regression checks passed: \(checks)")
     }
 
@@ -978,16 +980,91 @@ import Tor
         do { _ = try await cancelled.value; fatalError("Cancellation must finish") }
         catch { require(error is CancellationError, "Cancellation must close the socket and resume the caller") }
     }
+
+    static func openedTunnelCarriesOneExchange() async throws {
+        func exchange(_ mode: SOCKSFixture.Mode, limit: Int = 4096) async throws -> Data {
+            let fixture = try await SOCKSFixture.open(mode)
+            defer { fixture.close() }
+            let connection = try await TorSOCKSProbe.open(port: fixture.port, timeout: 3, host: SOCKSFixture.relay, relayPort: 443)
+            defer { connection.cancel() }
+            try await TorSOCKSProbe.send(SOCKSFixture.request, on: connection)
+            return try await TorSOCKSProbe.receiveAll(from: connection, limit: limit)
+        }
+        let parts = ["HTTP/1.1 4", "04 Not Found\r\n\r", "\n{}"].map { Data($0.utf8) }
+        let whole = parts.reduce(Data(), +)
+        require(try await exchange(.response(parts, then: .close)) == whole, "A response split across reads must be joined until the peer closes")
+        require(try await exchange(.response([], then: .close)).isEmpty, "A peer that closes without sending must give no bytes")
+        require(try await exchange(.response(parts, then: .stayOpen), limit: 12) == whole.prefix(12), "Reading must stop at the limit without waiting for the peer to close")
+        require(try await exchange(.response(parts, then: .close), limit: whole.count) == whole, "A response of exactly the limit is complete")
+
+        let stalled = try await SOCKSFixture.open(.response(parts, then: .stayOpen))
+        defer { stalled.close() }
+        let connection = try await TorSOCKSProbe.open(port: stalled.port, timeout: 3, host: SOCKSFixture.relay, relayPort: 443)
+        try await TorSOCKSProbe.send(SOCKSFixture.request, on: connection)
+        let reading = Task { try await TorSOCKSProbe.receiveAll(from: connection, limit: 4096) }
+        try await until { stalled.sentParts == parts.count }
+        try await Task.sleep(nanoseconds: 50_000_000)
+        connection.forceCancel()
+        let broken = await reading.result
+        require((try? broken.get()) == nil, "Bytes read before a forced cancel are not a complete response")
+        let reset = try? await exchange(.response(parts, then: .reset))
+        require(reset == nil, "Bytes read before the peer resets are not a complete response")
+
+        let lasting = try await SOCKSFixture.open(.response(parts, then: .close))
+        defer { lasting.close() }
+        let kept = try await TorSOCKSProbe.open(port: lasting.port, timeout: 0.5, host: SOCKSFixture.relay, relayPort: 443)
+        defer { kept.cancel() }
+        try await Task.sleep(nanoseconds: 700_000_000)
+        try await TorSOCKSProbe.send(SOCKSFixture.request, on: kept)
+        require(try await TorSOCKSProbe.receiveAll(from: kept, limit: 4096) == whole, "The opening timeout must not close a tunnel that opened in time")
+    }
+
+    static func failedTunnelLeavesNoConnection() async throws {
+        func open(_ fixture: SOCKSFixture, timeout: TimeInterval) async throws -> NWConnection {
+            try await TorSOCKSProbe.open(port: fixture.port, timeout: timeout, host: SOCKSFixture.relay, relayPort: 443)
+        }
+        let rejected = try await SOCKSFixture.open(.rejectDestination)
+        defer { rejected.close() }
+        do { _ = try await open(rejected, timeout: 3); fatalError("SOCKS refusal must fail") }
+        catch { require(error as? TorSOCKSProbeError == .rejected(4), "Opening must keep the SOCKS refusal") }
+        try await until { rejected.closedByClient == 1 }
+
+        let hanging = try await SOCKSFixture.open(.hangHandshake)
+        defer { hanging.close() }
+        do { _ = try await open(hanging, timeout: 0.2); fatalError("Hanging handshake must time out") }
+        catch { require(error as? TorSOCKSProbeError == .timedOut(.handshake), "Opening must report the stage that timed out") }
+        try await until { hanging.closedByClient == 1 }
+        let cancelled = Task { try await open(hanging, timeout: 30) }
+        try await Task.sleep(nanoseconds: 40_000_000)
+        cancelled.cancel()
+        do { _ = try await cancelled.value; fatalError("Cancellation must finish") }
+        catch { require(error is CancellationError, "Cancelling must end the opening") }
+        try await until { hanging.closedByClient == 2 }
+
+        let probed = try await SOCKSFixture.open(.response([], then: .stayOpen))
+        defer { probed.close() }
+        require(try await TorSOCKSProbe.run(port: probed.port, timeout: 3, host: SOCKSFixture.relay, relayPort: 443), "The probe must confirm the tunnel")
+        try await until { probed.closedByClient == 1 }
+    }
 }
 
 // Loopback-only SOCKS peer. It never forwards or contacts Tor/relays/the Internet.
 final class SOCKSFixture {
     static let relay = "beccx4yfxxbvyhqypaavemqurytl6hozr47wfc7uuecacjqdvwpw2xid.onion"
-    enum Mode { case fragmentedReply, rejectDestination, malformedReply, hangHandshake }
+    static let request = Data("request".utf8)
+    enum Mode: Equatable {
+        case fragmentedReply, rejectDestination, malformedReply, hangHandshake
+        /// Accepts the tunnel, reads `request`, then sends the parts one by one.
+        case response([Data], then: Ending)
+        enum Ending { case close, reset, stayOpen }
+    }
     let listener: NWListener
     let mode: Mode
     private let lock = NSLock()
     private var connections: [NWConnection] = []
+    private var sent = 0, clientClosures = 0
+    var sentParts: Int { lock.lock(); defer { lock.unlock() }; return sent }
+    var closedByClient: Int { lock.lock(); defer { lock.unlock() }; return clientClosures }
     var port: UInt16 { listener.port!.rawValue }
     init(_ mode: Mode) throws {
         self.mode = mode
@@ -1001,7 +1078,12 @@ final class SOCKSFixture {
             guard let fixture else { connection.cancel(); return }
             fixture.lock.lock(); fixture.connections.append(connection); fixture.lock.unlock()
             connection.start(queue: .global(qos: .userInitiated))
-            Task { try? await fixture.serve(connection) }
+            Task {
+                try? await fixture.serve(connection)
+                // The client sends nothing more, so this read ends when it closes.
+                _ = try? await fixture.read(connection, count: 1)
+                fixture.noteClientClosure()
+            }
         }
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             fixture.listener.stateUpdateHandler = { state in
@@ -1024,6 +1106,8 @@ final class SOCKSFixture {
         lock.lock(); let all = connections; connections.removeAll(); lock.unlock()
         all.forEach { $0.cancel() }
     }
+    private func noteClientClosure() { lock.lock(); clientClosures += 1; lock.unlock() }
+    private func noteSentPart() { lock.lock(); sent += 1; lock.unlock() }
     func serve(_ connection: NWConnection) async throws {
         _ = try await read(connection, count: 3)
         if mode == .hangHandshake { return }
@@ -1040,9 +1124,21 @@ final class SOCKSFixture {
             return
         }
         try await send(connection, Data([5, mode == .rejectDestination ? 4 : 0, mode == .malformedReply ? 1 : 0, 1]))
-        if mode != .fragmentedReply { return }
+        if mode == .rejectDestination || mode == .malformedReply { return }
         try await Task.sleep(nanoseconds: 30_000_000)
         try await send(connection, Data(repeating: 0, count: 6))
+        guard case let .response(parts, ending) = mode else { return }
+        _ = try await read(connection, count: Self.request.count)
+        for part in parts {
+            try await send(connection, part)
+            noteSentPart()
+            try await Task.sleep(nanoseconds: 30_000_000)
+        }
+        switch ending {
+        case .close: connection.send(content: nil, contentContext: .finalMessage, isComplete: true, completion: .idempotent)
+        case .reset: connection.forceCancel()
+        case .stayOpen: break
+        }
     }
     func read(_ connection: NWConnection, count: Int) async throws -> Data {
         try await withCheckedThrowingContinuation { continuation in

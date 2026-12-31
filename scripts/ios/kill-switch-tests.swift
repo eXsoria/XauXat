@@ -230,7 +230,7 @@ func populate(_ scope: XauXatStorageScope, name: String) throws {
     try write("wallpaper:" + name, to: getWallpaperDirectory().appendingPathComponent("wallpaper"))
     try write("invites:" + name, to: getAppDirectory(scope).appendingPathComponent("contact-invite-policies.recovery"))
     for base in ["vaultPINs.v1", "conversationLocks", "hiddenChats", "protectedProfiles", "protectedProfilePasswords",
-                 "contactInvitePolicies", "expiredContactInviteEnvelopes", "groupAccessPolicies", "oneTimeGroupInvites"] {
+                 "contactInvitePolicies", "expiredContactInviteEnvelopes", "groupAccessPolicies", "oneTimeGroupInvites", "callWake"] {
         expect(KeyChainItem(forKey: base + (scope == .decoy ? ".localProfile" : "")).set(name + ":" + base), "fixture policy")
     }
     for base in ["expressionLibrary", "codeLockedAttempts", "groupAccessAttempts", "groupAccessExpired"] {
@@ -264,7 +264,7 @@ func assertPreserved(_ oldDecoyPath: URL) {
     expect(read(getWallpaperDirectory().appendingPathComponent("wallpaper")) == "wallpaper:Decoy", "wallpapers follow promotion")
     expect(read(getAppDirectory().appendingPathComponent("contact-invite-policies.recovery")) == "invites:Decoy", "invite recovery stays with its database")
     for base in ["vaultPINs.v1", "conversationLocks", "hiddenChats", "protectedProfiles", "protectedProfilePasswords",
-                 "contactInvitePolicies", "expiredContactInviteEnvelopes", "groupAccessPolicies", "oneTimeGroupInvites"] {
+                 "contactInvitePolicies", "expiredContactInviteEnvelopes", "groupAccessPolicies", "oneTimeGroupInvites", "callWake"] {
         expect(KeyChainItem(forKey: base).get() == "Decoy:" + base, "promoted policy: " + base)
         expect(KeyChainItem(forKey: base + ".localProfile").get() == nil, "new decoy policy must be empty: " + base)
     }
@@ -358,6 +358,11 @@ final class AppChatState {
 final class XauXatPINAttemptStore {
     static let shared = XauXatPINAttemptStore()
     func reset() {}
+}
+@MainActor final class XauXatCallWakeManager {
+    static let shared = XauXatCallWakeManager()
+    var scopes: [XauXatStorageScope] = []
+    func scopeChanged() { scopes.append(xauXatStorageScope()) }
 }
 final class NtfManager {
     static let shared = NtfManager()
@@ -681,8 +686,10 @@ func testPlusPrivacyTransitions() throws {
             expect(kcPrimaryDatabasePassword.get() == "NextDecoy-database-key", "second key follows role")
             expect(!hasDecoyDatabase(), "second replacement is empty")
             setXauXatStorageScope(.primary)
+            expect(KeyChainItem(forKey: "callWake.localProfile").set("decoy-call-wake"), "fixture decoy call wake keys")
             deleteDecoyStorage()
             expect(read(secondDecoy) != nil, "removing the empty decoy preserves promoted main")
+            expect(KeyChainItem(forKey: "callWake.localProfile").get() == nil, "removing the decoy erases its call wake keys")
         }
 
         try newFixture()
@@ -742,6 +749,7 @@ func testPlusPrivacyTransitions() throws {
             storeOpen = true
             nseStateGroupDefault.set(.active)
             UserDefaults.standard.set(true, forKey: DEFAULT_LA_SELF_DESTRUCT)
+            XauXatCallWakeManager.shared.scopes = []
             var completions = 0
             let result = await withCheckedContinuation { continuation in
                 PromotionHarness().promoteDecoyAndRestart("333333") { result in
@@ -758,6 +766,7 @@ func testPlusPrivacyTransitions() throws {
             expect(!unlock.configuredPasscodes.contains("111111"), "erased main PIN no longer unlocks either environment")
             expect(!ChatModel.shared.chatDbChanged, "UI change indicator cleared")
             expect(xauXatStorageScope() == .primary, "success and failure return to primary role")
+            expect(XauXatCallWakeManager.shared.scopes == [.decoy, .decoy, .primary], "call wake is told about every profile change")
             expect(read(source) == "user:Decoy", "native flow preserves existing decoy")
             if injectedFailure {
                 if case .success = result { fatalError("native creation failure cannot authenticate") }

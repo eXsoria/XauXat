@@ -12,6 +12,7 @@ on:
       - scripts/nix/**
       - scripts/ios/**
       - scripts/xauxat/**
+      - server/call-wake/testdata/**
       - .github/workflows/xauxat-ios.yml
       - .github/workflows/xauxat-testflight.yml
   push:
@@ -27,6 +28,7 @@ on:
       - scripts/nix/**
       - scripts/ios/**
       - scripts/xauxat/**
+      - server/call-wake/testdata/**
       - .github/workflows/xauxat-ios.yml
       - .github/workflows/xauxat-testflight.yml
   workflow_dispatch:
@@ -217,6 +219,14 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - run: bash scripts/ios/test-kill-switch.sh
+
+  call-wake:
+    name: Call wake protocol, state and client
+    runs-on: macos-26-intel
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - run: bash scripts/ios/test-call-wake.sh
 
   call-ice-recovery:
     name: Calls survive a network change without ending

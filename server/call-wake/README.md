@@ -6,7 +6,7 @@ It only wakes the phone. It does not carry the call, the invitation, the answer 
 
 The only public entry is a Tor v3 onion service on the same host. The container listens on `127.0.0.1:8081` of the host and needs outbound TCP 443 to `api.push.apple.com` and `api.sandbox.push.apple.com`. It needs no inbound port and no DNS name.
 
-The app side arrives in a later change. Until then nothing calls this service.
+The app uses this service only when its address is in the build, as described in [App configuration](#app-configuration). An empty address turns the feature off.
 
 ## First deployment
 
@@ -67,7 +67,7 @@ Set the address in `apps/ios/Release.xcconfig`, as the bare host name (56 charac
 XAUXAT_CALL_WAKE_ONION = <address>.onion
 ```
 
-The app reads this setting only once the app-side change is in; setting it before that has no effect. Leave it empty in `Debug.xcconfig`.
+`scripts/ios/verify-notification-configuration.py` refuses a release whose address is not a valid onion host. Leave it empty in `Debug.xcconfig`.
 
 ## Protocol
 

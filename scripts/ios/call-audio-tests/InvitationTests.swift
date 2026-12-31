@@ -77,6 +77,7 @@ final class CallController {
     static var enabled = true
     static func useCallKit() -> Bool { enabled }
     static let shared = CallController()
+    func adoptInvitation(_ invitation: RcvCallInvitation) -> RcvCallInvitation? { invitation }
     var endedByContact: [String] = []
     var answeredUUID: String?
     var silenced: [UUID] = []
