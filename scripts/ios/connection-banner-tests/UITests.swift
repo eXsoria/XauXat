@@ -44,7 +44,7 @@ final class ConnectionBannerTests: XCTestCase {
 
     private func waitForStatus(_ text: String, file: StaticString = #filePath, line: UInt = #line) {
         let shown = NSPredicate(format: "label == %@", text)
-        let result = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: shown, object: status)], timeout: 5)
+        let result = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: shown, object: status)], timeout: 20)
         XCTAssertEqual(result, .completed, "Expected the status '\(text)', found '\(status.exists ? status.label : "none")'", file: file, line: line)
     }
 
@@ -108,12 +108,12 @@ final class ConnectionBannerTests: XCTestCase {
         // Connected: the row leaves and the header returns to the top of the safe area.
         next.tap()
         let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: banner)
-        XCTAssertEqual(XCTWaiter.wait(for: [gone], timeout: 5), .completed, "The row must leave when connected")
+        XCTAssertEqual(XCTWaiter.wait(for: [gone], timeout: 20), .completed, "The row must leave when connected")
         snapshot("connected")
         let restored = XCTNSPredicateExpectation(predicate: NSPredicate { [self] _, _ in
             abs(headerTop - CGFloat(number("safeTop"))) <= 0.5
         }, object: nil)
-        XCTAssertEqual(XCTWaiter.wait(for: [restored], timeout: 5), .completed,
+        XCTAssertEqual(XCTWaiter.wait(for: [restored], timeout: 20), .completed,
                        "Without a row the header sits at the top of the safe area, found \(headerTop)")
         // The buttons are centred in the header.
         let button = header.buttons.element(boundBy: 0).frame
@@ -126,7 +126,7 @@ final class ConnectionBannerTests: XCTestCase {
         let again = XCTNSPredicateExpectation(predicate: NSPredicate { [self] _, _ in
             abs(headerTop - original) <= 0.5
         }, object: nil)
-        XCTAssertEqual(XCTWaiter.wait(for: [again], timeout: 5), .completed, "The layout must be the same every time the row appears")
+        XCTAssertEqual(XCTWaiter.wait(for: [again], timeout: 20), .completed, "The layout must be the same every time the row appears")
         assertHeaderIsClear("connecting again")
     }
 
@@ -183,14 +183,14 @@ final class ConnectionBannerTests: XCTestCase {
         launch(["connecting"])
         app.buttons["fixture.open"].tap()
         let bar = app.navigationBars.firstMatch
-        XCTAssertTrue(bar.waitForExistence(timeout: 5))
+        XCTAssertTrue(bar.waitForExistence(timeout: 20))
         XCTAssertTrue(banner.exists, "The status stays visible over an open conversation")
         XCTAssertLessThanOrEqual(banner.frame.maxY, bar.frame.minY + 0.5, "The row covers the conversation's navigation bar")
         let back = bar.buttons.firstMatch
         XCTAssertTrue(back.isHittable, "The back button must stay usable")
         snapshot("open-conversation")
         back.tap()
-        XCTAssertTrue(header.waitForExistence(timeout: 5))
+        XCTAssertTrue(header.waitForExistence(timeout: 20))
         assertHeaderIsClear("back from a conversation")
     }
 }

@@ -314,6 +314,14 @@ enum XauXatMaskFailure: String {
     case graph, voiceProcessing, inputFormat, converter, pitchSetup, pitchRender
     case stealthFormat, stealthModel, stealthSamples, stealthOverrun, stealthProcessing
     case outputFormat, engineStart
+
+    /// The audio graph could not start and is built again by itself.
+    var retriesStart: Bool {
+        switch self {
+        case .graph, .voiceProcessing, .inputFormat, .converter, .outputFormat, .engineStart: true
+        default: false
+        }
+    }
 }
 
 /// Keep only the latest call's coarse stages in memory. No contact, call UUID,
