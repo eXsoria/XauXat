@@ -26,12 +26,17 @@ controller="$root/apps/ios/Shared/Views/Call/CallController.swift"
   echo 'import Foundation'
   echo 'final class Controller {'
   echo 'var fulfillOnConnect: CXAnswerCallAction?'
+  echo 'var answeringCall: UUID?'
   echo 'var pendingPushes: [UUID: Date] = [:]'
+  echo 'var declined: [UUID] = []'
+  echo 'static var answerPreparationLimit: TimeInterval = 90'
+  echo 'func declineWhenReady(_ uuid: UUID, until: Date?) { declined.append(uuid) }'
+  echo 'let provider = CXProvider()'
   echo 'let callManager = Manager()'
   echo 'var shouldSuspendChat = false'
   echo '@MainActor'
   sed -n '/^    private func waitUntilChatStarted(/,/^    }$/p' "$controller" | sed 's/private func/func/'
-  for method in 'private func canAnswer' 'private func finishAnswer' 'func provider(_ provider: CXProvider, timedOutPerforming'; do
+  for method in 'private func canAnswer' 'private func finishAnswer' 'private func keepAnswerAlive' 'private func failAnswer' 'func provider(_ provider: CXProvider, timedOutPerforming'; do
     sed -n "/^    ${method}/,/^    }$/p" "$controller" | sed 's/private func/func/; /logger.debug/d'
   done
   echo '}'
@@ -51,6 +56,8 @@ api="$root/apps/ios/Shared/Model/SimpleXAPI.swift"
   sed -n '/^public struct RcvCallInvitation: Decodable {/,/^}$/p' "$root/apps/ios/SimpleXChat/CallTypes.swift"
   sed -n '/^extension RcvCallInvitation {/,/^}$/p' "$root/apps/ios/Shared/Views/Call/CallManager.swift"
   sed -n '/^func refreshCallInvitations()/,/^}$/p; /^private func callsByChat(/,/^}$/p' "$api"
+  echo '@MainActor'
+  sed -n '/^private func endFilteredCall(/,/^}$/p' "$api"
   sed -n '/^@MainActor private var pendingCallBanners:/,/^}$/p' "$api"
   echo '@MainActor'
   sed -n '/^func activateCall(/,/^}$/p' "$api" | sed '/logger\./d'
@@ -104,12 +111,14 @@ call_view="$root/apps/ios/Shared/Views/Call/ActiveCallView.swift"
   echo 'final class CallController: NSObject {'
   echo 'static let shared = CallController()'
   echo 'let provider = CXProvider(); let callManager = Manager(); let registry = PKPushRegistry(); var shouldSuspendChat = false'
-  sed -n '/^    private var pendingPushes:/p; /^    private var lastNativeCallUUID:/p; /^    override init()/,/^    }$/p' "$controller"
+  echo 'private var answeringCall: UUID?'
+  sed -n '/^    private var pendingPushes:/p; /^    private var pendingDeclines:/p; /^    private var lastNativeCallUUID:/p; /^    override init()/,/^    }$/p' "$controller"
   sed -n '/^    func pushRegistry(_ registry: PKPushRegistry, didReceiveIncomingPushWith/,/^    }$/p' "$controller" | sed '/logger.debug/d'
   sed -n '/^    func provider(_ provider: CXProvider, perform action: CXEndCallAction)/,/^    }$/p' "$controller" | sed '/logger.debug/d'
   echo '@MainActor'
   sed -n '/^    private func prepareChatForPush(/,/^    }$/p' "$controller" | sed '/logger.error/d'
   sed -n '/^    private func finishAnswer(/,/^    }$/p' "$controller" | sed 's/private func/func/'
+  sed -n '/^    func declineWhenReady(/,/^    }$/p' "$controller" | sed '/logger.error/d'
   echo '}'
 } > "$temp/ColdPush.swift"
 swiftc -swift-version 5 -parse-as-library "$temp/Policy.swift" "$temp/ColdPush.swift" \

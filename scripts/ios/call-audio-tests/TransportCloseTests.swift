@@ -47,6 +47,8 @@ final class CXProvider {
 }
 final class CXAnswerCallAction {
   let callUUID: UUID
+  let timeoutDate = Date.distantFuture
+  let isComplete = false
   init(_ uuid: UUID) { callUUID = uuid }
   func fulfill() {}
   func fail() {}
@@ -87,7 +89,12 @@ final class CallController {
   let callManager = CallManager()
   var pendingPushes: [UUID: Date] = [:]
   var fulfillOnConnect: CXAnswerCallAction?
-  func canAnswer(_ action: CXAnswerCallAction) -> Bool { fulfillOnConnect === action }
+  var answeringCall: UUID?
+  var declined: [UUID] = []
+  func canAnswer(_ action: CXAnswerCallAction) -> Bool { answeringCall == action.callUUID }
+  func keepAnswerAlive(_ action: CXAnswerCallAction) {}
+  func failAnswer(_ action: CXAnswerCallAction) { finishAnswer(for: action.callUUID, connected: false) }
+  func declineWhenReady(_ uuid: UUID, until: Date?) { declined.append(uuid) }
   func waitUntilChatStarted(for action: CXAnswerCallAction) async -> Bool { true }
   func suspendOnEndCall() {}
   func requestTransaction(with action: CXEndCallAction) { queued.append(action) }

@@ -1435,6 +1435,13 @@ testCallInvitationId =
     case callUUIDs of
       [(native, wire)] -> do
         callUUIDFromCallId wire `shouldBe` Just "0f8fad5b-d9cb-469f-a165-70867728950e"
+        -- Late work for a different local UUID cannot end this invitation.
+        forM_ ["missed", "rejected"] $ \reason -> do
+          bob ##> ("/_call dismiss @2 " <> reason <> " 0f8fad5b-d9cb-469f-a165-70867728950e")
+          bob <## "no call in progress"
+        bob ##> ("/_call dismiss @2 missed " <> T.unpack native)
+        bob <## "ok"
+        alice <## "call with bob ended"
         T.length native `shouldBe` 36
         (native /= "0f8fad5b-d9cb-469f-a165-70867728950e") `shouldBe` True
       _ -> expectationFailure "expected one local UUID"
