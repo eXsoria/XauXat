@@ -28,6 +28,7 @@ struct XauXatApp: App {
     @State private var pendingNetworkStart: Task<Void, Never>?
 
     init() {
+        XauXatCaptureShield.shared.start() // A recording may already be running.
         DispatchQueue.global(qos: .background).sync {
             haskell_init()
 //            hs_init(0, nil)
