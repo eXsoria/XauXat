@@ -207,7 +207,7 @@ testFiles ps = withNewTestChat ps "alice" aliceProfile $ \alice -> do
 testFreeVaultFiles :: TestParams -> IO ()
 testFreeVaultFiles ps = withNewTestChat ps "alice" aliceProfile $ \alice -> do
   createCCNoteFolder alice
-  let files = "./tests/tmp/free_vault"
+  let files = tmpFile ps "free_vault"
       fileName i = show (i :: Int) <> ".jpg"
       attachment i = "{\"filePath\":\"" <> fileName i <> "\",\"msgContent\":{\"type\":\"text\",\"text\":\"note\"}}"
       save prefix i = do

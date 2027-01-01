@@ -1352,7 +1352,7 @@ testSharedVaultAutoAccept = testChat2 aliceProfile bobProfile $ \alice bob -> do
   concurrently_ (alice <## "#vault: bob joined the group") (bob <## "#vault: you joined the group")
 
 testSharedVault :: HasCallStack => TestParams -> IO ()
-testSharedVault = testChat2 aliceProfile bobProfile $ \alice bob -> withXFTPServer $ do
+testSharedVault = testChat2 aliceProfile bobProfile $ \alice bob -> withXFTPServer alice $ do
   connectUsers alice bob
   alice ##> "/_group 1 incognito=off {\"displayName\":\"vault\",\"fullName\":\"\",\"groupPreferences\":{\"sharedVault\":true}}"
   alice <## "group #vault is created"
@@ -1362,9 +1362,11 @@ testSharedVault = testChat2 aliceProfile bobProfile $ \alice bob -> withXFTPServ
   bob <## "bad chat command: wrong invitation type"
   bob ##> "/_join_vault #1"
   concurrently_ (alice <## "#vault: bob joined the group") (bob <## "#vault: you joined the group")
-  alice #$> ("/_files_folder ./tests/tmp/alice_app_files", id, "ok")
-  bob #$> ("/_files_folder ./tests/tmp/bob_app_files", id, "ok")
-  copyFile "./tests/fixtures/test.jpg" "./tests/tmp/alice_app_files/test.jpg"
+  let aliceFiles = tmpFile alice "alice_app_files"
+      bobFiles = tmpFile bob "bob_app_files"
+  alice #$> ("/_files_folder " <> aliceFiles, id, "ok")
+  bob #$> ("/_files_folder " <> bobFiles, id, "ok")
+  copyFile "./tests/fixtures/test.jpg" (aliceFiles </> "test.jpg")
   alice ##> "/_send #1 json [{\"filePath\":\"test.jpg\",\"msgContent\":{\"type\":\"text\",\"text\":\"original\"}}]"
   alice <# "#vault original"
   alice <# "/f #vault test.jpg"
@@ -1378,12 +1380,12 @@ testSharedVault = testChat2 aliceProfile bobProfile $ \alice bob -> withXFTPServ
   bob <## "completed receiving file 1 (test.jpg) from alice"
   item <- lastItemId alice
   alice #$> ("/_delete item #1 " <> item <> " broadcast", id, "cannot delete this item")
-  checkActionDeletesFile "./tests/tmp/alice_app_files/test.jpg" $
+  checkActionDeletesFile (aliceFiles </> "test.jpg") $
     alice #$> ("/_delete item #1 " <> item <> " internal", id, "message deleted")
   alice #> "#vault next"
   bob <# "#vault alice> next"
   src <- B.readFile "./tests/fixtures/test.jpg"
-  B.readFile "./tests/tmp/bob_app_files/test.jpg" `shouldReturn` src
+  B.readFile (bobFiles </> "test.jpg") `shouldReturn` src
 
 testGroupPosting :: HasCallStack => TestParams -> IO ()
 testGroupPosting = testChat2 aliceProfile bobProfile $ \alice bob -> do

@@ -275,7 +275,30 @@ jobs:
           if [[ "$UPLOAD_REQUESTED" == true ]]; then args+=(--upload); fi
           ./scripts/ios/archive-testflight.sh "${args[@]}"
 
+      - name: Record the local export digest without publishing the signed IPA
+        run: |
+          set -euo pipefail
+          python3 - <<'PYDIGEST'
+          import hashlib, json, os, pathlib, subprocess
+          files = list(pathlib.Path(".xauxat-release").glob("XauXat-*/*.ipa"))
+          if len(files) != 1:
+              raise SystemExit("Expected one local export")
+          digest = hashlib.sha256()
+          with files[0].open("rb") as stream:
+              for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                  digest.update(chunk)
+          result = {
+              "local_export_sha256": digest.hexdigest(),
+              "build_number": os.environ["XAUXAT_BUILD_NUMBER"],
+              "source_sha": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
+          }
+          document = json.dumps(result, indent=2)
+          (pathlib.Path(os.environ["RUNNER_TEMP"]) / "testflight-export.json").write_text(document)
+          print(document)
+          PYDIGEST
+
       - name: Save verified distribution output
+        if: github.event.repository.private == true
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: XauXat-TestFlight-${{ inputs.build_number }}-${{ steps.source.outputs.source_sha }}
