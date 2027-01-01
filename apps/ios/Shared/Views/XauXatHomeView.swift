@@ -98,7 +98,7 @@ struct XauXatNetworkAgreementView: View {
                         .font(.title.bold())
                         .accessibilityAddTraits(.isHeader)
                     Text("XauXat is an independent app for the SimpleX network. It is not affiliated with SimpleX Chat Ltd.")
-                    Text("SimpleX Chat Ltd and InFlux Technologies Limited relay encrypted messages and files. Calls may use a relay outside Tor.")
+                    Text("The SimpleX network configuration lists SimpleX Chat Ltd and InFlux Technologies Limited (Flux). Calls require a relay outside Tor.")
                     if Self.hasTerms {
                         Button { showingTerms = true } label: {
                             Text("Read the network terms · 28 Dec 2026").underline()

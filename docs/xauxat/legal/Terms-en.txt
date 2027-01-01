@@ -13,7 +13,7 @@ https://smp5.simplex.im/a#tduG95hbcB-06tBp5y9c4k8qPoNlrkNrR90wdZns-bY
 
 You must be at least 13 years old and meet local age and parental permission requirements. Purchases also require legal capacity or appropriate authorisation. Read and accept the operators’ terms before accessing their servers. You may decline to connect. Without that connection you cannot send or receive messages through those servers.
 
-The preset operators are SimpleX Chat Ltd and InFlux Technologies Limited. You can read the network terms in Settings → About XauXat or at https://simplex.chat/privacy/. Accepting those terms does not turn on Plus or notifications.
+The network configuration lists SimpleX Chat Ltd and InFlux Technologies Limited (Flux) for messaging and files. Flux announced that InFlux Technologies USA LLC now operates its products. The entity responsible for the Flux SimpleX servers and processing locations are being verified. See https://runonflux.com/update-on-influx-technologies-uk-company/. You can read the network terms in Settings → About XauXat or at https://simplex.chat/privacy/. Accepting those terms does not turn on Plus or notifications.
 
 3. Responsible use and reporting
 

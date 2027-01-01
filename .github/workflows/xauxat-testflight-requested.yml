@@ -302,6 +302,8 @@ jobs:
                        "Check notifications after locking the phone, reconnection over Tor, photos, stickers and scrolling.\n\n"
                        "This build replaces XauXat 2.0 on the same device. Use test accounts and keep histories separate. "
                        "Do not include private messages, invitations or PINs in reports.")
+          assert re.fullmatch(r'[0-9a-f]{40}', os.environ['SOURCE_SHA'])
+          notes += "\n\nCódigo-fonte e instruções de compilação (GNU AGPLv3)\nhttps://github.com/eXsoria/XauXat/tree/" + os.environ['SOURCE_SHA']
           assert 0 < len(notes) <= 4000
           api = module['Apple']()
           result = module['publish_internal'](api, module['wait_ready'](api, int(os.environ['XAUXAT_BUILD_NUMBER']), timeout=2400), notes)

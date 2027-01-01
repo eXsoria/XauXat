@@ -13,7 +13,7 @@ https://smp5.simplex.im/a#tduG95hbcB-06tBp5y9c4k8qPoNlrkNrR90wdZns-bY
 
 Tens de ter pelo menos 13 anos e cumprir as regras de idade e autorização parental do teu país. Para comprar, precisas também de capacidade legal ou da autorização exigida. Lê e aceita as condições de utilização dos operadores antes de aceder aos seus servidores. Podes recusar a ligação. Sem ela, não podes enviar ou receber mensagens através desses servidores.
 
-Os operadores predefinidos são a SimpleX Chat Ltd e a InFlux Technologies Limited. Podes ler as condições da rede em Definições → Acerca do XauXat ou em https://simplex.chat/privacy/. A aceitação dessas condições não ativa o Plus nem as notificações.
+A configuração da rede identifica a SimpleX Chat Ltd e a InFlux Technologies Limited (Flux) para mensagens e ficheiros. A Flux anunciou que a InFlux Technologies USA LLC passou a operar os seus produtos. A entidade responsável pelos servidores SimpleX da Flux e os locais de tratamento estão a ser confirmados. Vê https://runonflux.com/update-on-influx-technologies-uk-company/. Podes ler as condições da rede em Definições → Acerca do XauXat ou em https://simplex.chat/privacy/. A aceitação dessas condições não ativa o Plus nem as notificações.
 
 3. Utilização responsável e denúncias
 

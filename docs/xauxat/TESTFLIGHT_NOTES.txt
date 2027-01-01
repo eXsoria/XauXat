@@ -1,4 +1,4 @@
-XauXat 0.0.1 · Teste interno
+XauXat 0.0.1 (384) · Teste interno
 
 Antes de instalar
 • Esta versão atualiza as bases de dados e o núcleo para SimpleX 7.1.10. Usa um dispositivo de teste com dados descartáveis. Guarda uma cópia antes da atualização. Não abras a base atualizada numa versão anterior.
@@ -9,7 +9,7 @@ Rede e privacidade
 
 Plus
 • O Plus deixou de vir incluído. Usa apenas compras de teste da Apple. Confirma o preço apresentado, cancela, compra, restaura e testa a expiração. Verifica os PINs e o acesso aos dados já existentes, incluindo na extensão de partilha.
-• Compara os limites de entrada em grupos nos dois planos e confirma o destino indicado ao denunciar uma mensagem.
+• Cria quatro convites simples no plano Free, compara os limites de entrada em grupos nos dois planos e confirma o destino indicado ao denunciar uma mensagem.
 
 Transporte
 • Testa mensagens, imagens e voz para outro XauXat e um cliente SimpleX oficial. Alterna entre Wi-Fi e dados móveis. Verifica as chamadas e o som nos dois sentidos com o ecrã bloqueado e desbloqueado.

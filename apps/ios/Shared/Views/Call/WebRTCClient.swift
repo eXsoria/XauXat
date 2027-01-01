@@ -89,11 +89,18 @@ enum XauXatIcePrivacy {
             if line.hasPrefix("a=remote-candidates:") { return nil }
             if line.hasPrefix("o=") || line.hasPrefix("c=") || line.hasPrefix("a=rtcp:") {
                 var fields = line.split(separator: " ").map(String.init)
-                if fields.count >= 3, fields[fields.count - 3] == "IN" {
-                    let isIPv6 = fields[fields.count - 2] == "IP6"
-                    fields[fields.count - 1] = isIPv6 ? "::" : "0.0.0.0"
-                    return fields.joined(separator: " ")
+                // SDP connection lines start with "c=IN", whereas origin and
+                // RTCP lines put "IN" in a separate field. Drop unknown layouts.
+                if line.hasPrefix("a=rtcp:") {
+                    fields[0] = "a=rtcp:9"
+                    if fields.count == 1 { return fields[0] }
                 }
+                let expected = line.hasPrefix("c=") ? 3 : (line.hasPrefix("o=") ? 6 : 4)
+                guard fields.count == expected,
+                      fields[expected - 3] == (expected == 3 ? "c=IN" : "IN"),
+                      ["IP4", "IP6"].contains(fields[expected - 2]) else { return nil }
+                fields[expected - 1] = fields[expected - 2] == "IP6" ? "::" : "0.0.0.0"
+                return fields.joined(separator: " ")
             }
             return String(line)
         }

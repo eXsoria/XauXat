@@ -21,7 +21,7 @@ The camera lets you scan QR codes and capture images. The microphone lets you re
 
 XauXat uses Tor for message and file transport over the SimpleX network. Relay servers process end-to-end encrypted data and technical delivery information, including queues, technical keys and activity times. Recipients and devices where the chat is open can read its content. The XauXat team does not automatically receive a readable copy of those conversations.
 
-The preset operators are SimpleX Chat Ltd and InFlux Technologies Limited. According to the operators’ policy, pending messages on preset servers are deleted on delivery or after 21 days. Normal file retention is 48 hours, with exceptions. Other servers selected by your contacts may apply different policies. These periods do not cover channels with their own history, notifications, support or participants’ devices.
+The network configuration lists SimpleX Chat Ltd and InFlux Technologies Limited (Flux) for messaging and files. Flux announced that InFlux Technologies USA LLC now operates its products. The entity responsible for the Flux SimpleX servers and processing locations are being verified. See https://runonflux.com/update-on-influx-technologies-uk-company/. According to the operators’ policy, pending messages on preset servers are deleted on delivery or after 21 days. Normal file retention is 48 hours, with exceptions. Other servers selected by your contacts may apply different policies. These periods do not cover channels with their own history, notifications, support or participants’ devices.
 https://simplex.chat/privacy/
 
 4. Optional notifications
@@ -42,7 +42,7 @@ If you enable link previews, iOS may contact a website to request a title or pic
 
 When you connect to support, the team receives your chosen profile name and picture and can read messages and attachments you decide to send. Do not send PINs, recovery keys or entire chat histories. Contact records remain until deleted. You can request deletion in the conversation.
 
-The support profile is configured to remove messages after 30 days. Local encrypted backups rotate after seven days, so deleted data may remain in them for longer. Separately saved attachments require separate deletion. Deletion by support does not remove your copy.
+The support profile is configured to remove messages after 30 days. After a successful backup, the cleanup process removes local encrypted archives older than seven days. Deleted data may remain in backups until the next successful cleanup, including after a failure. Separately saved attachments require separate deletion. Deletion by support does not remove your copy.
 
 Native group reports go to that group’s moderators. Moderators may see the reporting profile and the reported material. To report a problem directly to the XauXat team, you choose what to send to support. Simply opening the conversation does not transmit the selected content.
 

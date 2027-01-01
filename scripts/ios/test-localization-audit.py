@@ -22,7 +22,7 @@ class LocalizationAudit(unittest.TestCase):
         # Network attribution is required in the consent and legal screens.
         network_disclosures = {
             "XauXat is an independent app for the SimpleX network. It is not affiliated with SimpleX Chat Ltd.",
-            "SimpleX Chat Ltd and InFlux Technologies Limited relay encrypted messages and files. Calls may use a relay outside Tor.",
+            "The SimpleX network configuration lists SimpleX Chat Ltd and InFlux Technologies Limited (Flux). Calls require a relay outside Tor.",
             "Connect to the SimpleX network",
         }
         for target in [ios, ios / "SimpleX NSE", ios / "SimpleX SE"]:

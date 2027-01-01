@@ -21,7 +21,7 @@ A câmara permite ler códigos QR e captar imagens. O microfone permite gravar m
 
 O XauXat usa Tor para o transporte de mensagens e ficheiros na rede SimpleX. Os servidores de retransmissão tratam dados cifrados de ponta a ponta e informação técnica de entrega, incluindo filas, chaves técnicas e horas de atividade. Os destinatários e os dispositivos onde a conversa está aberta conseguem ler o conteúdo. A equipa do XauXat não recebe automaticamente uma cópia legível dessas conversas.
 
-Os operadores predefinidos são a SimpleX Chat Ltd e a InFlux Technologies Limited. Segundo a política dos operadores, as mensagens pendentes nos servidores predefinidos são eliminadas quando entregues ou após 21 dias. Para ficheiros, o prazo habitual é de 48 horas, com exceções. Outros servidores escolhidos pelos teus contactos podem aplicar políticas diferentes. Estes prazos não se aplicam a canais com histórico próprio, às notificações, ao apoio ou aos dispositivos dos participantes.
+A configuração da rede identifica a SimpleX Chat Ltd e a InFlux Technologies Limited (Flux) para mensagens e ficheiros. A Flux anunciou que a InFlux Technologies USA LLC passou a operar os seus produtos. A entidade responsável pelos servidores SimpleX da Flux e os locais de tratamento estão a ser confirmados. Vê https://runonflux.com/update-on-influx-technologies-uk-company/. Segundo a política dos operadores, as mensagens pendentes nos servidores predefinidos são eliminadas quando entregues ou após 21 dias. Para ficheiros, o prazo habitual é de 48 horas, com exceções. Outros servidores escolhidos pelos teus contactos podem aplicar políticas diferentes. Estes prazos não se aplicam a canais com histórico próprio, às notificações, ao apoio ou aos dispositivos dos participantes.
 https://simplex.chat/privacy/
 
 4. Notificações facultativas
@@ -42,7 +42,7 @@ Se ativares as pré-visualizações, o iOS pode consultar um site para obter o t
 
 Ao ligares-te ao apoio, a equipa recebe o nome e a imagem do perfil usado e pode ler as mensagens e os anexos que decidires enviar. Não envies PINs, chaves de recuperação nem históricos completos. Os registos de contacto mantêm-se até serem eliminados. Podes pedir a eliminação na própria conversa.
 
-O perfil de apoio está configurado para remover mensagens após 30 dias. As cópias de segurança locais cifradas rodam ao fim de sete dias, pelo que dados apagados podem permanecer nelas por mais tempo. Os anexos guardados à parte exigem eliminação própria. A eliminação no apoio não apaga a tua cópia.
+O perfil de apoio está configurado para remover mensagens após 30 dias. Quando uma cópia de segurança termina com êxito, a rotina de limpeza elimina os arquivos locais cifrados com mais de sete dias. Dados apagados podem permanecer nas cópias até à próxima limpeza bem-sucedida, inclusive em caso de falha. Os anexos guardados à parte exigem eliminação própria. A eliminação no apoio não apaga a tua cópia.
 
 As denúncias nativas de grupo seguem para a moderação desse grupo. Os moderadores podem ver o perfil denunciante e o material denunciado. Para comunicar um problema diretamente à equipa do XauXat, tens de escolher o que enviar ao apoio. O simples ato de abrir a conversa não transmite o conteúdo selecionado.
 

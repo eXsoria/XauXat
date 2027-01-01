@@ -45,8 +45,6 @@ enum NewChatOption: Identifiable {
     var id: Self { self }
 }
 
-private let xauXatFreeActiveInviteLimit = 3
-
 func showKeepInvitationAlert() {
     if let showingInvitation = ChatModel.shared.showingInvitation,
        !showingInvitation.connChatUsed {
@@ -552,7 +550,7 @@ struct NewChatView: View {
 
                                 Spacer()
 
-                                Text("\(activeFreeInviteCount) of \(xauXatFreeActiveInviteLimit)")
+                                Text(verbatim: String(activeInviteCount))
                                     .foregroundStyle(secondary)
                             }
                             .padding(.horizontal, 20)
@@ -563,32 +561,17 @@ struct NewChatView: View {
                                 .frame(height: 0.5)
                                 .padding(.leading, 20)
 
-                            if canCreateFreeInvite {
-                                Button {
-                                    requireInviteCode = false
-                                    createInvitation()
-                                } label: {
-                                    Text("Create 1-time invite")
-                                        .font(.system(size: 15, weight: .semibold))
-                                        .foregroundStyle(primary)
-                                        .frame(maxWidth: .infinity)
-                                        .frame(height: 50)
-                                }
-                                .buttonStyle(.plain)
-                            } else {
-                                NavigationLink {
-                                    XauXatPlusView()
-                                        .navigationTitle("XauXat Plus")
-                                        .navigationBarTitleDisplayMode(.inline)
-                                } label: {
-                                    XauXatPlusLockedLabel(
-                                        title: "Create another invite",
-                                        systemImage: "link.badge.plus"
-                                    )
-                                    .padding(.horizontal, 20)
-                                    .frame(minHeight: 50)
-                                }
+                            Button {
+                                requireInviteCode = false
+                                createInvitation()
+                            } label: {
+                                Text("Create 1-time invite")
+                                    .font(.system(size: 15, weight: .semibold))
+                                    .foregroundStyle(primary)
+                                    .frame(maxWidth: .infinity)
+                                    .frame(height: 50)
                             }
+                            .buttonStyle(.plain)
                         }
                         .background(
                             surface,
@@ -598,16 +581,6 @@ struct NewChatView: View {
                             )
                         )
                         .padding(.horizontal, 20)
-                        .padding(.top, 7)
-
-                        Text(
-                            canCreateFreeInvite
-                                ? "Free includes up to three active one-time invites. A used or revoked invite frees a slot."
-                                : "All three Free invite slots are in use. Revoke an unused invite or use XauXat Plus for more."
-                        )
-                        .font(.system(size: 13))
-                        .foregroundStyle(secondary)
-                        .padding(.horizontal, 40)
                         .padding(.top, 7)
 
                         NavigationLink {
@@ -651,7 +624,7 @@ struct NewChatView: View {
         plusEntitlements.isAuthorized(for: .advancedContactInvites)
     }
 
-    private var activeFreeInviteCount: Int {
+    private var activeInviteCount: Int {
         Set(m.chats.compactMap { chat -> Int64? in
             guard case let .contactConnection(connection) = chat.chatInfo,
                   connection.initiated else { return nil }
@@ -661,10 +634,6 @@ struct NewChatView: View {
             }
             return connection.pccConnId
         }).count
-    }
-
-    private var canCreateFreeInvite: Bool {
-        activeFreeInviteCount < xauXatFreeActiveInviteLimit
     }
 
     private func authorizeAndCreateInvitation() {
@@ -689,7 +658,8 @@ struct NewChatView: View {
 
     private func createInvitation(savedCode: String? = nil) {
         let advancedInvites = hasAdvancedContactInvites
-        guard advancedInvites || (!requireInviteCode && canCreateFreeInvite) else { return }
+        // Single-use contacts are available on both plans. Plus controls the local options.
+        guard advancedInvites || !requireInviteCode else { return }
         // No native allocation until the creator has saved the only copy.
         // Cancelling this alert cannot leave behind a usable invitation.
         if requireInviteCode && savedCode == nil {

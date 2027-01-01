@@ -429,7 +429,7 @@
 "Source code on GitHub" = "Source code on GitHub";
 "XauXat is distributed under GNU AGPLv3. The source includes the original copyright notices, changes and warranty disclaimer." = "XauXat is distributed under GNU AGPLv3. The source includes the original copyright notices, changes and warranty disclaimer.";
 "XauXat is an independent app for the SimpleX network. It is not affiliated with SimpleX Chat Ltd." = "XauXat is an independent app for the SimpleX network. It is not affiliated with SimpleX Chat Ltd.";
-"SimpleX Chat Ltd and InFlux Technologies Limited relay encrypted messages and files. Calls may use a relay outside Tor." = "SimpleX Chat Ltd and InFlux Technologies Limited relay encrypted messages and files. Calls may use a relay outside Tor.";
+"The SimpleX network configuration lists SimpleX Chat Ltd and InFlux Technologies Limited (Flux). Calls require a relay outside Tor." = "The SimpleX network configuration lists SimpleX Chat Ltd and InFlux Technologies Limited (Flux). Calls require a relay outside Tor.";
 "Offline · Review network terms" = "Offline · Review network terms";
 "Connect to the SimpleX network" = "Connect to the SimpleX network";
 "Read the network terms · 28 Dec 2026" = "Read the network terms · 28 Dec 2026";
