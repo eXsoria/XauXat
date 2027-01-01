@@ -5247,7 +5247,7 @@ processChatCommand cxt nm = \case
           Just True -> do
             ciFiles_ <- forM files $ mapM $ \(cf@CryptoFile {filePath}, fileSize) -> do
               fileId <- createLocalFile CIFSSndStored db user nf createdAt cf fileSize chunkSize
-              pure CIFile {fileId, fileName = takeFileName filePath, fileSize, fileSource = Just cf, fileStatus = CIFSSndStored, fileProtocol = FPLocal}
+              pure CIFile {fileId, fileName = takeFileName filePath, fileSize, fileSource = Just cf, fileStatus = CIFSSndStored, fileProtocol = FPLocal, fileExpires = Nothing, fileProhibited = Nothing}
             Right <$> createLocalChatItems db cxt user (CDLocalSnd nf) (prepareLocalItemsData cmrs ciFiles_) createdAt
       case result of
         Right cis -> pure $ CRNewChatItems user (map (AChatItem SCTLocal SMDSnd (LocalChat nf)) cis)
@@ -5258,20 +5258,6 @@ processChatCommand cxt nm = \case
             whenM (isJust <$> chatReadVar filesFolder) $ removeFsFile filePath
           throwCmdError reason
       where
-        assertNoQuotes :: CM ()
-        assertNoQuotes =
-          when (any (\(ComposedMessage {quotedItemId}, _, _, _) -> isJust quotedItemId) cmrs) $
-            throwCmdError "createNoteFolderContentItems: quotes not supported"
-        createLocalFiles :: NoteFolder -> UTCTime -> CM (NonEmpty (Maybe (CIFile 'MDSnd)))
-        createLocalFiles nf createdAt =
-          forM cmrs $ \(ComposedMessage {fileSource = file_}, _, _, _) ->
-            forM file_ $ \cf@CryptoFile {filePath, cryptoArgs} -> do
-              fsFilePath <- lift $ toFSFilePath filePath
-              fileSize <- liftIO $ CF.getFileContentsSize $ CryptoFile fsFilePath cryptoArgs
-              chunkSize <- asks $ fileChunkSize . config
-              withFastStore' $ \db -> do
-                fileId <- createLocalFile CIFSSndStored db user nf createdAt cf fileSize chunkSize
-                pure CIFile {fileId, fileName = takeFileName filePath, fileSize, fileSource = Just cf, fileStatus = CIFSSndStored, fileProtocol = FPLocal, fileExpires = Nothing, fileProhibited = Nothing}
         prepareLocalItemsData ::
           NonEmpty ComposedMessageReq ->
           NonEmpty (Maybe (CIFile 'MDSnd)) ->
