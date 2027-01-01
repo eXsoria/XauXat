@@ -11,6 +11,8 @@ policy = view[view.index("private struct GroupReportDraft:"):view.index("private
 report = view[view.index("private struct GroupReportView:"):view.index("private func publicGroupEditor(")]
 menu = view[view.index("        private func reportButton("):view.index("        var deleteMessagesTitle:")]
 assert "composeState" not in menu + policy + report
+assert "else if case .groupRcv = ci.chatDir {" in view
+assert view.count("supportReportButton(.message)") >= 2
 assert "apiReportMessage(" not in (chat / "ComposeMessage/ComposeView.swift").read_text(encoding="utf-8")
 assert 'private var comment = ""' in report
 assert "author.memberRole >= .moderator" in view and "supportReportButton(.moderator)" in view

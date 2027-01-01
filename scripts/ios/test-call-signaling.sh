@@ -115,6 +115,7 @@ call_view="$root/apps/ios/Shared/Views/Call/ActiveCallView.swift"
   echo 'let provider = CXProvider(); let callManager = Manager(); let registry = PKPushRegistry(); var shouldSuspendChat = false'
   echo 'private var answeringCall: UUID?'
   sed -n '/^    private var pendingPushes:/p; /^    private var systemCalls =/p; /^    private var pendingDeclines:/p; /^    private var lastNativeCallUUID:/p; /^    override init()/,/^    }$/p' "$controller"
+  sed -n '/^    func registerAfterNetworkAgreement()/,/^    }$/p' "$controller"
   sed -n '/^    func pushRegistry(_ registry: PKPushRegistry, didReceiveIncomingPushWith/,/^    }$/p' "$controller" | sed '/logger.debug/d'
   sed -n '/^    func provider(_ provider: CXProvider, perform action: CXEndCallAction)/,/^    }$/p' "$controller" | sed '/logger.debug/d'
   echo '@MainActor'

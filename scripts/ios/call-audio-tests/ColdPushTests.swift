@@ -157,10 +157,12 @@ extension CallController {
     static func alreadyReported(_ error: Error) -> Bool { false }
 }
 
+enum XauXatNetworkAgreement { static var canConnect = false }
+
 @main enum ColdPushTests {
     @MainActor static func main() async throws {
         _ = AppDelegate().application(UIApplication(), didFinishLaunchingWithOptions: nil)
-        precondition(events == ["registered"])
+        precondition(events.isEmpty)
         let controller = CallController.shared
         func push(_ age: TimeInterval = 0, uuid: UUID = UUID(), wire: UUID? = nil) -> UUID {
             events = []
@@ -172,6 +174,12 @@ extension CallController {
             }
             return uuid
         }
+        _ = push()
+        precondition(events == ["expired", "completed"])
+        XauXatNetworkAgreement.canConnect = true
+        events = []
+        controller.registerAfterNetworkAgreement()
+        precondition(events == ["registered"])
         _ = push(181)
         precondition(events == ["expired", "completed"])
         controller.provider.failure = CXErrorCodeIncomingCallError(code: .filteredByDoNotDisturb)

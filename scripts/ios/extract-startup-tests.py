@@ -42,7 +42,7 @@ text += "var validName = true, validPIN = true, isCompleting = false, profileCre
 text += 'var compactName = "Synthetic", pin = "123456"\n'
 text += 'var focusedField: String? = "pin", errorMessage: String?\n'
 text += "var notificationMode: NotificationsMode? = .off\nvar completions = 0\n"
-text += "func applySimpleXOnboardingDefaults() { completions += 1; isCompleting = false }\n"
+text += "func completeXauXatOnboarding() { completions += 1; isCompleting = false }\n"
 text += declaration("apps/ios/Shared/Views/XauXatHomeView.swift", "private func finishOnboarding()")
 text += "\n}\n"
 destination.write_text(text, encoding="utf-8")

@@ -73,7 +73,7 @@ class CallManager {
             startWithModifiedVoice: startWithModifiedVoice
         )
         call.speakerEnabled = media == .video
-        let useRelay = UserDefaults.standard.bool(forKey: DEFAULT_WEBRTC_POLICY_RELAY)
+        let useRelay = true
         let iceServers = getIceServers()
         logger.debug("answerIncomingCall useRelay: \(useRelay)")
         logger.debug("answerIncomingCall ICE server count: \(iceServers?.count ?? 0)")

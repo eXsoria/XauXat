@@ -648,6 +648,12 @@ enum ChatCommand: ChatCmdProtocol {
             return .apiDeleteUser(userId: userId, delSMPQueues: delSMPQueues, viewPwd: obfuscate(viewPwd))
         case let .testStorageEncryption(key):
             return .testStorageEncryption(key: obfuscate(key))
+        case let .apiSendCallOffer(contact, offer):
+            return .apiSendCallOffer(contact: contact, callOffer: WebRTCCallOffer(callType: offer.callType, rtcSession: WebRTCSession(rtcSession: "***", rtcIceCandidates: "***")))
+        case let .apiSendCallAnswer(contact, _):
+            return .apiSendCallAnswer(contact: contact, answer: WebRTCSession(rtcSession: "***", rtcIceCandidates: "***"))
+        case let .apiSendCallExtraInfo(contact, _):
+            return .apiSendCallExtraInfo(contact: contact, extraInfo: WebRTCExtraInfo(rtcIceCandidates: "***"))
         case let .apiSendCallRingKey(contact, ringKey):
             return .apiSendCallRingKey(contact: contact, ringKey: obfuscate(ringKey))
         default: return self
@@ -689,7 +695,7 @@ enum ChatCommand: ChatCmdProtocol {
 
 // ChatResponse is split to three enums to reduce stack size used when parsing it, parsing large enums is very inefficient.
 // Spec: spec/api.md#ChatResponse0
-enum ChatResponse0: Decodable, ChatAPIResult {
+indirect enum ChatResponse0: Decodable, ChatAPIResult {
     case activeUser(user: User)
     case usersList(users: [UserInfo])
     case chatStarted
@@ -817,7 +823,7 @@ enum ChatResponse0: Decodable, ChatAPIResult {
 }
 
 // Spec: spec/api.md#ChatResponse1
-enum ChatResponse1: Decodable, ChatAPIResult {
+indirect enum ChatResponse1: Decodable, ChatAPIResult {
     case invitation(user: UserRef, connLinkInvitation: CreatedConnLink, connection: PendingContactConnection)
     case connectionIncognitoUpdated(user: UserRef, toConnection: PendingContactConnection)
     case connectionUserChanged(user: UserRef, fromConnection: PendingContactConnection, toConnection: PendingContactConnection, newUser: UserRef)
@@ -960,7 +966,7 @@ enum ChatResponse1: Decodable, ChatAPIResult {
 }
 
 // Spec: spec/api.md#ChatResponse2
-enum ChatResponse2: Decodable, ChatAPIResult {
+indirect enum ChatResponse2: Decodable, ChatAPIResult {
     // group responses
     case groupCreated(user: UserRef, groupInfo: GroupInfo)
     case publicGroupCreated(user: UserRef, groupInfo: GroupInfo, groupLink: GroupLink, groupRelays: [GroupRelay])
@@ -1104,7 +1110,7 @@ enum ChatResponse2: Decodable, ChatAPIResult {
         case let .rcvFileCancelled(u, chatItem, _): return withUser(u, String(describing: chatItem))
         case let .sndFileCancelled(u, chatItem, _, _): return withUser(u, String(describing: chatItem))
         case .sndStandaloneFileCreated: return noDetails
-        case let .callInvitations(invs): return String(describing: invs)
+        case .callInvitations: return noDetails
         case let .ntfTokenStatus(status): return String(describing: status)
         case let .ntfToken(token, status, ntfMode, ntfServer): return "token: \(token)\nstatus: \(status.rawValue)\nntfMode: \(ntfMode.rawValue)\nntfServer: \(ntfServer)"
         case let .ntfConns(ntfConns): return String(describing: ntfConns)
@@ -1125,7 +1131,7 @@ enum ChatResponse2: Decodable, ChatAPIResult {
 }
 
 // Spec: spec/api.md#ChatEvent
-enum ChatEvent: Decodable, ChatAPIResult {
+indirect enum ChatEvent: Decodable, ChatAPIResult {
     case chatSuspended
     case contactSwitch(user: UserRef, contact: Contact, switchProgress: SwitchProgress)
     case groupMemberSwitch(user: UserRef, groupInfo: GroupInfo, member: GroupMember, switchProgress: SwitchProgress)
@@ -1148,6 +1154,7 @@ enum ChatEvent: Decodable, ChatAPIResult {
     // group events
     case groupChatItemsDeleted(user: UserRef, groupInfo: GroupInfo, chatItemIDs: Set<Int64>, byUser: Bool, member_: GroupMember?)
     case receivedGroupInvitation(user: UserRef, groupInfo: GroupInfo, contact: Contact, memberRole: GroupMemberRole)
+    case receivedGroupInvitationViaGroup(user: UserRef, groupInfo: GroupInfo, viaGroupInfo: GroupInfo, viaMember: GroupMember, memberRole: GroupMemberRole)
     case userAcceptedGroupSent(user: UserRef, groupInfo: GroupInfo, hostContact: Contact?)
     case groupLinkConnecting(user: UserRef, groupInfo: GroupInfo, hostMember: GroupMember)
     case businessLinkConnecting(user: UserRef, groupInfo: GroupInfo, hostMember: GroupMember, fromContact: Contact)
@@ -1228,6 +1235,7 @@ enum ChatEvent: Decodable, ChatAPIResult {
         case .chatItemsDeleted: "chatItemsDeleted"
         case .groupChatItemsDeleted: "groupChatItemsDeleted"
         case .receivedGroupInvitation: "receivedGroupInvitation"
+        case .receivedGroupInvitationViaGroup: "receivedGroupInvitationViaGroup"
         case .userAcceptedGroupSent: "userAcceptedGroupSent"
         case .groupLinkConnecting: "groupLinkConnecting"
         case .businessLinkConnecting: "businessLinkConnecting"
@@ -1311,6 +1319,7 @@ enum ChatEvent: Decodable, ChatAPIResult {
             return withUser(u, itemsString + "\nbyUser: \(byUser)")
         case let .groupChatItemsDeleted(u, gInfo, chatItemIDs, byUser, member_):
             return withUser(u, "chatItemIDs: \(String(describing: chatItemIDs))\ngroupInfo: \(String(describing: gInfo))\nbyUser: \(byUser)\nmember_: \(String(describing: member_))")
+        case .receivedGroupInvitationViaGroup: return noDetails
         case let .receivedGroupInvitation(u, groupInfo, contact, memberRole): return withUser(u, "groupInfo: \(groupInfo)\ncontact: \(contact)\nmemberRole: \(memberRole)")
         case let .userAcceptedGroupSent(u, groupInfo, hostContact): return withUser(u, "groupInfo: \(groupInfo)\nhostContact: \(String(describing: hostContact))")
         case let .groupLinkConnecting(u, groupInfo, hostMember): return withUser(u, "groupInfo: \(groupInfo)\nhostMember: \(String(describing: hostMember))")
@@ -1349,10 +1358,7 @@ enum ChatEvent: Decodable, ChatAPIResult {
         case let .sndStandaloneFileComplete(u, _, rcvURIs): return withUser(u, String(rcvURIs.count))
         case let .sndFileError(u, chatItem, _, err): return withUser(u, "error: \(String(describing: err))\nchatItem: \(String(describing: chatItem))")
         case let .sndFileWarning(u, chatItem, _, err): return withUser(u, "error: \(String(describing: err))\nchatItem: \(String(describing: chatItem))")
-        case let .callInvitation(inv): return String(describing: inv)
-        case let .callOffer(u, contact, callType, offer, sharedKey, askConfirmation): return withUser(u, "contact: \(contact.id)\ncallType: \(String(describing: callType))\nsharedKey: \(sharedKey ?? "")\naskConfirmation: \(askConfirmation)\noffer: \(String(describing: offer))")
-        case let .callAnswer(u, contact, answer): return withUser(u, "contact: \(contact.id)\nanswer: \(String(describing: answer))")
-        case let .callExtraInfo(u, contact, extraInfo): return withUser(u, "contact: \(contact.id)\nextraInfo: \(String(describing: extraInfo))")
+        case .callInvitation, .callOffer, .callAnswer, .callExtraInfo: return noDetails
         case let .callEnded(u, contact): return withUser(u, "contact: \(contact.id)")
         case let .callRingKey(u, contact, _): return withUser(u, "contact: \(contact.id)")
         case let .contactDisabled(u, contact): return withUser(u, String(describing: contact))
@@ -1534,6 +1540,7 @@ struct AddressSettings: Codable, Hashable {
     var businessAddress: Bool
     var autoAccept: AutoAccept?
     var autoReply: MsgContent?
+    var chatLayout: String?
 }
 
 struct AutoAccept: Codable, Hashable {
@@ -1663,20 +1670,12 @@ struct ServerOperatorInfo {
     var description: [String]
     var website: URL?
     var selfhost: (text: String, link: URL)? = nil
-    var logo: String
-    var largeLogo: String
-    var logoDarkMode: String
-    var largeLogoDarkMode: String
 }
 
 let operatorsInfo: Dictionary<OperatorTag, ServerOperatorInfo> = [
     .simplex: ServerOperatorInfo(
         description: [],
-        website: URL(string: "https://simplex.chat")!,
-        logo: "decentralized",
-        largeLogo: "logo",
-        logoDarkMode: "decentralized-light",
-        largeLogoDarkMode: "logo-light"
+        website: URL(string: "https://simplex.chat")!
     ),
     .flux: ServerOperatorInfo(
         description: [
@@ -1685,11 +1684,7 @@ let operatorsInfo: Dictionary<OperatorTag, ServerOperatorInfo> = [
             "Flux operates independent messaging servers."
         ],
         website: URL(string: "https://runonflux.com")!,
-        selfhost: (text: "Self-host messaging servers on Flux", link: URL(string: "https://home.runonflux.io/apps/marketplace?q=simplex")!),
-        logo: "flux_logo_symbol",
-        largeLogo: "flux_logo",
-        logoDarkMode: "flux_logo_symbol",
-        largeLogoDarkMode: "flux_logo-light"
+        selfhost: (text: "Self-host messaging servers on Flux", link: URL(string: "https://home.runonflux.io/apps/marketplace?q=simplex")!)
     ),
 ]
 
@@ -1790,26 +1785,15 @@ struct ServerOperator: Identifiable, Equatable, Codable {
 
     static let dummyOperatorInfo = ServerOperatorInfo(
         description: [],
-        website: nil,
-        logo: "decentralized",
-        largeLogo: "logo",
-        logoDarkMode: "decentralized-light",
-        largeLogoDarkMode: "logo-light"
+        website: nil
     )
 
-    func logo(_ colorScheme: ColorScheme) -> Image {
-        guard operatorTag == .flux else { return Image(systemName: "network") }
-        return Image(colorScheme == .light ? info.logo : info.logoDarkMode)
+    func logo(_: ColorScheme) -> Image {
+        Image(systemName: "network")
     }
 
-    @ViewBuilder func banner(_ colorScheme: ColorScheme) -> some View {
-        if operatorTag == .flux {
-            Image(colorScheme == .light ? info.largeLogo : info.largeLogoDarkMode)
-                .resizable()
-                .scaledToFit()
-        } else {
-            Label(displayName, systemImage: "network")
-        }
+    func banner(_: ColorScheme) -> some View {
+        Label(displayName, systemImage: "network")
     }
 
     static var sampleData1 = ServerOperator(
@@ -1896,10 +1880,13 @@ enum UserServersError: Decodable {
     case storageMissing(protocol: ServerProtocol, user: UserRef?)
     case proxyMissing(protocol: ServerProtocol, user: UserRef?)
     case duplicateServer(protocol: ServerProtocol, duplicateServer: String, duplicateHost: String)
+    case tooManyHosts(protocol: ServerProtocol, tooManyHostsServer: String)
     case duplicateChatRelayAddress(duplicateChatRelay: String, duplicateAddress: String)
 
     var globalError: String? {
         switch self {
+        case .tooManyHosts(.smp, _): return globalSMPError
+        case .tooManyHosts(.xftp, _): return globalXFTPError
         case let .noServers(`protocol`, _):
             switch `protocol` {
             case .smp: return globalSMPError
@@ -1921,6 +1908,7 @@ enum UserServersError: Decodable {
 
     var globalSMPError: String? {
         switch self {
+        case .tooManyHosts(.smp, _): return NSLocalizedString("A server has more than two host names.", comment: "servers error")
         case let .noServers(.smp, user):
             let text = NSLocalizedString("No message servers.", comment: "servers error")
             if let user = user {
@@ -1949,6 +1937,7 @@ enum UserServersError: Decodable {
 
     var globalXFTPError: String? {
         switch self {
+        case .tooManyHosts(.xftp, _): return NSLocalizedString("A server has more than two host names.", comment: "servers error")
         case let .noServers(.xftp, user):
             let text = NSLocalizedString("No media & file servers.", comment: "servers error")
             if let user = user {

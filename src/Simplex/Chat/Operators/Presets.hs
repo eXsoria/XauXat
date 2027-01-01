@@ -7,7 +7,6 @@ module Simplex.Chat.Operators.Presets where
 
 import Data.List.NonEmpty (NonEmpty)
 import qualified Data.List.NonEmpty as L
-import Simplex.Chat.Library.Internal (simplexChatImage)
 import Simplex.Chat.Operators
 import Simplex.Chat.Protocol (mkRelayProfile)
 import Simplex.Messaging.Agent.Env.SQLite (ServerRoles (..), allRoles)
@@ -92,9 +91,9 @@ disabledSimplexChatSMPServers =
 
 simplexChatRelays :: [NewUserChatRelay]
 simplexChatRelays =
-  [ presetChatRelay True (mkRelayProfile "SimpleX Chat Relay 1" $ Just simplexChatImage) ["simplex.im"] (either error id $ strDecode "https://smp5.simplex.im/r#Fp5RWXkiRFg-hgcDwC2v-MWnPfvEf42RgCqREntW0mw"),
-    presetChatRelay True (mkRelayProfile "SimpleX Chat Relay 2" $ Just simplexChatImage) ["simplex.im"] (either error id $ strDecode "https://smp6.simplex.im/r#_qlQfogHGDJ8MAF2wKmkglRBM-xHR142gDJstKiGRQQ"),
-    presetChatRelay True (mkRelayProfile "SimpleX Chat Relay 3" $ Just simplexChatImage) ["simplex.im"] (either error id $ strDecode "https://smp4.simplex.im/r#yxNOMJcry5jMTRPEBVtGBATYaKeoRIsZRBPIDLx7x6M")
+  [ presetChatRelay True (mkRelayProfile "SimpleX Chat Relay 1" Nothing) ["simplex.im"] (either error id $ strDecode "https://smp5.simplex.im/r#Fp5RWXkiRFg-hgcDwC2v-MWnPfvEf42RgCqREntW0mw"),
+    presetChatRelay True (mkRelayProfile "SimpleX Chat Relay 2" Nothing) ["simplex.im"] (either error id $ strDecode "https://smp6.simplex.im/r#_qlQfogHGDJ8MAF2wKmkglRBM-xHR142gDJstKiGRQQ"),
+    presetChatRelay True (mkRelayProfile "SimpleX Chat Relay 3" Nothing) ["simplex.im"] (either error id $ strDecode "https://smp4.simplex.im/r#yxNOMJcry5jMTRPEBVtGBATYaKeoRIsZRBPIDLx7x6M")
   ]
 
 fluxSMPServers :: [NewUserServer 'PSMP]

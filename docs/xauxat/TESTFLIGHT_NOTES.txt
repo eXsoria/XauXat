@@ -1,10 +1,17 @@
-XauXat 0.0.1 (381) · Teste interno
+XauXat 0.0.1 · Teste interno
 
-Chamadas
-• Com o Não incomodar ativo, ligar a partir de um contacto que o iOS filtre. A primeira chamada deve ficar silenciosa também na app. Repetir com a opção de chamadas repetidas ligada e desligada. O iOS decide se a segunda chamada toca.
-• Testar atender, recusar, desligar, silenciar e mudar a saída de som com o ecrã bloqueado e desbloqueado. Confirmar som nos dois sentidos em chamadas para a 2.0 e entre dois iPhones com a 0.0.1.
+Antes de instalar
+• Esta versão atualiza as bases de dados e o núcleo para SimpleX 7.1.10. Usa um dispositivo de teste com dados descartáveis. Guarda uma cópia antes da atualização. Não abras a base atualizada numa versão anterior.
 
-Ficheiros mais leves
-• Enviar a mesma fotografia como imagem e como sticker. Verificar orientação, nitidez e transparência dos stickers. Gravar e ouvir uma mensagem de voz nos dois dispositivos.
+Rede e privacidade
+• Atualiza da versão 0.0.1 anterior e testa também uma instalação limpa. Lê as condições antes de te ligares. Recusa e confirma o acesso ao histórico local anterior após autenticação. Volta a abrir a app e aceita para testar mensagens.
+• Confirma em Definições → Acerca do XauXat o acesso à política, às licenças e ao código. Testa as pré-visualizações de ligações, a desfocagem de imagens e as transferências automáticas com conteúdo de teste.
 
-Esta instalação substitui a 2.0 no mesmo iPhone. Os históricos são separados. Usar contas de teste e preparar a recuperação antes de trocar de versão. Não partilhar mensagens, convites ou PINs nos relatórios.
+Plus
+• O Plus deixou de vir incluído. Usa apenas compras de teste da Apple. Confirma o preço apresentado, cancela, compra, restaura e testa a expiração. Verifica os PINs e o acesso aos dados já existentes, incluindo na extensão de partilha.
+• Compara os limites de entrada em grupos nos dois planos e confirma o destino indicado ao denunciar uma mensagem.
+
+Transporte
+• Testa mensagens, imagens e voz para outro XauXat e um cliente SimpleX oficial. Alterna entre Wi-Fi e dados móveis. Verifica as chamadas e o som nos dois sentidos com o ecrã bloqueado e desbloqueado.
+
+Esta instalação substitui a 2.0 no mesmo iPhone. Os históricos são separados. Prepara a recuperação antes de trocar de versão. Usa dados descartáveis. Não envies PINs, convites, mensagens reais ou comprovativos da Apple nos relatórios.

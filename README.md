@@ -4,32 +4,27 @@ XauXat is an independent, work-in-progress mobile client for the SimpleX
 network, maintained by Exsoria. It is a public native fork of SimpleX Chat and
 is not affiliated with or endorsed by SimpleX Chat.
 
-The first engineering milestone is embedded Tor on iOS and Android with no
-direct-network fallback. The broader product roadmap is intentionally out of
-scope until that transport boundary is implemented and verified.
+## iOS 0.0.1
 
-## Current status
+This iOS candidate integrates the [SimpleX Chat 7.1.10 core](docs/xauxat/CORE_7110.md)
+with an embedded Tor transport for messaging. Calls use a
+separate relay path. Website previews are optional and can expose a device IP.
+Users must accept the named preset operators' terms before connecting.
 
-- Upstream baseline: SimpleX Chat 7.0.2
-- Integration branch: `xauxat/main`
-- Active milestone: embedded Tor foundation
-- iOS baseline: locally compiled for x86_64 Simulator
-- Android Tor integration: not implemented yet
-- TestFlight: not configured yet
+Internal testing uses TestFlight. The subscription requires verified StoreKit
+access. Public distribution is pending operator, licensing, privacy, commercial
+and device verification.
 
-The current app source still contains upstream product names, bundle IDs and
-graphics. It is not ready for distribution. These must be replaced with
-XauXat-owned identifiers and assets before any beta.
-
-## Architecture and delivery
+## Release documentation
 
 - [Embedded Tor foundation](docs/xauxat/TOR_FOUNDATION.md)
 - [TestFlight delivery requirements](docs/xauxat/TESTFLIGHT.md)
+- [Plus and StoreKit tests](docs/xauxat/PLUS_STOREKIT.md)
+- [Network terms](PRIVACY.md)
+- [XauXat privacy notice](docs/xauxat/legal/Privacy-en.txt) and [terms](docs/xauxat/legal/Terms-en.txt)
+- [Third-party notices](docs/xauxat/legal/ThirdParty.txt)
+- [Release tests](docs/xauxat/RELEASE_QA.md)
 - [SimpleX protocol and platform documentation](docs/SIMPLEX.md)
-
-The pull-request pipeline prepares checksum-pinned native libraries and builds
-an unsigned iOS Simulator app. Signed device distribution will use TestFlight
-after Exsoria Apple identifiers and signing credentials are configured.
 
 ## Upstream
 

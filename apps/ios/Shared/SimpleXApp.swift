@@ -26,6 +26,9 @@ struct XauXatApp: App {
 
     @State private var localStoreRequest: UUID?
     @State private var pendingNetworkStart: Task<Void, Never>?
+    @State private var networkApproved = XauXatNetworkAgreement.canConnect
+    @State private var localHistoryOnly = false
+    @State private var reviewTerms = false
 
     init() {
         XauXatCaptureShield.shared.start() // A recording may already be running.
@@ -71,6 +74,41 @@ struct XauXatApp: App {
 
     var body: some Scene {
         WindowGroup {
+            if networkApproved || localHistoryOnly {
+                appContent
+                    .safeAreaInset(edge: .top) {
+                        if !networkApproved {
+                            Button("Offline · Review network terms") { reviewTerms = true }
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                                .background(.regularMaterial)
+                        }
+                    }
+                    .sheet(isPresented: $reviewTerms) {
+                        XauXatNetworkAgreementView(
+                            onAccept: {
+                                reviewTerms = false
+                                networkApproved = true
+                                CallController.shared.registerAfterNetworkAgreement()
+                                plusEntitlements.start()
+                                startEmbeddedTor(showError: true) { resumeChatAfterTor() }
+                            },
+                            onDecline: { reviewTerms = false }
+                        )
+                    }
+            } else {
+                XauXatNetworkAgreementView(
+                    onAccept: {
+                        networkApproved = true
+                        CallController.shared.registerAfterNetworkAgreement()
+                    },
+                    onDecline: { localHistoryOnly = true }
+                )
+                .background(XauXatCaptureShieldAnchor())
+            }
+        }
+    }
+
+    private var appContent: some View {
             // contentAccessAuthenticationExtended has to be passed to ContentView on view initialization,
             // so that it's computed by the time view renders, and not on event after rendering
             ContentView(contentAccessAuthenticationExtended: !authenticationExpired(), refreshConnection: {
@@ -105,7 +143,7 @@ struct XauXatApp: App {
                 .onAppear() {
                     AppSheetState.shared.scenePhaseActive = UIApplication.shared.applicationState == .active
                     NetworkObserver.shared.startMonitor()
-                    plusEntitlements.start()
+                    if XauXatNetworkAgreement.canConnect { plusEntitlements.start() }
                     // Present screen for continue migration if it wasn't finished yet
                     if chatModel.migrationState != nil {
                         // It's important, otherwise, user may be locked in undefined state
@@ -176,6 +214,7 @@ struct XauXatApp: App {
                     case .inactive:
                         EmbeddedTorManager.shared.pauseStartupAuthenticationRecovery()
                     case .active:
+                        if XauXatNetworkAgreement.canConnect { plusEntitlements.start() }
                         CallController.shared.shouldSuspendChat = false
                         prepareLocalAccess()
                         startEmbeddedTor {
@@ -186,7 +225,6 @@ struct XauXatApp: App {
                         break
                     }
                 }
-        }
     }
 
     // Local storage and messaging have separate lifetimes. Claim the store
@@ -267,6 +305,7 @@ struct XauXatApp: App {
     }
 
     private func startEmbeddedTor(showError: Bool = false, _ completion: @escaping () -> Void) {
+        guard XauXatNetworkAgreement.canConnect else { return }
         #if DEBUG
         prepareDirectCallTest()
         if XauXatDirectCallTest.shared.holdsTorForTest { return }
@@ -505,7 +544,6 @@ enum XauXatPlusFeature: String, CaseIterable {
     case multipleIdentities
     case multipleVaults
     case sharedVaults
-    case largeGroups
     case secureGroupAccess
     case oneTimeGroupInvites
 }
@@ -518,7 +556,7 @@ protocol XauXatPlusAuthorizing: AnyObject {
 enum XauXatPlusStatus: Equatable {
     case checking
     case notPurchased
-    case active(expiresAt: Date?, willAutoRenew: Bool)
+    case active(expiresAt: Date?, willAutoRenew: Bool?)
     case expired(expiresAt: Date?)
     case revoked(at: Date?)
     case unverified
@@ -540,12 +578,18 @@ final class XauXatPlusEntitlements: ObservableObject, XauXatPlusAuthorizing {
     @Published var presentedError: String?
 
     private var updatesTask: Task<Void, Never>?
-    private var started = false
+    private var expiryTask: Task<Void, Never>?
+    private var entitlementRevision = 0
+    private var catalogRevision = 0
+    @Published private(set) var isLoadingCatalog = false
 
     var productID: String { XauXatPlusConfiguration.productID }
 
     var displayPrice: String {
-        let price = product?.displayPrice ?? Decimal(string: "2.99")!.formatted(.currency(code: "EUR"))
+        guard let price = product?.displayPrice else {
+            return isLoadingCatalog ? NSLocalizedString("Checking App Store…", comment: "Subscription price")
+                                    : NSLocalizedString("Unavailable", comment: "Subscription price")
+        }
         return String.localizedStringWithFormat(NSLocalizedString("%@ / month", comment: "XauXat Plus price"), price)
     }
 
@@ -561,89 +605,125 @@ final class XauXatPlusEntitlements: ObservableObject, XauXatPlusAuthorizing {
         return hasAccess
     }
 
+    // Called at startup and when returning to the foreground. Listen once.
+    // Product prices and renewal info are requested only from the Plus screen.
     func start() {
-        guard !started else { return }
-        started = true
-        updatesTask = Task { [weak self] in
-            guard let self else { return }
-            for await verification in Transaction.updates {
-                guard !Task.isCancelled else { return }
-                if case let .verified(transaction) = verification,
-                   transaction.productID == self.productID {
-                    await self.refresh()
-                    await transaction.finish()
-                } else if case let .unverified(transaction, _) = verification,
-                          transaction.productID == self.productID {
-                    self.updateStatus(.unverified)
+        guard XauXatNetworkAgreement.canConnect else { return }
+        if updatesTask == nil {
+            updatesTask = Task { [weak self] in
+                for await result in Transaction.updates {
+                    guard !Task.isCancelled, let self else { return }
+                    switch result {
+                    case let .verified(transaction) where transaction.productID == self.productID:
+                        await self.deliver(transaction)
+                    case let .unverified(transaction, _) where transaction.productID == self.productID:
+                        // An unverified update cannot override a verified current grant.
+                        await self.refresh()
+                    default: break
+                    }
                 }
             }
         }
         Task { await refresh() }
     }
 
-    func refresh() async {
-        updateStatus(.checking)
-        do {
-            let candidate = try await Product.products(for: [productID]).first
-            if candidate?.type == .autoRenewable,
-               let period = candidate?.subscription?.subscriptionPeriod,
-               period.unit == .month,
-               period.value == 1 {
-                product = candidate
-            } else {
-                product = nil
-            }
-        } catch {
-            product = nil
+    func loadOffer() async {
+        guard XauXatNetworkAgreement.canConnect else { return }
+        catalogRevision += 1
+        let request = catalogRevision
+        product = nil
+        isLoadingCatalog = true
+        let candidate = try? await Product.products(for: [productID]).first
+        guard catalogRevision == request else { return }
+        isLoadingCatalog = false
+        guard !Task.isCancelled, XauXatNetworkAgreement.canConnect else { return }
+        if let candidate, candidate.id == productID, candidate.type == .autoRenewable,
+           let period = candidate.subscription?.subscriptionPeriod,
+           period.unit == .month, period.value == 1 {
+            product = candidate
         }
+        // Closing the sheet must not cancel an in-flight entitlement check.
+        await Task { await refresh(showRenewal: true) }.value
+    }
 
+    // Publish only a settled entitlement snapshot. Publishing .checking during
+    // revalidation would temporarily lock open vaults for active subscribers.
+    private func refresh(showRenewal: Bool = false) async {
+        guard XauXatNetworkAgreement.canConnect else { return }
+        entitlementRevision += 1
+        let revision = entitlementRevision
         var foundUnverified = false
         for await verification in Transaction.currentEntitlements {
+            guard revision == entitlementRevision, !Task.isCancelled else { return }
             switch verification {
             case let .verified(transaction) where transaction.productID == productID:
-                // StoreKit includes subscriptions in billing grace period in
-                // currentEntitlements, so presence here is the source of truth
-                // even when the original expiration date has passed.
-                if transaction.revocationDate == nil {
-                    let willAutoRenew = await renewalWillAutoRenew(for: transaction.id) ?? true
-                    updateStatus(.active(expiresAt: transaction.expirationDate, willAutoRenew: willAutoRenew))
-                    return
+                // StoreKit still includes subscribers in billing grace after
+                // the original expiration date. Never compare dates to grant.
+                guard transaction.revocationDate == nil else { continue }
+                let expiration = transaction.expirationDate
+                updateStatus(.active(expiresAt: expiration, willAutoRenew: nil))
+                scheduleRecheck(expiration)
+                if showRenewal, let expiration, expiration > Date(),
+                   let renews = await renewalWillAutoRenew(for: transaction.id),
+                   revision == entitlementRevision, !Task.isCancelled {
+                    updateStatus(.active(expiresAt: expiration, willAutoRenew: renews))
                 }
+                return
             case let .unverified(transaction, _) where transaction.productID == productID:
                 foundUnverified = true
-            default:
-                break
+            default: break
             }
         }
 
+        guard revision == entitlementRevision, !Task.isCancelled else { return }
+        expiryTask?.cancel()
         if foundUnverified {
             updateStatus(.unverified)
             return
         }
-
-        if let latest = await Transaction.latest(for: productID) {
-            switch latest {
-            case let .verified(transaction):
-                if let revokedAt = transaction.revocationDate {
-                    updateStatus(.revoked(at: revokedAt))
-                } else if let expiresAt = transaction.expirationDate, expiresAt <= Date() {
-                    updateStatus(.expired(expiresAt: expiresAt))
-                } else {
-                    updateStatus(.notPurchased)
-                }
-            case .unverified:
-                updateStatus(.unverified)
+        // Access ends as soon as the current snapshot has no verified grant.
+        // Checking historical information must never prolong an entitlement.
+        updateStatus(.notPurchased)
+        let latest = await Transaction.latest(for: productID)
+        guard revision == entitlementRevision, !Task.isCancelled else { return }
+        switch latest {
+        case let .verified(transaction):
+            if let revokedAt = transaction.revocationDate {
+                updateStatus(.revoked(at: revokedAt))
+            } else if let expiresAt = transaction.expirationDate, expiresAt <= Date() {
+                updateStatus(.expired(expiresAt: expiresAt))
             }
-        } else {
-            updateStatus(product == nil ? .unavailable : .notPurchased)
+        case .unverified: updateStatus(.unverified)
+        case nil: break
+        }
+    }
+
+    private func scheduleRecheck(_ expiration: Date?) {
+        expiryTask?.cancel()
+        let remaining = expiration?.timeIntervalSinceNow ?? 0
+        // Recheck local StoreKit state at expiry and during grace, even
+        // if the app stays open and the store sends no new transaction.
+        let delay = remaining > 0 ? min(remaining + 1, 86_400) : 60
+        expiryTask = Task { [weak self] in
+            do { try await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000)) }
+            catch { return }
+            self?.expiryTask = nil
+            await self?.refresh()
+        }
+    }
+
+    private func deliver(_ transaction: StoreKit.Transaction) async {
+        guard XauXatNetworkAgreement.canConnect else { return }
+        await refresh()
+        if status.hasAccess || transaction.revocationDate != nil ||
+            (transaction.expirationDate.map { $0 <= Date() } ?? false) {
+            await transaction.finish()
         }
     }
 
     func purchase() async {
-        guard let product else {
-            presentedError = NSLocalizedString("XauXat Plus is not available from the App Store in this build.", comment: "StoreKit product unavailable")
-            return
-        }
+        guard XauXatNetworkAgreement.canConnect, !isRestoring, !isPurchasing,
+              !hasAccess, status != .checking, let product else { return }
         guard AppStore.canMakePayments else {
             presentedError = NSLocalizedString("Purchases are disabled on this device.", comment: "StoreKit payments unavailable")
             return
@@ -658,10 +738,12 @@ final class XauXatPlusEntitlements: ObservableObject, XauXatPlusAuthorizing {
                     presentedError = NSLocalizedString("The App Store returned an unexpected product.", comment: "StoreKit wrong product")
                     return
                 }
-                await refresh()
-                await transaction.finish()
+                await deliver(transaction)
+                if !status.hasAccess {
+                    presentedError = NSLocalizedString("Your purchase is being checked. Try restoring purchases if Plus stays locked.", comment: "StoreKit delivery")
+                }
             case .success(.unverified):
-                updateStatus(.unverified)
+                await refresh()
                 presentedError = NSLocalizedString("The purchase could not be verified by the App Store.", comment: "StoreKit unverified transaction")
             case .pending:
                 presentedError = NSLocalizedString("The purchase is pending approval. Access will unlock automatically when the App Store confirms it.", comment: "StoreKit pending purchase")
@@ -677,11 +759,15 @@ final class XauXatPlusEntitlements: ObservableObject, XauXatPlusAuthorizing {
     }
 
     func restorePurchases() async {
+        guard XauXatNetworkAgreement.canConnect, !isPurchasing, !isRestoring else { return }
         isRestoring = true
         defer { isRestoring = false }
         do {
             try await AppStore.sync()
-            await refresh()
+            await refresh(showRenewal: true)
+            if !hasAccess {
+                presentedError = NSLocalizedString("No active XauXat Plus subscription could be verified.", comment: "StoreKit restore")
+            }
         } catch {
             presentedError = error.localizedDescription
         }

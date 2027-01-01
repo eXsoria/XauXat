@@ -196,7 +196,7 @@ struct AppearanceSettings: View {
                         if let img = m.currentUser?.image, img != "" {
                             ProfileImage(imageStr: img, size: 60)
                         } else {
-                            clipProfileImage(Image(colorScheme == .light ? "icon-dark" : "icon-light"), size: 60, radius: profileImageCornerRadius)
+                            clipProfileImage(Image(colorScheme == .light ? "xauxat-icon-dark" : "xauxat-icon-light"), size: 60, radius: profileImageCornerRadius)
                         }
 
                         Slider(
@@ -210,9 +210,9 @@ struct AppearanceSettings: View {
 
                 Section(header: Text("App icon").foregroundColor(theme.colors.secondary)) {
                     HStack {
-                        updateAppIcon(image: "icon-light", icon: nil, tapped: $iconLightTapped)
+                        updateAppIcon(image: "xauxat-icon-light", icon: nil, tapped: $iconLightTapped)
                         Spacer().frame(width: 16)
-                        updateAppIcon(image: "icon-dark", icon: "DarkAppIcon", tapped: $iconDarkTapped)
+                        updateAppIcon(image: "xauxat-icon-dark", icon: "DarkAppIcon", tapped: $iconDarkTapped)
                     }
                 }
             }

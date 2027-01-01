@@ -66,12 +66,14 @@ if [[ ! "$team_id" =~ ^[A-Z0-9]{10}$ ]]; then
 fi
 
 python3 "$script_dir/verify-notification-configuration.py"
+python3 "$script_dir/verify-xauxat-artwork.py"
 
 # Manual signing supports an ephemeral CI keychain and three installed profiles.
 # Local Xcode archives keep automatic signing unless explicitly requested.
 provisioning_args=(-allowProvisioningUpdates)
 # Package resource bundles also need the standard setting at invocation scope.
-signing_args=(XAUXAT_DEVELOPMENT_TEAM="$team_id" DEVELOPMENT_TEAM="$team_id")
+source_revision=$(git -C "$repo_root" rev-parse --verify HEAD)
+signing_args=(XAUXAT_SOURCE_REVISION="$source_revision" XAUXAT_DEVELOPMENT_TEAM="$team_id" DEVELOPMENT_TEAM="$team_id")
 if [[ "${XAUXAT_MANUAL_SIGNING:-0}" == "1" ]]; then
   for variable in XAUXAT_MAIN_PROFILE XAUXAT_NSE_PROFILE XAUXAT_SHARE_PROFILE; do
     value=${!variable:-}
@@ -253,6 +255,8 @@ bash "$script_dir/verify-device-architectures.sh" "$exported_app"
 verify_signed_entitlements "$exported_app" production
 
 python3 "$script_dir/verify-first-party-privacy.py" "$exported_app"
+python3 "$script_dir/verify-xauxat-artwork.py" "$archive_app" "$exported_app"
+python3 "$script_dir/verify-release-documents.py" "$exported_app" "$source_revision"
 
 swiftygif_privacy_manifest=$(find "$exported_app/Frameworks" -path '*SwiftyGif*.framework/*/PrivacyInfo.xcprivacy' -type f -print -quit)
 if [[ -z "$swiftygif_privacy_manifest" ]]; then

@@ -10,6 +10,11 @@ client = (root / "apps/ios/Shared/Views/Call/WebRTCClient.swift").read_text()
 start = client.index("struct XauXatIceRecovery {")
 end = client.index("\n}\n", start) + 3
 policy = client[start:end]
+start = client.index("enum XauXatIcePrivacy {")
+policy += client[start:client.index("\n}\n", start) + 3]
+info = (root / "apps/ios/SimpleXChat/CallTypes.swift").read_text(encoding="utf-8")
+start = info.index("public struct WebRTCExtraInfo:")
+policy += info[start:info.index("\n}\n", start) + 3]
 
 # Exercise the device's actual retry and activation methods on a virtual worker.
 device = (root / "apps/ios/Shared/Views/Call/XauXatRealtimeAudioDevice.swift").read_text(encoding="utf-8")
@@ -30,6 +35,21 @@ func run(_ states: [(String, TimeInterval)]) -> (XauXatIceRecovery, [XauXatIceRe
     let actions = states.map { policy.handle($0.0, now: $0.1) }
     return (policy, actions)
 }
+
+let host = "candidate:1 1 udp 100 192.0.2.3 50000 typ host"
+let relay = "candidate:2 1 udp 99 203.0.113.1 50100 typ relay raddr 192.0.2.3 rport 50000 generation 0"
+check(XauXatIcePrivacy.relayCandidate(host) == nil, "suppress local candidates")
+check(XauXatIcePrivacy.relayCandidate(relay + "\r\n" + host) == nil, "reject multiline candidates")
+let session = "v=0\r\no=- 1 1 IN IP4 192.0.2.3\r\nc=IN IP6 2001:db8::1\r\na=\(host)\r\na=\(relay)\r\na=ice-ufrag:test\r\n"
+let safe = XauXatIcePrivacy.relaySDP(session)
+check(!safe.contains("192.0.2.") && !safe.contains("2001:db8") && !safe.contains("50000"), "no related/local coordinates")
+check(safe.contains("203.0.113.1 50100 typ relay") && safe.contains("a=ice-ufrag:test\r\n"), "usable relay and ICE generation")
+let legacyExtra = try JSONDecoder().decode(WebRTCExtraInfo.self, from: Data(#"{"rtcIceCandidates":"legacy"}"#.utf8))
+check(legacyExtra.rtcSession == nil, "legacy trickle payload")
+let restartExtra = WebRTCExtraInfo(rtcSession: "restart", rtcIceCandidates: "new")
+let encodedExtra = try JSONEncoder().encode(restartExtra)
+let decodedExtra = try JSONDecoder().decode(WebRTCExtraInfo.self, from: encodedExtra)
+check(decodedExtra.rtcSession == "restart" && decodedExtra.rtcIceCandidates == "new", "restart round trip")
 
 // Ordinary setup configures media and reports the connection once.
 var (p, a) = run([("checking", 0), ("connected", 1)])

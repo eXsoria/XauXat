@@ -86,6 +86,11 @@ class ShareModel: ObservableObject {
             )
             return
         }
+        guard XauXatNetworkAgreement.canUseExtensions else {
+            completion = { context.completeRequest(returningItems: nil, completionHandler: nil) }
+            errorAlert = ErrorAlert(title: "XauXat", message: "Open XauXat to review the network terms before sharing.")
+            return
+        }
         if let item = context.inputItems.first as? NSExtensionItem,
            let itemProvider = item.attachments?.first {
             self.itemProvider = itemProvider
@@ -144,7 +149,8 @@ class ShareModel: ObservableObject {
 
     private func verifiedMessage(_ content: SharedContent, for selected: SEChatData) throws -> ComposedMessage {
         guard isChatStoreOpen() else { throw ErrorAlert(title: "Cannot forward message") }
-        guard !appLocalAuthEnabledGroupDefault.get() || allowShareExtensionGroupDefault.get(),
+        guard XauXatNetworkAgreement.canUseExtensions,
+              !appLocalAuthEnabledGroupDefault.get() || allowShareExtensionGroupDefault.get(),
               let excluded = xauXatPickerExclusions(), !excluded.contains(selected.id), !selected.chatInfo.isSharedVault else {
             // The extension stages its own copy before the user picks a chat.
             // This rejection happens before apiSendMessages can clean it up.
@@ -190,6 +196,9 @@ class ShareModel: ObservableObject {
     }
 
     private func initChat(with dbKey: String? = nil) -> ErrorAlert? {
+        guard XauXatNetworkAgreement.canUseExtensions else {
+            return ErrorAlert(title: "XauXat", message: "Open XauXat to review the network terms before sharing.")
+        }
         do {
             if xauXatStoragePromotionPending() { return migrationError(.errorKeychain) }
             if hasChatCtrl() && !chatControllerMatchesCurrentStorage() {

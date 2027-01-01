@@ -469,7 +469,7 @@ func hiddenSecretsView<V: View>(_ v: V) -> some View {
     v.overlay(
         GeometryReader { g in
             let size = (g.size.width + g.size.height) / 1.4142
-            Image("vertical_logo")
+            Image(systemName: "lock.fill")
                 .resizable(resizingMode: .tile)
                 .frame(width: size, height: size)
                 .rotationEffect(.degrees(45), anchor: .center)

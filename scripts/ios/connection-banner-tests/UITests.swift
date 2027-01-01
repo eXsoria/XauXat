@@ -155,14 +155,14 @@ final class ConnectionBannerTests: XCTestCase {
         snapshot("portuguese-accessibility-text-relaunch")
 
         next.tap()
-        waitForStatus("A ligar ao Tor…")
+        waitForStatus("A ligar ao Tor")
         assertHeaderIsClear("large connecting")
         assertRetryWorks("large connecting")
     }
 
     func testLightAppearanceAndScrolling() {
         launch(["connecting", "light", "-AppleLanguages", "(pt-PT)"])
-        waitForStatus("A ligar ao Tor…")
+        waitForStatus("A ligar ao Tor")
         assertHeaderIsClear("light")
         snapshot("portuguese-light-connecting")
         let before = (banner.frame, headerTop)

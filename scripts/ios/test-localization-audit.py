@@ -19,11 +19,21 @@ class LocalizationAudit(unittest.TestCase):
                     self.assertFalse(labels - audit["catalog"](path).keys())
 
     def test_xauxat_branding(self):
+        # Network attribution is required in the consent and legal screens.
+        network_disclosures = {
+            "XauXat is an independent app for the SimpleX network. It is not affiliated with SimpleX Chat Ltd.",
+            "SimpleX Chat Ltd and InFlux Technologies Limited relay encrypted messages and files. Calls may use a relay outside Tor.",
+            "Connect to the SimpleX network",
+        }
         for target in [ios, ios / "SimpleX NSE", ios / "SimpleX SE"]:
             for path in target.glob("*.lproj/Localizable.strings"):
                 with self.subTest(path=path):
                     for key, value in audit["catalog"](path).items():
-                        self.assertNotRegex(key + " " + value, r"(?i)simplex|messaging core")
+                        if target == ios and key in network_disclosures:
+                            self.assertIn("SimpleX", value)
+                            self.assertNotRegex(value, r"(?i)messaging core")
+                        else:
+                            self.assertNotRegex(key + " " + value, r"(?i)simplex|messaging core")
         views = ios / "Shared/Views"
         for path in [views / "XauXatHomeView.swift", views / "UserSettings/VersionView.swift"]:
             code = path.read_text(encoding="utf-8")

@@ -3276,8 +3276,8 @@ struct ComposeView: View {
             if linkPreviewsShowAlert {
                 showLinkPreviewsConfirmAlert { enable in
                     if let enable {
-                        linkPreviewsShowAlert = false
                         useLinkPreviews = enable
+                        linkPreviewsShowAlert = false
                         UserDefaults.standard.set(enable, forKey: DEFAULT_PRIVACY_LINK_PREVIEWS)
                         if enable {
                             fetchLinkPreview(url, urlStr: urlStr)
@@ -3298,7 +3298,7 @@ struct ComposeView: View {
     private func fetchLinkPreview(_ url: URL, urlStr: String) {
         composeState = composeState.copy(preview: .linkPreview(linkPreview: nil))
         getLinkPreview(url: url) { linkPreview in
-            if let linkPreview, pendingLinkUrl == urlStr {
+            if let linkPreview, pendingLinkUrl == urlStr, useLinkPreviews, !linkPreviewsShowAlert {
                 composeState = composeState.copy(preview: .linkPreview(linkPreview: linkPreview))
             } else {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
@@ -3312,7 +3312,7 @@ struct ComposeView: View {
     private func showLinkPreviewsConfirmAlert(onChoice: @escaping (Bool?) -> Void) {
         showAlert(
             NSLocalizedString("Enable link previews?", comment: "alert title"),
-            message: NSLocalizedString("Sending a link preview may reveal your IP address to the website. You can change this in Privacy settings later.", comment: "alert message"),
+            message: NSLocalizedString("Creating a preview can contact the website outside Tor and reveal your IP address before you send a message.", comment: "alert message"),
             actions: {
                 [
                     UIAlertAction(title: NSLocalizedString("Disable", comment: "alert button"), style: .destructive) { _ in onChoice(false) },

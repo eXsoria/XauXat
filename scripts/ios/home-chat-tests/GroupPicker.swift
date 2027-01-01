@@ -56,7 +56,7 @@ enum ChatResponse2 {
 }
 var hideOnCapacityCheck = false
 var sent = 0
-func apiRequireXauXatGroupCapacity(_ id: Int64, allowLargeGroup: Bool) async throws -> Int {
+func apiRequireXauXatGroupCapacity(_ id: Int64) async throws -> Int {
     if hideOnCapacityCheck { records["hidden"] = Data(#"["@2","@4"]"#.utf8) }
     return 1
 }

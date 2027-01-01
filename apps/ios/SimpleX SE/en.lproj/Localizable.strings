@@ -12,3 +12,6 @@
 "Ok" = "OK";
 "Selected chat preferences prohibit this message." = "The selected chat's preferences prohibit this message.";
 "Sending a message takes longer than expected." = "Sending the message is taking longer than expected.";
+
+/* Release documents, privacy and subscriptions */
+"Open XauXat to review the network terms before sharing." = "Open XauXat to review the network terms before sharing.";

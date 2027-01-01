@@ -40,3 +40,6 @@
 "Sharing is disabled. Open XauXat → Settings → Privacy & Security → App Lock." = "As partilhas estão desativadas. Abre o XauXat → Definições → Privacidade e segurança → Bloqueio da app.";
 "Create a profile in XauXat first." = "Cria primeiro um perfil no XauXat.";
 "Primary vault" = "Cofre principal";
+
+/* Release documents, privacy and subscriptions */
+"Open XauXat to review the network terms before sharing." = "Abre o XauXat para rever as condições da rede antes de partilhar.";

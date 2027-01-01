@@ -108,7 +108,7 @@ struct AddGroupMembersViewCommon: View {
                                 if groupCapacity.isFull {
                                     Text(groupInfo.isSharedVault
                                          ? LocalizedStringKey("This shared vault has reached its member limit.")
-                                         : "This group is full on the current plan. Existing members are not affected.")
+                                         : "This group is full. Existing members are not affected.")
                                 }
                             }
                             if showFooterCounter {
@@ -172,7 +172,7 @@ struct AddGroupMembersViewCommon: View {
                 }
                 return Alert(
                     title: Text("Group limit reached"),
-                    message: Text("This group has reached the \(currentGroupMemberLimit)-member limit for the current plan. Existing members remain in the group.")
+                    message: Text("This group has reached the limit of \(XAUXAT_GROUP_MEMBER_LIMIT) members. Existing members remain in the group.")
                 )
             case let .error(title, error):
                 return mkAlert(title: title, message: error)
@@ -209,15 +209,13 @@ struct AddGroupMembersViewCommon: View {
             do {
                 _ = try await apiRequireXauXatGroupCapacity(
                     groupInfo.groupId,
-                    adding: targets.count,
-                    allowLargeGroup: canUseLargeGroups
+                    adding: targets.count
                 )
                 for contactId in targets {
                     let member = try await apiAddMember(
                         groupInfo.groupId,
                         contactId,
                         role,
-                        allowLargeGroup: canUseLargeGroups,
                         stillEligible: {
                             owner == chatModel.currentUser?.userId && scope == xauXatStorageScope()
                                 && (!groupInfo.isSharedVault || plusEntitlements.isAuthorized(for: .sharedVaults))
@@ -290,20 +288,9 @@ struct AddGroupMembersViewCommon: View {
         }
     }
 
-    private var canUseLargeGroups: Bool {
-        plusEntitlements.isAuthorized(for: .largeGroups)
-    }
-
-    private var currentGroupMemberLimit: Int {
-        canUseLargeGroups ? XAUXAT_PLUS_GROUP_MEMBER_LIMIT : XAUXAT_FREE_GROUP_MEMBER_LIMIT
-    }
-
     private func refreshGroupCapacity() async {
         do {
-            let capacity = try await apiXauXatGroupCapacity(
-                groupInfo.groupId,
-                allowLargeGroup: canUseLargeGroups
-            )
+            let capacity = try await apiXauXatGroupCapacity(groupInfo.groupId)
             await MainActor.run {
                 groupCapacity = capacity
                 loadingGroupCapacity = false

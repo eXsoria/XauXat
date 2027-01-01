@@ -81,7 +81,7 @@ enum ChatEvent {
 enum Passed: Equatable {
   case offer(offer: String, iceCandidates: String, media: Int, aesKey: String?, iceServers: [String]?, relay: Bool)
   case answer(answer: String, iceCandidates: String)
-  case ice(iceCandidates: String)
+  case ice(iceCandidates: String, session: String? = nil)
 }
 final class Commands {
   var passed: [Passed] = []
@@ -124,6 +124,10 @@ final class Call {
   var didConnectWebRTC = false
   var finishes = 0
   var sharedKey: String?
+  var pendingUnencryptedOffer: (() async -> Void)?
+  @MainActor func confirmUnencryptedOffer(_ accept: @escaping () async -> Void) {
+    pendingUnencryptedOffer = accept
+  }
   var localCapabilities: Int?
   let callCommand = Commands()
   let initialCallType = 0
@@ -490,12 +494,21 @@ final class CXProvider {
     await receive(.callOffer(0, Contact(apiId: 10), CallType(), session, "old", false))
     check(answeredHere.callState == .invitationAccepted && answeredHere.callCommand.passed.isEmpty, "old offer after replacement")
 
+    await reset()
+    let unencrypted = start(10, .invitationSent)
+    await receive(.callOffer(0, Contact(apiId: 10), CallType(), session, nil, true))
+    check(unencrypted.callCommand.passed.isEmpty && unencrypted.pendingUnencryptedOffer != nil,
+      "wait for consent before accepting an unencrypted offer")
+    await unencrypted.pendingUnencryptedOffer?()
+    check(unencrypted.callCommand.passed.count == 1, "accept the offer after consent")
+    unencrypted.pendingUnencryptedOffer = nil
+
     // The same events for the current call are passed to WebRTC.
     await reset()
     let offered = start(10, .invitationSent)
     await receive(.callOffer(0, Contact(apiId: 10), CallType(media: 7), session, "key", false))
     check(offered.callState == .offerReceived && offered.sharedKey == "key" && Signals.ended.isEmpty
-      && offered.callCommand.passed == [.offer(offer: "session", iceCandidates: "candidates", media: 7, aesKey: "key", iceServers: nil, relay: false)],
+      && offered.callCommand.passed == [.offer(offer: "session", iceCandidates: "candidates", media: 7, aesKey: "key", iceServers: nil, relay: true)],
       "an offer for the current call is accepted")
     await reset()
     let live = start(10, .offerSent)
@@ -503,7 +516,7 @@ final class CXProvider {
     await receive(.callExtraInfo(0, Contact(apiId: 10), session))
     await clock.settle()
     check(live.callState == .answerReceived && Signals.ended.isEmpty && model.activeCall === live
-      && live.callCommand.passed == [.answer(answer: "session", iceCandidates: "candidates"), .ice(iceCandidates: "candidates")],
+      && live.callCommand.passed == [.answer(answer: "session", iceCandidates: "candidates"), .ice(iceCandidates: "candidates", session: "session")],
       "the current call with the contact is never ended as abandoned")
 
     await reset()

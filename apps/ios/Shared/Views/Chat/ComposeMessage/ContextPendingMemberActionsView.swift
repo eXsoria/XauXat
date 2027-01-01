@@ -11,7 +11,6 @@ import XauXatCore
 
 struct ContextPendingMemberActionsView: View {
     @EnvironmentObject var theme: AppTheme
-    @EnvironmentObject var plusEntitlements: XauXatPlusEntitlements
     @Environment(\.dismiss) var dismiss
     var groupInfo: GroupInfo
     var member: GroupMember
@@ -32,7 +31,7 @@ struct ContextPendingMemberActionsView: View {
 
             if let groupCapacity {
                 ZStack {
-                    Text(groupCapacity.isFull ? "Plan limit reached" : "Accept")
+                    Text(groupCapacity.isFull ? LocalizedStringKey("Group limit reached") : "Accept")
                         .foregroundColor(groupCapacity.isFull ? theme.colors.secondary : theme.colors.primary)
                 }
                 .frame(maxWidth: .infinity)
@@ -51,10 +50,7 @@ struct ContextPendingMemberActionsView: View {
         .frame(maxWidth: .infinity)
         .background(ToolbarMaterial.material(toolbarMaterial))
         .task {
-            groupCapacity = try? await apiXauXatGroupCapacity(
-                groupInfo.groupId,
-                allowLargeGroup: plusEntitlements.isAuthorized(for: .largeGroups)
-            )
+            groupCapacity = try? await apiXauXatGroupCapacity(groupInfo.groupId)
         }
     }
 }
@@ -70,7 +66,6 @@ func showRejectMemberAlert(_ groupInfo: GroupInfo, _ member: GroupMember, dismis
 
 @MainActor
 func showAcceptMemberAlert(_ groupInfo: GroupInfo, _ member: GroupMember, dismiss: DismissAction? = nil) {
-    let allowLargeGroup = XauXatPlusEntitlements.shared.isAuthorized(for: .largeGroups)
     showAlert(
         NSLocalizedString("Accept member", comment: "alert title"),
         message: NSLocalizedString("Member will join the group, accept member?", comment: "alert message"),
@@ -79,14 +74,14 @@ func showAcceptMemberAlert(_ groupInfo: GroupInfo, _ member: GroupMember, dismis
                 title: NSLocalizedString("Accept as member", comment: "alert action"),
                 style: .default,
                 handler: { _ in
-                    acceptMember(groupInfo, member, .member, allowLargeGroup: allowLargeGroup, dismiss: dismiss)
+                    acceptMember(groupInfo, member, .member, dismiss: dismiss)
                 }
             ),
             UIAlertAction(
                 title: NSLocalizedString("Accept as observer", comment: "alert action"),
                 style: .default,
                 handler: { _ in
-                    acceptMember(groupInfo, member, .observer, allowLargeGroup: allowLargeGroup, dismiss: dismiss)
+                    acceptMember(groupInfo, member, .observer, dismiss: dismiss)
                 }
             ),
             cancelAlertAction
@@ -95,14 +90,13 @@ func showAcceptMemberAlert(_ groupInfo: GroupInfo, _ member: GroupMember, dismis
 }
 
 @MainActor
-func acceptMember(_ groupInfo: GroupInfo, _ member: GroupMember, _ role: GroupMemberRole, allowLargeGroup: Bool, dismiss: DismissAction? = nil) {
+func acceptMember(_ groupInfo: GroupInfo, _ member: GroupMember, _ role: GroupMemberRole, dismiss: DismissAction? = nil) {
     Task {
         do {
             let (gInfo, acceptedMember) = try await apiAcceptMember(
                 groupInfo.groupId,
                 member.groupMemberId,
-                role,
-                allowLargeGroup: allowLargeGroup
+                role
             )
             await MainActor.run {
                 _ = ChatModel.shared.upsertGroupMember(gInfo, acceptedMember)

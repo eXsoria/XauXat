@@ -462,7 +462,7 @@ struct SettingsView: View {
                 }
                 ExternalLink(destination: URL(string: "https://github.com/eXsoria/XauXat")!) {
                     ZStack(alignment: .leading) {
-                        Image(colorScheme == .dark ? "github_light" : "github")
+                        Image(systemName: "chevron.left.forwardslash.chevron.right")
                             .resizable()
                             .frame(width: 24, height: 24)
                             .opacity(0.5)
@@ -644,101 +644,27 @@ struct XauXatPlusView: View {
                     }
                     .padding(.horizontal, 22)
 
-                    Label("Shared vaults", systemImage: "person.2.fill")
-                        .foregroundStyle(ink)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 28)
-                        .padding(.top, 20)
-
-                    // MARK: Information
-
-                    Group {
-                        if plusEntitlements.hasIncludedAccess {
-                            Text("XauXat Plus is included automatically in this build.")
-                        } else {
-                            Text("The App Store provides the localized price and cryptographically verifies access. XauXat does not unlock Plus from a local setting.")
-                        }
+                    VStack(alignment: .leading, spacing: 12) {
+                        Label("Lock and hide conversations", systemImage: "lock")
+                        Label("Protect profiles and set alternative PINs", systemImage: "person.crop.circle")
+                        Label("Use advanced voice effects", systemImage: "waveform")
+                        Label("Shared vaults", systemImage: "person.2.fill")
+                        Text("If Plus expires, shared vaults lock. Your data and existing protections stay on this device. Restore access with an active subscription.")
+                            .foregroundStyle(muted)
+                        Text("Apple charges your Apple Account when you confirm. Plus renews monthly unless you cancel at least 24 hours before the end of the current period. Manage or cancel in the App Store.")
+                            .foregroundStyle(muted)
+                        XauXatLegalLinks()
                     }
-                    .font(.system(size: 13, weight: .regular))
-                    .foregroundStyle(muted)
+                    .font(.subheadline)
+                    .foregroundStyle(ink)
+                    .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 28)
-                    .padding(.top, 12)
+                    .padding(.top, 20)
 
-                    // MARK: Purchase
-
-                    if !plusEntitlements.hasIncludedAccess {
-                        VStack(spacing: 12) {
-                            if !plusEntitlements.hasAccess {
-                                Button {
-                                    Task { await plusEntitlements.purchase() }
-                                } label: {
-                                    HStack(spacing: 10) {
-                                        if plusEntitlements.isPurchasing {
-                                            ProgressView()
-                                                .tint(accentForeground)
-                                        }
-
-                                        Text("Subscribe for \(plusEntitlements.displayPrice)")
-                                            .font(.system(size: 16, weight: .semibold))
-                                    }
-                                    .foregroundStyle(accentForeground)
-                                    .frame(maxWidth: .infinity)
-                                    .frame(height: 54)
-                                    .background(accent)
-                                    .clipShape(Capsule())
-                                }
-                                .buttonStyle(.plain)
-                                .disabled(
-                                    plusEntitlements.product == nil ||
-                                    plusEntitlements.isPurchasing ||
-                                    plusEntitlements.isRestoring
-                                )
-                                .opacity(
-                                    plusEntitlements.product == nil ||
-                                    plusEntitlements.isPurchasing ||
-                                    plusEntitlements.isRestoring
-                                        ? 0.45 : 1
-                                )
-                            }
-
-                            Button {
-                                Task { await plusEntitlements.restorePurchases() }
-                            } label: {
-                                HStack(spacing: 8) {
-                                    if plusEntitlements.isRestoring {
-                                        ProgressView()
-                                            .tint(ink)
-                                    }
-
-                                    Text("Restore purchases")
-                                        .font(.system(size: 15, weight: .semibold))
-                                }
-                                .foregroundStyle(ink)
-                                .frame(maxWidth: .infinity)
-                                .frame(height: 50)
-                            }
-                            .buttonStyle(.plain)
-                            .disabled(
-                                plusEntitlements.isPurchasing ||
-                                plusEntitlements.isRestoring
-                            )
-
-                            Group {
-                                if plusEntitlements.product == nil {
-                                    Text("The product is not available in this build or App Store environment. Configure \(plusEntitlements.productID) before testing purchases.")
-                                } else {
-                                    Text("Payment and subscription management are handled by Apple. Restoring may ask you to authenticate with the App Store.")
-                                }
-                            }
-                            .font(.system(size: 12, weight: .regular))
-                            .foregroundStyle(muted)
-                            .multilineTextAlignment(.center)
-                            .padding(.horizontal, 8)
-                        }
+                    purchaseControls
                         .padding(.horizontal, 22)
                         .padding(.top, 26)
-                    }
 
                     Spacer(minLength: 32)
                 }
@@ -748,7 +674,7 @@ struct XauXatPlusView: View {
         .navigationBarTitleDisplayMode(.inline)
         .tint(ink)
         .task {
-            await plusEntitlements.refresh()
+            await plusEntitlements.loadOffer()
         }
         .alert(
             "XauXat Plus",
@@ -767,6 +693,60 @@ struct XauXatPlusView: View {
         } message: {
             Text(plusEntitlements.presentedError ?? "")
         }
+    }
+
+    private var purchaseControls: some View {
+        VStack(spacing: 12) {
+            if XauXatNetworkAgreement.canConnect {
+                if !plusEntitlements.hasAccess {
+                    if plusEntitlements.isLoadingCatalog || plusEntitlements.status == .checking {
+                        ProgressView("Checking App Store…")
+                    } else if plusEntitlements.product != nil {
+                        Button {
+                            Task { await plusEntitlements.purchase() }
+                        } label: {
+                            HStack(spacing: 10) {
+                                if plusEntitlements.isPurchasing {
+                                    ProgressView().tint(accentForeground)
+                                }
+                                Text("Subscribe for \(plusEntitlements.displayPrice)")
+                                    .font(.headline)
+                                    .multilineTextAlignment(.center)
+                            }
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 12)
+                            .foregroundStyle(accentForeground)
+                            .frame(maxWidth: .infinity, minHeight: 54)
+                            .background(accent)
+                            .clipShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                    } else {
+                        Text("The App Store price is unavailable. Try again later.")
+                            .font(.subheadline)
+                            .foregroundStyle(muted)
+                        Button("Try again") { Task { await plusEntitlements.loadOffer() } }
+                    }
+                }
+                Button {
+                    Task { await plusEntitlements.restorePurchases() }
+                } label: {
+                    HStack(spacing: 8) {
+                        if plusEntitlements.isRestoring { ProgressView().tint(ink) }
+                        Text("Restore purchases").font(.headline)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .buttonStyle(.plain)
+            } else {
+                Text("Connect to XauXat to check Plus availability.")
+                    .foregroundStyle(muted)
+            }
+            Link("Manage subscription", destination: URL(string: "https://apps.apple.com/account/subscriptions")!)
+                .frame(minHeight: 44)
+        }
+        .foregroundStyle(ink)
+        .disabled(plusEntitlements.isPurchasing || plusEntitlements.isRestoring)
     }
 
     private func plusRow(title: LocalizedStringKey, value: String) -> some View {
@@ -796,7 +776,7 @@ struct XauXatPlusView: View {
             case .notPurchased:
                 Text("Free plan")
             case let .active(expiresAt, willAutoRenew):
-                if let expiresAt {
+                if let expiresAt, expiresAt > Date(), let willAutoRenew {
                     Text(
                         willAutoRenew
                             ? "Active, renews \(expiresAt.formatted(date: .abbreviated, time: .omitted))"

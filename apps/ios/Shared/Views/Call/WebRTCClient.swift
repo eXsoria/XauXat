@@ -11,13 +11,8 @@ import XauXatCore
 
 /// In-call network recovery for one peer connection.
 ///
-/// SimpleX signalling cannot renegotiate an established call: the core rejects a
-/// second offer/answer, so a WebRTC ICE restart is not available. Recovery
-/// instead relies on continual gathering. After a network change libwebrtc
-/// allocates a new TURN relay candidate, which is trickled as call extra info
-/// (accepted in the negotiated state), and ICE moves from `disconnected` back to
-/// `connected`. The call ends only on `failed`, which libwebrtc reports after
-/// `iceInactiveTimeout` without a working pair.
+/// Keep continual gathering for older peers. Since chat version 22 the
+/// original offerer can also signal an ICE restart through call extra info.
 struct XauXatIceRecovery {
     struct Actions: Equatable {
         var configureMedia = false
@@ -66,6 +61,46 @@ struct XauXatIceRecovery {
     }
 }
 
+// Even if the native framework includes related addresses in relay candidates,
+// only publish the relay endpoint. SDP and trickle must apply the same policy.
+enum XauXatIcePrivacy {
+    static func relayCandidate(_ value: String) -> String? {
+        guard !value.contains(where: { $0.isNewline }) else { return nil }
+        var fields = value.split(separator: " ").map(String.init)
+        guard fields.count >= 8, fields[0].hasPrefix("candidate:"), fields[6] == "typ", fields[7] == "relay" else { return nil }
+        var i = 8
+        while i < fields.count {
+            guard i + 1 < fields.count else { return nil }
+            switch fields[i] {
+            case "raddr": fields[i + 1] = fields[i + 1].contains(":") ? "::" : "0.0.0.0"
+            case "rport": fields[i + 1] = "0"
+            default: break
+            }
+            i += 2
+        }
+        return fields.joined(separator: " ")
+    }
+
+    static func relaySDP(_ sdp: String) -> String {
+        let lines: [String] = sdp.split(whereSeparator: { $0.isNewline }).compactMap { line in
+            if line.hasPrefix("a=candidate:") {
+                return relayCandidate(String(line.dropFirst(2))).map { "a=" + $0 }
+            }
+            if line.hasPrefix("a=remote-candidates:") { return nil }
+            if line.hasPrefix("o=") || line.hasPrefix("c=") || line.hasPrefix("a=rtcp:") {
+                var fields = line.split(separator: " ").map(String.init)
+                if fields.count >= 3, fields[fields.count - 3] == "IN" {
+                    let isIPv6 = fields[fields.count - 2] == "IP6"
+                    fields[fields.count - 1] = isIPv6 ? "::" : "0.0.0.0"
+                    return fields.joined(separator: " ")
+                }
+            }
+            return String(line)
+        }
+        return lines.joined(separator: "\r\n") + "\r\n"
+    }
+}
+
 // Spec: spec/services/calls.md#WebRTCClient
 final class WebRTCClient: NSObject, RTCVideoViewDelegate, RTCFrameEncryptorDelegate, RTCFrameDecryptorDelegate {
     private static let factory: RTCPeerConnectionFactory = {
@@ -111,6 +146,12 @@ final class WebRTCClient: NSObject, RTCVideoViewDelegate, RTCFrameEncryptorDeleg
     struct Call {
         var connection: RTCPeerConnection
         var iceCandidates: IceCandidates
+
+        func encodeSession(_ desc: RTCSessionDescription) -> String {
+            let sdp = XauXatIcePrivacy.relaySDP(desc.sdp)
+            return compressToBase64(input: encodeJSON(CustomRTCSessionDescription(type: desc.type.toSdpType(), sdp: sdp)))
+        }
+
         var localCamera: RTCVideoCapturer?
         var localAudioTrack: RTCAudioTrack?
         var localVideoTrack: RTCVideoTrack?
@@ -134,6 +175,25 @@ final class WebRTCClient: NSObject, RTCVideoViewDelegate, RTCFrameEncryptorDeleg
     final class IceCandidates {
         private let lock = NSLock()
         private var candidates: [RTCIceCandidate] = []
+        private var holdingRestart = false
+
+        // Keep a single consumer for the whole call. New candidates wait until
+        // their restart SDP has been handed to the signalling transport.
+        func beginRestart() -> Bool {
+            lock.lock()
+            defer { lock.unlock() }
+            guard !holdingRestart else { return false }
+            holdingRestart = true
+            return true
+        }
+
+        func endRestart() {
+            lock.lock()
+            holdingRestart = false
+            lock.unlock()
+            signal()
+        }
+
         private let updates = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
 
         func append(_ candidate: RTCIceCandidate) {
@@ -149,6 +209,7 @@ final class WebRTCClient: NSObject, RTCVideoViewDelegate, RTCFrameEncryptorDeleg
         private func takeBatch() -> [RTCIceCandidate] {
             lock.lock()
             defer { lock.unlock() }
+            guard !holdingRestart else { return [] }
             let batch = candidates
             candidates.removeAll()
             return batch
@@ -238,8 +299,12 @@ final class WebRTCClient: NSObject, RTCVideoViewDelegate, RTCFrameEncryptorDeleg
     ]
 
     // Spec: spec/services/calls.md#initializeCall
-    func initializeCall(_ iceServers: [WebRTC.RTCIceServer]?, _ mediaType: CallMediaType, _ aesKey: String?, _ relay: Bool?) -> Call {
-        let connection = createPeerConnection(iceServers ?? getWebRTCIceServers() ?? defaultIceServers, relay)
+    func initializeCall(_ iceServers: [WebRTC.RTCIceServer]?, _ mediaType: CallMediaType, _ aesKey: String?, _ relay: Bool?) -> Call? {
+        guard iceServers?.isEmpty != true, let connection = createPeerConnection(iceServers ?? defaultIceServers, relay) else { return nil }
+        guard case .relay = connection.configuration.iceTransportPolicy else {
+            connection.close()
+            return nil
+        }
         connection.delegate = self
         let device = notConnectedCall?.device ?? .front
         var localCamera: RTCVideoCapturer? = nil
@@ -284,7 +349,7 @@ final class WebRTCClient: NSObject, RTCVideoViewDelegate, RTCFrameEncryptorDeleg
     }
 
     // Spec: spec/services/calls.md#createPeerConnection
-    func createPeerConnection(_ iceServers: [WebRTC.RTCIceServer], _ relay: Bool?) -> RTCPeerConnection {
+    func createPeerConnection(_ iceServers: [WebRTC.RTCIceServer], _ relay: Bool?) -> RTCPeerConnection? {
         let constraints = RTCMediaConstraints(mandatoryConstraints: nil,
             optionalConstraints: ["DtlsSrtpKeyAgreement": kRTCMediaConstraintsValueTrue])
 
@@ -293,7 +358,7 @@ final class WebRTCClient: NSObject, RTCVideoViewDelegate, RTCFrameEncryptorDeleg
             constraints: constraints, delegate: nil
         )
         else {
-            fatalError("Unable to create RTCPeerConnection")
+            return nil
         }
         return connection
     }
@@ -303,7 +368,7 @@ final class WebRTCClient: NSObject, RTCVideoViewDelegate, RTCFrameEncryptorDeleg
         config.iceServers = iceServers
         config.sdpSemantics = .unifiedPlan
         config.continualGatheringPolicy = .gatherContinually
-        config.iceTransportPolicy = relay == true ? .relay : .all
+        config.iceTransportPolicy = .relay
         // Allows to wait 30 sec before `failing` connection if the answer from remote side is not received in time
         config.iceInactiveTimeout = 30_000
         return config
@@ -313,8 +378,8 @@ final class WebRTCClient: NSObject, RTCVideoViewDelegate, RTCFrameEncryptorDeleg
     func addIceCandidates(_ connection: RTCPeerConnection, _ remoteIceCandidates: [RTCIceCandidate]) {
         remoteIceCandidates.forEach { candidate in
             connection.add(candidate.toWebRTCCandidate()) { error in
-                if let error = error {
-                    logger.error("Adding candidate error \(error)")
+                if error != nil {
+                    logger.error("ICE candidate rejected")
                 }
             }
         }
@@ -335,14 +400,17 @@ final class WebRTCClient: NSObject, RTCVideoViewDelegate, RTCFrameEncryptorDeleg
             logger.debug("starting incoming call - create webrtc session")
             if activeCall != nil { endCall() }
             let encryption = WebRTCClient.enableEncryption
-            let call = initializeCall(iceServers?.toWebRTCIceServers(), media, encryption ? aesKey : nil, relay)
+            guard let call = initializeCall((iceServers ?? getIceServers())?.toWebRTCIceServers(), media, encryption ? aesKey : nil, relay) else {
+                resp = .error(message: String(localized: "Call unavailable. Check your TURN relay in Privacy & Security."))
+                break
+            }
             activeCall = call
             setupLocalTracks(true, call)
             let (offer, error) = await call.connection.offer()
             if let offer = offer {
                 setupEncryptionForLocalTracks(call)
                 resp = .offer(
-                    offer: compressToBase64(input: encodeJSON(CustomRTCSessionDescription(type: offer.type.toSdpType(), sdp: offer.sdp))),
+                    offer: call.encodeSession(offer),
                     iceCandidates: compressToBase64(input: encodeJSON(await call.iceCandidates.initial())),
                     capabilities: CallCapabilities(encryption: encryption)
                 )
@@ -358,7 +426,10 @@ final class WebRTCClient: NSObject, RTCVideoViewDelegate, RTCFrameEncryptorDeleg
                 resp = .error(message: "accept: encryption is not supported")
             } else if let offer: CustomRTCSessionDescription = decodeJSON(decompressFromBase64(input: offer)),
                       let remoteIceCandidates: [RTCIceCandidate] = decodeJSON(decompressFromBase64(input: iceCandidates)) {
-                let call = initializeCall(iceServers?.toWebRTCIceServers(), media, WebRTCClient.enableEncryption ? aesKey : nil, relay)
+                guard let call = initializeCall((iceServers ?? getIceServers())?.toWebRTCIceServers(), media, WebRTCClient.enableEncryption ? aesKey : nil, relay) else {
+                    resp = .error(message: String(localized: "Call unavailable. Check your TURN relay in Privacy & Security."))
+                    break
+                }
                 activeCall = call
                 let pc = call.connection
                 if let type = offer.type, let sdp = offer.sdp {
@@ -373,7 +444,7 @@ final class WebRTCClient: NSObject, RTCVideoViewDelegate, RTCFrameEncryptorDeleg
                         if let answer = answer {
                             self.addIceCandidates(pc, remoteIceCandidates)
                             resp = .answer(
-                                answer: compressToBase64(input: encodeJSON(CustomRTCSessionDescription(type: answer.type.toSdpType(), sdp: answer.sdp))),
+                                answer: call.encodeSession(answer),
                                 iceCandidates: compressToBase64(input: encodeJSON(await call.iceCandidates.initial()))
                             )
                         } else {
@@ -412,11 +483,15 @@ final class WebRTCClient: NSObject, RTCVideoViewDelegate, RTCFrameEncryptorDeleg
             } else {
                 resp = .error(message: "answer: invalid answer")
             }
-        case let .ice(iceCandidates):
+        case let .ice(iceCandidates, session):
             if let pc = pc,
                let remoteIceCandidates: [RTCIceCandidate] = decodeJSON(decompressFromBase64(input: iceCandidates)) {
-                addIceCandidates(pc, remoteIceCandidates)
-                resp = .ok
+                if let session {
+                    resp = await receiveRestart(pc, session: session, candidates: remoteIceCandidates)
+                } else {
+                    addIceCandidates(pc, remoteIceCandidates)
+                    resp = .ok
+                }
             } else {
                 resp = .error(message: "ice: call not started")
             }
@@ -446,6 +521,61 @@ final class WebRTCClient: NSObject, RTCVideoViewDelegate, RTCFrameEncryptorDeleg
                 resp: .ice(iceCandidates: compressToBase64(input: encodeJSON(candidates))),
                 command: nil))
         }
+    }
+
+    private func recovering(_ pc: RTCPeerConnection) -> Bool {
+        iceRecoveryLock.lock()
+        defer { iceRecoveryLock.unlock() }
+        return iceRecoveryConnection === pc && iceRecovery.isReconnecting
+    }
+
+    // The device which originated the initial SDP offer owns all restarts.
+    // The initial caller in SimpleX is the SDP answerer.
+    @MainActor
+    private func restartIce(_ pc: RTCPeerConnection) async {
+        guard let call = activeCall, call.connection === pc, recovering(pc),
+              let owner = ChatModel.shared.activeCall, owner.webRTCClient === self,
+              owner.contact.callReconnectSupported, pc.localDescription?.type == .offer,
+              pc.signalingState == .stable, call.iceCandidates.beginRestart() else { return }
+        defer { call.iceCandidates.endRestart() }
+        let (offer, _) = await pc.offer(iceRestart: true)
+        guard let offer, activeCall?.connection === pc else { return }
+        await sendRestart(call, offer)
+    }
+
+    @MainActor
+    private func receiveRestart(_ pc: RTCPeerConnection, session: String, candidates: [RTCIceCandidate]) async -> WCallResponse {
+        guard let call = activeCall, call.connection === pc,
+              let owner = ChatModel.shared.activeCall, owner.webRTCClient === self,
+              owner.contact.callReconnectSupported,
+              let desc: CustomRTCSessionDescription = decodeJSON(decompressFromBase64(input: session)),
+              let type = desc.type, let sdp = desc.sdp else { return .error(message: "ice: invalid session") }
+        let remote = RTCSessionDescription(type: type.toWebRTCSdpType(), sdp: sdp)
+        if type == .offer && pc.localDescription?.type == .answer && pc.signalingState == .stable {
+            guard call.iceCandidates.beginRestart() else { return .ok }
+            defer { call.iceCandidates.endRestart() }
+            guard (try? await pc.setRemoteDescription(remote)) != nil, activeCall?.connection === pc else {
+                return .error(message: "ice: remote restart offer rejected")
+            }
+            let (answer, _) = await pc.answer()
+            guard let answer, activeCall?.connection === pc else { return .error(message: "ice: restart answer failed") }
+            addIceCandidates(pc, candidates)
+            await sendRestart(call, answer)
+        } else if type == .answer && pc.signalingState == .haveLocalOffer && pc.remoteDescription != nil {
+            guard (try? await pc.setRemoteDescription(remote)) != nil, activeCall?.connection === pc else {
+                return .error(message: "ice: remote restart answer rejected")
+            }
+            addIceCandidates(pc, candidates)
+        }
+        return .ok
+    }
+
+    private func sendRestart(_ call: Call, _ description: RTCSessionDescription) async {
+        guard activeCall?.connection === call.connection else { return }
+        // Trickle follows through the existing stream as soon as the SDP is queued.
+        await sendCallResponse(.init(corrId: nil, resp: .ice(
+            iceCandidates: compressToBase64(input: "[]"), session: call.encodeSession(description)
+        ), command: nil))
     }
 
     func setupMuteUnmuteListener(_ transceiver: RTCRtpTransceiver, _ track: RTCMediaStreamTrack) {
@@ -838,16 +968,18 @@ final class WebRTCClient: NSObject, RTCVideoViewDelegate, RTCFrameEncryptorDeleg
 
 
 extension WebRTC.RTCPeerConnection {
-    func mediaConstraints() -> RTCMediaConstraints {
-        RTCMediaConstraints(
-            mandatoryConstraints: [kRTCMediaConstraintsOfferToReceiveAudio: kRTCMediaConstraintsValueTrue,
-                                   kRTCMediaConstraintsOfferToReceiveVideo: kRTCMediaConstraintsValueTrue],
-            optionalConstraints: nil)
+    func mediaConstraints(iceRestart: Bool = false) -> RTCMediaConstraints {
+        var constraints = [kRTCMediaConstraintsOfferToReceiveAudio: kRTCMediaConstraintsValueTrue,
+                           kRTCMediaConstraintsOfferToReceiveVideo: kRTCMediaConstraintsValueTrue]
+        if iceRestart {
+            constraints[kRTCMediaConstraintsIceRestart] = kRTCMediaConstraintsValueTrue
+        }
+        return RTCMediaConstraints(mandatoryConstraints: constraints, optionalConstraints: nil)
     }
 
-    func offer() async -> (RTCSessionDescription?, Error?) {
+    func offer(iceRestart: Bool = false) async -> (RTCSessionDescription?, Error?) {
         await withCheckedContinuation { cont in
-            offer(for: mediaConstraints()) { (sdp, error) in
+            offer(for: mediaConstraints(iceRestart: iceRestart)) { (sdp, error) in
                 self.processSDP(cont, sdp, error)
             }
         }
@@ -924,7 +1056,7 @@ extension WebRTCClient: RTCPeerConnectionDelegate {
     }
 
     func peerConnection(_ connection: RTCPeerConnection, didChange newState: RTCIceConnectionState) {
-        debugPrint("Connection new connection state: \(newState.toString() ?? "" + newState.rawValue.description) \(connection.receivers)")
+        logger.debug("ICE state changed")
 
         guard let connectionStateString = newState.toString(),
               let iceConnectionStateString = connection.iceConnectionState.toString(),
@@ -944,6 +1076,10 @@ extension WebRTCClient: RTCPeerConnectionDelegate {
         if actions.reconnecting {
             logger.notice("XauXat call: ICE disconnected, waiting for network recovery")
             publishReconnecting(true)
+            Task { @MainActor [weak self, weak connection] in
+                guard let self, let connection else { return }
+                await self.restartIce(connection)
+            }
         }
         if let recoveredAfter = actions.recoveredAfter {
             let ms = Int(recoveredAfter * 1000)
@@ -1057,7 +1193,10 @@ extension WebRTCClient: RTCPeerConnectionDelegate {
 
     func peerConnection(_ connection: RTCPeerConnection, didGenerate candidate: WebRTC.RTCIceCandidate) {
         if let call = activeCall, call.connection === connection {
-            call.iceCandidates.append(candidate.toCandidate(nil, nil))
+            var outgoing = candidate.toCandidate(nil, nil)
+            guard let relay = XauXatIcePrivacy.relayCandidate(outgoing.candidate) else { return }
+            outgoing.candidate = relay
+            call.iceCandidates.append(outgoing)
         }
     }
 

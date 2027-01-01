@@ -465,6 +465,7 @@ final class EmbeddedTorManager: ObservableObject {
     /// Keep startup waiters alive when the manual retry times out. The
     /// foreground coordinator can still join the repair or try again.
     func refreshConnection(resumeTimeout: TimeInterval = 30) async throws -> UInt16 {
+        guard XauXatNetworkAgreement.canConnect else { throw CancellationError() }
         try Task.checkCancellation()
         allowStartupAuthentication()
         let budget = hasVerifiedStartupRoute ? resumeTimeout : Double(startupTimeout) / 1_000_000_000
@@ -491,6 +492,7 @@ final class EmbeddedTorManager: ObservableObject {
     }
 
     private func start(waiter: UUID, _ completion: @escaping (Result<UInt16, Error>) -> Void) {
+        guard XauXatNetworkAgreement.canConnect else { completion(.failure(CancellationError())); return }
         callbacks[waiter] = completion
         guard !waitingForNetwork else { return }
         switch state {
@@ -513,6 +515,7 @@ final class EmbeddedTorManager: ObservableObject {
     /// Foreground/manual callers retain the default fresh check. Network and
     /// lifecycle changes invalidate this lease even while a check is running.
     func ensureReady(maxAge: TimeInterval = 0) async throws -> UInt16 {
+        guard XauXatNetworkAgreement.canConnect else { throw CancellationError() }
         try Task.checkCancellation()
         if maxAge > 0, case let .ready(port) = state,
            thread?.isFinished == false, isXauXatManagedTorConfig(getNetCfg()),
@@ -588,7 +591,7 @@ final class EmbeddedTorManager: ObservableObject {
     }
 
     private func begin() {
-        guard !waitingForNetwork else { return }
+        guard XauXatNetworkAgreement.canConnect, !waitingForNetwork else { return }
         let id = UUID()
         attempt = id
         readinessGeneration = id

@@ -4,6 +4,9 @@ on:
   pull_request:
     paths:
       - apps/ios/**
+      - PRIVACY.md
+      - LICENSE
+      - docs/xauxat/legal/**
       - src/**
       - simplex-chat.cabal
       - cabal.project
@@ -20,6 +23,9 @@ on:
       - xauxat/main
     paths:
       - apps/ios/**
+      - PRIVACY.md
+      - LICENSE
+      - docs/xauxat/legal/**
       - src/**
       - simplex-chat.cabal
       - cabal.project
@@ -200,6 +206,12 @@ jobs:
       - run: bash scripts/ios/test-nse-tor.sh
       - run: bash scripts/ios/test-opening-presentation.sh
       - run: python3 scripts/ios/test-pin-keypad.py
+      - run: python3 scripts/ios/test-storekit.py
+      - run: python3 scripts/ios/verify-release-documents.py
+      - run: python3 scripts/ios/test-release-resources.py
+      - run: python3 scripts/ios/test-relay-policy.py
+      - run: python3 scripts/ios/test-company-release.py
+      - run: python3 scripts/ios/verify-xauxat-artwork.py
       - run: bash scripts/ios/test-startup-readiness.sh
       - run: swiftc -swift-version 5 -typecheck scripts/ios/verify-onboarding-screenshot.swift
       - run: bash scripts/ios/test-onboarding-notifications.sh
@@ -313,7 +325,7 @@ jobs:
           retention-days: 7
 
   redundant-relays:
-    name: Redundant SMP relay delivery
+    name: SMP relay and migration compatibility
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
@@ -331,7 +343,14 @@ jobs:
             "$GITHUB_WORKSPACE/scripts/nix/simplexmq-smp-proxy-setup-result.patch" \
             "$GITHUB_WORKSPACE/scripts/nix/simplexmq-redundant-contact-relays.patch" \
             "$GITHUB_WORKSPACE/scripts/nix/simplexmq-ntf-onion.patch"
-      - name: Run NTF onion routing, relay outage and deduplication tests
+      - name: Check SQLite migrations from XauXat 383
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin 4985152c922b42980e09c66bfa4e9edb009f848c
+          git -C "$RUNNER_TEMP/simplexmq" cat-file -e efaad8e73436d60f5052f07dda6b71151ad5039b^{commit} ||
+            git -C "$RUNNER_TEMP/simplexmq" fetch --no-tags origin efaad8e73436d60f5052f07dda6b71151ad5039b
+          python3 scripts/ios/test-core-upgrade.py --agent-root "$RUNNER_TEMP/simplexmq"
+      - name: Run NTF onion routing and legacy command compatibility tests
         run: |
           set -euo pipefail
           docker build -f "$RUNNER_TEMP/simplexmq/Dockerfile.build" -t xauxat-smp-tests "$RUNNER_TEMP/simplexmq"
@@ -339,7 +358,7 @@ jobs:
             git config --global --add safe.directory /project
             # The image bootstrap already updates the signed Hackage index.
             cabal test simplexmq-test --jobs=2 --test-show-details=direct --test-option=--match --test-option="XauXat NTF onion"
-            cabal test simplexmq-test --jobs=2 --test-show-details=direct --test-option=--match --test-option="Redundant receive queue"
+            cabal test simplexmq-test --jobs=2 --test-show-details=direct --test-option=--match --test-option="XauXat v8 compatibility"
           '
 
   native-core-runner:
@@ -357,7 +376,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: .xauxat-cache/native-core
-          key: xauxat-ios-native-core-${{ hashFiles('src/**', 'simplex-chat.cabal', 'cabal.project', 'flake.nix', 'flake.lock', 'scripts/nix/**') }}
+          key: xauxat-ios-native-core-${{ hashFiles('src/**', 'PRIVACY.md', 'simplex-chat.cabal', 'cabal.project', 'flake.nix', 'flake.lock', 'scripts/nix/**') }}
           lookup-only: true
 
   native-core:
@@ -382,7 +401,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: .xauxat-cache/native-core
-          key: xauxat-ios-native-core-${{ hashFiles('src/**', 'simplex-chat.cabal', 'cabal.project', 'flake.nix', 'flake.lock', 'scripts/nix/**') }}
+          key: xauxat-ios-native-core-${{ hashFiles('src/**', 'PRIVACY.md', 'simplex-chat.cabal', 'cabal.project', 'flake.nix', 'flake.lock', 'scripts/nix/**') }}
 
       - name: Require Apple Silicon for a cache miss
         if: steps.native-core-cache.outputs.cache-hit != 'true'
@@ -628,6 +647,23 @@ jobs:
           cat "$RUNNER_TEMP/XauXat-Startup.log"
           swift -swift-version 5 scripts/ios/verify-onboarding-screenshot.swift "$RUNNER_TEMP/XauXat-Simulator.png"
 
+      - name: Verify the installed app requires a deliberate network choice
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Reuse the lightweight XCTest runner on the same freshly booted device.
+          # The test activates the installed app by bundle ID and never accepts terms.
+          project="$RUNNER_TEMP/InstalledAppTests"
+          python3 scripts/ios/connection-banner-tests/make-project.py "$PWD" "$project"
+          cp scripts/ios/InstalledAppTests.swift "$project/UITests.swift"
+          xcodebuild -project "$project/ConnectionBannerHarness.xcodeproj" -scheme ConnectionBannerHarness \
+            -destination 'platform=iOS Simulator,id=${{ steps.simulator.outputs.udid }}' \
+            -parallel-testing-enabled NO -derivedDataPath "$project/build" \
+            -resultBundlePath "$RUNNER_TEMP/InstalledApp.xcresult" \
+            -only-testing:ConnectionBannerHarnessUITests/InstalledAppTests \
+            test CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES 2>&1 | tee "$RUNNER_TEMP/InstalledApp.log"
+          grep -Eq 'Test Case .*testFreshInstallRequiresNetworkAgreement.* passed' "$RUNNER_TEMP/InstalledApp.log"
+
       - name: Upload simulator app and startup evidence
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
@@ -637,5 +673,7 @@ jobs:
             ${{ runner.temp }}/XauXatSimulatorDerivedData/Build/Products/Debug-iphonesimulator/XauXat.app
             ${{ runner.temp }}/XauXat-Simulator.png
             ${{ runner.temp }}/XauXat-Startup.log
+            ${{ runner.temp }}/InstalledApp.log
+            ${{ runner.temp }}/InstalledApp.xcresult
           if-no-files-found: error
           retention-days: 14

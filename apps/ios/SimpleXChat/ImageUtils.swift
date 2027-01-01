@@ -797,6 +797,15 @@ private var imageCache: NSCache<NSString, UIImage> = {
 }()
 
 public func getLinkPreview(url: URL, cb: @escaping (LinkPreview?) -> Void) {
+    // Also covers the share extension and delayed compose requests.
+    guard XauXatNetworkAgreement.canConnect, privacyLinkPreviewsGroupDefault.get(),
+          !privacyLinkPreviewsShowAlertGroupDefault.get(),
+          let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http",
+          let host = url.host?.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: ".")),
+          !host.isEmpty, url.user == nil, url.password == nil,
+          !["onion", "simplex.chat", "simplex.im", "simplexonflux.com"].contains(where: {
+              host == $0 || host.hasSuffix("." + $0)
+          }) else { cb(nil); return }
     logger.debug("getLinkMetadata: fetching URL preview")
     LPMetadataProvider().startFetchingMetadata(for: url){ metadata, error in
         if let e = error {
