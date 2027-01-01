@@ -56,7 +56,7 @@ PY
 
 run_tests() {
   xcodebuild -project "$temp/project/HomeChatHarness.xcodeproj" -scheme HomeChatHarness \
-    -destination "platform=iOS Simulator,id=$udid" -parallel-testing-enabled NO \
+    -destination "platform=iOS Simulator,id=$udid" -destination-timeout 180 -parallel-testing-enabled NO \
     -derivedDataPath "$temp/build" -resultBundlePath "$out/HomeChats.xcresult" \
     test CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES 2>&1 | tee "$out/tests.log"
   return "${PIPESTATUS[0]}"
@@ -66,7 +66,7 @@ boot_simulator
 result=0
 run_tests || result=$?
 if (( result != 0 )) &&
-    grep -Eq 'Timed out waiting for AX loaded notification|Timed out while loading Accessibility' "$out/tests.log" &&
+    grep -Eq 'Timed out waiting for AX loaded notification|Timed out while loading Accessibility|Unable to find a device matching the provided destination specifier' "$out/tests.log" &&
     ! grep -Fq "Test Case '-[" "$out/tests.log"; then
   # The XCTest daemon failed before running a test. Keep its diagnostics and retry once.
   mv "$out/boot.log" "$out/first-attempt-boot.log"

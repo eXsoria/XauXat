@@ -48,7 +48,8 @@ final class HomeChatTests: XCTestCase {
             XCTAssertEqual(appPIN.frame.minX, manual.frame.minX, accuracy: 1)
             XCTAssertEqual(appPIN.frame.maxY, manual.frame.minY, accuracy: 2)
             XCTAssertGreaterThanOrEqual(appPIN.frame.height, 58)
-            let shot = XCTAttachment(screenshot: app.screenshot())
+            // Capture the full simulator display without another app element lookup.
+            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
             shot.name = flags.joined(separator: "-")
             shot.lifetime = .keepAlways
             add(shot)
@@ -80,8 +81,9 @@ final class HomeChatTests: XCTestCase {
         let start = app.coordinate(withNormalizedOffset: .zero)
             .withOffset(CGVector(dx: frame.minX + 0.9 * frame.width, dy: frame.midY))
         let end = start.withOffset(CGVector(dx: -0.8 * frame.width, dy: 0))
-        start.press(forDuration: 0.2, thenDragTo: end,
-                    withVelocity: .slow, thenHoldForDuration: 0.3)
+        // This row also has a long-press context menu. Start moving promptly
+        // and lift at the end of the drag, as for a normal horizontal swipe.
+        start.press(forDuration: 0.05, thenDragTo: end)
         let action = swipeAction("destructive", on: chatID)
         let revealed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             action.exists && action.isHittable

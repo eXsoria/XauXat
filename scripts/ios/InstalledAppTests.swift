@@ -35,6 +35,12 @@ final class InstalledAppTests: XCTestCase {
         }
 
         XCTAssertTrue(app.staticTexts["Connect to the SimpleX network"].waitForExistence(timeout: 20))
+        // The user can see the agreement. An iOS screen capture must show only
+        // the shield. The host checks this attachment using Vision.
+        let protected = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        protected.name = "protected-consent"
+        protected.lifetime = .keepAlways
+        add(protected)
         let terms = app.buttons["Read the network terms · 28 Dec 2026"]
         bringIntoView(terms)
         terms.tap()

@@ -72,16 +72,16 @@ jobs:
 
   call-audio-formats:
     name: Call microphone audio formats
-    runs-on: macos-15
-    timeout-minutes: 5
+    runs-on: macos-26-intel
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - run: bash scripts/ios/test-call-audio-formats.sh
 
   stealth-effects:
     name: Stealth menus and local Core ML audio
-    runs-on: macos-15
-    timeout-minutes: 25
+    runs-on: macos-26-intel
+    timeout-minutes: 75
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     steps:
@@ -307,8 +307,8 @@ jobs:
     name: Avatar camera and crop transitions
     # Portable UI harness; retain its explicit arm64 camera typecheck and the
     # full-app arm64 simulator launch below.
-    runs-on: macos-15
-    timeout-minutes: 30
+    runs-on: macos-26-intel
+    timeout-minutes: 60
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     steps:
@@ -645,7 +645,9 @@ jobs:
             --predicate 'process == "XauXat" AND eventMessage CONTAINS "XauXat startup:"' \
             > "$RUNNER_TEMP/XauXat-Startup.log"
           cat "$RUNNER_TEMP/XauXat-Startup.log"
-          swift -swift-version 5 scripts/ios/verify-onboarding-screenshot.swift "$RUNNER_TEMP/XauXat-Simulator.png"
+          # simctl exposes the simulator display. Verify the separate XCTest
+          # capture below, where UIKit excludes secure surfaces.
+          swift -swift-version 5 scripts/ios/verify-onboarding-screenshot.swift "$RUNNER_TEMP/XauXat-Simulator.png" --display
 
       - name: Verify the installed app requires a deliberate network choice
         shell: bash
@@ -663,6 +665,19 @@ jobs:
             -only-testing:ConnectionBannerHarnessUITests/InstalledAppTests \
             test CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES 2>&1 | tee "$RUNNER_TEMP/InstalledApp.log"
           grep -Eq 'Test Case .*testFreshInstallRequiresNetworkAgreement.* passed' "$RUNNER_TEMP/InstalledApp.log"
+          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/InstalledApp.xcresult" --output-path "$RUNNER_TEMP/ConsentProof"
+          python3 - <<'PY'
+          import json, os, pathlib, shutil
+          root = pathlib.Path(os.environ["RUNNER_TEMP"])
+          proof = root / "ConsentProof"
+          manifest = json.loads((proof / "manifest.json").read_text())
+          matches = [a["exportedFileName"] for test in manifest for a in test["attachments"]
+                     if a["suggestedHumanReadableName"].startswith("protected-consent_")]
+          if len(matches) != 1:
+              raise SystemExit("Expected one protected consent screenshot")
+          shutil.copyfile(proof / matches[0], root / "ProtectedConsent.png")
+          PY
+          swift -swift-version 5 scripts/ios/verify-onboarding-screenshot.swift "$RUNNER_TEMP/ProtectedConsent.png"
 
       - name: Upload simulator app and startup evidence
         if: always()
@@ -674,6 +689,7 @@ jobs:
             ${{ runner.temp }}/XauXat-Simulator.png
             ${{ runner.temp }}/XauXat-Startup.log
             ${{ runner.temp }}/InstalledApp.log
+            ${{ runner.temp }}/ProtectedConsent.png
             ${{ runner.temp }}/InstalledApp.xcresult
           if-no-files-found: error
           retention-days: 14
