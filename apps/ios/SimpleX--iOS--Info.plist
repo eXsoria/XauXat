@@ -67,6 +67,8 @@
 		<string>remote-notification</string>
 		<string>voip</string>
 	</array>
+	<key>XauXatSourceRevision</key>
+	<string>$(XAUXAT_SOURCE_REVISION)</string>
 	<key>XauXatPlusProductID</key>
 	<string>$(XAUXAT_PLUS_PRODUCT_ID)</string>
 	<key>XauXatKeychainAccessGroup</key>

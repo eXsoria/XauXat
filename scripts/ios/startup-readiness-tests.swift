@@ -155,6 +155,7 @@ func apiGetActiveUser() throws -> Int? {
     return nativeUser
 }
 func getServerOperatorsSync() throws -> Int { try failInitialization("operators"); return 0 }
+func xauXatConfirmNetworkAgreement() throws -> Int { try getServerOperatorsSync() }
 struct AppSettings {
     static let current = AppSettings()
     func prepareForExport() -> Self { self }

@@ -1,0 +1,68 @@
+XauXat para iOS
+Política de privacidade
+1 de janeiro de 2027
+
+1. Quem trata os dados e como nos contactar
+
+A equipa do projeto Exsoria desenvolve o XauXat, uma aplicação independente para a rede SimpleX, e gere o apoio e o serviço de notificações do XauXat. Esta política descreve esses serviços e os dados que a aplicação utiliza no dispositivo. Os operadores da rede, a Apple e os sites externos têm também políticas próprias.
+
+Para tratar de privacidade, incluindo um pedido de acesso ou apagamento, abre Definições → Ajuda e apoio → Contactar o apoio do XauXat. Também podes copiar o endereço público de apoio para outro cliente compatível com a rede SimpleX.
+https://smp5.simplex.im/a#tduG95hbcB-06tBp5y9c4k8qPoNlrkNrR90wdZns-bY
+
+2. O que fica no dispositivo
+
+Não precisas de fornecer um número de telefone ou email para criar um perfil local. O nome e a imagem que escolheres podem ser vistos pelas pessoas com quem te ligas. As pessoas a quem envias uma mensagem podem guardá-la ou partilhá-la. Não há um identificador global de conversa que permita à equipa procurar todo o teu histórico pelo nome do perfil.
+
+O dispositivo guarda perfis, contactos, mensagens, ficheiros, chaves e preferências. Guarda também a tua decisão sobre os operadores, a versão das condições, a data e a confirmação de idade. Esta confirmação não requer data de nascimento. O armazenamento privado da aplicação é excluído das cópias de segurança normais do dispositivo. Os ficheiros que exportares ou guardares fora da aplicação ficam sujeitos às regras do destino.
+
+A câmara permite ler códigos QR e captar imagens. O microfone permite gravar mensagens e participar em chamadas. Podes escolher conteúdos da fototeca ou guardar ficheiros. A autenticação biométrica é feita pelo iOS. Podes alterar as permissões nas Definições do iOS. A recusa limita a função que depende dessa permissão.
+
+3. Mensagens, ficheiros e rede
+
+O XauXat usa Tor para o transporte de mensagens e ficheiros na rede SimpleX. Os servidores de retransmissão tratam dados cifrados de ponta a ponta e informação técnica de entrega, incluindo filas, chaves técnicas e horas de atividade. Os destinatários e os dispositivos onde a conversa está aberta conseguem ler o conteúdo. A equipa do XauXat não recebe automaticamente uma cópia legível dessas conversas.
+
+A configuração da rede identifica a SimpleX Chat Ltd e a InFlux Technologies Limited (Flux) para mensagens e ficheiros. A Flux anunciou que a InFlux Technologies USA LLC passou a operar os seus produtos. A entidade responsável pelos servidores SimpleX da Flux e os locais de tratamento estão a ser confirmados. Vê https://runonflux.com/update-on-influx-technologies-uk-company/. Segundo a política dos operadores, as mensagens pendentes nos servidores predefinidos são eliminadas quando entregues ou após 21 dias. Para ficheiros, o prazo habitual é de 48 horas, com exceções. Outros servidores escolhidos pelos teus contactos podem aplicar políticas diferentes. Estes prazos não se aplicam a canais com histórico próprio, às notificações, ao apoio ou aos dispositivos dos participantes.
+https://simplex.chat/privacy/
+
+4. Notificações facultativas
+
+As notificações começam desligadas. Se ativares notificações instantâneas ou periódicas, o serviço de notificações do XauXat recebe o identificador técnico do dispositivo para o serviço de notificações da Apple (APNs). A Apple pode observar a entrega e os horários dos avisos. Essa etapa decorre fora do Tor. O sinal cifrado de mensagem não contém o texto da conversa nem a identidade do contacto.
+
+No modo instantâneo, o serviço guarda associações entre o identificador, os servidores de mensagens e as subscrições técnicas de notificações. Pode estimar a atividade e o número de filas associadas. Guarda metadados cifrados e horas de avisos recentes. O histórico é limitado por substituição das entradas mais recentes, em regra até seis por identificador. Não há um prazo fixo em dias para essas entradas. No modo periódico, os pedidos de verificação não exigem subscrições de notificações por fila.
+
+Para retirar a autorização, desativa os avisos no XauXat em Definições → Notificações. A aplicação solicita a remoção do registo ao servidor. O registo pode persistir enquanto houver falhas de ligação. Desinstalar a aplicação ou desativar apenas os avisos no iOS pode não concluir esse pedido. Se precisares de ajuda, contacta o apoio antes de perderes acesso ao dispositivo.
+
+5. Chamadas, pré-visualizações e ligações externas
+
+As chamadas de áudio usam WebRTC fora do Tor. A configuração predefinida utiliza stun.simplex.im e turn.simplex.im pela porta 443. O operador do servidor pode observar o endereço IP, os horários e o volume de tráfego. A aplicação exige retransmissão para que o outro participante receba um endereço do servidor. A cifragem de ponta a ponta da chamada depende do suporte em ambos os dispositivos. Podes indicar servidores próprios em Definições → Privacidade e segurança → Servidores ICE WebRTC. As credenciais que introduzires ficam nas preferências locais. Reconfigura-as ao mudar de dispositivo. O efeito de alteração de voz é processado no dispositivo e não garante anonimato.
+
+Se ativares as pré-visualizações, o iOS pode consultar um site para obter o título ou a imagem de uma ligação antes de enviares a mensagem. O site pode receber o endereço IP e a ligação consultada. Abrir um site, o código-fonte no GitHub ou uma página da Apple também pode iniciar uma ligação fora do Tor. Podes ler as cópias dos documentos incluídas na aplicação sem abrir um site.
+
+6. Apoio e denúncias
+
+Ao ligares-te ao apoio, a equipa recebe o nome e a imagem do perfil usado e pode ler as mensagens e os anexos que decidires enviar. Não envies PINs, chaves de recuperação nem históricos completos. Os registos de contacto mantêm-se até serem eliminados. Podes pedir a eliminação na própria conversa.
+
+O perfil de apoio está configurado para remover mensagens após 30 dias. Quando uma cópia de segurança termina com êxito, a rotina de limpeza elimina os arquivos locais cifrados com mais de sete dias. Dados apagados podem permanecer nas cópias até à próxima limpeza bem-sucedida, inclusive em caso de falha. Os anexos guardados à parte exigem eliminação própria. A eliminação no apoio não apaga a tua cópia.
+
+As denúncias nativas de grupo seguem para a moderação desse grupo. Os moderadores podem ver o perfil denunciante e o material denunciado. Para comunicar um problema diretamente à equipa do XauXat, tens de escolher o que enviar ao apoio. O simples ato de abrir a conversa não transmite o conteúdo selecionado.
+
+7. Compras e dados técnicos
+
+A Apple processa compras e renovações através da tua Conta Apple. A aplicação usa o StoreKit para verificar no dispositivo o produto, o estado do direito de acesso, as transações, datas de validade e eventuais revogações. O fluxo de compra do XauXat não pede o número do cartão, não cria uma conta central de chat nem envia o histórico das conversas à Apple. Restaurar compras pode exigir autenticação junto da Apple.
+https://www.apple.com/legal/privacy/pt/
+
+Os serviços técnicos e os fornecedores de alojamento podem conservar registos de erros, horas e endereços de rede para diagnosticar falhas e proteger a infraestrutura. A duração depende da rotação dos registos e de eventuais necessidades de investigação ou conservação legal. Não usamos os conteúdos das conversas para publicidade nem para criar perfis de marketing.
+
+8. Finalidades, fundamentos e destinatários
+
+Usamos os dados necessários à execução do serviço que pedes para estabelecer ligações, entregar comunicações, responder a pedidos de apoio e disponibilizar o Plus. Quando o tratamento se baseia no consentimento, nomeadamente para funcionalidades facultativas de notificações, podes retirá-lo sem afetar a licitude do tratamento anterior. Para proteger os serviços e tratar abusos, podemos invocar o interesse legítimo em prevenir danos, após ponderar os direitos das pessoas afetadas. Obrigações legais podem exigir a conservação ou entrega de dados existentes a autoridades competentes.
+
+Os fornecedores de alojamento, os operadores, os destinatários e os serviços da Apple podem estar fora do Espaço Económico Europeu. Os destinatários podem ainda escolher outros servidores. Podes pedir ao apoio informação sobre os países de tratamento e as garantias aplicáveis às transferências sob a nossa responsabilidade. Consulta as condições dos serviços externos para os tratamentos que estes determinam.
+
+9. Os teus direitos
+
+Nos casos previstos na lei, podes pedir acesso, retificação, apagamento, limitação ou portabilidade dos dados e opor-te ao tratamento baseado em interesses legítimos. Podes pedir esclarecimentos sobre a utilização de dados de menores ou exercer os direitos através de representante legal. Para usar a rede, é necessário ter pelo menos 13 anos e cumprir as regras locais.
+
+Indica ao apoio a operação em causa e a data aproximada. Se possível, usa a mesma conversa. Poderemos pedir o mínimo necessário para localizar o registo e confirmar que o pedido é teu, sem solicitar o PIN. Podemos não conseguir associar um nome a um identificador técnico ou recuperar dados que só existem no teu dispositivo.
+
+Podes gerir perfis e apagar dados locais na aplicação. Apagar um perfil não elimina automaticamente as cópias dos destinatários, os pedidos enviados ao apoio ou as transações da Apple. Também não cancela uma subscrição. Manténs o direito de apresentar reclamação à autoridade de controlo competente. Em Portugal, podes contactar a Comissão Nacional de Proteção de Dados em https://www.cnpd.pt/.

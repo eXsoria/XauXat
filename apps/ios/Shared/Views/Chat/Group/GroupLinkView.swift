@@ -105,7 +105,7 @@ struct GroupLinkView: View {
                 if isChannel {
                     Text("You can share a link or a QR code - anybody will be able to join the channel.")
                 } else {
-                    Text("Share a link or QR code to request access. New members are reviewed before joining. This plan supports up to \(currentGroupMemberLimit) members.")
+                    Text("Share a link or QR code to request access. New members are reviewed before joining. Groups can have up to \(XAUXAT_GROUP_MEMBER_LIMIT) members.")
                 }
             }
             .listRowBackground(Color.clear)
@@ -124,7 +124,7 @@ struct GroupLinkView: View {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("\(groupCapacity.occupied) of \(groupCapacity.limit) member spots used")
                             if groupCapacity.isFull {
-                                Text("This group is full on the current plan. Existing members and larger imported groups are not changed.")
+                                Text("This group is full. Existing members and larger imported groups are not affected.")
                                     .foregroundColor(theme.colors.secondary)
                             }
                         }
@@ -353,10 +353,6 @@ struct GroupLinkView: View {
         }
     }
 
-    private var canUseLargeGroups: Bool {
-        plusEntitlements.isAuthorized(for: .largeGroups)
-    }
-
     private var canManageGroupCode: Bool {
         let info = ChatModel.shared.getGroupChat(groupId)?.chatInfo.groupInfo ?? groupInfo
         return !isChannel && info?.groupId == groupId && info?.canManageInvitePermissions == true
@@ -373,10 +369,6 @@ struct GroupLinkView: View {
 
     private var canUseOneTimeGroupInvites: Bool {
         plusEntitlements.isAuthorized(for: .oneTimeGroupInvites)
-    }
-
-    private var currentGroupMemberLimit: Int {
-        canUseLargeGroups ? XAUXAT_PLUS_GROUP_MEMBER_LIMIT : XAUXAT_FREE_GROUP_MEMBER_LIMIT
     }
 
     @ViewBuilder
@@ -490,13 +482,13 @@ struct GroupLinkView: View {
                     Stepper(
                         "Number of accesses: \(individualGroupAccessCount)",
                         value: $individualGroupAccessCount,
-                        in: 2...max(2, min(XAUXAT_PLUS_GROUP_MEMBER_LIMIT, groupCapacity?.remaining ?? XAUXAT_PLUS_GROUP_MEMBER_LIMIT))
+                        in: 2...max(2, min(XAUXAT_GROUP_MEMBER_LIMIT, groupCapacity?.remaining ?? XAUXAT_GROUP_MEMBER_LIMIT))
                     )
                 } else {
                     Stepper(
                         "Maximum uses: \(groupAccessMaximumUses)",
                         value: $groupAccessMaximumUses,
-                        in: 1...max(1, min(XAUXAT_PLUS_GROUP_MEMBER_LIMIT, groupCapacity?.remaining ?? XAUXAT_PLUS_GROUP_MEMBER_LIMIT))
+                        in: 1...max(1, min(XAUXAT_GROUP_MEMBER_LIMIT, groupCapacity?.remaining ?? XAUXAT_GROUP_MEMBER_LIMIT))
                     )
                 }
                 Toggle("Protect with a one-time code", isOn: $protectOneTimeInviteWithCode)
@@ -795,7 +787,7 @@ struct GroupLinkView: View {
             do {
                 // Do not issue an interactive retry against a newly selected profile.
                 // Keep raw native links out of the terminal history.
-                _ = try await apiRequireXauXatGroupCapacity(groupId, allowLargeGroup: canUseLargeGroups)
+                _ = try await apiRequireXauXatGroupCapacity(groupId)
                 try requireReservation(pending)
                 try await revokeReservedLink(pending)
                 try requireReservation(pending)
@@ -855,8 +847,7 @@ struct GroupLinkView: View {
                 let requestedUses = rules.requestedUses
                 _ = try await apiRequireXauXatGroupCapacity(
                     groupId,
-                    adding: requestedUses,
-                    allowLargeGroup: canUseLargeGroups
+                    adding: requestedUses
                 )
                 for _ in 0..<requestedUses {
                     guard let invitation = await apiAddContact(incognito: false) else { break }
@@ -1075,7 +1066,7 @@ struct GroupLinkView: View {
                 let updated = try await apiEnsureXauXatGroupAdmission(groupInfo)
                 await MainActor.run { ChatModel.shared.updateGroup(updated) }
             }
-            let capacity = try await apiXauXatGroupCapacity(groupId, allowLargeGroup: canUseLargeGroups)
+            let capacity = try await apiXauXatGroupCapacity(groupId)
             await MainActor.run {
                 groupCapacity = capacity
                 loadingGroupCapacity = false
@@ -1100,8 +1091,7 @@ struct GroupLinkView: View {
                 creatingLink = true
                 let gLink = try await apiCreateGroupLink(
                     groupId,
-                    enforceGroupLimit: !isChannel,
-                    allowLargeGroup: canUseLargeGroups
+                    enforceGroupLimit: !isChannel
                 )
                 await MainActor.run {
                     creatingLink = false
@@ -1140,7 +1130,7 @@ struct GroupLinkView: View {
         Task {
             do {
                 if !isChannel {
-                    _ = try await apiRequireXauXatGroupCapacity(groupId, allowLargeGroup: canUseLargeGroups)
+                    _ = try await apiRequireXauXatGroupCapacity(groupId)
                 }
                 creatingLink = true
                 let gLink = try await apiAddGroupShortLink(groupId)
@@ -1171,7 +1161,7 @@ struct GroupLinkView: View {
         Task {
             do {
                 if !isChannel {
-                    groupCapacity = try await apiRequireXauXatGroupCapacity(groupId, allowLargeGroup: canUseLargeGroups)
+                    groupCapacity = try await apiRequireXauXatGroupCapacity(groupId)
                 }
                 if let groupAccessPolicy, groupAccessPolicy.isExpired() {
                     await MainActor.run {
@@ -1209,7 +1199,7 @@ struct GroupLinkView: View {
         Task {
             do {
                 if !isChannel {
-                    groupCapacity = try await apiRequireXauXatGroupCapacity(groupId, allowLargeGroup: canUseLargeGroups)
+                    groupCapacity = try await apiRequireXauXatGroupCapacity(groupId)
                 }
                 await MainActor.run {
                     guard canShareRawLink else { return }

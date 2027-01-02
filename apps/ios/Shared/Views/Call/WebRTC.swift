@@ -464,7 +464,7 @@ enum WCallCommand: Equatable, Encodable, Decodable {
     case start(media: CallMediaType, aesKey: String? = nil, iceServers: [RTCIceServer]? = nil, relay: Bool? = nil)
     case offer(offer: String, iceCandidates: String, media: CallMediaType, aesKey: String? = nil, iceServers: [RTCIceServer]? = nil, relay: Bool? = nil)
     case answer(answer: String, iceCandidates: String)
-    case ice(iceCandidates: String)
+    case ice(iceCandidates: String, session: String? = nil)
     case media(source: CallMediaSource, enable: Bool)
     case end
 
@@ -476,6 +476,7 @@ enum WCallCommand: Equatable, Encodable, Decodable {
         case offer
         case answer
         case iceCandidates
+        case session
         case enable
         case iceServers
         case relay
@@ -519,9 +520,10 @@ enum WCallCommand: Equatable, Encodable, Decodable {
             try container.encode("answer", forKey: .type)
             try container.encode(answer, forKey: .answer)
             try container.encode(iceCandidates, forKey: .iceCandidates)
-        case let .ice(iceCandidates):
+        case let .ice(iceCandidates, session):
             try container.encode("ice", forKey: .type)
             try container.encode(iceCandidates, forKey: .iceCandidates)
+            try container.encodeIfPresent(session, forKey: .session)
         case let .media(source, enable):
             try container.encode("media", forKey: .type)
             try container.encode(source, forKey: .media)
@@ -558,7 +560,7 @@ enum WCallCommand: Equatable, Encodable, Decodable {
             self = .answer(answer: answer, iceCandidates: iceCandidates)
         case "ice":
             let iceCandidates = try container.decode(String.self, forKey: CodingKeys.iceCandidates)
-            self = .ice(iceCandidates: iceCandidates)
+            self = .ice(iceCandidates: iceCandidates, session: try container.decodeIfPresent(String.self, forKey: .session))
         case "media":
             let source = try container.decode(CallMediaSource.self, forKey: CodingKeys.source)
             let enable = try container.decode(Bool.self, forKey: CodingKeys.enable)
@@ -576,7 +578,7 @@ enum WCallResponse: Equatable, Decodable {
     case capabilities(capabilities: CallCapabilities)
     case offer(offer: String, iceCandidates: String, capabilities: CallCapabilities)
     case answer(answer: String, iceCandidates: String)
-    case ice(iceCandidates: String)
+    case ice(iceCandidates: String, session: String? = nil)
     case connection(state: ConnectionState)
     case connected(connectionInfo: ConnectionInfo)
     case peerMedia(source: CallMediaSource, enabled: Bool)
@@ -591,6 +593,7 @@ enum WCallResponse: Equatable, Decodable {
         case offer
         case answer
         case iceCandidates
+        case session
         case state
         case connectionInfo
         case message
@@ -635,7 +638,7 @@ enum WCallResponse: Equatable, Decodable {
                 self = .answer(answer: answer, iceCandidates: iceCandidates)
             case "ice":
                 let iceCandidates = try container.decode(String.self, forKey: CodingKeys.iceCandidates)
-                self = .ice(iceCandidates: iceCandidates)
+                self = .ice(iceCandidates: iceCandidates, session: try container.decodeIfPresent(String.self, forKey: .session))
             case "connection":
                 let state = try container.decode(ConnectionState.self, forKey: CodingKeys.state)
                 self = .connection(state: state)
@@ -678,9 +681,10 @@ extension WCallResponse: Encodable {
             try container.encode("answer", forKey: .type)
             try container.encode(answer, forKey: .answer)
             try container.encode(iceCandidates, forKey: .iceCandidates)
-        case let .ice(iceCandidates):
+        case let .ice(iceCandidates, session):
             try container.encode("ice", forKey: .type)
             try container.encode(iceCandidates, forKey: .iceCandidates)
+            try container.encodeIfPresent(session, forKey: .session)
         case let .connection(state):
             try container.encode("connection", forKey: .type)
             try container.encode(state, forKey: .state)
@@ -806,7 +810,6 @@ struct RTCIceServer: Codable, Equatable {
 
 // the servers are expected in this format:
 // stuns:stun.simplex.im:443?transport=tcp
-// turns:private2:Hxuq2QxUjnhj96Zq2r4HjqHRj@turn.simplex.im:443?transport=tcp
 func parseRTCIceServer(_ str: String) -> RTCIceServer? {
     var s = replaceScheme(str, "stun:")
     s = replaceScheme(s, "stuns:")
@@ -816,6 +819,8 @@ func parseRTCIceServer(_ str: String) -> RTCIceServer? {
        let scheme = u.scheme,
        let host = u.host,
        let port = u.port,
+       !host.isEmpty, (1...65535).contains(port), u.fragment == nil,
+       u.query == nil || u.query == "transport=tcp" || u.query == "transport=udp",
        u.path == "" && (scheme == "stun" || scheme == "stuns" || scheme == "turn" || scheme == "turns")  {
         let query = u.query == nil || u.query == "" ? "" : "?" + (u.query ?? "")
         return RTCIceServer(
@@ -845,16 +850,18 @@ func parseRTCIceServers(_ servers: [String]) -> [RTCIceServer]? {
     return iceServers.isEmpty ? nil : iceServers
 }
 
-func getIceServers() -> [RTCIceServer]? {
-    if let servers = UserDefaults.standard.stringArray(forKey: DEFAULT_WEBRTC_ICE_SERVERS) {
-        return parseRTCIceServers(servers)
-    }
-    return nil
+func parseCallRelays(_ lines: [String]) -> [RTCIceServer]? {
+    guard !lines.isEmpty, Set(lines).count == lines.count,
+          let servers = parseRTCIceServers(lines),
+          servers.contains(where: { $0.urls.contains { $0.hasPrefix("turn:") || $0.hasPrefix("turns:") } })
+    else { return nil }
+    return servers
 }
 
-func getWebRTCIceServers() -> [WebRTC.RTCIceServer]? {
-    if let servers = UserDefaults.standard.stringArray(forKey: DEFAULT_WEBRTC_ICE_SERVERS) {
-        return parseRTCIceServers(servers)?.toWebRTCIceServers()
-    }
-    return nil
+func getIceServers() -> [RTCIceServer]? {
+    // nil means presets were chosen. An explicitly configured but unusable
+    // list must remain distinct, including after a settings import.
+    guard let stored = UserDefaults.standard.object(forKey: DEFAULT_WEBRTC_ICE_SERVERS) else { return nil }
+    guard let lines = stored as? [String], let relays = parseCallRelays(lines) else { return [] }
+    return relays
 }

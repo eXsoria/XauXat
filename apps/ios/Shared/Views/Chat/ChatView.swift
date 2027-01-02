@@ -2575,7 +2575,8 @@ struct ChatView: View {
                 if !ci.chatDir.sent {
                     if !chat.chatInfo.isSharedVault, let (groupInfo, _) = ci.memberToModerate(chat.chatInfo) {
                         moderateButton(ci, groupInfo)
-                    } else if ci.meta.itemDeleted == nil, !live {
+                    }
+                    if ci.meta.itemDeleted == nil, !live {
                         if case let .groupRcv(author) = ci.chatDir,
                            let group = chat.chatInfo.groupInfo,
                            GroupReportDraft.allowed(in: chat),
@@ -2586,6 +2587,10 @@ struct ChatView: View {
                             } else {
                                 reportButton(ci, group: group, author: author, userId: userId)
                             }
+                        } else if case .groupRcv = ci.chatDir {
+                            // Channels, shared vaults, reports disabled and non-member roles.
+                            // This opens the explanation only. No chat data is attached.
+                            supportReportButton(.message)
                         } else if case .direct = chat.chatInfo {
                             supportReportButton(.message)
                         }

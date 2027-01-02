@@ -1,0 +1,68 @@
+XauXat for iOS
+Privacy policy
+1 January 2027
+
+1. Who handles your data and how to reach us
+
+The Exsoria project team develops XauXat, an independent app for the SimpleX network, and operates XauXat support and the notification service. This policy covers those services and the data the app uses on your device. Network operators, Apple and external websites also have their own policies.
+
+For privacy questions, including access or deletion requests, open Settings → Help & Support → Contact XauXat support. You can also copy the public support address into another compatible SimpleX network client.
+https://smp5.simplex.im/a#tduG95hbcB-06tBp5y9c4k8qPoNlrkNrR90wdZns-bY
+
+2. What stays on your device
+
+Creating a local profile does not require a phone number or email address. People you connect with can see the name and picture you choose. People you message can save or share what you send. There is no global chat identifier that lets our team look up your entire history by profile name.
+
+Your device stores profiles, contacts, messages, files, keys and preferences. It also records your decision about the operators, the terms version, the date and your age confirmation. That confirmation does not require your date of birth. Private app storage is excluded from normal device backups. The destination’s own rules apply to files you export or save outside the app.
+
+The camera lets you scan QR codes and capture images. The microphone lets you record messages and join calls. You can choose items from your photo library or save files. iOS handles biometric authentication. You can change permissions in iOS Settings. Declining a permission limits the corresponding feature.
+
+3. Messages, files and the network
+
+XauXat uses Tor for message and file transport over the SimpleX network. Relay servers process end-to-end encrypted data and technical delivery information, including queues, technical keys and activity times. Recipients and devices where the chat is open can read its content. The XauXat team does not automatically receive a readable copy of those conversations.
+
+The network configuration lists SimpleX Chat Ltd and InFlux Technologies Limited (Flux) for messaging and files. Flux announced that InFlux Technologies USA LLC now operates its products. The entity responsible for the Flux SimpleX servers and processing locations are being verified. See https://runonflux.com/update-on-influx-technologies-uk-company/. According to the operators’ policy, pending messages on preset servers are deleted on delivery or after 21 days. Normal file retention is 48 hours, with exceptions. Other servers selected by your contacts may apply different policies. These periods do not cover channels with their own history, notifications, support or participants’ devices.
+https://simplex.chat/privacy/
+
+4. Optional notifications
+
+Notifications start off. If you enable instant or periodic notifications, XauXat’s notification service receives your device’s technical identifier for Apple Push Notification service (APNs). Apple can observe notification delivery and timing. This step takes place outside Tor. The encrypted message signal contains neither the chat text nor the contact’s identity.
+
+In instant mode, the service stores associations between the identifier, message servers and technical notification subscriptions. It can estimate activity and the number of associated queues. It stores encrypted metadata and recent notification times. Newer records replace older records, generally keeping up to six per identifier. There is no fixed time limit in days for these records. In periodic mode, checks do not require individual queue notification subscriptions.
+
+To withdraw permission, turn notifications off in XauXat under Settings → Notifications. The app asks the server to remove the registration. The record may persist while connectivity problems continue. Uninstalling the app or turning off alerts only in iOS may not complete this request. If you need assistance, contact support before losing access to your device.
+
+5. Calls, previews and external links
+
+Audio calls use WebRTC outside Tor. The default configuration uses stun.simplex.im and turn.simplex.im on port 443. The server operator can observe your IP address, connection timing and traffic volume. The app requires relaying so the other participant receives a relay address. End-to-end encryption for calls depends on support on both devices. You can set your own servers in Settings → Privacy & Security → WebRTC ICE servers. Credentials you enter are stored in local preferences. Set them up again when changing devices. Voice effects are processed on your device and do not guarantee anonymity.
+
+If you enable link previews, iOS may contact a website to request a title or picture before you send the message. The website may receive the IP address and the requested link. Opening websites, source code on GitHub or Apple pages may also initiate connections outside Tor. You can read the documents included in the app without visiting a website.
+
+6. Support and reports
+
+When you connect to support, the team receives your chosen profile name and picture and can read messages and attachments you decide to send. Do not send PINs, recovery keys or entire chat histories. Contact records remain until deleted. You can request deletion in the conversation.
+
+The support profile is configured to remove messages after 30 days. After a successful backup, the cleanup process removes local encrypted archives older than seven days. Deleted data may remain in backups until the next successful cleanup, including after a failure. Separately saved attachments require separate deletion. Deletion by support does not remove your copy.
+
+Native group reports go to that group’s moderators. Moderators may see the reporting profile and the reported material. To report a problem directly to the XauXat team, you choose what to send to support. Simply opening the conversation does not transmit the selected content.
+
+7. Purchases and technical data
+
+Apple processes purchases and renewals through your Apple Account. The app uses StoreKit to check the product, entitlement status, transactions, expiry dates and any revocations on the device. XauXat’s purchase flow does not ask for your card number, create a central chat account or upload your chat history to Apple. Restoring purchases may require authentication with Apple.
+https://www.apple.com/legal/privacy/en-ww/
+
+Technical services and hosting providers may keep error logs, timestamps and network addresses to diagnose failures and protect infrastructure. Retention depends on log rotation and any investigation or legal preservation requirements. We do not use chat content for advertising or marketing profiles.
+
+8. Purposes, legal bases and recipients
+
+We process data necessary to perform the services you request to establish connections, deliver communications, answer support requests and provide Plus. Where processing relies on consent, including optional notification features, you can withdraw it without affecting the lawfulness of earlier processing. For service protection and abuse reports, we may rely on the legitimate interest in preventing harm after weighing the rights of affected people. Legal obligations may require us to preserve existing data or disclose it to competent authorities.
+
+Hosting providers, operators, recipients and Apple services may be outside the European Economic Area. Recipients may also choose different servers. You can ask support about processing countries and the safeguards applicable to transfers for which we are responsible. Check external services’ terms for processing they determine.
+
+9. Your rights
+
+Where applicable, you may request access, correction, erasure, restriction or portability and object to processing based on legitimate interests. You can ask about children’s data or exercise rights through a legal representative. Network users must be at least 13 and comply with local rules.
+
+Tell support which operation is involved and the approximate date. If possible, use the same conversation. We may ask for the minimum information needed to locate the record and confirm the request is yours, without asking for your PIN. We may be unable to match a name to a technical identifier or recover data that exists only on your device.
+
+You can manage profiles and delete local data in the app. Deleting a profile does not automatically delete recipients’ copies, support requests or Apple transactions. It also does not cancel a subscription. You have the right to complain to the competent supervisory authority. In Portugal, contact the Comissão Nacional de Proteção de Dados at https://www.cnpd.pt/.

@@ -1,3 +1,4 @@
+public enum XauXatNetworkAgreement { public static let canConnect = true }
 public struct NetCfg { public init() {} }
 public struct TestSMPPortDefault {
     public enum Mode { case preset, off }

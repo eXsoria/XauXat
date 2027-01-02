@@ -104,3 +104,5 @@ with tempfile.TemporaryDirectory() as tmp:
     executable = Path(tmp) / ("check.exe" if sys.platform == "win32" else "check")
     subprocess.run(["swiftc", str(test), "-o", str(executable)], check=True)
     subprocess.run([str(executable)], check=True)
+
+subprocess.run([sys.executable, str(root / "scripts/ios/test-group-capacity.py")], check=True)

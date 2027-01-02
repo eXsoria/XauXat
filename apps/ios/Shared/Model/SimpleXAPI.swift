@@ -714,11 +714,47 @@ func apiListContactsForDeletion(_ userId: Int64) async -> [Contact] {
     return if case let .contactsList(_, contacts)? = r { contacts } else { [] }
 }
 
+/// Reconcile the installation's explicit choice with each local database.
+/// The core's legacy "accepted" bit can come from older builds or backups.
+/// It must never authorize access on its own, including on an upgrade.
+@discardableResult
+func xauXatConfirmNetworkAgreement(ctrl: chat_ctrl? = nil) throws -> ServerOperatorConditions {
+    let unavailable = RuntimeError(String(localized: "Review the network terms in XauXat before connecting."))
+    guard XauXatNetworkAgreement.canConnect else { throw unavailable }
+    let result: ChatResponse0 = try chatSendCmdSync(.apiGetServerOperators, ctrl: ctrl, log: false)
+    guard case let .serverOperatorConditions(current) = result,
+          current.currentConditions.conditionsCommit == XauXatNetworkAgreement.commit else { throw unavailable }
+    let enabled = current.serverOperators.filter(\.enabled)
+    guard enabled.allSatisfy({ op in
+        switch op.operatorTag {
+        case .simplex: return op.legalName == "SimpleX Chat Ltd" && op.serverDomains == ["simplex.im"]
+        case .flux: return op.legalName == "InFlux Technologies Limited" && op.serverDomains == ["simplexonflux.com"]
+        case nil: return false
+        }
+    }) else { throw unavailable }
+    let ids = enabled.map(\.operatorId)
+    if enabled.allSatisfy({ $0.conditionsAcceptance.conditionsAccepted }) { return current }
+    let response: ChatResponse0 = try chatSendCmdSync(
+        .apiAcceptConditions(conditionsId: current.currentConditions.conditionsId, operatorIds: ids),
+        ctrl: ctrl, log: false
+    )
+    guard case let .serverOperatorConditions(updated) = response,
+          updated.currentConditions.conditionsId == current.currentConditions.conditionsId,
+          updated.currentConditions.conditionsCommit == XauXatNetworkAgreement.commit else { throw unavailable }
+    let confirmed = updated.serverOperators.filter(\.enabled)
+    guard Set(confirmed.map(\.operatorId)) == Set(ids),
+          confirmed.allSatisfy({ $0.conditionsAcceptance.conditionsAccepted }) else { throw unavailable }
+    return updated
+}
+
 func apiStartChat(ctrl: chat_ctrl? = nil) throws -> Bool {
+    try xauXatConfirmNetworkAgreement(ctrl: ctrl)
     let r: ChatResponse0 = try chatSendCmdSync(.startChat(mainApp: true, enableSndFiles: true), ctrl: ctrl)
     switch r {
-    case .chatStarted: return true
-    case .chatRunning: return false
+    case .chatStarted, .chatRunning:
+        if ctrl == nil, xauXatStorageScope() == .primary { XauXatNetworkAgreement.confirmPrimaryStore() }
+        if case .chatStarted = r { return true }
+        return false
     default: throw r.unexpected
     }
 }
@@ -745,6 +781,7 @@ func apiStopChat() async throws {
 func apiActivateChat() -> Bool {
     guard isChatStoreOpen() || chatReopenStore() else { return false }
     do {
+        try xauXatConfirmNetworkAgreement()
         try sendCommandOkRespSync(.apiActivateChat(restoreChat: true))
         return true
     } catch {
@@ -2842,8 +2879,8 @@ func apiSendCallAnswer(_ contact: Contact, _ rtcSession: String, _ rtcIceCandida
     try await sendCallCommand(contact) { .apiSendCallAnswer(contact: $0, answer: answer) }
 }
 
-func apiSendCallExtraInfo(_ contact: Contact, _ rtcIceCandidates: String) async throws {
-    let extraInfo = WebRTCExtraInfo(rtcIceCandidates: rtcIceCandidates)
+func apiSendCallExtraInfo(_ contact: Contact, _ rtcIceCandidates: String, session: String? = nil) async throws {
+    let extraInfo = WebRTCExtraInfo(rtcSession: session, rtcIceCandidates: rtcIceCandidates)
     try await sendCallCommand(contact) { .apiSendCallExtraInfo(contact: $0, extraInfo: extraInfo) }
 }
 
@@ -3004,8 +3041,7 @@ func apiAddGroupRelays(_ groupId: Int64, relayIds: [Int64]) async throws -> AddG
     }
 }
 
-let XAUXAT_FREE_GROUP_MEMBER_LIMIT = 20
-let XAUXAT_PLUS_GROUP_MEMBER_LIMIT = 100
+let XAUXAT_GROUP_MEMBER_LIMIT = 100
 
 struct XauXatGroupCapacity: Equatable {
     let occupied: Int
@@ -3023,20 +3059,16 @@ private enum XauXatGroupLimitError: Error, CustomStringConvertible {
         switch self {
         case let .reached(limit):
             return String.localizedStringWithFormat(
-                NSLocalizedString("This XauXat plan supports groups with up to %d members.", comment: "Group member limit error"),
+                NSLocalizedString("XauXat groups can have up to %d members.", comment: "Group member limit error"),
                 limit
             )
         case let .insufficientCapacity(remaining, _):
             return String.localizedStringWithFormat(
-                NSLocalizedString("This group has room for only %d more member(s) on the current plan.", comment: "Group remaining capacity error"),
+                NSLocalizedString("Remaining spots in this group: %d.", comment: "Group remaining capacity error"),
                 remaining
             )
         }
     }
-}
-
-private func xauxatGroupMemberLimit(allowLargeGroup: Bool) -> Int {
-    allowLargeGroup ? XAUXAT_PLUS_GROUP_MEMBER_LIMIT : XAUXAT_FREE_GROUP_MEMBER_LIMIT
 }
 
 private func xauxatPrivateGroupProfile(_ groupProfile: GroupProfile) -> GroupProfile {
@@ -3048,21 +3080,23 @@ private func xauxatPrivateGroupProfile(_ groupProfile: GroupProfile) -> GroupPro
     return profile
 }
 
-private func xauxatFreeGroupSeatOccupied(_ member: GroupMember) -> Bool {
+private func xauxatGroupSeatOccupied(_ member: GroupMember) -> Bool {
     member.memberCurrent || member.memberStatus == .memInvited
 }
 
-func apiXauXatGroupCapacity(_ groupId: Int64, allowLargeGroup: Bool = false) async throws -> XauXatGroupCapacity {
+func apiXauXatGroupCapacity(_ groupId: Int64) async throws -> XauXatGroupCapacity {
     let r: ChatResponse2 = try await chatSendCmd(.apiListMembers(groupId: groupId))
     guard case let .groupMembers(_, group) = r else { throw r.unexpected }
+    // The core returns the local membership separately from the other members.
+    let ownSeat = xauxatGroupSeatOccupied(group.groupInfo.membership) ? 1 : 0
     return XauXatGroupCapacity(
-        occupied: group.members.filter(xauxatFreeGroupSeatOccupied).count,
-        limit: xauxatGroupMemberLimit(allowLargeGroup: allowLargeGroup)
+        occupied: ownSeat + group.members.filter(xauxatGroupSeatOccupied).count,
+        limit: XAUXAT_GROUP_MEMBER_LIMIT
     )
 }
 
-func apiRequireXauXatGroupCapacity(_ groupId: Int64, adding: Int = 1, allowLargeGroup: Bool = false) async throws -> XauXatGroupCapacity {
-    let capacity = try await apiXauXatGroupCapacity(groupId, allowLargeGroup: allowLargeGroup)
+func apiRequireXauXatGroupCapacity(_ groupId: Int64, adding: Int = 1) async throws -> XauXatGroupCapacity {
+    let capacity = try await apiXauXatGroupCapacity(groupId)
     guard adding <= capacity.remaining else {
         throw capacity.isFull
             ? XauXatGroupLimitError.reached(limit: capacity.limit)
@@ -3078,9 +3112,9 @@ func apiEnsureXauXatGroupAdmission(_ groupInfo: GroupInfo) async throws -> Group
 
 func apiAddMember(
     _ groupId: Int64, _ contactId: Int64, _ memberRole: GroupMemberRole,
-    allowLargeGroup: Bool = false, stillEligible: @MainActor () -> Bool = { true }
+    stillEligible: @MainActor () -> Bool = { true }
 ) async throws -> GroupMember {
-    _ = try await apiRequireXauXatGroupCapacity(groupId, allowLargeGroup: allowLargeGroup)
+    _ = try await apiRequireXauXatGroupCapacity(groupId)
     guard await stillEligible() else { throw CancellationError() }
     let r: ChatResponse2 = try await chatSendCmd(.apiAddMember(groupId: groupId, contactId: contactId, memberRole: memberRole))
     if case let .sentGroupInvitation(_, _, _, member) = r { return member }
@@ -3110,8 +3144,8 @@ func apiJoinGroup(_ groupId: Int64, sharedVault: Bool) async throws -> JoinGroup
     }
 }
 
-func apiAcceptMember(_ groupId: Int64, _ groupMemberId: Int64, _ memberRole: GroupMemberRole, allowLargeGroup: Bool = false) async throws -> (GroupInfo, GroupMember) {
-    _ = try await apiRequireXauXatGroupCapacity(groupId, allowLargeGroup: allowLargeGroup)
+func apiAcceptMember(_ groupId: Int64, _ groupMemberId: Int64, _ memberRole: GroupMemberRole) async throws -> (GroupInfo, GroupMember) {
+    _ = try await apiRequireXauXatGroupCapacity(groupId)
     let r: ChatResponse2 = try await chatSendCmd(.apiAcceptMember(groupId: groupId, groupMemberId: groupMemberId, memberRole: memberRole))
     if case let .memberAccepted(_, groupInfo, member) = r { return (groupInfo, member) }
     throw r.unexpected
@@ -3191,9 +3225,9 @@ func apiSetPublicGroupAccess(_ groupId: Int64, access: PublicGroupAccess) async 
     throw r.unexpected
 }
 
-func apiCreateGroupLink(_ groupId: Int64, memberRole: GroupMemberRole = .member, enforceGroupLimit: Bool = true, allowLargeGroup: Bool = false) async throws -> GroupLink? {
+func apiCreateGroupLink(_ groupId: Int64, memberRole: GroupMemberRole = .member, enforceGroupLimit: Bool = true) async throws -> GroupLink? {
     if enforceGroupLimit {
-        _ = try await apiRequireXauXatGroupCapacity(groupId, allowLargeGroup: allowLargeGroup)
+        _ = try await apiRequireXauXatGroupCapacity(groupId)
     }
     let r: APIResult<ChatResponse2>? = await chatApiSendCmdWithRetry(.apiCreateGroupLink(groupId: groupId, memberRole: memberRole))
     if case let .result(.groupLinkCreated(_, _, groupLink)) = r { return groupLink }
@@ -3817,7 +3851,8 @@ func processReceivedMsg(_ res: ChatEvent) async {
         }
     case let .groupChatItemsDeleted(user, groupInfo, chatItemIDs, _, member_):
         await groupChatItemsDeleted(user, groupInfo, chatItemIDs, member_)
-    case let .receivedGroupInvitation(user, groupInfo, _, _):
+    case let .receivedGroupInvitation(user, groupInfo, _, _),
+         let .receivedGroupInvitationViaGroup(user, groupInfo, _, _, _):
         if active(user) {
             await MainActor.run {
                 m.updateGroup(groupInfo) // update so that repeat group invitations are not duplicated
@@ -4056,7 +4091,7 @@ func processReceivedMsg(_ res: ChatEvent) async {
             m.callInvitations[invitation.contact.id] = invitation
             scheduleIncomingCall(invitation)
         }
-    case let .callOffer(_, contact, callType, offer, sharedKey, _):
+    case let .callOffer(_, contact, callType, offer, sharedKey, askConfirmation):
         XauXatCallTiming.mark("offer.received")
         await withCall(contact) { call in
             let accepted = await MainActor.run {
@@ -4067,17 +4102,24 @@ func processReceivedMsg(_ res: ChatEvent) async {
                 return true
             }
             guard accepted else { return }
-            let useRelay = UserDefaults.standard.bool(forKey: DEFAULT_WEBRTC_POLICY_RELAY)
-            let iceServers = getIceServers()
-            logger.debug(".callOffer useRelay \(useRelay)")
-            logger.debug(".callOffer ICE server count: \(iceServers?.count ?? 0)")
-            await call.callCommand.processCommand(.offer(
-                offer: offer.rtcSession,
-                iceCandidates: offer.rtcIceCandidates,
-                media: callType.media, aesKey: sharedKey,
-                iceServers: iceServers,
-                relay: useRelay
-            ))
+            let processOffer = {
+                let useRelay = true
+                let iceServers = getIceServers()
+                logger.debug(".callOffer useRelay \(useRelay)")
+                logger.debug(".callOffer ICE server count: \(iceServers?.count ?? 0)")
+                await call.callCommand.processCommand(.offer(
+                    offer: offer.rtcSession,
+                    iceCandidates: offer.rtcIceCandidates,
+                    media: callType.media, aesKey: sharedKey,
+                    iceServers: iceServers,
+                    relay: useRelay
+                ))
+            }
+            if askConfirmation {
+                await call.confirmUnencryptedOffer(processOffer)
+            } else {
+                await processOffer()
+            }
         }
     case let .callAnswer(_, contact, answer):
         XauXatCallTiming.mark("answer.received")
@@ -4093,7 +4135,7 @@ func processReceivedMsg(_ res: ChatEvent) async {
         }
     case let .callExtraInfo(_, contact, extraInfo):
         await withCall(contact) { call in
-            await call.callCommand.processCommand(.ice(iceCandidates: extraInfo.rtcIceCandidates))
+            await call.callCommand.processCommand(.ice(iceCandidates: extraInfo.rtcIceCandidates, session: extraInfo.rtcSession))
         }
     case let .callEnded(_, contact):
         XauXatCallTiming.mark("end.received")
@@ -4192,15 +4234,11 @@ private func fulfillXauXatOneTimeGroupInvite(_ contact: Contact) async {
 
 func fulfillXauXatOneTimeGroupInvite(connectionId: Int64, contactId: Int64) async {
     guard let invite = xauXatClaimOneTimeGroupInvite(connectionId: connectionId, contactId: contactId) else { return }
-    let allowLargeGroup = await MainActor.run {
-        XauXatPlusEntitlements.shared.isAuthorized(for: .largeGroups)
-    }
     do {
         let member = try await apiAddMember(
             invite.groupId,
             contactId,
-            invite.memberRole,
-            allowLargeGroup: allowLargeGroup
+            invite.memberRole
         )
         _ = xauXatCompleteOneTimeGroupInvite(connectionId: connectionId)
         await MainActor.run {

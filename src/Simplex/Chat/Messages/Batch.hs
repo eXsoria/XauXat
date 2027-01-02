@@ -34,7 +34,7 @@ import Simplex.Chat.Controller (ChatError (..), ChatErrorType (..))
 import Simplex.Chat.Delivery
 import Simplex.Chat.Messages
 import Simplex.Chat.Protocol
-import Data.Maybe (isJust)
+import Data.Maybe (fromMaybe, isJust)
 import Simplex.Chat.Types (GroupMember (..), LocalProfile (..), VersionRangeChat)
 import Simplex.Messaging.Encoding (Large (..), smpEncode, smpEncodeList)
 
@@ -57,17 +57,18 @@ data MsgBatch = MsgBatch ByteString [SndMessage]
 -- If a single element is passed, it is returned as is.
 -- If an element exceeds maxLen, it is returned as ChatError.
 -- Elements are encoded with signature prefix via encodeBatchElement.
-batchMessages :: BatchMode -> Int -> [Either ChatError SndMessage] -> [Either ChatError MsgBatch]
-batchMessages mode maxLen = addBatch . foldr addToBatch ([], [], [], 0, 0)
+batchMessages :: BatchMode -> Maybe Int -> [Either ChatError SndMessage] -> [Either ChatError MsgBatch]
+batchMessages mode maxLen_ = addBatch . foldr addToBatch ([], [], [], 0, 0)
   where
+    maxLen = fromMaybe maxEncodedMsgLength maxLen_
     addToBatch :: Either ChatError SndMessage -> ([Either ChatError MsgBatch], [ByteString], [SndMessage], Int, Int) -> ([Either ChatError MsgBatch], [ByteString], [SndMessage], Int, Int)
     addToBatch (Left err) acc = (Left err : addBatch acc, [], [], 0, 0) -- step over original error
     addToBatch (Right msg@SndMessage {msgBody, signedMsg_}) acc@(batches, bodies, msgs, len, n)
-      | batchLen mode len' n' <= maxLen = (batches, body : bodies, msg : msgs, len', n')
-      | msgLen <= maxLen = (addBatch acc, [body], [msg], msgLen, 1)
+      | n' <= maxBatchElementCount && batchLen mode len' n' <= maxLen = (batches, body : bodies, msg : msgs, len', n')
+      | maybe True (msgLen <=) maxLen_ = (addBatch acc, [body], [msg], msgLen, 1)
       | otherwise = (errLarge msg : addBatch acc, [], [], 0, 0)
       where
-        body = encodeBatchElement signedMsg_ msgBody
+        body = encodeBatchElement (if mode == BMBinary then signedMsg_ else Nothing) msgBody
         msgLen = B.length body
         len' = len + msgLen
         n' = n + 1
@@ -82,17 +83,18 @@ batchMessages mode maxLen = addBatch . foldr addToBatch ([], [], [], 0, 0)
 -- | Batches delivery tasks into (batch if any task was accepted, accepted, large).
 -- Always uses binary batch format for relay groups.
 batchDeliveryTasks1 :: VersionRangeChat -> Int -> NonEmpty MessageDeliveryTask -> (Maybe ByteString, [MessageDeliveryTask], [MessageDeliveryTask])
-batchDeliveryTasks1 _vr maxLen = toResult . foldl' addToBatch ([], [], [], 0, 0) . L.toList
+batchDeliveryTasks1 _vr maxLen = toResult . addToBatch ([], [], [], 0, 0) . L.toList
   where
-    addToBatch :: ([ByteString], [MessageDeliveryTask], [MessageDeliveryTask], Int, Int) -> MessageDeliveryTask -> ([ByteString], [MessageDeliveryTask], [MessageDeliveryTask], Int, Int)
-    addToBatch (msgBodies, accepted, large, len, n) task
+    addToBatch :: ([ByteString], [MessageDeliveryTask], [MessageDeliveryTask], Int, Int) -> [MessageDeliveryTask] -> ([ByteString], [MessageDeliveryTask], [MessageDeliveryTask], Int, Int)
+    addToBatch acc [] = acc
+    addToBatch acc@(msgBodies, accepted, large, len, n) (task : tasks)
       -- element can't fit even a singleton batch (4-byte binary-batch framing)
-      | msgLen + 4 > maxLen = (msgBodies, accepted, task : large, len, n)
+      | msgLen + 4 > maxLen = addToBatch (msgBodies, accepted, task : large, len, n) tasks
       -- fits: include in batch
       -- batch overhead: '=' + count (2) + 2-byte length prefix per element
-      | len' + (n + 1) * 2 + 2 <= maxLen = (msgBody : msgBodies, task : accepted, large, len', n + 1)
+      | n + 1 <= maxBatchElementCount && len' + (n + 1) * 2 + 2 <= maxLen = addToBatch (msgBody : msgBodies, task : accepted, large, len', n + 1) tasks
       -- doesn't fit: stop adding further messages
-      | otherwise = (msgBodies, accepted, large, len, n)
+      | otherwise = acc
       where
         MessageDeliveryTask {fwdSender, brokerTs = fwdBrokerTs, verifiedMsg} = task
         msgBody = encodeFwdElement GrpMsgForward {fwdSender, fwdBrokerTs} verifiedMsg
@@ -112,7 +114,7 @@ batchElements maxLen = finish . foldl' addToBatch ([], [], 0, 0, 0)
   where
     addToBatch (batches, elems, len, n, dropped) el
       | elLen + 4 > maxLen = (batches, elems, len, n, dropped + 1)
-      | len + elLen + (n + 1) * 2 + 2 <= maxLen = (batches, el : elems, len + elLen, n + 1, dropped)
+      | n + 1 <= maxBatchElementCount && len + elLen + (n + 1) * 2 + 2 <= maxLen = (batches, el : elems, len + elLen, n + 1, dropped)
       | otherwise = (closeBatch elems : batches, [el], elLen, 1, dropped)
       where
         elLen = B.length el
@@ -182,7 +184,7 @@ batchProfilesWithBody maxLen body labeled =
     initState = (initLen, initCount, [], [], [])
     step (totalLen, count, acceptedPairs, overflow, large) (s, e)
       | B.length e + 4 > maxLen = (totalLen, count, acceptedPairs, overflow, s : large)
-      | count >= 255 = full
+      | count >= maxBatchElementCount = full
       | candidateLen <= maxLen = (candidateLen, count + 1, (s, e) : acceptedPairs, overflow, large)
       | otherwise = full
       where
@@ -215,7 +217,7 @@ batchProfiles maxLen =
     addToBatch (s, e) acc@(batches, elems, members, len, n, large)
       | B.length e + 4 > maxLen = (batches, elems, members, len, n, s : large)
       -- batch overhead: '=' + count (2) + 2-byte length prefix per element
-      | n + 1 <= 255 && len + B.length e + (n + 1) * 2 + 2 <= maxLen =
+      | n + 1 <= maxBatchElementCount && len + B.length e + (n + 1) * 2 + 2 <= maxLen =
           (batches, e : elems, s : members, len + B.length e, n + 1, large)
       -- doesn't fit current — flush and start new with this element alone
       | otherwise =

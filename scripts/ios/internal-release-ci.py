@@ -16,7 +16,7 @@ REQUIRED = frozenset({
     "Kill switch promotion and interruption recovery",
     "Calls survive a network change without ending",
     "Message history recovery",
-    "Redundant SMP relay delivery",
+    "SMP relay and migration compatibility",
     "QR images and photo library",
 })
 REPO = "eXsoria/XauXat"

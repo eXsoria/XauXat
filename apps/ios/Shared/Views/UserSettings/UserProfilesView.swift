@@ -118,8 +118,12 @@ struct UserProfilesView: View {
             } footer: {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Tap to activate profile.")
+                    Text("Swipe left on a profile to delete it. Deleting a profile does not cancel Plus.")
                     if creationLockedByPlan {
                         Text("Your existing identities remain available. Creating another identity requires XauXat Plus.")
+                        NavigationLink("XauXat Plus") {
+                            XauXatPlusView().navigationTitle("XauXat Plus")
+                        }
                     }
                 }
                 .foregroundColor(palette.muted)
@@ -145,6 +149,8 @@ struct UserProfilesView: View {
         .confirmationDialog("Delete chat profile?", isPresented: $showDeleteConfirmation, titleVisibility: .visible) {
             deleteModeButton("Profile and server connections", true)
             deleteModeButton("Local profile data only", false)
+        } message: {
+            Text("Local deletion does not request removal of server connections. Neither option cancels Plus or deletes other people’s copies.")
         }
         .appSheet(item: $selectedUser) { user in
             HiddenProfileView(user: user, profileHidden: $profileHidden)

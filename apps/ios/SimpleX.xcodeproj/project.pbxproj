@@ -310,6 +310,14 @@
 		980A53729B9C47B9A1DAED8A /* XauXatSupportModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 507A595F5C3C4EE981A23B0D /* XauXatSupportModels.swift */; };
 		BE4E9F26D5CF4EDDBD5B91DC /* XauXatSupportClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 770BC2DC7A484BD2B17C21C8 /* XauXatSupportClient.swift */; };
 		374086B10B2A475C9F019600 /* XauXatSupportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F622903768D34008B2A6D308 /* XauXatSupportView.swift */; };
+		01F013CCF7FE1B90D0400000 /* PRIVACY.md in Resources */ = {isa = PBXBuildFile; fileRef = 01F013CCF7FE1B90D0410000 /* PRIVACY.md */; };
+		01F013CCF7FE1B90D0400001 /* LICENSE in Resources */ = {isa = PBXBuildFile; fileRef = 01F013CCF7FE1B90D0410001 /* LICENSE */; };
+		01F013CCF7FE1B90D0400002 /* Privacy-pt.txt in Resources */ = {isa = PBXBuildFile; fileRef = 01F013CCF7FE1B90D0410002 /* Privacy-pt.txt */; };
+		01F013CCF7FE1B90D0400003 /* Terms-pt.txt in Resources */ = {isa = PBXBuildFile; fileRef = 01F013CCF7FE1B90D0410003 /* Terms-pt.txt */; };
+		01F013CCF7FE1B90D0400004 /* Privacy-en.txt in Resources */ = {isa = PBXBuildFile; fileRef = 01F013CCF7FE1B90D0410004 /* Privacy-en.txt */; };
+		01F013CCF7FE1B90D0400005 /* Terms-en.txt in Resources */ = {isa = PBXBuildFile; fileRef = 01F013CCF7FE1B90D0410005 /* Terms-en.txt */; };
+		01F013CCF7FE1B90D0400006 /* ThirdParty.txt in Resources */ = {isa = PBXBuildFile; fileRef = 01F013CCF7FE1B90D0410006 /* ThirdParty.txt */; };
+		01F013CCF7FE1B90D0400007 /* XauXatLegal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01F013CCF7FE1B90D0410007 /* XauXatLegal.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -793,6 +801,14 @@
 		507A595F5C3C4EE981A23B0D /* XauXatSupportModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XauXatSupportModels.swift; sourceTree = "<group>"; };
 		770BC2DC7A484BD2B17C21C8 /* XauXatSupportClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XauXatSupportClient.swift; sourceTree = "<group>"; };
 		F622903768D34008B2A6D308 /* XauXatSupportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XauXatSupportView.swift; sourceTree = "<group>"; };
+		01F013CCF7FE1B90D0410000 /* PRIVACY.md */ = {isa = PBXFileReference; lastKnownFileType = text; name = "PRIVACY.md"; path = "../../PRIVACY.md"; sourceTree = SOURCE_ROOT; };
+		01F013CCF7FE1B90D0410001 /* LICENSE */ = {isa = PBXFileReference; lastKnownFileType = text; name = "LICENSE"; path = "../../LICENSE"; sourceTree = SOURCE_ROOT; };
+		01F013CCF7FE1B90D0410002 /* Privacy-pt.txt */ = {isa = PBXFileReference; lastKnownFileType = text; name = "Privacy-pt.txt"; path = "../../docs/xauxat/legal/Privacy-pt.txt"; sourceTree = SOURCE_ROOT; };
+		01F013CCF7FE1B90D0410003 /* Terms-pt.txt */ = {isa = PBXFileReference; lastKnownFileType = text; name = "Terms-pt.txt"; path = "../../docs/xauxat/legal/Terms-pt.txt"; sourceTree = SOURCE_ROOT; };
+		01F013CCF7FE1B90D0410004 /* Privacy-en.txt */ = {isa = PBXFileReference; lastKnownFileType = text; name = "Privacy-en.txt"; path = "../../docs/xauxat/legal/Privacy-en.txt"; sourceTree = SOURCE_ROOT; };
+		01F013CCF7FE1B90D0410005 /* Terms-en.txt */ = {isa = PBXFileReference; lastKnownFileType = text; name = "Terms-en.txt"; path = "../../docs/xauxat/legal/Terms-en.txt"; sourceTree = SOURCE_ROOT; };
+		01F013CCF7FE1B90D0410006 /* ThirdParty.txt */ = {isa = PBXFileReference; lastKnownFileType = text; name = "ThirdParty.txt"; path = "../../docs/xauxat/legal/ThirdParty.txt"; sourceTree = SOURCE_ROOT; };
+		01F013CCF7FE1B90D0410007 /* XauXatLegal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "XauXatLegal.swift"; path = "Shared/Views/XauXatLegal.swift"; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -883,6 +899,14 @@
 		5C2E260D27A30E2400F70299 /* Views */ = {
 			isa = PBXGroup;
 			children = (
+				01F013CCF7FE1B90D0410000 /* PRIVACY.md */,
+				01F013CCF7FE1B90D0410001 /* LICENSE */,
+				01F013CCF7FE1B90D0410002 /* Privacy-pt.txt */,
+				01F013CCF7FE1B90D0410003 /* Terms-pt.txt */,
+				01F013CCF7FE1B90D0410004 /* Privacy-en.txt */,
+				01F013CCF7FE1B90D0410005 /* Terms-en.txt */,
+				01F013CCF7FE1B90D0410006 /* ThirdParty.txt */,
+				01F013CCF7FE1B90D0410007 /* XauXatLegal.swift */,
 				A11E000333D2000100000003 /* XauXatHomeView.swift */,
 				0E75F74085804BA2BD6CE144 /* XauXatSettingsStyle.swift */,
 				B76E6C2F2C5C41C300EC11AA /* Contacts */,
@@ -1611,6 +1635,13 @@
 			buildActionMask = 2147483647;
 			files = (
 				A92026110400000000000001 /* PrivacyInfo.xcprivacy in Resources */,
+				01F013CCF7FE1B90D0400000 /* PRIVACY.md in Resources */,
+				01F013CCF7FE1B90D0400001 /* LICENSE in Resources */,
+				01F013CCF7FE1B90D0400002 /* Privacy-pt.txt in Resources */,
+				01F013CCF7FE1B90D0400003 /* Terms-pt.txt in Resources */,
+				01F013CCF7FE1B90D0400004 /* Privacy-en.txt in Resources */,
+				01F013CCF7FE1B90D0400005 /* Terms-en.txt in Resources */,
+				01F013CCF7FE1B90D0400006 /* ThirdParty.txt in Resources */,
 				A11E000B33D200020000000B /* LLVC-LICENSE.txt in Resources */,
 				A11E000933D2000200000009 /* XauXatLLVC.mlpackage in Resources */,
 				5C55A92E283D0FDE00C4E99E /* sounds in Resources */,
@@ -1751,6 +1782,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				01F013CCF7FE1B90D0400007 /* XauXatLegal.swift in Sources */,
 				A11E000433D2000100000004 /* XauXatHomeView.swift in Sources */,
 				F481DD03CF304558B5C9B384 /* XauXatSettingsStyle.swift in Sources */,
 				A11E000233D1000100000002 /* EmbeddedTorManager.swift in Sources */,

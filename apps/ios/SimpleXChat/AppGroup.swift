@@ -12,9 +12,8 @@ import StoreKit
 
 public enum XauXatPlusConfiguration {
     static let fallbackProductID = "pt.exsoria.xauxat.plus.monthly"
-    // Shared by the app and its share extension. The beta includes Plus
-    // until the subscription product is enabled in App Store Connect.
-    public static let includedInBuild = true
+    // A Release or TestFlight build must never grant Plus by installation.
+    public static let includedInBuild = false
 
     // The app can be refreshing its catalog while a subscriber saves a file.
     // Read verified entitlements directly in either process, independently of
@@ -24,9 +23,7 @@ public enum XauXatPlusConfiguration {
         return await !hasVerifiedMembership()
     }
 
-    // The PIN prompt must not depend on a loaded paywall or on a purchase
-    // when the beta already includes Plus. Once bundled access is disabled,
-    // a verified, non-revoked StoreKit entitlement is still required.
+    // The PIN prompt and the share extension do not need a product catalog.
     public static func hasPlusAccess() async -> Bool {
         if includedInBuild { return true }
         return await hasVerifiedMembership()
@@ -73,7 +70,8 @@ let GROUP_DEFAULT_APP_LOCAL_AUTH_ENABLED = "appLocalAuthEnabled"
 public let GROUP_DEFAULT_ALLOW_SHARE_EXTENSION = "allowShareExtension"
 // replaces DEFAULT_PRIVACY_LINK_PREVIEWS
 public let GROUP_DEFAULT_PRIVACY_LINK_PREVIEWS = "privacyLinkPreviews"
-public let GROUP_DEFAULT_PRIVACY_LINK_PREVIEWS_SHOW_ALERT = "privacyLinkPreviewsShowAlert"
+// Renew the choice after the pre-0.0.1 release disclosure changed to cover IP exposure.
+public let GROUP_DEFAULT_PRIVACY_LINK_PREVIEWS_SHOW_ALERT = "XauXat.previewDisclosure.v2.showAlert"
 public let GROUP_DEFAULT_PRIVACY_SANITIZE_LINKS = "privacySanitizeLinks"
 // This setting is a main one, while having an unused duplicate from the past: DEFAULT_PRIVACY_ACCEPT_IMAGES
 let GROUP_DEFAULT_PRIVACY_ACCEPT_IMAGES = "privacyAcceptImages"
@@ -118,6 +116,46 @@ public let GROUP_DEFAULT_CHAT_BOTTOM_BAR = "chatBottomBar"
 public let APP_GROUP_NAME = "group.pt.exsoria.xauxat"
 
 public let groupDefaults = UserDefaults(suiteName: APP_GROUP_NAME)!
+
+/// One affirmative decision for both named preset operators on this installation.
+/// A pre-upgrade core flag, an imported profile or notification preference is not
+/// evidence of that decision. Extensions also wait for the primary store to agree.
+public enum XauXatNetworkAgreement {
+    public static let commit = "df5cf8e069c4fc9eb8d1237b3bd65787f0d911a5"
+    private static let operators = ["flux", "simplex"]
+    private static let receiptKey = "XauXat.operatorAgreement.v1"
+    private static let confirmationKey = "XauXat.confirmedPrimaryOperators.v1"
+
+    private static var receipt: [String: Any]? {
+        guard let value = groupDefaults.dictionary(forKey: receiptKey),
+              value["commit"] as? String == commit,
+              value["operators"] as? [String] == operators,
+              value["ageConfirmed"] as? Bool == true,
+              value["acceptedAt"] is Date else { return nil }
+        return value
+    }
+
+    public static var canConnect: Bool { receipt != nil }
+
+    public static var canUseExtensions: Bool {
+        guard let acceptedAt = receipt?["acceptedAt"] as? Date else { return false }
+        return groupDefaults.object(forKey: confirmationKey) as? Date == acceptedAt
+    }
+
+    @discardableResult
+    public static func accept(ageConfirmed: Bool, termsAccepted: Bool) -> Bool {
+        guard ageConfirmed, termsAccepted else { return false }
+        groupDefaults.removeObject(forKey: confirmationKey)
+        groupDefaults.set(["commit": commit, "operators": operators,
+                           "ageConfirmed": true, "acceptedAt": Date.now] as [String: Any], forKey: receiptKey)
+        return canConnect
+    }
+
+    public static func confirmPrimaryStore() {
+        guard let acceptedAt = receipt?["acceptedAt"] as? Date else { return }
+        if !canUseExtensions { groupDefaults.set(acceptedAt, forKey: confirmationKey) }
+    }
+}
 
 public let groupAppDefaults: [String: Any] = [
     GROUP_DEFAULT_NTF_ENABLE_LOCAL: false,
@@ -485,7 +523,7 @@ public func setXauXatTorSocksPort(_ port: UInt16?) {
 }
 
 public func isXauXatTorReady() -> Bool {
-    groupDefaults.bool(forKey: GROUP_DEFAULT_XAUXAT_TOR_READY)
+    XauXatNetworkAgreement.canConnect && groupDefaults.bool(forKey: GROUP_DEFAULT_XAUXAT_TOR_READY)
 }
 
 /// A single, public invariant for the iOS shell and diagnostics. Keeping this

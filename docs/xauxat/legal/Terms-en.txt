@@ -1,0 +1,57 @@
+XauXat for iOS
+Terms of use and Plus
+1 January 2027
+
+1. Who develops XauXat
+
+XauXat is an independent app developed by the Exsoria project to use the SimpleX network. It is not affiliated with SimpleX Chat Ltd. These terms cover XauXat services and explain Plus where available. The network operators’ terms and Apple’s distribution and purchase terms also apply to their respective services.
+
+For help, complaints or a review of a decision, open Settings → Help & Support → Contact XauXat support. You can also copy this public contact address into a compatible SimpleX network client.
+https://smp5.simplex.im/a#tduG95hbcB-06tBp5y9c4k8qPoNlrkNrR90wdZns-bY
+
+2. Before you connect
+
+You must be at least 13 years old and meet local age and parental permission requirements. Purchases also require legal capacity or appropriate authorisation. Read and accept the operators’ terms before accessing their servers. You may decline to connect. Without that connection you cannot send or receive messages through those servers.
+
+The network configuration lists SimpleX Chat Ltd and InFlux Technologies Limited (Flux) for messaging and files. Flux announced that InFlux Technologies USA LLC now operates its products. The entity responsible for the Flux SimpleX servers and processing locations are being verified. See https://runonflux.com/update-on-influx-technologies-uk-company/. You can read the network terms in Settings → About XauXat or at https://simplex.chat/privacy/. Accepting those terms does not turn on Plus or notifications.
+
+3. Responsible use and reporting
+
+Only share material you have the right to send. Respect recipients’ privacy and wishes. Harassment, threats, child sexual exploitation, sharing intimate images without consent, fraud, impersonation, spam, unsolicited automated messaging, illegal content and attempts to disrupt services or circumvent operators’ restrictions are prohibited. Do not use voice effects to deceive others.
+
+You can block a contact in the conversation. Use Report in a received message’s menu where available. A report sent to group moderators may reveal your profile, the message and your comment to them. To contact the XauXat team instead, open support and choose what to send. Opening support alone does not submit a report.
+
+We can review what you send, help you block a contact, refer reports of public links to the relevant operator or restrict access to resources under our control. Moderators manage their own groups. Blocking a connection may not prevent someone from contacting you through another profile. In an emergency, contact emergency services by other means.
+
+4. Compatibility, security and storage
+
+Sending messages and files requires internet access and a compatible Tor route. A server without a usable onion address may not work. Audio calls require a relay outside Tor and may fail if it is unavailable. XauXat cannot call emergency numbers. Your data plan may incur charges. Delivery and notifications may be delayed.
+
+Some code-protected content, vaults and advanced invitations require XauXat-compatible clients. A recipient using another app may be unable to open them. Check compatibility before sharing anything important.
+
+Protect your device, PINs and keys. Our team cannot recover your PIN or reconstruct your local history. Private app storage is excluded from normal device backups. Losing your device, deleting the app or triggering erasure actions you configure may cause permanent loss. Other people can keep copies even with capture protection or disappearing messages.
+
+5. XauXat Plus
+
+You can use the network on the free plan without subscribing to Plus. Plus is an optional monthly subscription to XauXat features such as locking and hiding chats, protecting profiles, alternative PINs, advanced voice effects and shared vaults. Check the offer for features available on your device. Plus does not buy priority, traffic, extra storage or delivery guarantees on other operators’ servers.
+
+The monthly price in your local currency appears before confirmation. Apple charges your Apple Account when you confirm a purchase on the App Store. Your subscription renews automatically every month until cancelled. Apple may charge for renewal within 24 hours before the period ends. Cancel at least 24 hours before then to avoid another charge. Apple notifies you of price changes and requests approval where required. TestFlight test purchases do not create a commercial subscription.
+
+To manage or cancel, open Settings → XauXat Plus → Manage subscription or https://apps.apple.com/account/subscriptions. Deleting your profile or uninstalling the app does not cancel billing. You generally keep access until the end of the paid period unless a revocation or refund ends your entitlement.
+
+To recover an active subscription, use Restore purchases with the same Apple Account. This does not restore chat history. If the subscription expires, is revoked or cannot be verified, paid features may become unavailable. Shared vaults lock and a paid erase-on-failed-attempts rule falls back to locking. You can still manage existing protections after authentication. Losing Plus does not itself delete data or disable duress actions you configured.
+
+6. Consumer rights
+
+In Portugal, for distance service contracts covered by law, consumers generally have 14 days from conclusion of the contract to notify the provider of withdrawal by an unequivocal statement. If you expressly request early performance, a proportionate amount for services provided may be due where the legal conditions are met. Losing the right to withdraw depends on the applicable statutory requirements. These rights do not depend on the date of the Apple receipt.
+
+Cancelling renewal is separate from withdrawing from a purchase or requesting a refund. For initial purchases covered by Apple’s terms in Portugal, you may notify Apple of withdrawal within 14 days of receiving your receipt, subject to applicable legal exceptions. In your Apple Account, open Purchase History, select the order and choose Withdraw Transaction. Apple’s terms explain alternative ways of notifying Apple and exceptions for immediate delivery of digital content.
+https://www.apple.com/legal/internet-services/itunes/pt/terms.html
+
+To request a refund from Apple, use https://reportaproblem.apple.com/. For a service problem, you can also contact XauXat support. You retain mandatory consumer rights, including applicable rights concerning service conformity, updates, complaints and remedies in your country.
+
+7. Code and updates
+
+Settings → About XauXat provides the source code, GNU AGPLv3 licence, third-party notices and privacy policy. These terms do not limit rights granted under software licences. Artwork and trademarks may have separate terms.
+
+Keep your app up to date. We will announce material changes in the app or through applicable notices before they take effect. You may need to accept updated operator terms to continue using the network.

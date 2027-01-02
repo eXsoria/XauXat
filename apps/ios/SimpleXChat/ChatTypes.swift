@@ -42,6 +42,7 @@ public struct User: Identifiable, Decodable, UserLike, NamedChat, Hashable {
     public var sendRcptsContacts: Bool
     public var sendRcptsSmallGroups: Bool
     public var autoAcceptMemberContacts: Bool
+    public var autoAcceptGroupInvitations: Bool?
     public var viewPwdHash: UserPwdHash?
     public var uiThemes: ThemeModeOverrides?
     public var userChatRelay: Bool
@@ -131,6 +132,7 @@ public struct Profile: Codable, NamedChat, Hashable {
         self.image = image
         self.contactLink = contactLink
         self.preferences = preferences
+        self.peerType = peerType
         self.contactDomain = contactDomain
     }
 
@@ -221,9 +223,39 @@ public struct LocalProfile: Codable, NamedChat, Hashable {
     )
 }
 
-public enum ChatPeerType: String, Codable {
+public enum ChatPeerType: Hashable {
     case human
     case bot
+    case business
+    case agent
+    case unknown(String)
+
+    public var text: String {
+        switch self {
+        case .human: "human"
+        case .bot: "bot"
+        case .business: "business"
+        case .agent: "agent"
+        case let .unknown(s): s
+        }
+    }
+}
+
+extension ChatPeerType: Codable {
+    public init(from decoder: Decoder) throws {
+        switch try decoder.singleValueContainer().decode(String.self) {
+        case "human": self = .human
+        case "bot": self = .bot
+        case "business": self = .business
+        case "agent": self = .agent
+        case let s: self = .unknown(s)
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.singleValueContainer()
+        try c.encode(text)
+    }
 }
 
 // Supporter badge. The credential/proof bytes stay core-side; the UI only sees the disclosed type + status.
@@ -2220,6 +2252,8 @@ public struct Contact: Identifiable, Decodable, NamedChat, Hashable {
     public var chatTags: [Int64]
     public var chatItemTTL: Int64?
     public var uiThemes: ThemeModeOverrides?
+    public var chatLayout: String?
+    public var callReconnectSupported: Bool { (activeConn?.peerChatVRange.maxVersion ?? 0) >= 22 }
     public var chatDeleted: Bool
 
     public var id: ChatId { get { "@\(contactId)" } }
@@ -2815,6 +2849,7 @@ public struct GroupProfile: Codable, NamedChat, Hashable {
     public var publicGroup: PublicGroupProfile?
     public var groupPreferences: GroupPreferences?
     public var memberAdmission: GroupMemberAdmission?
+    public var chatLayout: String?
     public var localAlias: String { "" }
 
     public var memberAdmission_: GroupMemberAdmission {
@@ -2868,6 +2903,7 @@ public struct ContactShortLinkData: Codable, Hashable {
     public var profile: Profile
     public var message: MsgContent?
     public var business: Bool
+    public var chatLayout: String?
     // set by the core when building the connection plan: the link profile's badge, verified and crypto-free
     public var localBadge: LocalBadge?
 }
@@ -3036,7 +3072,7 @@ public struct GroupMember: Identifiable, Decodable, Hashable {
     public var relayLink: String?
     public var memberVerifiedCode: SecurityCode?
 
-    public var id: String { "#\(groupId) @\(groupMemberId)" }
+    public var id: String { groupMemberEntityId(groupId, groupMemberId) }
     public var ready: Bool { get { activeConn?.connStatus == .ready } }
     public var sndReady: Bool { get { ready || activeConn?.connStatus == .sndReady } }
     public var sendMsgEnabled: Bool { get {
@@ -3680,6 +3716,7 @@ public struct ChatItem: Identifiable, Decodable, Hashable {
             case .memberCreatedContact: return false
             case .memberProfileUpdated: return false
             case .newMemberPendingReview: return true
+            case .msgBadSignature: return false
             }
         case .sndGroupEvent: return false
         case .rcvConnEvent: return false
@@ -3710,7 +3747,7 @@ public struct ChatItem: Identifiable, Decodable, Hashable {
 
     public func autoReceiveFile() -> CIFile? {
         if let file = file,
-           !chatDir.sent, file.fileStatus == .rcvInvitation,
+           !chatDir.sent, file.fileStatus == .rcvInvitation, !file.expired, file.fileProhibited == nil,
            let mc = content.msgContent,
            privacyAcceptImagesGroupDefault.get(),
            (mc.isImage && file.fileSize <= MAX_IMAGE_SIZE_AUTO_RCV)
@@ -3979,7 +4016,15 @@ public enum CIMergeCategory: Hashable {
     case chatFeature
 }
 
+public func groupMemberEntityId(_ groupId: Int64, _ groupMemberId: Int64) -> String {
+    "#\(groupId) @\(groupMemberId)"
+}
+
 public enum CIDirection: Decodable, Hashable {
+    public var groupMemberId: Int64? {
+        if case let .groupRcv(member) = self { member.groupMemberId } else { nil }
+    }
+
     case directSnd
     case directRcv
     case groupSnd
@@ -4020,6 +4065,7 @@ public struct CIMeta: Decodable, Hashable {
     public var createdAt: Date
     public var updatedAt: Date
     public var itemForwarded: CIForwardedFrom?
+    public var forwardedByMember: Int64?
     public var itemDeleted: CIDeleted?
     public var itemEdited: Bool
     public var itemTimed: CITimed?
@@ -4175,11 +4221,11 @@ public enum CIStatus: Decodable, Hashable {
         switch self {
         case .sndNew: nil
         case let .sndSent(sndProgress):
-            (Image("checkmark.wide"),  sndProgress == .partial ? paleMetaColor : metaColor)
+            (Image(systemName: "checkmark"),  sndProgress == .partial ? paleMetaColor : metaColor)
         case let .sndRcvd(msgRcptStatus, sndProgress):
             switch msgRcptStatus {
-            case .ok: (Image("checkmark.wide"), sndProgress == .partial ? paleMetaColor : metaColor)
-            case .badMsgHash: (Image("checkmark.2"), .red)
+            case .ok: (Image(systemName: "checkmark"), sndProgress == .partial ? paleMetaColor : metaColor)
+            case .badMsgHash: (Image(systemName: "checkmark.circle"), .red)
             }
         case .sndErrorAuth: (Image(systemName: "multiply"), .red)
         case .sndError: (Image(systemName: "multiply"), .red)
@@ -4304,11 +4350,11 @@ public enum GroupSndStatus: Decodable, Hashable {
         case .new: (Image(systemName: "ellipsis"), metaColor)
         case .forwarded: (Image(systemName: "chevron.forward.2"), metaColor)
         case .inactive: (Image(systemName: "person.badge.minus"), metaColor)
-        case .sent: (Image("checkmark.wide"), metaColor)
+        case .sent: (Image(systemName: "checkmark"), metaColor)
         case let .rcvd(msgRcptStatus):
             switch msgRcptStatus {
-            case .ok: (Image("checkmark.2"), metaColor)
-            case .badMsgHash: (Image("checkmark.2"), .red)
+            case .ok: (Image(systemName: "checkmark.circle"), metaColor)
+            case .badMsgHash: (Image(systemName: "checkmark.circle"), .red)
             }
         case .error: (Image(systemName: "multiply"), .red)
         case .warning: (Image(systemName: "exclamationmark.triangle.fill"), .orange)
@@ -4369,13 +4415,15 @@ public enum MsgDirection: String, Decodable, Hashable {
 public enum CIForwardedFrom: Decodable, Hashable {
     case unknown
     case contact(chatName: String, msgDir: MsgDirection, contactId: Int64?, chatItemId: Int64?)
-    case group(chatName: String, msgDir: MsgDirection, groupId: Int64?, chatItemId: Int64?)
+    case group(chatName: String, msgDir: MsgDirection, groupId: Int64?, chatItemId: Int64?, memberId: String?, sharedMsgId_: String?, groupType: GroupType?)
+    case groupLink(chatName: String, msgDir: MsgDirection, groupLink: String, publicGroupId: String, memberId: String?, sharedMsgId: String, groupType: GroupType?)
 
-    var chatName: String {
+    public var chatName: String {
         switch self {
         case .unknown: ""
         case let .contact(chatName, _, _, _): chatName
-        case let .group(chatName, _, _, _): chatName
+        case let .group(chatName, _, _, _, _, _, _): chatName
+        case let .groupLink(chatName, _, _, _, _, _, _): chatName
         }
     }
 
@@ -4386,10 +4434,18 @@ public enum CIForwardedFrom: Decodable, Hashable {
             if let contactId {
                 (ChatType.direct, contactId, msgId)
             } else { nil }
-        case let .group(_, _, groupId, msgId):
+        case let .group(_, _, groupId, msgId, _, _, _):
             if let groupId {
                 (ChatType.group, groupId, msgId)
             } else { nil }
+        case .groupLink: nil
+        }
+    }
+
+    public var sourceGroupLink: String? {
+        switch self {
+        case let .groupLink(_, _, groupLink, _, _, _, _): groupLink
+        default: nil
         }
     }
 
@@ -4711,7 +4767,15 @@ extension MsgReaction: Encodable {
     }
 }
 
+public struct FileProhibited: Decodable, Hashable {
+    public var maxSize: Int64
+}
+
 public struct CIFile: Decodable, Hashable {
+    public var fileExpires: Date? = nil
+    public var fileProhibited: FileProhibited? = nil
+    public var expired: Bool { fileExpires.map { $0 < Date.now } ?? false }
+
     public var fileId: Int64
     public var fileName: String
     public var fileSize: Int64
@@ -4787,7 +4851,7 @@ public struct CIFile: Decodable, Hashable {
             case .sndCancelled: true
             case .sndError: true
             case .sndWarning: true
-            case .rcvInvitation: false
+            case .rcvInvitation: expired || fileProhibited != nil
             case .rcvAccepted: true
             case .rcvTransfer: true
             case .rcvAborted: true
@@ -5432,6 +5496,22 @@ public struct FormattedText: Decodable, Hashable {
     public var text: String
     public var format: Format?
 
+    private enum CodingKeys: String, CodingKey { case text, format }
+    private enum PlainMarkup: String, CodingKey { case markup, escape }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        text = try c.decode(String.self, forKey: .text)
+        // The classic renderer has no block layout. Retain the source text and
+        // all other annotations (especially secrets) even beside new markup.
+        if let annotations = try? c.nestedContainer(keyedBy: PlainMarkup.self, forKey: .format),
+           !annotations.allKeys.isEmpty {
+            format = .unknown
+        } else {
+            format = try c.decodeIfPresent(Format.self, forKey: .format)
+        }
+    }
+
     public init(text: String, format: Format? = nil) {
         self.text = text
         self.format = format
@@ -5887,6 +5967,7 @@ public enum RcvGroupEvent: Decodable, Hashable {
     case memberCreatedContact
     case memberProfileUpdated(fromProfile: Profile, toProfile: Profile)
     case newMemberPendingReview
+    case msgBadSignature
 
     var text: String { text(isChannel: false) }
 
@@ -5921,6 +6002,7 @@ public enum RcvGroupEvent: Decodable, Hashable {
         case .invitedViaGroupLink: return NSLocalizedString("invited via your group link", comment: "rcv group event chat item")
         case .memberCreatedContact: return NSLocalizedString("requested connection", comment: "rcv group event chat item")
         case let .memberProfileUpdated(fromProfile, toProfile): return profileUpdatedText(fromProfile, toProfile)
+        case .msgBadSignature: return NSLocalizedString("message rejected: bad signature", comment: "rcv group event chat item")
         case .newMemberPendingReview: return NSLocalizedString("New member wants to join the group.", comment: "rcv group event chat item")
         }
     }

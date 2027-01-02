@@ -13,6 +13,7 @@ struct PrivacySettings: View {
     @EnvironmentObject var m: ChatModel
     @EnvironmentObject var theme: AppTheme
     @AppStorage(DEFAULT_PRIVACY_ACCEPT_IMAGES) private var autoAcceptImages = true
+    @AppStorage(GROUP_DEFAULT_PRIVACY_LINK_PREVIEWS_SHOW_ALERT, store: groupDefaults) private var askForLinkPreviews = true
     @AppStorage(GROUP_DEFAULT_PRIVACY_LINK_PREVIEWS, store: groupDefaults) private var useLinkPreviews = true
     @AppStorage(GROUP_DEFAULT_PRIVACY_SANITIZE_LINKS, store: groupDefaults) private var privacySanitizeLinks = false
     @AppStorage(DEFAULT_PRIVACY_SHOW_CHAT_PREVIEWS) private var showChatPreviews = true
@@ -75,11 +76,14 @@ struct PrivacySettings: View {
 
                 Section {
                     settingsRow("network", color: theme.colors.secondary) {
-                        Toggle("Send link previews", isOn: $useLinkPreviews)
-                            .onChange(of: useLinkPreviews) { linkPreviews in
-                                UserDefaults.standard.set(linkPreviews, forKey: DEFAULT_PRIVACY_LINK_PREVIEWS)
-                                privacyLinkPreviewsShowAlertGroupDefault.set(false)
+                        Toggle("Send link previews", isOn: Binding(
+                            get: { useLinkPreviews && !askForLinkPreviews },
+                            set: { enabled in
+                                useLinkPreviews = enabled
+                                askForLinkPreviews = false
+                                UserDefaults.standard.set(enabled, forKey: DEFAULT_PRIVACY_LINK_PREVIEWS)
                             }
+                        ))
                     }
                     settingsRow("link", color: theme.colors.secondary) {
                         Toggle("Remove link tracking", isOn: $privacySanitizeLinks)
@@ -87,6 +91,8 @@ struct PrivacySettings: View {
                 } header: {
                     Text("Chats")
                         .foregroundColor(theme.colors.secondary)
+                } footer: {
+                    Text("Creating a preview can contact the website outside Tor and reveal your IP address before you send a message.")
                 }
 
                 Section {

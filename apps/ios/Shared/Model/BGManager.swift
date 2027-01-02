@@ -72,6 +72,10 @@ class BGManager {
 
     // Spec: spec/services/notifications.md#handleRefresh
     private func handleRefresh(_ task: BGAppRefreshTask) {
+        guard XauXatNetworkAgreement.canConnect else {
+            task.setTaskCompleted(success: true)
+            return
+        }
         if !ChatModel.shared.ntfEnableLocal {
             logger.debug("BGManager.handleRefresh: disabled")
             return
@@ -127,7 +131,8 @@ class BGManager {
                 do {
                     try initializeChat(start: true)
                 } catch let error {
-                    fatalError("Failed to start or load chats: \(responseError(error))")
+                    completeReceiving("Chat unavailable in background")
+                    return
                 }
             }
             guard activateChat(appState: .bgRefresh) else {

@@ -350,6 +350,11 @@ class NotificationService: UNNotificationServiceExtension {
     // Spec: spec/services/notifications.md#didReceive
     override func didReceive(_ request: UNNotificationRequest, withContentHandler contentHandler: @escaping (UNNotificationContent) -> Void) {
         logger.debug("DEBUGGING: NotificationService.didReceive")
+        guard XauXatNetworkAgreement.canUseExtensions else {
+            // Return the neutral notification without touching Tor or the store.
+            contentHandler(request.content)
+            return
+        }
         receivedAt = Date()
         let receivedNtf = if let ntf_ = request.content.mutableCopy() as? UNMutableNotificationContent { ntf_ } else { UNMutableNotificationContent() }
         setServiceBestAttemptNtf(receivedNtf)
@@ -652,9 +657,9 @@ class NotificationService: UNNotificationServiceExtension {
             }
             // This is the notification event for the user with enabled notifications.
             logger.debug("NotificationService processNtf: setting best attempt")
-            if case .noNtf = ntf, ntfEntity.msgBestAttemptNtf.isVaultMessage {
-                // A later non-file event in the same batch should not erase a file alert.
-                return false
+            if case .noNtf = ntf {
+                // A duplicate may suppress the placeholder, never a real message or call.
+                guard case .connectionEvent = ntfEntity.msgBestAttemptNtf else { return false }
             }
             if ntf.notificationEvent != nil && !ntf.isVaultMessage {
                 setBadgeCount()
@@ -1193,6 +1198,8 @@ func receivedMsgNtf(_ res: NSEChatEvent) async -> (String, NSENotificationData)?
         } else {
             return nil
         }
+    case let .duplicateGroupMessage(_, member):
+        return (member.id, .noNtf)
     case let .newChatItems(user, chatItems):
         // Received items are created one at a time
         if let chatItem = chatItems.first {
@@ -1205,8 +1212,9 @@ func receivedMsgNtf(_ res: NSEChatEvent) async -> (String, NSENotificationData)?
             // badges, including when a push contains several different chats.
             let notify = cInfo.ntfsEnabled(chatItem: cItem) && cItem.showNotification && !xauXatIsChatHidden(cInfo.id)
             let ntf: NSENotificationData = notify ? .messageReceived(user, cInfo, cItem) : .noNtf
-            let chatIdOrMemberId = if case let .groupRcv(groupMember) = chatItem.chatItem.chatDir {
-                groupMember.id
+            let chatIdOrMemberId = if case let .group(groupInfo, _) = cInfo,
+                                      let memberId = cItem.meta.forwardedByMember ?? cItem.chatDir.groupMemberId {
+                groupMemberEntityId(groupInfo.groupId, memberId)
             } else {
                 chatItem.chatInfo.id
             }

@@ -277,7 +277,7 @@ enum MetaColorMode {
         case .normal, .transparent:
             Text(
                 sent
-                ? Image("checkmark.wide")
+                ? Image(systemName: "checkmark")
                 : Image(systemName: "circlebadge.fill")
             ).foregroundColor(.clear)
         case .invertedMaterial: textSpace.kerning(13)

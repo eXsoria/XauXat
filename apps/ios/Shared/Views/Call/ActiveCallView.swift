@@ -124,6 +124,31 @@ struct ActiveCallView: View {
 
 extension Call {
     @MainActor
+    func confirmUnencryptedOffer(_ accept: @escaping () async -> Void) {
+        guard ChatModel.shared.activeCall === self, callState == .offerReceived else { return }
+        showAlert(
+            NSLocalizedString("Call is not encrypted", comment: "alert title"),
+            message: NSLocalizedString("The other device accepted without end-to-end encryption. Continue?", comment: "alert message"),
+            actions: {[
+                UIAlertAction(title: NSLocalizedString("End call", comment: "alert action"), style: .destructive) { _ in
+                    guard ChatModel.shared.activeCall === self, self.callState == .offerReceived else { return }
+                    if let uuid = self.callUUID {
+                        CallController.shared.endCall(callUUID: uuid)
+                    } else {
+                        CallController.shared.endCall(call: self) {}
+                    }
+                },
+                UIAlertAction(title: NSLocalizedString("Continue", comment: "alert action"), style: .default) { _ in
+                    Task { @MainActor in
+                        guard ChatModel.shared.activeCall === self, self.callState == .offerReceived else { return }
+                        await accept()
+                    }
+                }
+            ]}
+        )
+    }
+
+    @MainActor
     func attachWebRTC() {
         guard ChatModel.shared.activeCall === self, webRTCClient == nil else { return }
         XauXatRealtimeVoiceMasking.shared.beginCall(self)
@@ -218,7 +243,7 @@ extension Call {
                         XauXatCallTiming.mark("offer.queued")
                     } catch {
                         XauXatCallTiming.mark("offer.failed")
-                        logger.error("apiSendCallOffer \(responseError(error))")
+                        logger.error("apiSendCallOffer failed")
                         showSignalingError(for: call)
                         return
                     }
@@ -237,7 +262,7 @@ extension Call {
                         XauXatCallTiming.mark("answer.queued")
                     } catch {
                         XauXatCallTiming.mark("answer.failed")
-                        logger.error("apiSendCallAnswer \(responseError(error))")
+                        logger.error("apiSendCallAnswer failed")
                         showSignalingError(for: call)
                         return
                     }
@@ -246,11 +271,11 @@ extension Call {
                     CallSoundsPlayer.shared.stop()
                     await client.sendRemainingIceCandidates(localCandidates)
                 }
-            case let .ice(iceCandidates):
+            case let .ice(iceCandidates, session):
                 do {
-                    try await apiSendCallExtraInfo(call.contact, iceCandidates)
+                    try await apiSendCallExtraInfo(call.contact, iceCandidates, session: session)
                 } catch {
-                    logger.error("apiSendCallExtraInfo \(responseError(error))")
+                    logger.error("apiSendCallExtraInfo failed")
                 }
             case let .connection(state):
                 if let callStatus = WebRTCCallStatus.init(rawValue: state.connectionState),

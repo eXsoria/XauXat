@@ -1,0 +1,99 @@
+{
+  "legal_name": "",
+  "nipc": "",
+  "registry": "",
+  "address": "",
+  "phone": "",
+  "support_email": "",
+  "privacy_email": "",
+  "abuse_email": "",
+  "base_url": "",
+  "date": "",
+  "version": "",
+  "apple_provider": "",
+  "ral_name": "",
+  "ral_url": "",
+  "lre_url": "",
+  "article_110": "",
+  "dpo_email": "",
+  "apple_role": {
+    "pt": "",
+    "en": ""
+  },
+  "ral_scope": {
+    "pt": "",
+    "en": ""
+  },
+  "notifications": {
+    "pt": "",
+    "en": ""
+  },
+  "support_retention": {
+    "pt": "",
+    "en": ""
+  },
+  "logs_retention": {
+    "pt": "",
+    "en": ""
+  },
+  "other_retention": {
+    "pt": "",
+    "en": ""
+  },
+  "transfers": {
+    "pt": "",
+    "en": ""
+  },
+  "safeguards": {
+    "pt": "",
+    "en": ""
+  },
+  "recipients": {
+    "pt": "",
+    "en": ""
+  },
+  "proof": {
+    "company": {
+      "file": "",
+      "sha256": ""
+    },
+    "contacts": {
+      "file": "",
+      "sha256": ""
+    },
+    "apple": {
+      "file": "",
+      "sha256": ""
+    },
+    "consumer": {
+      "file": "",
+      "sha256": ""
+    },
+    "article_110": {
+      "file": "",
+      "sha256": ""
+    },
+    "retention": {
+      "file": "",
+      "sha256": ""
+    },
+    "transfers": {
+      "file": "",
+      "sha256": ""
+    },
+    "privacy": {
+      "file": "",
+      "sha256": ""
+    },
+    "legal_review": {
+      "file": "",
+      "sha256": ""
+    }
+  },
+  "approval": {
+    "approved": false,
+    "by": "",
+    "date": "",
+    "digest": ""
+  }
+}

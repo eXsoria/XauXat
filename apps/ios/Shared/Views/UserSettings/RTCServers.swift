@@ -50,6 +50,7 @@ struct RTCServers: View {
             } header: {
                 Text("")
             } footer: {
+                Text("A custom list must include a TURN relay. If it is invalid, calls stop without switching to the preset servers.")
                 if !isUserRTCServers {
                     Text("Using preset call relay servers.")
                         .foregroundColor(theme.colors.secondary)
@@ -108,7 +109,7 @@ struct RTCServers: View {
 
     private func initialize() {
         userRTCServers = UserDefaults.standard.stringArray(forKey: DEFAULT_WEBRTC_ICE_SERVERS) ?? []
-        isUserRTCServers = !userRTCServers.isEmpty
+        isUserRTCServers = UserDefaults.standard.object(forKey: DEFAULT_WEBRTC_ICE_SERVERS) != nil
         isUserRTCServersToggle = isUserRTCServers
         editRTCServers = !isUserRTCServers
         userRTCServersStr = isUserRTCServers ? userRTCServers.joined(separator: "\n") : ""
@@ -122,7 +123,7 @@ struct RTCServers: View {
 
     private func saveUserRTCServers() {
         let srvs = userRTCServersStr.components(separatedBy: "\n")
-        if srvs.count > 0 && Set(srvs).count == srvs.count && parseRTCIceServers(srvs) != nil {
+        if srvs.count > 0 && Set(srvs).count == srvs.count && parseCallRelays(srvs) != nil {
             userRTCServers = srvs
             UserDefaults.standard.set(srvs, forKey: DEFAULT_WEBRTC_ICE_SERVERS)
             editRTCServers = false

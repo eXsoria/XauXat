@@ -9,6 +9,12 @@ final class HomeChatTests: XCTestCase {
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
     }
 
+    override func tearDownWithError() throws {
+        // A failed assertion must not leave the previous scene alive for the next fixture.
+        if app.state != .notRunning { app.terminate() }
+        app = nil
+    }
+
     private var row: XCUIElement { app.buttons["xauxat.chat.@7"] }
     private var result: XCUIElement { app.staticTexts["delete.result"] }
 
@@ -42,7 +48,8 @@ final class HomeChatTests: XCTestCase {
             XCTAssertEqual(appPIN.frame.minX, manual.frame.minX, accuracy: 1)
             XCTAssertEqual(appPIN.frame.maxY, manual.frame.minY, accuracy: 2)
             XCTAssertGreaterThanOrEqual(appPIN.frame.height, 58)
-            let shot = XCTAttachment(screenshot: app.screenshot())
+            // Capture the full simulator display without another app element lookup.
+            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
             shot.name = flags.joined(separator: "-")
             shot.lifetime = .keepAlways
             add(shot)
@@ -74,10 +81,17 @@ final class HomeChatTests: XCTestCase {
         let start = app.coordinate(withNormalizedOffset: .zero)
             .withOffset(CGVector(dx: frame.minX + 0.9 * frame.width, dy: frame.midY))
         let end = start.withOffset(CGVector(dx: -0.8 * frame.width, dy: 0))
-        start.press(forDuration: 0.2, thenDragTo: end,
-                    withVelocity: .slow, thenHoldForDuration: 0.3)
+        // This row also has a long-press context menu. Start moving promptly
+        // and lift at the end of the drag, as for a normal horizontal swipe.
+        start.press(forDuration: 0.05, thenDragTo: end)
         let action = swipeAction("destructive", on: chatID)
-        waitUntil { action.exists && action.isHittable }
+        let revealed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            action.exists && action.isHittable
+        }, object: nil)
+        if XCTWaiter.wait(for: [revealed], timeout: 10) != .completed {
+            proof("actions-not-revealed")
+            XCTFail("No accessible destructive action after swiping chat \(chatID) from \(frame)")
+        }
     }
 
     private func requestDeletion() {
@@ -133,8 +147,10 @@ final class HomeChatTests: XCTestCase {
                 let match = NSPredicate(format: "identifier == %@ OR label == %@", "xauxat.tab.\(tab)", label)
                 let item = app.buttons.matching(match).firstMatch
                 XCTAssertTrue(item.waitForExistence(timeout: 5))
+                waitUntil { item.isHittable }
                 item.tap()
-                XCTAssertTrue(app.staticTexts["page.\(tab)"].waitForExistence(timeout: 5))
+                XCTAssertTrue(app.staticTexts["page.\(tab)"].waitForExistence(timeout: 5),
+                              "Tapping \(label) must show \(tab) in \(appearance)")
                 if tab == "settings" || tab == "chats" { proof("\(appearance)-\(tab)") }
             }
             app.terminate()

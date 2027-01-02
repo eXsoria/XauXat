@@ -7,6 +7,12 @@ final class VoiceRecordingTests: XCTestCase {
         app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
     }
+    override func tearDownWithError() throws {
+        // Release AVAudioSession and any pending permission request before
+        // another test resets the grant or starts the next recording.
+        if app.state != .notRunning { app.terminate() }
+        app = nil
+    }
     private var mic: XCUIElement { app.buttons["voice.record"] }
     private func openRecorder() {
         app.launch()
@@ -75,7 +81,12 @@ final class VoiceRecordingTests: XCTestCase {
         // after locking, rather than assuming audio preparation fits in a hold.
         lockAndCaptureAudio()
         XCTAssertFalse(app.buttons["Preview Ta-da"].exists, "Recording must close the soundboard")
-        mic.tap()
+        // The record and pause controls share an identifier. Verify the actual
+        // pause surface and deliver a single touch long enough for a busy simulator.
+        let pause = mic
+        XCTAssertEqual(pause.label, "Pause recording")
+        XCTAssertTrue(pause.isEnabled && pause.isHittable)
+        pause.press(forDuration: 0.2)
         preview()
         let duration = Double(app.staticTexts["voice.playable"].label.split(separator: " ").last!)!
         XCTAssertGreaterThan(duration, 1, "Closing a playing tray cannot stop the microphone session")
@@ -206,10 +217,13 @@ final class VoiceRecordingTests: XCTestCase {
         XCTAssertEqual(duration, 6, accuracy: 0.3, "Pausing cannot reset the total recording limit")
     }
     func testPermissionGrantedAfterFingerReleasedDoesNotStartRecording() {
+        XCTAssertEqual(app.state, .notRunning, "Reset microphone access only after the previous recorder exits")
         app.resetAuthorizationStatus(for: .microphone)
         openRecorder()
         mic.press(forDuration: 0.2)
-        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let microphone = springboard.alerts.matching(NSPredicate(format: "label CONTAINS[c] %@", "Microphone")).firstMatch
+        let allow = microphone.buttons["Allow"]
         // A released tap may cancel before the startup Task asks the OS. If
         // the real prompt appears, grant only after the finger has lifted.
         if allow.waitForExistence(timeout: 5) { allow.tap() }
@@ -227,7 +241,8 @@ final class VoiceRecordingTests: XCTestCase {
             allow.exists || (self.app.staticTexts["Phase locked"].exists
                 && (Double(self.app.staticTexts["voice.duration"].label.split(separator: " ").last ?? "0") ?? 0) >= 1.5)
         }, object: nil)
-        XCTAssertEqual(XCTWaiter.wait(for: [permissionOrCapture], timeout: 60), .completed)
+        XCTAssertEqual(XCTWaiter.wait(for: [permissionOrCapture], timeout: 60), .completed,
+                       "No permission prompt or media: \(app.staticTexts["voice.phase"].label), \(app.staticTexts["voice.duration"].label), \(app.staticTexts["voice.error"].label)")
         if allow.exists {
             allow.tap()
             // Presenting the OS prompt may cancel the held touch before its

@@ -677,6 +677,7 @@ public enum RcvSwitchStatus: String, Decodable, Hashable {
     case sendingQADD = "sending_qadd"
     case sendingQUSE = "sending_quse"
     case receivedMessage = "received_message"
+    case receivedQEND = "received_qend"
 }
 
 public struct SndQueueInfo: Decodable, Hashable {
@@ -1150,11 +1151,21 @@ public enum SMPHandshakeError: Decodable, Hashable {
 
 public enum SMPAgentError: Decodable, Hashable {
     case A_MESSAGE
-    case A_PROHIBITED
+    case A_PROHIBITED(prohibitedErr: String?)
+    case A_LINK(linkErr: String)
     case A_VERSION
     case A_CRYPTO
     case A_DUPLICATE
     case A_QUEUE(queueErr: String)
+    case A_SERVICE(serviceError: AgentServiceError)
+}
+
+public enum AgentServiceError: Decodable, Hashable {
+    case rejected
+    case timeout
+    case noPendingRequest
+    case notDRAddress
+    case badSignature
 }
 
 public enum ArchiveError: Decodable, Hashable {

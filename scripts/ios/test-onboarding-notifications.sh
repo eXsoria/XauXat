@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
+python3 "$root/scripts/ios/test-network-agreement.py"
 temp=$(mktemp -d)
 trap 'rm -rf "$temp"' EXIT
 
@@ -50,9 +51,10 @@ assert notice.index('onEnable()') < notice.index('dismiss()'), 'Accept before sh
 finish = declaration(welcome, 'private func finishOnboarding()')
 assert finish.index('xauXatSetNotificationModeIntent(.off)') < finish.index('try apiCreateActiveUser(')
 assert finish.index('chatModel.notificationMode = .off') < finish.index('try startChat(onboarding: true)')
-assert finish.index('kcAppPassword.set(pin)') < finish.index('applySimpleXOnboardingDefaults()')
-defaults = declaration(welcome, 'private func applySimpleXOnboardingDefaults()')
-assert defaults.index('try await acceptConditions(') < defaults.index('applySelectedNotificationMode {')
+assert finish.index('try xauXatConfirmNetworkAgreement()') < finish.index('try apiCreateActiveUser(') < finish.index('try startChat(onboarding: true)')
+assert finish.index('kcAppPassword.set(pin)') < finish.index('completeXauXatOnboarding()')
+defaults = declaration(welcome, 'private func completeXauXatOnboarding()')
+assert 'acceptConditions(' not in welcome
 assert defaults.index('applySelectedNotificationMode {') < defaults.index('onboardingStageDefault.set(.onboardingComplete)')
 
 settings = declaration(home, 'private struct XauXatNotificationsView: View')

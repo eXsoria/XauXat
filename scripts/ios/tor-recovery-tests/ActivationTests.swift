@@ -82,6 +82,7 @@ func chat_reopen_store(_ ctrl: Int) -> String { reopenSucceeds ? "" : "test reop
 func chat_close_store(_ ctrl: Int) -> String { "" }
 func fromCString(_ value: String) -> String { value }
 enum Command { case apiActivateChat(restoreChat: Bool) }
+func xauXatConfirmNetworkAgreement() throws {}
 struct TestFailure: Error {}
 func sendCommandOkRespSync(_ cmd: Command) throws {
     activations += 1

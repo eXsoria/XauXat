@@ -18,8 +18,34 @@ public enum PresetWallpaper: CaseIterable {
     case school
     case travel
 
+    // Retain the preset keys saved in chat themes. Build a repeatable, tintable
+    // tile from the device's symbols instead of shipping external illustrations.
     var res: UIImage {
-        UIImage(named: "wallpaper_\(filename)")!
+        let motifs: [String]
+        switch self {
+        case .cats: motifs = ["pawprint", "moon.stars", "heart", "pawprint.fill"]
+        case .flowers: motifs = ["leaf", "sun.max", "drop", "leaf.fill"]
+        case .hearts: motifs = ["heart", "sparkles", "heart.fill", "heart.circle"]
+        case .kids: motifs = ["sun.max", "star", "face.smiling", "cloud"]
+        case .school: motifs = ["book", "pencil", "paperclip", "graduationcap"]
+        case .travel: motifs = ["airplane", "globe", "map", "suitcase"]
+        }
+        let size = CGSize(width: 160, height: 160)
+        return UIGraphicsImageRenderer(size: size).image { context in
+            for (index, motif) in motifs.enumerated() {
+                guard let glyph = UIImage(systemName: motif), glyph.size.width > 0, glyph.size.height > 0 else { continue }
+                let factor = 34 / max(glyph.size.width, glyph.size.height)
+                let w = glyph.size.width * factor
+                let h = glyph.size.height * factor
+                let cg = context.cgContext
+                cg.saveGState()
+                cg.translateBy(x: index.isMultiple(of: 2) ? 36 : 124, y: index < 2 ? 40 : 120)
+                cg.rotate(by: index == 1 || index == 2 ? .pi / 9 : -.pi / 9)
+                glyph.withTintColor(.black, renderingMode: .alwaysOriginal)
+                    .draw(in: CGRect(x: -w / 2, y: -h / 2, width: w, height: h))
+                cg.restoreGState()
+            }
+        }
     }
 
     public var filename: String {

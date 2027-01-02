@@ -88,7 +88,7 @@ struct NameBadge: View {
                 .resizable().scaledToFit()
                 .foregroundColor(.orange)
         default:
-            Image(badgeImageName(badge.badge.badgeType))
+            Image(systemName: badgeImageName(badge.badge.badgeType))
                 .resizable().scaledToFit()
                 .opacity(badge.status == .expired ? 0.4 : 1)
         }
@@ -97,9 +97,9 @@ struct NameBadge: View {
 
 private func badgeImageName(_ t: BadgeType) -> String {
     switch t {
-    case .legend: "badge-legend"
-    case .investor: "badge-investor"
-    default: "badge-supporter" // supporter + unknown
+    case .legend: "crown.fill"
+    case .investor: "diamond.fill"
+    default: "star.fill" // supporter + unknown
     }
 }
 
@@ -114,7 +114,8 @@ func nameBadgeAttachment(_ badge: LocalBadge?, font: UIFont) -> NSAttributedStri
         image = UIImage(systemName: "exclamationmark.triangle.fill")?
             .withTintColor(.systemOrange, renderingMode: .alwaysOriginal)
     default:
-        image = UIImage(named: badgeImageName(badge.badge.badgeType))
+        image = UIImage(systemName: badgeImageName(badge.badge.badgeType))?
+            .withTintColor(.label, renderingMode: .alwaysOriginal)
         if badge.status == .expired, let img = image {
             // a recently expired badge is dimmed, matching NameBadge's 0.4 opacity
             image = UIGraphicsImageRenderer(size: img.size).image { _ in

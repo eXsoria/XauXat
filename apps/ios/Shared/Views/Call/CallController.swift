@@ -37,7 +37,13 @@ class CallController: NSObject, CXProviderDelegate, PKPushRegistryDelegate, Obse
         configuration.includesCallsInRecents = UserDefaults.standard.bool(forKey: DEFAULT_CALL_KIT_CALLS_IN_RECENTS)
         configuration.maximumCallGroups = 1
         configuration.maximumCallsPerCallGroup = 1
-        configuration.iconTemplateImageData = UIImage(named: "icon-transparent")?.pngData()
+        if let mask = UIImage(named: "xauxat-mask"), mask.size.width > 0 {
+            let size = CGSize(width: 40, height: 40)
+            let height = size.width * mask.size.height / mask.size.width
+            configuration.iconTemplateImageData = UIGraphicsImageRenderer(size: size).pngData { _ in
+                mask.draw(in: CGRect(x: 0, y: (size.height - height) / 2, width: size.width, height: height))
+            }
+        }
         return configuration
     }())
     private let controller = CXCallController()
@@ -64,6 +70,11 @@ class CallController: NSObject, CXProviderDelegate, PKPushRegistryDelegate, Obse
         super.init()
         provider.setDelegate(self, queue: nil)
         registry.delegate = self
+        registerAfterNetworkAgreement()
+    }
+
+    func registerAfterNetworkAgreement() {
+        guard XauXatNetworkAgreement.canConnect else { return }
         registry.desiredPushTypes = [.voIP]
     }
 
@@ -300,6 +311,11 @@ class CallController: NSObject, CXProviderDelegate, PKPushRegistryDelegate, Obse
         logger.debug("CallController: did receive push with type \(type.rawValue)")
         if type != .voIP {
             completion()
+            return
+        }
+        guard XauXatNetworkAgreement.canConnect else {
+            // A push submitted before the upgrade must still be reported to iOS.
+            reportExpiredCall(payload: payload, completion)
             return
         }
         let allowed = AppChatState.shared.value != .stopped && xauXatStorageScope() == .primary
@@ -735,6 +751,10 @@ class CallController: NSObject, CXProviderDelegate, PKPushRegistryDelegate, Obse
     @MainActor
     func startCall(_ contact: Contact, _ media: CallMediaType) {
         logger.debug("CallController.startCall")
+        guard XauXatNetworkAgreement.canConnect else {
+            AlertManager.shared.showAlertMsg(title: "Calls unavailable", message: "Review the network terms in XauXat before connecting.")
+            return
+        }
         guard xauXatContactInvitePermissions(contact).calls else {
             AlertManager.shared.showAlertMsg(
                 title: "Calls unavailable",
@@ -744,10 +764,7 @@ class CallController: NSObject, CXProviderDelegate, PKPushRegistryDelegate, Obse
         }
 
         let media = XauXatProductPolicy.callMedia(media)
-        let useRelay = UserDefaults.standard.bool(forKey: DEFAULT_WEBRTC_POLICY_RELAY)
-        let callProtection = useRelay
-            ? NSLocalizedString("Your call uses end-to-end encryption when supported by both devices. A call relay hides your IP address from the other person.", comment: "call privacy warning with relay")
-            : NSLocalizedString("Your call uses end-to-end encryption when supported by both devices. A direct connection can reveal your IP address to the other person.", comment: "call privacy warning without mandatory relay")
+        let callProtection = NSLocalizedString("Calls require a relay outside Tor. Its operator can see your IP address and call timing. The other person receives a relay address. End-to-end encryption depends on both devices.", comment: "call relay disclosure")
         let voiceMaskMessage = callProtection + "\n\n" + NSLocalizedString("Your voice can still identify you. For an extra layer of privacy, use the xauxat voice mask.", comment: "call privacy warning voice mask recommendation")
         #if DEBUG
         let privacyMessage = XauXatDirectCallTest.shared.usesDirectSignaling(for: contact)
@@ -819,6 +836,7 @@ class CallController: NSObject, CXProviderDelegate, PKPushRegistryDelegate, Obse
 
     func answerCall(invitation: RcvCallInvitation, startWithModifiedVoice: Bool = false) {
         logger.debug("CallController: answering a call")
+        guard XauXatNetworkAgreement.canConnect else { return }
         guard ChatModel.shared.callInvitations[invitation.contact.id]?.matches(invitation) == true else { return }
         if CallController.useCallKit(), let callUUID = invitation.callUUID, let uuid = UUID(uuidString: callUUID) {
             requestTransaction(with: CXAnswerCallAction(call: uuid))

@@ -24,7 +24,7 @@ struct DeveloperView: View {
                 Section {
                     ExternalLink(destination: URL(string: "https://github.com/eXsoria/XauXat")!) {
                         ZStack(alignment: .leading) {
-                            Image(colorScheme == .dark ? "github_light" : "github")
+                            Image(systemName: "chevron.left.forwardslash.chevron.right")
                                 .resizable()
                                 .frame(width: 24, height: 24)
                                 .opacity(0.5)

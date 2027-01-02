@@ -1,0 +1,50 @@
+{
+  "identifier" : "DDFD69AC",
+  "nonRenewingSubscriptions" : [],
+  "products" : [],
+  "settings" : {
+    "_failTransactionsEnabled" : false,
+    "_locale" : "pt_PT",
+    "_storefront" : "PRT",
+    "_storeKitErrors" : []
+  },
+  "subscriptionGroups" : [
+    {
+      "id" : "D18BA681",
+      "localizations" : [],
+      "name" : "XauXat Plus",
+      "subscriptions" : [
+        {
+          "adHocOffers" : [],
+          "codeOffers" : [],
+          "displayPrice" : "2.99",
+          "familyShareable" : false,
+          "groupNumber" : 1,
+          "internalID" : "8030BC27",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "Acesso mensal a proteções adicionais do XauXat.",
+              "displayName" : "XauXat Plus mensal",
+              "locale" : "pt_PT"
+            },
+            {
+              "description" : "Monthly access to additional XauXat protections.",
+              "displayName" : "XauXat Plus monthly",
+              "locale" : "en_US"
+            }
+          ],
+          "productID" : "pt.exsoria.xauxat.plus.monthly",
+          "recurringSubscriptionPeriod" : "P1M",
+          "referenceName" : "XauXat Plus Monthly",
+          "subscriptionGroupID" : "D18BA681",
+          "type" : "RecurringSubscription"
+        }
+      ]
+    }
+  ],
+  "version" : {
+    "major" : 3,
+    "minor" : 0
+  }
+}

@@ -1,0 +1,57 @@
+XauXat para iOS
+Condições de utilização e do Plus
+1 de janeiro de 2027
+
+1. Quem desenvolve o XauXat
+
+O XauXat é uma aplicação independente do projeto Exsoria para utilizar a rede SimpleX. Não existe afiliação à SimpleX Chat Ltd. Estas condições regulam a utilização dos serviços do XauXat e explicam o Plus quando disponível. As condições dos operadores da rede e as condições da Apple para a distribuição e as compras também se aplicam às respetivas operações.
+
+Para obter ajuda, apresentar uma reclamação ou pedir uma revisão, abre Definições → Ajuda e apoio → Contactar o apoio do XauXat. Também podes copiar este endereço público para um cliente compatível com a rede SimpleX.
+https://smp5.simplex.im/a#tduG95hbcB-06tBp5y9c4k8qPoNlrkNrR90wdZns-bY
+
+2. Antes de te ligares
+
+Tens de ter pelo menos 13 anos e cumprir as regras de idade e autorização parental do teu país. Para comprar, precisas também de capacidade legal ou da autorização exigida. Lê e aceita as condições de utilização dos operadores antes de aceder aos seus servidores. Podes recusar a ligação. Sem ela, não podes enviar ou receber mensagens através desses servidores.
+
+A configuração da rede identifica a SimpleX Chat Ltd e a InFlux Technologies Limited (Flux) para mensagens e ficheiros. A Flux anunciou que a InFlux Technologies USA LLC passou a operar os seus produtos. A entidade responsável pelos servidores SimpleX da Flux e os locais de tratamento estão a ser confirmados. Vê https://runonflux.com/update-on-influx-technologies-uk-company/. Podes ler as condições da rede em Definições → Acerca do XauXat ou em https://simplex.chat/privacy/. A aceitação dessas condições não ativa o Plus nem as notificações.
+
+3. Utilização responsável e denúncias
+
+Partilha apenas conteúdos que tenhas o direito de enviar. Respeita a privacidade e a vontade dos destinatários. São proibidos o assédio, as ameaças, a exploração sexual de menores, a divulgação de imagens íntimas sem consentimento, a fraude, a usurpação de identidade, o spam, as mensagens automatizadas não solicitadas, o conteúdo ilegal e as tentativas de comprometer os serviços ou contornar as restrições dos operadores. Não uses os efeitos de voz para enganar outras pessoas.
+
+Podes bloquear um contacto na conversa. Usa Denunciar no menu de uma mensagem recebida quando disponível. Uma denúncia de grupo enviada aos moderadores pode revelar-lhes o teu perfil, a mensagem e o comentário. Se precisares de falar com a equipa do XauXat, abre o apoio e escolhe o que enviar. O simples ato de abrir a conversa de apoio não envia a denúncia.
+
+Podemos analisar o que nos envias, ajudar a bloquear um contacto, encaminhar denúncias de ligações públicas para o operador competente ou limitar o acesso aos recursos sob o nosso controlo. Os moderadores gerem os seus grupos. O bloqueio de uma ligação não impede necessariamente novos contactos através de outro perfil. Se houver perigo imediato, contacta os serviços de emergência por outro meio.
+
+4. Compatibilidade, segurança e conservação
+
+O envio de mensagens e ficheiros exige ligação à Internet e uma rota Tor compatível. Servidores sem endereço onion utilizável podem não funcionar. As chamadas de áudio exigem um servidor de retransmissão fora do Tor. Se o servidor estiver indisponível, a chamada pode falhar. O XauXat não permite chamadas para números de emergência. Os custos de dados dependem do teu tarifário. A entrega e as notificações podem sofrer atrasos.
+
+Certos conteúdos protegidos por código, cofres e convites avançados requerem clientes compatíveis com o XauXat. Um destinatário com outra aplicação pode não conseguir abri-los. Confirma a compatibilidade antes de partilhar algo importante.
+
+Protege o dispositivo, os PINs e as chaves. A equipa não consegue recuperar o teu PIN nem reconstruir o teu histórico local. Os dados privados da aplicação são excluídos das cópias de segurança normais do dispositivo. A perda do dispositivo, a eliminação da aplicação e as ações de apagamento que configurares podem causar perda definitiva. Mesmo com proteções de captura ou mensagens temporárias, outras pessoas podem conservar cópias.
+
+5. XauXat Plus
+
+O plano gratuito permite usar a rede sem subscrever o Plus. O Plus é uma subscrição mensal opcional de funcionalidades do XauXat, como trancar e ocultar conversas, proteger perfis, usar PINs alternativos, efeitos de voz avançados e cofres partilhados. Confirma na oferta quais as funções disponíveis no teu dispositivo. O Plus não compra prioridade, tráfego, espaço adicional ou garantias de entrega nos servidores de outros operadores.
+
+O preço mensal na tua moeda aparece antes da confirmação. A Apple cobra à tua Conta Apple quando confirmas uma compra na App Store. A subscrição renova-se automaticamente todos os meses até a cancelares. A renovação pode ser cobrada nas 24 horas anteriores ao fim do período. Para evitar a próxima cobrança, cancela pelo menos 24 horas antes. A Apple comunica as alterações de preço e pede aprovação quando aplicável. As compras de teste efetuadas no TestFlight não geram uma subscrição comercial.
+
+Para gerir ou cancelar, abre Definições → XauXat Plus → Gerir subscrição ou https://apps.apple.com/account/subscriptions. Apagar o perfil ou desinstalar a aplicação não cancela a cobrança. Em geral, manténs o acesso até ao fim do período pago, salvo revogação ou reembolso que termine o direito de acesso.
+
+Para recuperar uma subscrição válida, usa Restaurar compras com a mesma Conta Apple. Esta ação não recupera o histórico de mensagens. Se a subscrição expirar, for revogada ou não puder ser verificada, podes deixar de conseguir usar funcionalidades pagas. Os cofres partilhados ficam trancados e uma regra paga de apagamento após tentativas falhadas passa a trancar. Continuas a poder gerir as proteções existentes mediante autenticação. A perda do Plus, por si só, não apaga os dados nem desativa as ações de coação que configuraste.
+
+6. Direitos de consumo
+
+Em Portugal, em contratos de serviços à distância abrangidos pela lei, o consumidor dispõe, em regra, de 14 dias a contar da celebração do contrato para comunicar ao prestador a decisão de livre resolução. Pode fazê-lo por declaração inequívoca. O início antecipado da prestação a pedido expresso pode dar lugar ao pagamento proporcional do que foi prestado, quando se verificarem os pressupostos legais. A perda do direito depende dos requisitos legais aplicáveis. Estes direitos não dependem da data de emissão do recibo da Apple.
+
+Cancelar a renovação não equivale a exercer o direito de livre resolução ou a pedir um reembolso. Para uma compra inicial abrangida pelas condições da Apple em Portugal, podes comunicar a livre resolução no prazo de 14 dias após receberes o recibo, salvo exceção legal aplicável. Na Conta Apple, abre o Histórico de compras, seleciona a encomenda e escolhe Resolver transação. As condições da Apple explicam outras formas de comunicar a decisão e as exceções para fornecimento imediato de conteúdo digital.
+https://www.apple.com/legal/internet-services/itunes/pt/terms.html
+
+Para solicitar um reembolso à Apple, usa https://reportaproblem.apple.com/. Em caso de falha do serviço, contacta também o apoio do XauXat. Manténs os direitos imperativos de consumidor, incluindo os direitos relativos à conformidade do serviço, às atualizações e às vias de reclamação ou recurso aplicáveis no teu país.
+
+7. Código e atualizações
+
+Em Definições → Acerca do XauXat podes consultar o código-fonte, a licença GNU AGPLv3, os avisos de terceiros e a política de privacidade. Estas condições não limitam os direitos concedidos pelas licenças de software. Os elementos gráficos e as marcas podem ter condições próprias.
+
+Mantém a aplicação atualizada. Alterações relevantes serão indicadas na aplicação ou nos avisos aplicáveis antes de produzirem efeitos. Poderá ser necessário voltar a aceitar as condições dos operadores para continuar a usar a rede.

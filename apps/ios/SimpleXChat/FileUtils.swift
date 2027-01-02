@@ -454,6 +454,16 @@ public func cleanupFile(_ aChatItem: AChatItem) {
     }
 }
 
+// Mirror the 7.1.10 core's one-day grace for sending, without narrowing incoming transfers.
+// A missing expiry cannot establish eligibility to send an oversized file.
+public func xauXatMaxSendXFTPFileSize(_ senderProfile: LocalProfile?, now: Date = Date()) -> Int64 {
+    guard let badge = senderProfile?.localBadge,
+          badge.status == .active,
+          let expiry = badge.badge.badgeExpiry,
+          expiry.addingTimeInterval(86_400) >= now else { return MAX_FILE_SIZE_XFTP }
+    return getMaxFileSize(.xftp, senderProfile)
+}
+
 public func getMaxFileSize(_ fileProtocol: FileProtocol, _ senderProfile: LocalProfile? = nil) -> Int64 {
     switch fileProtocol {
     case .smp: MAX_FILE_SIZE_SMP

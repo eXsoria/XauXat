@@ -91,6 +91,7 @@ enum NSEChatEvent: Decodable, ChatAPIResult {
     case chatSuspended
     case contactConnected(user: UserRef, contact: Contact, userCustomProfile: Profile?)
     case receivedContactRequest(user: UserRef, contactRequest: UserContactRequest)
+    case duplicateGroupMessage(user: UserRef, member: GroupMember)
     case newChatItems(user: UserRef, chatItems: [AChatItem])
     case rcvFileSndCancelled(user: UserRef, chatItem: AChatItem, rcvFileTransfer: RcvFileTransfer)
     case sndFileComplete(user: UserRef, chatItem: AChatItem, sndFileTransfer: SndFileTransfer)
@@ -105,6 +106,7 @@ enum NSEChatEvent: Decodable, ChatAPIResult {
         case .chatSuspended: "chatSuspended"
         case .contactConnected: "contactConnected"
         case .receivedContactRequest: "receivedContactRequest"
+        case .duplicateGroupMessage: "duplicateGroupMessage"
         case .newChatItems: "newChatItems"
         case .rcvFileSndCancelled: "rcvFileSndCancelled"
         case .sndFileComplete: "sndFileComplete"
@@ -121,13 +123,14 @@ enum NSEChatEvent: Decodable, ChatAPIResult {
         case .chatSuspended: return noDetails
         case let .contactConnected(u, contact, _): return withUser(u, String(describing: contact))
         case let .receivedContactRequest(u, contactRequest): return withUser(u, String(describing: contactRequest))
+        case .duplicateGroupMessage: return noDetails
         case let .newChatItems(u, chatItems):
             let itemsString = chatItems.map { chatItem in String(describing: chatItem) }.joined(separator: "\n")
             return withUser(u, itemsString)
         case let .rcvFileSndCancelled(u, chatItem, _): return withUser(u, String(describing: chatItem))
         case let .sndFileComplete(u, chatItem, _): return withUser(u, String(describing: chatItem))
         case let .sndFileRcvCancelled(u, chatItem, _): return withUser(u, String(describing: chatItem))
-        case let .callInvitation(inv): return String(describing: inv)
+        case .callInvitation: return noDetails
         case .callEnded: return noDetails
         case .callRingKey: return noDetails
         case let .ntfMessage(u, connEntity, ntfMessage): return withUser(u, "connEntity: \(String(describing: connEntity))\nntfMessage: \(String(describing: ntfMessage))")

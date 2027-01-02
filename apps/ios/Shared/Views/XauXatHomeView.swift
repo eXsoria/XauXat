@@ -68,6 +68,91 @@ private enum XauXatOnboardingField: Hashable {
     case pin
 }
 
+/// Available before a profile, Tor, an App Store request or an operator session.
+/// The bundled copy is read as text so external links never load automatically.
+struct XauXatNetworkAgreementView: View {
+    let onAccept: () -> Void
+    let onDecline: () -> Void
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var ageConfirmed = false
+    @State private var termsAccepted = false
+    @State private var declined = false
+    @State private var showingTerms = false
+    @State private var saveFailed = false
+
+    private static let hasTerms: Bool = {
+        guard let url = Bundle.main.url(forResource: "PRIVACY", withExtension: "md"),
+              let text = try? String(contentsOf: url, encoding: .utf8) else { return false }
+        return text.contains("Updated December 28, 2026")
+    }()
+
+    var body: some View {
+        let palette = XauXatPalette(colorScheme)
+        NavigationView {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    Image(systemName: "network")
+                        .font(.largeTitle)
+                        .accessibilityHidden(true)
+                    Text("Connect to the SimpleX network")
+                        .font(.title.bold())
+                        .accessibilityAddTraits(.isHeader)
+                    Text("XauXat is an independent app for the SimpleX network. It is not affiliated with SimpleX Chat Ltd.")
+                    Text("The SimpleX network configuration lists SimpleX Chat Ltd and InFlux Technologies Limited (Flux). Calls require a relay outside Tor.")
+                    if Self.hasTerms {
+                        Button { showingTerms = true } label: {
+                            Text("Read the network terms · 28 Dec 2026").underline()
+                        }
+                        .sheet(isPresented: $showingTerms) {
+                            XauXatDocumentReader(document: .network)
+                        }
+                    } else {
+                        Text("Network terms unavailable. Update XauXat to connect.")
+                            .foregroundStyle(palette.danger)
+                    }
+                    XauXatLegalLinks()
+                    if declined {
+                        Text("Network access is off. You can review your choice at any time.")
+                        XauXatPrimaryButton(label: "Review network terms", enabled: true) { declined = false }
+                    } else {
+                        Toggle("I am at least 13 and have parental permission if required where I live.", isOn: $ageConfirmed)
+                            .accessibilityIdentifier("network-terms-age")
+                        Toggle("I accept the network terms for both operators on this device.", isOn: $termsAccepted)
+                            .accessibilityIdentifier("network-terms-operators")
+                        if saveFailed {
+                            Text("Your choice could not be saved. Please try again.")
+                                .foregroundStyle(palette.danger)
+                        }
+                        XauXatPrimaryButton(label: "Accept and continue", enabled: ageConfirmed && termsAccepted && Self.hasTerms) {
+                            guard Self.hasTerms,
+                                  XauXatNetworkAgreement.accept(ageConfirmed: ageConfirmed, termsAccepted: termsAccepted)
+                            else { saveFailed = true; return }
+                            onAccept()
+                        }
+                        .accessibilityIdentifier("network-terms-accept")
+                        Button("Decline") {
+                            ageConfirmed = false
+                            termsAccepted = false
+                            if hasDatabase() && onboardingStageDefault.get() == .onboardingComplete {
+                                onDecline()
+                            } else {
+                                declined = true
+                            }
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .accessibilityIdentifier("network-terms-decline")
+                    }
+                }
+                .foregroundStyle(palette.ink)
+                .padding(24)
+            }
+            .background(palette.background.ignoresSafeArea())
+            .navigationBarHidden(true)
+        }
+        .navigationViewStyle(.stack)
+    }
+}
+
 struct XauXatWelcomeView: View {
     @EnvironmentObject private var chatModel: ChatModel
     @Environment(\.colorScheme) private var colorScheme
@@ -502,6 +587,7 @@ struct XauXatWelcomeView: View {
                 guard isChatStoreOpen() || chatReopenStore() else {
                     throw RuntimeError(String(localized: "XauXat could not reopen its local database. Please retry."))
                 }
+                chatModel.conditions = try xauXatConfirmNetworkAgreement()
                 if !profileCreated {
                     // Profile startup reconciles tokens too. Keep an old saved
                     // intent from enabling push before this setup applies its choice.
@@ -530,7 +616,7 @@ struct XauXatWelcomeView: View {
                 UserDefaults.standard.set(true, forKey: DEFAULT_LA_NOTICE_SHOWN)
                 chatModel.contentViewAccessAuthenticated = true
 
-                applySimpleXOnboardingDefaults()
+                completeXauXatOnboarding()
             } catch {
                 isCompleting = false
                 errorMessage = await xauXatConnectionErrorMessage(error)
@@ -538,36 +624,12 @@ struct XauXatWelcomeView: View {
         }
     }
 
-    private func applySimpleXOnboardingDefaults() {
-        let selectedOperatorIds = Set(chatModel.conditions.serverOperators.filter(\.enabled).map(\.operatorId))
-        Task {
-            do {
-                var updatedConditions = chatModel.conditions
-                if !selectedOperatorIds.isEmpty {
-                    updatedConditions = try await acceptConditions(
-                        conditionsId: chatModel.conditions.currentConditions.conditionsId,
-                        operatorIds: Array(selectedOperatorIds)
-                    )
-                    if let operators = xauXatEnabledOperators(updatedConditions.serverOperators, selectedOperatorIds: selectedOperatorIds) {
-                        updatedConditions = try await setServerOperators(operators: operators)
-                    }
-                }
-
-                await MainActor.run {
-                    chatModel.conditions = updatedConditions
-                    applySelectedNotificationMode {
-                        onboardingStageDefault.set(.onboardingComplete)
-                        dismissAllSheets(animated: false) {
-                            DispatchQueue.main.async {
-                                chatModel.onboardingStage = .onboardingComplete
-                            }
-                        }
-                    }
-                }
-            } catch {
-                await MainActor.run {
-                    isCompleting = false
-                    errorMessage = responseError(error)
+    private func completeXauXatOnboarding() {
+        applySelectedNotificationMode {
+            onboardingStageDefault.set(.onboardingComplete)
+            dismissAllSheets(animated: false) {
+                DispatchQueue.main.async {
+                    chatModel.onboardingStage = .onboardingComplete
                 }
             }
         }
@@ -585,31 +647,6 @@ struct XauXatWelcomeView: View {
             }
         }
     }
-}
-
-private func xauXatEnabledOperators(_ operators: [ServerOperator], selectedOperatorIds: Set<Int64>) -> [ServerOperator]? {
-    var operators = operators
-    guard !operators.isEmpty else { return nil }
-
-    for index in operators.indices {
-        operators[index].enabled = selectedOperatorIds.contains(operators[index].operatorId)
-    }
-
-    let hasSMPStorage = operators.contains { $0.enabled && $0.smpRoles.storage }
-    let hasSMPProxy = operators.contains { $0.enabled && $0.smpRoles.proxy }
-    let hasXFTPStorage = operators.contains { $0.enabled && $0.xftpRoles.storage }
-    let hasXFTPProxy = operators.contains { $0.enabled && $0.xftpRoles.proxy }
-
-    if hasSMPStorage && hasSMPProxy && hasXFTPStorage && hasXFTPProxy {
-        return operators
-    }
-
-    guard let firstEnabledIndex = operators.firstIndex(where: \.enabled) else { return nil }
-    if !hasSMPStorage { operators[firstEnabledIndex].smpRoles.storage = true }
-    if !hasSMPProxy { operators[firstEnabledIndex].smpRoles.proxy = true }
-    if !hasXFTPStorage { operators[firstEnabledIndex].xftpRoles.storage = true }
-    if !hasXFTPProxy { operators[firstEnabledIndex].xftpRoles.proxy = true }
-    return operators
 }
 
 struct XauXatHomeView: View {
@@ -2834,39 +2871,23 @@ private struct XauXatSettingsHome: View {
                 XauXatSectionTitle("APP", palette: palette)
                     .padding(.top, 26)
                 XauXatSettingsCard(palette: palette) {
-                    if canCreateIdentities || visibleIdentityCount > 1 {
-                        NavigationLink {
-                            UserProfilesView(
-                                allowsProfileCreation: canCreateIdentities,
-                                creationLockedByPlan: !canCreateIdentities,
-                                title: "XauXat identities"
-                            )
-                        } label: {
-                            XauXatSettingsRow(
-                                palette: palette,
-                                symbol: "person.2",
-                                title: "Identities",
-                                value: identitiesStatusLabel
-                            )
-                        }
-                        .accessibilityHint(canCreateIdentities
-                            ? "Create, switch and protect separate XauXat identities"
-                            : "Manage existing identities; creating new identities requires XauXat Plus")
-                    } else {
-                        NavigationLink {
-                            XauXatPlusView()
-                                .navigationTitle("XauXat Plus")
-                                .navigationBarTitleDisplayMode(.inline)
-                        } label: {
-                            XauXatSettingsRow(
-                                palette: palette,
-                                symbol: "person.2",
-                                title: "Identities",
-                                value: "Plus"
-                            )
-                        }
-                        .accessibilityHint("Unlock multiple separate identities with XauXat Plus")
+                    NavigationLink {
+                        UserProfilesView(
+                            allowsProfileCreation: canCreateIdentities,
+                            creationLockedByPlan: !canCreateIdentities,
+                            title: "XauXat identities"
+                        )
+                    } label: {
+                        XauXatSettingsRow(
+                            palette: palette,
+                            symbol: "person.2",
+                            title: "Identities",
+                            value: identitiesStatusLabel
+                        )
                     }
+                    .accessibilityHint(canCreateIdentities
+                        ? "Create, switch and protect separate XauXat identities"
+                        : "Manage existing identities; creating new identities requires XauXat Plus")
                     NavigationLink {
                         XauXatPrivacyView()
                     } label: {
@@ -3008,16 +3029,6 @@ private struct XauXatHelpDestination: View {
                         XauXatSettingsRow(palette: palette, symbol: "bubble.left.and.bubble.right", title: "Contact XauXat support", showSeparator: false)
                     }
                 }
-
-                XauXatSectionTitle("BETA SUPPORT", palette: palette)
-                    .padding(.top, 28)
-                XauXatSettingsCard(palette: palette) {
-                    Text("For beta support, open XauXat in TestFlight and choose Send Beta Feedback.")
-                        .font(.system(size: 13, weight: .regular, design: .default))
-                        .foregroundStyle(palette.ink)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(16)
-                }
             }
             .padding(22)
         }
@@ -3061,6 +3072,10 @@ private struct XauXatPrivacyView: View {
     @AppStorage(DEFAULT_PERFORM_LA) private var appLock = false
     @State private var localAuthMode = privacyLocalAuthModeDefault.get()
     @State private var showHiddenConversations = false
+    @AppStorage(DEFAULT_PRIVACY_MEDIA_BLUR_RADIUS) private var mediaBlur = 0
+    @AppStorage(DEFAULT_PRIVACY_ACCEPT_IMAGES) private var autoReceiveMedia = true
+    @AppStorage(GROUP_DEFAULT_PRIVACY_LINK_PREVIEWS, store: groupDefaults) private var previews = true
+    @AppStorage(GROUP_DEFAULT_PRIVACY_LINK_PREVIEWS_SHOW_ALERT, store: groupDefaults) private var askForPreviews = true
 
     private var palette: XauXatPalette { XauXatPalette(colorScheme) }
 
@@ -3139,6 +3154,58 @@ private struct XauXatPrivacyView: View {
                     )
                 }
             }
+
+            XauXatSettingsCard(palette: palette) {
+                NavigationLink {
+                    RTCServers()
+                        .navigationTitle("Your ICE servers")
+                        .modifier(ThemedBackground(grouped: true))
+                } label: {
+                    XauXatSettingsRow(palette: palette, symbol: "phone", title: "WebRTC ICE servers")
+                }
+                Text("Calls require a relay outside Tor. Its operator can see your IP address and call timing. The other person receives a relay address. End-to-end encryption depends on both devices.")
+                    .font(.footnote)
+                    .foregroundStyle(palette.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                Divider().padding(.leading, 16)
+                Toggle("Blur media previews until tapped", isOn: Binding(
+                    get: { mediaBlur > 0 },
+                    set: { mediaBlur = $0 ? 48 : 0 }
+                ))
+                .padding(.horizontal, 16)
+                .frame(minHeight: 55)
+                .foregroundStyle(palette.ink)
+                .accessibilityIdentifier("privacy-blur-media")
+                Divider().padding(.leading, 16)
+                Toggle("Download small images, videos and voice messages automatically", isOn: $autoReceiveMedia)
+                    .padding(.horizontal, 16)
+                    .frame(minHeight: 55)
+                    .foregroundStyle(palette.ink)
+                    .onChange(of: autoReceiveMedia) { privacyAcceptImagesGroupDefault.set($0) }
+                    .accessibilityIdentifier("privacy-download-media")
+                Divider().padding(.leading, 16)
+                Toggle("Send link previews", isOn: Binding(
+                    get: { previews && !askForPreviews },
+                    set: { enabled in
+                        previews = enabled
+                        askForPreviews = false
+                        UserDefaults.standard.set(enabled, forKey: DEFAULT_PRIVACY_LINK_PREVIEWS)
+                    }
+                ))
+                .padding(.horizontal, 16)
+                .frame(minHeight: 55)
+                .foregroundStyle(palette.ink)
+                .accessibilityIdentifier("privacy-link-previews")
+                Text("Creating a preview can contact the website outside Tor and reveal your IP address before you send a message.")
+                    .font(.footnote)
+                    .foregroundStyle(palette.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 16)
+            }
+            .padding(.top, 18)
 
             LegacyDesktopRevocation()
 
@@ -3700,8 +3767,9 @@ private struct XauXatAboutView: View {
 
                 XauXatSettingsCard(palette: palette) {
                     XauXatValueRow(palette: palette, title: "App version", value: appVersion.map { "v\($0)" } ?? String(localized: "Unknown"))
-                    XauXatValueRow(palette: palette, title: "Build", value: appBuild ?? String(localized: "Unknown"))
+                    XauXatValueRow(palette: palette, title: "Build", value: appBuild ?? String(localized: "Unknown"), showSeparator: false)
                 }
+                XauXatAboutDocuments(palette: palette)
             }
             .padding(22)
         }

@@ -11,7 +11,6 @@ import XauXatCore
 
 struct CallSettings: View {
     @EnvironmentObject var theme: AppTheme
-    @AppStorage(DEFAULT_WEBRTC_POLICY_RELAY) private var webrtcPolicyRelay = true
     @AppStorage(GROUP_DEFAULT_CALL_KIT_ENABLED, store: groupDefaults) private var callKitEnabled = true
     @AppStorage(DEFAULT_CALL_KIT_CALLS_IN_RECENTS) private var callKitCallsInRecents = false
     private let allowChangingCallsHistory = false
@@ -27,18 +26,12 @@ struct CallSettings: View {
                     } label: {
                         Text("WebRTC ICE servers")
                     }
-                    Toggle("Always use relay", isOn: $webrtcPolicyRelay)
                 } header: {
                     Text("Settings")
                         .foregroundColor(theme.colors.secondary)
                 } footer: {
-                    if webrtcPolicyRelay {
-                        Text("Relay server protects your IP address, but it can observe the duration of the call.")
-                            .foregroundColor(theme.colors.secondary)
-                    } else {
-                        Text("Relay server is only used if necessary. Another party can observe your IP address.")
-                            .foregroundColor(theme.colors.secondary)
-                    }
+                    Text("Calls require a relay outside Tor. Its operator can see your IP address and call timing. The other person receives a relay address. End-to-end encryption depends on both devices.")
+                        .foregroundColor(theme.colors.secondary)
                 }
 
                 if !CallController.isInChina {

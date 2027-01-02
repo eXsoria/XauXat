@@ -50,13 +50,13 @@ struct XauXatSupportComposeView: View {
             } header: { Text("What you share") }
             if report == nil {
                 XauXatSettingsSection {
-                    Text("Reports made inside a group go to that group's moderators through the native reporting feature. They are not automatically sent to the XauXat team.")
+                    Text("Group reports go to group moderators. When that option is unavailable, you can contact support and decide what to share.")
                         .xauXatSettingsField()
                 } header: { Text("Group reports") }
             }
             XauXatSettingsSection {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("The support team can read what you send to support. Messages on the support profile are automatically deleted after 30 days; your own copy is managed by your app. Encrypted backups may retain messages for up to 7 additional days. Contact records remain until the conversation is deleted. Ask in the conversation to request deletion.")
+                    Text("Support can read what you send. The support profile is set to remove messages after 30 days. Contact records and encrypted backups have separate retention periods. You can ask for deletion in the conversation. Your copy stays under your control.")
                     Text("Support is handled by a person. Do not send passwords, recovery keys or full chat histories. This is not an emergency service.")
                 }
                 .xauXatSettingsField()
